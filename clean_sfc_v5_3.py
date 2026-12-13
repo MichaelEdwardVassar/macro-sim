@@ -58,8 +58,73 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
         draw = min(max_ltv, max_dti_debt, int(executable_spend * 0.80))
         return draw if draw > 50_00 else 0
 
-    def _allow_self_capex(self) -> bool:
-        return True
+    def _buy_inputs(
+        self, buyer: FirmV5, sellers: List[FirmV5], need: float, budget: int, revenue: Dict[str, int],
+    ) -> Tuple[float, int]:
+        """Fill in ask order. The spending limit applies to the entire order."""
+        budget = min(budget, self.ledger.get(buyer.fid, "deposit"))
+        filled, spent = 0.0, 0
+        for seller in sellers:
+            if filled >= need or spent >= budget:
+                break
+            if seller.fid == buyer.fid or seller.inventory <= 0 or seller.price_cents <= 0:
+                continue
+            qty = min(need - filled, seller.inventory, (budget - spent) / seller.price_cents)
+            cost = int(round(qty * seller.price_cents))
+            if cost > 0 and self._transfer(buyer.fid, buyer.bank, seller.fid, seller.bank, cost):
+                seller.inventory -= qty
+                revenue[seller.fid] += cost
+                filled += qty
+                spent += cost
+        return filled, spent
+
+    @staticmethod
+    def _energy_utilization(delivered: float, required: float) -> float:
+        if required <= 0:
+            return 1.0
+        return max(0.40, min(1.0, delivered / required))
+
+    @staticmethod
+    def _wage_buffer_unit(f: FirmV5) -> int:
+        if f.sector == "CONSTRUCTION":
+            return (f.guild_wage_cents + f.unskilled_wage_cents) // 2
+        return f.unskilled_wage_cents if SECTOR_GUILD[f.sector] == "UNSKILLED" else f.guild_wage_cents
+
+    def _invest(
+        self, f: FirmV5, sellers: List[FirmV5], asset_val: int, wage_bill: int,
+        revenue: Dict[str, int], research_fees: Dict[str, int],
+    ) -> Tuple[int, int]:
+        """Use the last completed return, before this quarter's investment sales."""
+        hurdle = self._loan_rate(f.bank) + 0.025
+        if f.expected_roi <= hurdle:
+            return 0, 0
+        offers = [s for s in sellers if s.fid != f.fid and s.inventory * s.price_cents >= 1]
+        if not offers:
+            return 0, 0
+        target = int(asset_val * min(0.15, 0.04 + 0.35 * (f.expected_roi - hurdle)))
+        available = sum(int(round(s.inventory * s.price_cents)) for s in offers)
+        physical = min(int(target * 0.70), available)
+        research = int(target * 0.30)
+        buf = max(self._wage_buffer_unit(f) * 3, wage_bill)
+        internal = max(0, self.ledger.get(f.fid, "deposit") - buf)
+        debt = -self.ledger.get(f.fid, "loan_liab")
+        limit = int(asset_val * 0.65)
+        shortfall = physical + research - internal
+        if shortfall > 0 and debt < limit and self._bank_car(f.bank) > 0.08:
+            self._create_loan(f.bank, f.fid, min(shortfall, limit - debt))
+
+        funds = max(0, self.ledger.get(f.fid, "deposit") - buf // 2)
+        qty, capex = self._buy_inputs(f, offers, math.inf, min(physical, int(funds * 0.70)), revenue)
+        f.machinery += qty * 0.75
+        f.structures += qty * 0.25
+        # R&D is a service commissioned from an external machinery supplier.
+        provider = offers[0]
+        fee = min(research, int(funds * 0.30), self.ledger.get(f.fid, "deposit") // 4)
+        if fee > 0 and self._transfer(f.fid, f.bank, provider.fid, provider.bank, fee):
+            research_fees[provider.fid] += fee
+            self._record_within_firm_rd(f, fee, provider.price_cents)
+            return capex, fee
+        return capex, 0
 
     def _settle_estate_sfc(self, dec: CitizenV5) -> None:
         dec.alive = False
@@ -824,6 +889,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         # 5. Production, Depreciation & Multi-Firm B2G Procurement (Infrastructure, Public Health & Operations)
         firm_rev = {fid: 0 for fid in self.firms}
+        operating_cost = {fid: 0 for fid in self.firms}
         units_sold = {fid: 0.0 for fid in self.firms}
         landlords = [c for c in self.citizens.values() if c.alive and (c.is_landlord or c.land_parcels > 0)]
         food_firms = [f for f in self.firms.values() if f.sector == "FOOD"]
@@ -837,31 +903,25 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         for f in sorted(self.firms.values(), key=lambda x: {"RAW_MAT": 0, "ENERGY": 1, "FINANCE_BIZ": 2}.get(x.sector, 3)):
             in_util = 1.0
-            if f.sector not in ("RAW_MAT", "ENERGY") and energy_firms:
-                ef = energy_firms[0]
-                req_e = 0.10 * f.machinery
-                qe = min(req_e, ef.inventory, self.ledger.get(f.fid, "deposit") / max(1, ef.price_cents))
-                ce = int(round(qe * ef.price_cents))
-                if ce > 0 and self._transfer(f.fid, f.bank, ef.fid, ef.bank, ce):
-                    ef.inventory -= qe
-                    firm_rev[ef.fid] += ce
-                    in_util = max(0.40, min(1.0, qe / max(0.01, req_e)))
+            if f.sector not in ("RAW_MAT", "ENERGY"):
+                required = 0.10 * f.machinery
+                delivered, cost = self._buy_inputs(
+                    f, energy_firms, required, self.ledger.get(f.fid, "deposit"), firm_rev
+                )
+                operating_cost[f.fid] += cost
+                in_util = self._energy_utilization(delivered, required)
 
-            if f.sector in ("CONSTRUCTION", "MACHINERY") and raw_firms:
-                rf = raw_firms[0]
-                qr = min(0.15 * f.machinery, rf.inventory, self.ledger.get(f.fid, "deposit") / max(1, rf.price_cents))
-                cr = int(round(qr * rf.price_cents))
-                if cr > 0 and self._transfer(f.fid, f.bank, rf.fid, rf.bank, cr):
-                    rf.inventory -= qr
-                    firm_rev[rf.fid] += cr
+            if f.sector in ("CONSTRUCTION", "MACHINERY"):
+                _, cost = self._buy_inputs(
+                    f, raw_firms, 0.15 * f.machinery, self.ledger.get(f.fid, "deposit"), firm_rev
+                )
+                operating_cost[f.fid] += cost
 
-            if f.sector != "FINANCE_BIZ" and fin_firms and len(f.workers) >= 2:
-                ff = fin_firms[0]
-                qf = min(0.35, ff.inventory, (self.ledger.get(f.fid, "deposit") // 8) / max(1, ff.price_cents))
-                cf_cost = int(round(qf * ff.price_cents))
-                if cf_cost > 0 and self._transfer(f.fid, f.bank, ff.fid, ff.bank, cf_cost):
-                    ff.inventory -= qf
-                    firm_rev[ff.fid] += cf_cost
+            if f.sector != "FINANCE_BIZ" and len(f.workers) >= 2:
+                _, cost = self._buy_inputs(
+                    f, fin_firms, 0.35, self.ledger.get(f.fid, "deposit") // 8, firm_rev
+                )
+                operating_cost[f.fid] += cost
 
             k_comp = max(0.5, (f.structures ** 0.4) * (f.machinery ** 0.6))
             p_scale = SECTOR_PROD_SCALE[f.sector]
@@ -899,6 +959,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         if self._transfer(f.fid, f.bank, ll.hid, ll.bank, rent_due):
                             ll.last_gross_cents += rent_due
                             total_land_rent_cents += rent_due
+                            operating_cost[f.fid] += rent_due
                 elif f.sector == "MEDICINE":
                     out = p_scale * (f.tfp() ** 0.25) * ((eff_l * in_util) ** 0.75) * (k_comp ** 0.25)
                     f.inventory += out
@@ -1474,7 +1535,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 vf = self.rng.choice(firm_list_crime)
                 till_steal = min(self.ledger.get(vf.fid, "deposit") // 28, int(0.38 * natural_wage_cents))
                 if till_steal > 0 and self._transfer(vf.fid, vf.bank, offender.hid, offender.bank, till_steal):
-                    firm_rev[vf.fid] = max(0, firm_rev[vf.fid] - till_steal)
+                    operating_cost[vf.fid] += till_steal
                     crime_stolen_cents += till_steal
                 if vf.sector != "ENERGY" and vf.inventory > 0.10:
                     inv_dmg = vf.inventory * 0.035
@@ -1557,37 +1618,19 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             [f for f in self.firms.values() if f.sector == "MACHINERY" and f.inventory > 0.1],
             key=lambda x: x.price_cents,
         )
-        mach_p = mach_sellers[0].price_cents if mach_sellers else 165_00
-
-        for idx_f, f in enumerate(self.firms.values()):
+        # Service existing debt first. New investment loans start accruing next quarter.
+        interest_due = {}
+        assets = {}
+        research_fees = {fid: 0 for fid in self.firms}
+        for f in self.firms.values():
             f.last_rd_intensity = 0.0
-            ending_inv_before_reset = f.inventory
-            low_inv_thresh = 0.25 if f.sector == "CONSTRUCTION" else 0.60
-            f.stocked_out_last_q = ending_inv_before_reset < low_inv_thresh
-
-            if f.sector == "FOOD":
-                f.inventory *= 0.75
-            elif f.sector == "RAW_MAT":
-                f.inventory *= 0.985
-            elif f.sector == "ENERGY":
-                f.inventory = 0.0
-
-            # Track units_sold including B2B/B2G revenue + Hommes-Zhu / Poledna Rolling AR(1) Demand Learning
-            eff_sold = max(units_sold[f.fid], firm_rev[f.fid] / max(1, f.price_cents))
-            f.demand_history.append(max(0.5, eff_sold))
-            if len(f.demand_history) > 12:
-                del f.demand_history[:-12]
-            f.expected_demand = max(0.5, sac_ar1_forecast(f.demand_history, f.expected_demand))
-            if f.sector == "CONSTRUCTION":
-                w_buf_unit = (f.guild_wage_cents + f.unskilled_wage_cents) // 2
-            else:
-                req_g = SECTOR_GUILD[f.sector]
-                w_buf_unit = f.unskilled_wage_cents if req_g == "UNSKILLED" else f.guild_wage_cents
-            wage_bill = firm_wages_paid[f.fid]
-
+            assets[f.fid] = max(
+                3_500_00, int((f.structures + f.machinery) * 350_00 + f.land_owned * self.land_price_cents)
+            )
             debt = -self.ledger.get(f.fid, "loan_liab")
             r_loan = self._loan_rate(f.bank)
             int_due = int(round(debt * (r_loan / 4.0)))
+            interest_due[f.fid] = int_due
             if int_due > 0:
                 if self.ledger.get(f.fid, "deposit") >= int_due:
                     self.ledger.post([
@@ -1605,9 +1648,35 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     firm_defaults += 1
                     fdic_bailout_cents += self._on_bank_loss_check(f.bank)
 
-            profit = firm_rev[f.fid] - wage_bill - int_due
-            asset_val = max(3_500_00, int((f.structures + f.machinery) * 350_00 + f.land_owned * self.land_price_cents))
-            f.expected_roi = max(-0.50, min(0.85, (profit * 4.0) / asset_val))
+        # Settle every sale at current prices before any supplier closes its books.
+        for f in self.firms.values():
+            capex, rd = self._invest(f, mach_sellers, assets[f.fid], firm_wages_paid[f.fid], firm_rev, research_fees)
+            capex_cents += capex
+            rd_cents += rd
+
+        for idx_f, f in enumerate(self.firms.values()):
+            ending_inv_before_reset = f.inventory
+            low_inv_thresh = 0.25 if f.sector == "CONSTRUCTION" else 0.60
+            f.stocked_out_last_q = ending_inv_before_reset < low_inv_thresh
+
+            if f.sector == "FOOD":
+                f.inventory *= 0.75
+            elif f.sector == "RAW_MAT":
+                f.inventory *= 0.985
+            elif f.sector == "ENERGY":
+                f.inventory = 0.0
+
+            # Track units_sold including B2B/B2G revenue + Hommes-Zhu / Poledna Rolling AR(1) Demand Learning
+            eff_sold = max(units_sold[f.fid], firm_rev[f.fid] / max(1, f.price_cents))
+            f.demand_history.append(max(0.5, eff_sold))
+            if len(f.demand_history) > 12:
+                del f.demand_history[:-12]
+            f.expected_demand = max(0.5, sac_ar1_forecast(f.demand_history, f.expected_demand))
+            w_buf_unit = self._wage_buffer_unit(f)
+            wage_bill = firm_wages_paid[f.fid]
+            profit = (firm_rev[f.fid] + research_fees[f.fid] - wage_bill
+                      - operating_cost[f.fid] - interest_due[f.fid])
+            f.expected_roi = max(-0.50, min(0.85, (profit * 4.0) / assets[f.fid]))
 
             wage_idx = (
                 (0.5 * (f.guild_wage_cents / 400_00) + 0.5 * (f.unskilled_wage_cents / 190_00))
@@ -1645,33 +1714,6 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         f.unskilled_wage_cents = max(110_00, int(f.unskilled_wage_cents * 0.995))
                     else:
                         f.guild_wage_cents = max(200_00, int(f.guild_wage_cents * 0.995))
-
-            hurdle = r_loan + 0.025
-            collat_cap = int(asset_val * 0.65)
-            can_self_tool = f.sector == "MACHINERY" and len(f.workers) > 0
-            if f.expected_roi > hurdle and (mach_sellers or can_self_tool):
-                want_inv = int(asset_val * min(0.15, 0.04 + 0.35 * (f.expected_roi - hurdle)))
-                buf = max(w_buf_unit * 3, wage_bill)
-                internal = max(0, self.ledger.get(f.fid, "deposit") - buf)
-                if internal < want_inv and debt < collat_cap and self._bank_car(f.bank) > 0.08:
-                    self._create_loan(f.bank, f.fid, min(want_inv - internal, collat_cap - debt))
-
-                avail_inv = min(want_inv, max(0, self.ledger.get(f.fid, "deposit") - buf // 2))
-                ms = mach_sellers[0] if mach_sellers else f
-                inv_cap = int(ms.inventory * ms.price_cents) if mach_sellers else avail_inv
-                cap_spend = min(int(avail_inv * 0.70), inv_cap)
-                if cap_spend > 0 and self._transfer(f.fid, f.bank, ms.fid, ms.bank, cap_spend):
-                    qk = cap_spend / max(1, ms.price_cents)
-                    if ms.inventory >= qk:
-                        ms.inventory -= qk
-                    f.machinery += qk * 0.75
-                    f.structures += qk * 0.25
-                    capex_cents += cap_spend
-
-                rd_budget = min(int(avail_inv * 0.30), self.ledger.get(f.fid, "deposit") // 4)
-                if rd_budget > 0 and self._transfer(f.fid, f.bank, ms.fid, ms.bank, rd_budget):
-                    self._record_within_firm_rd(f, rd_budget, mach_p)
-                    rd_cents += rd_budget
 
             surplus = self.ledger.get(f.fid, "deposit") - max(w_buf_unit * 4, wage_bill * 2)
             if surplus > 250_00 and landlords:
