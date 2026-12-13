@@ -244,11 +244,59 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 heir.rental_housing_stock = getattr(heir, "rental_housing_stock", 0.0) + orphan_rental
                 heir.is_landlord = True
 
+    @staticmethod
+    def _quote_build(sellers: List[FirmV5], requested: float) -> List[Tuple[FirmV5, float, int]]:
+        """Quote the entire build, in ask order, rounding each seller's receipt once."""
+        plan = []
+        remaining = requested
+        for seller in sellers:
+            if remaining <= 1e-9:
+                break
+            qty = min(remaining, seller.inventory)
+            cost = int(round(qty * seller.price_cents))
+            if qty > 0 and cost > 0:
+                plan.append((seller, qty, cost))
+                remaining -= qty
+        return plan if remaining <= 1e-9 else []
+
+    def _settle_build(
+        self, buyer: CitizenV5, plan: List[Tuple[FirmV5, float, int]], budget: int,
+        revenue: Dict[str, int], sold: Dict[str, float],
+    ) -> float:
+        """No other agent acts between preflight and the last transfer."""
+        cost = sum(cents for _, _, cents in plan)
+        if not plan or cost > min(budget, self.ledger.get(buyer.hid, "deposit")):
+            return 0.0
+        if any(seller.inventory < qty for seller, qty, _ in plan):
+            return 0.0
+        for seller, qty, cents in plan:
+            if not self._transfer(buyer.hid, buyer.bank, seller.fid, seller.bank, cents):
+                raise RuntimeError("Pre-funded construction transfer failed")
+            seller.inventory -= qty
+            revenue[seller.fid] += cents
+            sold[seller.fid] += qty
+        return math.fsum(qty for _, qty, _ in plan)
+
+    def _draw_mortgage(self, buyer: CitizenV5, requested: int) -> int:
+        # The reserve rule in the manual policy desk can reduce a requested draw.
+        if requested <= 0:
+            return 0
+        before = self.ledger.get(buyer.hid, "mortgage_liab")
+        self._create_mortgage(buyer.bank, buyer.hid, requested)
+        return before - self.ledger.get(buyer.hid, "mortgage_liab")
+
+    def _return_mortgage(self, buyer: CitizenV5, drawn: int) -> None:
+        if drawn > 0:
+            self.ledger.post([
+                (buyer.hid, "deposit", -drawn), (buyer.bank, "deposit_liab", +drawn),
+                (buyer.bank, "mortgages", -drawn), (buyer.hid, "mortgage_liab", +drawn),
+            ])
+
     def _underwrite_first_home_purchase(
-        self, c: CitizenV5, units_wanted: float, unit_price_cents: int, subsistence_buf_cents: int
+        self, c: CitizenV5, units_wanted: float, total_cost: int, subsistence_buf_cents: int
     ) -> Tuple[bool, int, int]:
-        buy_units = max(self.MIN_FIRST_HOME_UNITS, units_wanted)
-        total_cost = int(round(buy_units * unit_price_cents))
+        if units_wanted < self.MIN_FIRST_HOME_UNITS or total_cost <= 0:
+            return False, 0, 0
         min_down = int(math.ceil(total_cost * self.MIN_DOWN_PAYMENT_PCT))
 
         avail_liquid = max(0, self.ledger.get(c.hid, "deposit") - subsistence_buf_cents)
@@ -347,11 +395,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     bought_smaller = sub_u
                     break
         if bought_smaller == 0.0 and cheaper_budget >= p_con:
-            got_new = buy_sec_fn(sc, "CONSTRUCTION", 1.0, min(cheaper_budget, int(round(1.05 * p_con))))
-            if got_new >= 0.85:
-                bought_smaller = got_new
-            elif got_new > 0.0:
-                sc.housing_stock += got_new
+            bought_smaller = buy_sec_fn(
+                sc, "CONSTRUCTION", 1.0, min(cheaper_budget, int(round(1.05 * p_con))), whole_build=True
+            )
         if bought_smaller > 0.0:
             sc.housing_stock += bought_smaller
         return whole_u
@@ -1032,7 +1078,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             for s in SECTORS
         }
 
-        def buy_sec(hh: CitizenV5, sec: str, want: float, budget: int) -> float:
+        def buy_sec(hh: CitizenV5, sec: str, want: float, budget: int, *, whole_build: bool = False) -> float:
+            if whole_build:
+                plan = self._quote_build(by_sec[sec], want)
+                return self._settle_build(hh, plan, budget, firm_rev, units_sold)
             got = 0.0
             for s_firm in by_sec[sec]:
                 if want - got <= 1e-4 or budget <= 0:
@@ -1128,6 +1177,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         med_frontier_tfp = 1.0 + self.intra_frontier["MEDICINE"] + self.pub_cross_base["MEDICINE"]
 
         births, deaths, new_mortgages, first_time_buyers = 0, 0, 0, 0
+        financed_first_buyers = 0
+        smallest_first_purchase = None
         co_residing_adults, active_tenants = 0, 0
         total_rental_units_leased = 0.0
         resale_units_traded = 0.0
@@ -1162,51 +1213,51 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         if lst["active"]
                         and lst["seller"].alive
                         and lst["seller"].hid != hid
+                        and lst["units"] >= self.MIN_FIRST_HOME_UNITS
                         and 0.85 * target_first_home <= lst["units"] <= 1.45 * target_first_home
                     ),
                     None,
                 )
-                total_const_avail = sum(f.inventory for f in by_sec["CONSTRUCTION"])
-                buy_units_plan = matching_resale["units"] if matching_resale is not None else target_first_home
-                acq_unit_p = self.house_price_cents if matching_resale is not None else p_con
-                can_supply_lump = (matching_resale is not None) or (total_const_avail >= target_first_home)
+                if matching_resale is not None:
+                    units = matching_resale["units"]
+                    total = int(round(units * self.house_price_cents))
+                else:
+                    units = target_first_home
+                    plan = self._quote_build(by_sec["CONSTRUCTION"], units)
+                    total = sum(cost for _, _, cost in plan)
 
-                approved, cash_down, mort_draw = (False, 0, 0)
-                if can_supply_lump:
-                    approved, cash_down, mort_draw = self._underwrite_first_home_purchase(
-                        c, buy_units_plan, acq_unit_p, subsistence_buf_cents=int(0.8 * natural_wage_cents)
-                    )
-
+                approved, cash_down, requested = self._underwrite_first_home_purchase(
+                    c, units, total, subsistence_buf_cents=int(0.8 * natural_wage_cents)
+                )
                 if approved:
-                    if mort_draw > 0:
-                        self._create_mortgage(c.bank, hid, mort_draw)
-                        new_mortgages += 1
-                    purchase_budget = cash_down + mort_draw
+                    drawn = self._draw_mortgage(c, requested)
                     bought_u = 0.0
+                    if drawn == requested:
+                        budget = cash_down + drawn
+                        if matching_resale is not None:
+                            # Never use financing for a stale listing to buy a different basket.
+                            bought_u = self._buy_whole_resale_listing(
+                                c, matching_resale, whole_home_listings, budget, p_con, buy_sec
+                            )
+                            if bought_u > 0:
+                                resale_units_traded += bought_u
+                                whole_homes_resold += 1
+                        else:
+                            bought_u = self._settle_build(c, plan, budget, firm_rev, units_sold)
 
-                    if matching_resale is not None:
-                        bought_u = self._buy_whole_resale_listing(
-                            c, matching_resale, whole_home_listings, purchase_budget, p_con, buy_sec
-                        )
-                        if bought_u > 0.0:
-                            resale_units_traded += bought_u
-                            whole_homes_resold += 1
-
-                    if bought_u == 0.0 and total_const_avail >= target_first_home and purchase_budget > 0:
-                        bought_u = buy_sec(c, "CONSTRUCTION", target_first_home, purchase_budget)
-
-                    if bought_u > 0.0:
-                        c.housing_stock += bought_u
+                    if bought_u > 0:
+                        # Normalize floating point dust from summing several sellers.
+                        if not math.isclose(bought_u, units, rel_tol=0, abs_tol=1e-8):
+                            raise RuntimeError("Incomplete first home")
+                        c.housing_stock += units
                         c.living_with_parent_id = None
                         effective_shelter = c.housing_stock
                         first_time_buyers += 1
-                    elif mort_draw > 0:
-                        # Repay unused mortgage draw immediately if listing vanished simultaneously
-                        self.ledger.post([
-                            (c.hid, "deposit", -mort_draw), (c.bank, "deposit_liab", +mort_draw),
-                            (c.bank, "mortgages", -mort_draw), (c.hid, "mortgage_liab", +mort_draw),
-                        ])
-                        new_mortgages -= 1
+                        financed_first_buyers += int(drawn > 0)
+                        new_mortgages += int(drawn > 0)
+                        smallest_first_purchase = min(smallest_first_purchase or units, units)
+                    else:
+                        self._return_mortgage(c, drawn)
                 if c.housing_stock < 0.20:
                     pid = getattr(c, "living_with_parent_id", None)
                     parent = self.citizens.get(pid) if pid else None
@@ -1274,13 +1325,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             m_draw_up = self._calc_mortgage_draw(hid, lux_listing["units"] - c.housing_stock, self.house_price_cents)
                         avail_up_cash = max(0, self.ledger.get(hid, "deposit") - natural_wage_cents)
                         if avail_up_cash + m_draw_up >= lux_cost:
-                            if m_draw_up > 0:
-                                self._create_mortgage(c.bank, hid, m_draw_up)
-                                new_mortgages += 1
+                            m_draw_up = self._draw_mortgage(c, m_draw_up)
                             got_lux_home = self._buy_whole_resale_listing(
                                 c, lux_listing, whole_home_listings, avail_up_cash + m_draw_up, p_con, buy_sec
                             )
                             if got_lux_home > 0.0:
+                                new_mortgages += int(m_draw_up > 0)
                                 old_whole_home = c.housing_stock
                                 c.housing_stock = got_lux_home
                                 if old_whole_home >= 0.80:
@@ -1292,19 +1342,13 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                 whole_homes_resold += 1
                                 luxury_home_upgrades += 1
                                 traded_up_whole = True
-                            elif m_draw_up > 0:
-                                self.ledger.post([
-                                    (c.hid, "deposit", -m_draw_up), (c.bank, "deposit_liab", +m_draw_up),
-                                    (c.bank, "mortgages", -m_draw_up), (c.hid, "mortgage_liab", +m_draw_up),
-                                ])
-                                new_mortgages -= 1
+                            else:
+                                self._return_mortgage(c, m_draw_up)
 
                 if not traded_up_whole and house_gap > 0.01:
                     if house_gap >= 0.45 and c.employed_at is not None and self._bank_car(c.bank) > 0.082:
                         m_draw = self._calc_mortgage_draw(hid, house_gap, p_con)
-                        if m_draw > 0:
-                            self._create_mortgage(c.bank, hid, m_draw)
-                            new_mortgages += 1
+                        new_mortgages += int(self._draw_mortgage(c, m_draw) > 0)
                     added_u = buy_sec(c, "CONSTRUCTION", house_gap, int(self.ledger.get(hid, "deposit") * 0.40))
                     if added_u >= 0.45 and c.housing_stock + added_u >= 1.65:
                         luxury_home_upgrades += 1
@@ -1531,7 +1575,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             bought_whole_ll = got_w
                             break
                 if bought_whole_ll == 0.0 and inv_budget >= p_con and rental_vacancy_rate < 0.06 and net_rental_yield > 0.75 * self._deposit_rate():
-                    ll.rental_housing_stock += buy_sec(ll, "CONSTRUCTION", 1.0, inv_budget)
+                    ll.rental_housing_stock += buy_sec(ll, "CONSTRUCTION", 1.0, inv_budget, whole_build=True)
 
         # Wealthy landlords allocate excess cash into coupon-bearing T-bills when sovereign yield beats deposits/rentals
         r_tbill_ann = max(0.01, self.policy_rate * 0.92)
@@ -1759,6 +1803,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "active_tenants": active_tenants,
             "co_residing_young_adults": co_residing_adults,
             "first_time_homebuyers": first_time_buyers,
+            "financed_first_homebuyers": financed_first_buyers,
+            "min_first_purchase_units": smallest_first_purchase,
             "whole_homes_resold": whole_homes_resold,
             "spare_room_rental_supply_u": round(spare_room_rental_supply, 2),
             "luxury_home_upgrades": luxury_home_upgrades,
