@@ -97,10 +97,24 @@ def classify_shock_quarter(window_4q: List[Dict[str, Any]], announced: Dict[str,
 
 def load_jsonl_examples(path: Path, max_rows: int | None = None) -> List[EvalExample]:
     examples: List[EvalExample] = []
+    selected = None
+    if max_rows is not None:
+        if max_rows < 1:
+            raise ValueError("max_rows must be positive")
+        # Sample across all world blocks. Vary the offset within each stratum
+        # so a 1-in-4 budget does not always pick the same quarter of a year.
+        with path.open("r", encoding="utf-8") as fp:
+            nrows = sum(1 for _ in fp)
+        if max_rows < nrows:
+            rng = random.Random(2026)
+            selected = {
+                rng.randrange(i * nrows // max_rows, (i + 1) * nrows // max_rows)
+                for i in range(max_rows)
+            }
     with path.open("r", encoding="utf-8") as fp:
         for idx, line in enumerate(fp):
-            if max_rows is not None and idx >= max_rows:
-                break
+            if selected is not None and idx not in selected:
+                continue
             row = json.loads(line)
             msgs = row.get("messages") or row.get("prompt")
             user_txt = next(m["content"] for m in msgs if m["role"] == "user")
@@ -112,9 +126,10 @@ def load_jsonl_examples(path: Path, max_rows: int | None = None) -> List[EvalExa
 
 
 def _mc_1step_world_worker(
-    spec: Tuple[int, int, int, int | None, int, bool]
+    spec: Tuple[int, int, int, int | None, int, bool],
+    selected_quarters: frozenset[int] | None = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, float]]]:
-    """Simulates a world and computes K-run conditional Monte Carlo 1-step ensemble predictions at every quarter."""
+    """Replay the full history and clone only the requested quarters."""
     world_seed, nat_seed, quarters, adv_regime_slot, mc_runs, build_eval_payloads = spec
     sim = HardenedMacroEconomyV51(world_seed=world_seed, nat_seed=nat_seed)
     for _ in range(16):
@@ -130,7 +145,8 @@ def _mc_1step_world_worker(
             inject_adversarial_policy(sim, adv_regime_slot, q)
         pol = dict(sim.announce_next_policy())
 
-        if mc_runs > 0:
+        selected = selected_quarters is None or q in selected_quarters
+        if selected and mc_runs > 0:
             acc = {k: 0.0 for k in TARGET_KEYS_V51}
             for m in range(mc_runs):
                 clone = copy.deepcopy(sim)
@@ -143,7 +159,7 @@ def _mc_1step_world_worker(
             mc_preds.append({k: round(acc[k] / mc_runs, 4) for k in TARGET_KEYS_V51})
 
         curr, _ = sim.step_town()
-        if build_eval_payloads:
+        if selected and build_eval_payloads:
             truth = compute_deltas_v51(prev, curr, damping=1.0)
             payloads.append({"win4": win4, "pol": pol, "truth": truth})
 
@@ -185,26 +201,39 @@ def synthesize_adversarial_v51_examples(
     return out, mc_all
 
 
-def compute_heldout_mc_ceiling(n_rows: int, mc_runs: int = 8) -> List[Dict[str, float]]:
-    """Replays held-out eval seeds (1001..1040, 60q/world) in parallel to compute K-seed 1-step MC ceiling."""
-    if n_rows <= 0 or mc_runs <= 0:
+def compute_heldout_mc_ceiling(examples: List[EvalExample], mc_runs: int = 8) -> List[Dict[str, float]]:
+    """Match the standard 40 x 60 held-out file by original row index, then verify every replay."""
+    if not examples or mc_runs <= 0:
         return []
-    total_eval_seeds = 40
-    quarters_pw = 60
-    needed_worlds = min(total_eval_seeds, math.ceil(n_rows / quarters_pw))
-    specs = []
-    for idx in range(needed_worlds):
-        s = 1001 + idx
-        is_adv = (idx / total_eval_seeds) >= (1.0 - 0.15)
-        adv_slot = ((s % 50) + 1) if is_adv else None
-        specs.append((s * 131, s * 977, quarters_pw, adv_slot, mc_runs, False))
+    by_world: Dict[int, Dict[int, EvalExample]] = {}
+    for ex in examples:
+        world, offset = divmod(ex.idx, 60)
+        if not 0 <= world < 40:
+            raise ValueError("MC replay needs the standard 40-world dataset or --mc-runs 0")
+        by_world.setdefault(world, {})[offset + 1] = ex
 
-    workers = min(max(1, (os.cpu_count() or 4)), 10)
-    mc_preds: List[Dict[str, float]] = []
+    specs, selections = [], []
+    for world, rows in by_world.items():
+        seed = 1001 + world
+        adv_slot = ((seed % 50) + 1) if world / 40 >= 1.0 - 0.15 else None
+        specs.append((seed * 131, seed * 977, max(rows), adv_slot, mc_runs, True))
+        selections.append(frozenset(rows))
+
+    workers = min(len(specs), max(1, os.cpu_count() or 4), 10)
+    predictions = {}
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        for _, mc_w in pool.map(_mc_1step_world_worker, specs, chunksize=1):
-            mc_preds.extend(mc_w)
-    return mc_preds[:n_rows]
+        results = pool.map(_mc_1step_world_worker, specs, selections)
+        for rows, (payloads, preds) in zip(by_world.values(), results, strict=True):
+            for quarter, payload, pred in zip(sorted(rows), payloads, preds, strict=True):
+                ex = rows[quarter]
+                if (payload["win4"] != ex.window_4q or payload["pol"] != ex.announced_policy
+                        or payload["truth"] != ex.ground_truth):
+                    raise ValueError(
+                        f"MC replay mismatch at row {ex.idx + 1}. Regenerate the standard dataset "
+                        "with the same code and PYTHONHASHSEED or use --mc-runs 0."
+                    )
+                predictions[ex.idx] = pred
+    return [predictions[ex.idx] for ex in examples]
 
 
 def featurize_example(ex: EvalExample) -> np.ndarray:
@@ -360,6 +389,34 @@ class MinnesotaBVARForecaster:
         return [{k: round(float(row[j]), 4) for j, k in enumerate(TARGET_KEYS_V51)} for row in preds]
 
 
+class DollarPriceRidge:
+    """Keep the fitted ridge baseline except for two additive price targets."""
+
+    prices = (("d_land_price_pct", "land_price_usd"), ("d_house_price_pct", "house_price_usd"))
+
+    def __init__(self, ridge: MultiTargetRidgeForecaster, train_examples: List[EvalExample]) -> None:
+        self.ridge = ridge
+        x = self._design(train_examples)
+        y = np.asarray([
+            [e.ground_truth[k] * e.window_4q[-1][level] / 100 for k, level in self.prices]
+            for e in train_examples
+        ])
+        penalty = np.eye(x.shape[1]) * ridge.best_alpha
+        penalty[-1, -1] = 0.0
+        self.weights = np.linalg.solve(x.T @ x + penalty, x.T @ y)
+
+    def _design(self, examples: List[EvalExample]) -> np.ndarray:
+        x = np.vstack([featurize_example(e) for e in examples])
+        return np.column_stack(((x - self.ridge.x_mean) / self.ridge.x_std, np.ones(len(x))))
+
+    def predict_all(self, examples: List[EvalExample]) -> List[Dict[str, float]]:
+        preds = self.ridge.predict_all(examples)
+        for pred, ex, changes in zip(preds, examples, self._design(examples) @ self.weights):
+            for (k, level), change in zip(self.prices, changes):
+                pred[k] = round(float(100 * change / max(1.0, ex.window_4q[-1][level])), 4)
+        return preds
+
+
 def predict_persistence(eval_examples: List[EvalExample]) -> List[Dict[str, float]]:
     zero_vec = {k: 0.0 for k in TARGET_KEYS_V51}
     return [dict(zero_vec) for _ in eval_examples]
@@ -513,7 +570,7 @@ def main() -> None:
     parser.add_argument("--base-model", default="mistralai/Magistral-Small-2507")
     parser.add_argument("--grpo-lora", default="checkpoints/magistral_24b_sfc_grpo")
     parser.add_argument("--backend", choices=["vllm", "baselines_only"], default="vllm")
-    parser.add_argument("--max-eval", type=int, default=600)
+    parser.add_argument("--max-eval", type=int, default=600, help="Sample across the entire file (2400 for all standard rows)")
     parser.add_argument("--mc-runs", type=int, default=8, help="Poledna Monte Carlo ABM ceiling runs K (0 to skip)")
     parser.add_argument("--include-adversarial", action="store_true")
     parser.add_argument("--out-json", default="results/eval_v51_report.json")
@@ -521,11 +578,10 @@ def main() -> None:
 
     train_examples = load_jsonl_examples(Path(args.train_file))
     eval_examples = load_jsonl_examples(Path(args.eval_file), max_rows=args.max_eval)
-    n_heldout = len(eval_examples)
     mc_preds_all: List[Dict[str, float]] = []
     if args.mc_runs > 0:
         print(f"[Poledna MC-{args.mc_runs}] Computing {args.mc_runs}-seed conditional ABM ceiling on held-out quarters...")
-        mc_preds_all.extend(compute_heldout_mc_ceiling(n_heldout, mc_runs=args.mc_runs))
+        mc_preds_all.extend(compute_heldout_mc_ceiling(eval_examples, mc_runs=args.mc_runs))
 
     if args.include_adversarial:
         adv, adv_mc = synthesize_adversarial_v51_examples(
@@ -537,7 +593,9 @@ def main() -> None:
             mc_preds_all.extend(adv_mc)
 
     model_preds: Dict[str, Tuple[List[Dict[str, float] | None], List[bool] | None, bool]] = {}
-    if args.mc_runs > 0 and len(mc_preds_all) == len(eval_examples):
+    if args.mc_runs > 0:
+        if len(mc_preds_all) != len(eval_examples):
+            raise ValueError("Expected one Monte Carlo prediction per evaluation example")
         model_preds[f"0. Poledna MC-{args.mc_runs} Ceiling"] = (mc_preds_all, None, False)
 
     model_preds["1. Persistence (Δ=0)"] = (predict_persistence(eval_examples), None, False)
@@ -549,6 +607,9 @@ def main() -> None:
     bvar = MinnesotaBVARForecaster()
     bvar.fit(train_examples)
     model_preds["3. Minnesota BVAR(4)"] = (bvar.predict_all(eval_examples), None, False)
+
+    dollar_ridge = DollarPriceRidge(ridge, train_examples)
+    model_preds["2b. Ridge ($ prices)"] = (dollar_ridge.predict_all(eval_examples), None, False)
 
     if args.backend != "baselines_only":
         base_texts, grpo_texts = run_24b_batched_inference(
