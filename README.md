@@ -31,8 +31,13 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC v5.3)** closed macro
 ./setup_cloud_gpu.sh && source .venv/bin/activate
 ./run_all.sh
 
-# Or upload the single self-extracting bundle to any fresh H100 VM and run:
-chmod +x deploy_v53_h100.sh && ./deploy_v53_h100.sh
+# Or build a standalone script locally. This step only packages files.
+python3 build_deploy_bundle.py
+
+# Upload dist/deploy_v53_h100.sh to an empty directory on the target VM.
+# To extract the files without starting setup or training, run there
+bash deploy_v53_h100.sh --unpack-only
+# For CPU checks use --cpu-smoke. For GPU setup and training omit the flag.
 ```
 
 ## Repository Structure
@@ -52,5 +57,6 @@ chmod +x deploy_v53_h100.sh && ./deploy_v53_h100.sh
 | `eval_v51_rollout_80q.py` | 80-quarter (20-year) closed-loop rollout evaluator (MC-8 Ceiling, Persistence, Ridge, BVAR-4, Base/GRPO-24B) |
 | `setup_cloud_gpu.sh` | CUDA 12.x / 13.0 auto-detect & `uv` GPU environment installer |
 | `run_all.sh` | End-to-end execution harness with cloud backup (GCS / Drive / HF) & auto-poweroff |
-| `deploy_v53_h100.sh` | Single-file self-extracting 13-file bundle for one-command H100/A100 pod execution |
+| `build_deploy_bundle.py` | Builds `dist/deploy_v53_h100.sh` from an explicit list of checked-out files. Rebuild after editing sources. |
+| `deploy_v53_h100.sh` | Checkout launcher. Use `--build-only` to produce the uploadable script without running it. |
 | `init_github_repo.sh` | Initializes local Git repo and optionally pushes private repo via `gh` |
