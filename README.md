@@ -46,7 +46,7 @@ chmod +x deploy_v53_h100.sh && ./deploy_v53_h100.sh
 | `manual_policy_sim_v53.py` | Manual / scheduled / REPL policy desk for Fed interest, progressive tax & reserve ratio |
 | `tx_inspector_v53.py` | Transaction-level double-entry journal & entity T-account auditor |
 | `stress_test_v5_0.py` | 50-seed extreme ZLB (0.5%) / Volcker (16%) stress verification gate |
-| `build_dataset_v51.py` | Multi-seed 11-key dataset builder with 35% state jitter & 4Q chained episodes |
+| `build_dataset_v51.py` | [11- or 15-key forecast datasets](FORECASTING.md) with 35% state jitter & 4Q chained episodes |
 | `train_24b_grpo.py` | Unsloth + colocated vLLM + TRL 3-stage 24B post-training script |
 | `eval_v51_benchmarks.py` | 1-step Normal & Extreme-Shock benchmark (Poledna MC-8 Ceiling, Persistence, Ridge, Minnesota BVAR-4, Base/GRPO-24B) |
 | `eval_v51_rollout_80q.py` | 80-quarter (20-year) closed-loop rollout evaluator (MC-8 Ceiling, Persistence, Ridge, BVAR-4, Base/GRPO-24B) |

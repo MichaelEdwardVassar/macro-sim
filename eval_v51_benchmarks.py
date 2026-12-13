@@ -1,6 +1,6 @@
 """
 eval_v51_benchmarks.py
-11-Key AB-SFC v5.3+ 1-Step Benchmark Suite:
+AB-SFC v5.3+ 1-Step Benchmark Suite:
   0. Poledna et al. (2023) Conditional Monte Carlo ABM Ensemble Ceiling (K=8)
   1. Persistence (Δ=0)
   2. Multi-Target L2 Ridge Regression
@@ -24,32 +24,16 @@ from typing import Any, Dict, List, Tuple
 import numpy as np
 
 from build_dataset_v51 import (
+    CHECKPOINT_PREFIX, DATA_DIR, FORMAT, REPORT_DIR, SIGN_THRESHOLD, TARGETS, ForecastEconomy,
     SYSTEM_PROMPT_V51,
     SCALES_V51_FULL,
     TARGET_KEYS_V51,
-    compute_deltas_v51,
+    compute_deltas_v51, parse_pred_v51 as extract_pred_json, score_single_delta, valid_prediction,
 )
-from stress_test_v5_0 import HardenedMacroEconomyV51, inject_adversarial_policy
+from stress_test_v5_0 import inject_adversarial_policy
 
-STATE_FEATURE_KEYS: Tuple[str, ...] = (
-    "fed_rate_pct", "top_tax_pct", "unemployed", "unfilled_vacancies",
-    "land_price_usd", "house_price_usd", "mortgages_total_k", "foreclosures",
-    "inflation_ann_pct", "capex_rd_k", "bank_car_pct", "med_frontier_tfp", "economy_mean_tfp",
-)
-
-TARGET_TO_STATE_KEY: Dict[str, str] = {
-    "d_unemployed": "unemployed",
-    "d_vacancies": "unfilled_vacancies",
-    "d_land_price_pct": "land_price_usd",
-    "d_house_price_pct": "house_price_usd",
-    "d_mortgages_k": "mortgages_total_k",
-    "d_foreclosures": "foreclosures",
-    "d_inflation_pct": "inflation_ann_pct",
-    "d_capex_rd_k": "capex_rd_k",
-    "d_bank_car_pct": "bank_car_pct",
-    "d_med_tfp": "med_frontier_tfp",
-    "d_mean_tfp": "economy_mean_tfp",
-}
+STATE_FEATURE_KEYS = ("fed_rate_pct", "top_tax_pct") + tuple(t.level for t in TARGETS.values())
+TARGET_TO_STATE_KEY = {key: t.level for key, t in TARGETS.items()}
 
 
 @dataclass
@@ -102,6 +86,8 @@ def load_jsonl_examples(path: Path, max_rows: int | None = None) -> List[EvalExa
             if max_rows is not None and idx >= max_rows:
                 break
             row = json.loads(line)
+            if row.get("forecast_format") != FORMAT or not valid_prediction(row.get("ground_truth")):
+                raise ValueError(f"{path} line {idx + 1}: expected {FORMAT}, regenerate the dataset")
             msgs = row.get("messages") or row.get("prompt")
             user_txt = next(m["content"] for m in msgs if m["role"] == "user")
             win4, pol = parse_user_payload(user_txt)
@@ -116,7 +102,7 @@ def _mc_1step_world_worker(
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, float]]]:
     """Simulates a world and computes K-run conditional Monte Carlo 1-step ensemble predictions at every quarter."""
     world_seed, nat_seed, quarters, adv_regime_slot, mc_runs, build_eval_payloads = spec
-    sim = HardenedMacroEconomyV51(world_seed=world_seed, nat_seed=nat_seed)
+    sim = ForecastEconomy(world_seed=world_seed, nat_seed=nat_seed)
     for _ in range(16):
         sim.step_town()
 
@@ -365,26 +351,6 @@ def predict_persistence(eval_examples: List[EvalExample]) -> List[Dict[str, floa
     return [dict(zero_vec) for _ in eval_examples]
 
 
-def extract_pred_json(text: str) -> Tuple[Dict[str, float] | None, bool]:
-    has_cot = bool(re.search(r"(\[THINK\].*?\[/THINK\]|<think>.*?</think>)", text, flags=re.DOTALL))
-    m = re.search(r"```json\s*(\{.*?\})\s*```", text, flags=re.DOTALL)
-    if not m:
-        candidates = re.findall(r"\{[^{}]*\"d_unemployed\"[^{}]*\}", text, flags=re.DOTALL)
-        raw_json = candidates[-1] if candidates else None
-    else:
-        raw_json = m.group(1)
-
-    if not raw_json:
-        return None, has_cot
-    try:
-        obj = json.loads(raw_json)
-        if all(k in obj and isinstance(obj[k], (int, float)) for k in TARGET_KEYS_V51):
-            return {k: float(obj[k]) for k in TARGET_KEYS_V51}, has_cot
-    except Exception:
-        pass
-    return None, has_cot
-
-
 def run_24b_batched_inference(
     base_model: str,
     grpo_lora_path: str | None,
@@ -433,6 +399,8 @@ def score_predictions(
     if not examples:
         return {}
     n_total = len(examples)
+    if len(preds) != n_total or (cot_flags is not None and len(cot_flags) != n_total):
+        raise ValueError("Expected one prediction and format flag per example")
     valid_json, sign_hits, sign_total, bev_ok, tfp_ok = 0, 0, 0, 0, 0
     norm_maes: List[float] = []
     per_key_err: Dict[str, List[float]] = {k: [] for k in TARGET_KEYS_V51}
@@ -441,7 +409,8 @@ def score_predictions(
     for i, (ex, pred) in enumerate(zip(examples, preds)):
         truth = ex.ground_truth
         has_cot = cot_flags[i] if cot_flags is not None else False
-        if pred is None:
+        if not valid_prediction(pred):
+            sign_total += sum(abs(truth[k]) >= SIGN_THRESHOLD * s for k, s in SCALES_V51_FULL.items())
             rlvr_scores.append(0.0)
             norm_maes.append(2.50)
             for k in TARGET_KEYS_V51:
@@ -455,27 +424,18 @@ def score_predictions(
         mean_err = sum(errs) / len(errs)
         norm_maes.append(mean_err)
 
-        row_hits, row_active = 0, 0
         for k, s in SCALES_V51_FULL.items():
-            if abs(truth[k]) >= 0.15 * s:
-                row_active += 1
+            if abs(truth[k]) >= SIGN_THRESHOLD * s:
                 sign_total += 1
                 if pred[k] != 0.0 and ((pred[k] > 0) == (truth[k] > 0)):
-                    row_hits += 1
                     sign_hits += 1
 
         is_bev = (pred["d_unemployed"] * pred["d_vacancies"]) <= 2.0
-        is_tfp = (pred["d_mean_tfp"] >= -1e-4) and (pred["d_med_tfp"] >= -1e-4)
+        is_tfp = pred["d_med_tfp"] >= -1e-4
         bev_ok += int(is_bev)
         tfp_ok += int(is_tfp)
 
-        r_fmt = (0.15 if has_cot else 0.05) if is_llm else 0.15
-        r_acc = 0.45 * math.exp(-mean_err)
-        r_dir = 0.25 * (row_hits / max(1, row_active))
-        r_bev = 0.075 if is_bev else 0.0
-        tfp_viol = max(0.0, -pred["d_mean_tfp"]) + max(0.0, -pred["d_med_tfp"])
-        r_tfp = 0.075 * math.exp(-tfp_viol / 0.002)
-        rlvr_scores.append(r_fmt + r_acc + r_dir + r_bev + r_tfp)
+        rlvr_scores.append(score_single_delta(pred, has_cot if is_llm else True, truth))
 
     return {
         "n": n_total,
@@ -508,15 +468,15 @@ def print_leaderboard(title: str, rows: Dict[str, Dict[str, Any]]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="AB-SFC v5.3 1-Step Benchmark Suite")
-    parser.add_argument("--train-file", default="data/train_sfc_v51.jsonl")
-    parser.add_argument("--eval-file", default="data/eval_sfc_v51.jsonl")
+    parser.add_argument("--train-file", default=DATA_DIR / "train_sfc_v51.jsonl")
+    parser.add_argument("--eval-file", default=DATA_DIR / "eval_sfc_v51.jsonl")
     parser.add_argument("--base-model", default="mistralai/Magistral-Small-2507")
-    parser.add_argument("--grpo-lora", default="checkpoints/magistral_24b_sfc_grpo")
+    parser.add_argument("--grpo-lora", default=CHECKPOINT_PREFIX + "_grpo")
     parser.add_argument("--backend", choices=["vllm", "baselines_only"], default="vllm")
     parser.add_argument("--max-eval", type=int, default=600)
     parser.add_argument("--mc-runs", type=int, default=8, help="Poledna Monte Carlo ABM ceiling runs K (0 to skip)")
     parser.add_argument("--include-adversarial", action="store_true")
-    parser.add_argument("--out-json", default="results/eval_v51_report.json")
+    parser.add_argument("--out-json", default=REPORT_DIR / "eval_v51_report.json")
     args = parser.parse_args()
 
     train_examples = load_jsonl_examples(Path(args.train_file))
@@ -576,6 +536,7 @@ def main() -> None:
         }
 
     report = {
+        "forecast_format": FORMAT,
         "all_quarters": _subset(list(range(len(eval_examples)))),
         "normal_quarters": _subset(normal_idx),
         "extreme_shock_quarters": _subset(shock_idx),

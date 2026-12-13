@@ -15,65 +15,20 @@ from typing import Any, Dict, List, Tuple
 
 from build_dataset_v51 import (
     SYSTEM_PROMPT_V51,
-    SCALES_V51_FULL,
+    CHECKPOINT_PREFIX, DATA_DIR, FORMAT, TARGETS,
     TARGET_KEYS_V51,
     compute_deltas_v51,
-    integrate_step_v51,
+    integrate_step_v51, parse_pred_v51, score_single_delta,
 )
 
 DEFAULT_MODEL = "mistralai/Magistral-Small-2507"
 
-LEVEL_ANCHOR_SCALES: Dict[str, float] = {
-    "unemployed": 15.0,
-    "unfilled_vacancies": 12.0,
-    "land_price_usd": 220.0,
-    "house_price_usd": 140.0,
-    "mortgages_total_k": 18.0,
-    "foreclosures": 3.0,
-    "inflation_ann_pct": 2.5,
-    "capex_rd_k": 14.0,
-    "bank_car_pct": 0.9,
-    "med_frontier_tfp": 0.018,
-    "economy_mean_tfp": 0.015,
-}
-
-
-def parse_pred_v51(text: str) -> Tuple[Dict[str, float] | None, bool]:
-    has_cot = bool(re.search(r"(\[THINK\].*?\[/THINK\]|<think>.*?</think>)", text, flags=re.DOTALL))
-    m = re.search(r"```json\s*(\{.*?\})\s*```", text, flags=re.DOTALL)
-    if not m:
-        return None, has_cot
-    try:
-        obj = json.loads(m.group(1))
-        if all(k in obj and isinstance(obj[k], (int, float)) for k in TARGET_KEYS_V51):
-            return {k: float(obj[k]) for k in TARGET_KEYS_V51}, has_cot
-    except Exception:
-        pass
-    return None, has_cot
-
-
-def score_single_delta(pred: Dict[str, float] | None, has_cot: bool, truth: Dict[str, float]) -> float:
-    if pred is None:
-        return 0.0
-    r_fmt = 0.15 if has_cot else 0.05
-    mean_err = sum(abs(pred[k] - truth[k]) / SCALES_V51_FULL[k] for k in TARGET_KEYS_V51) / len(TARGET_KEYS_V51)
-    r_acc = 0.45 * math.exp(-mean_err)
-
-    hits, active = 0, 0
-    for k, s in SCALES_V51_FULL.items():
-        if abs(truth[k]) >= 0.15 * s:
-            active += 1
-            if (pred[k] >= 0) == (truth[k] >= 0):
-                hits += 1
-    r_dir = 0.25 * (hits / max(1, active))
-
-    r_bev = 0.075 if (pred["d_unemployed"] * pred["d_vacancies"] <= 2.0) else 0.0
-    tfp_viol = max(0.0, -pred["d_mean_tfp"]) + max(0.0, -pred["d_med_tfp"])
-    r_tfp = 0.075 * math.exp(-tfp_viol / 0.002)
-    return round(r_fmt + r_acc + r_dir + r_bev + r_tfp, 5)
+LEVEL_ANCHOR_SCALES = {t.level: t.terminal_scale for t in TARGETS.values()}
 
 
 def sfc_v51_1step_reward(completions: List[Any], ground_truth: List[Dict[str, float]], **kwargs) -> List[float]:
+    if len(completions) != len(ground_truth):
+        raise ValueError("Expected one forecast per ground-truth row")
     out: List[float] = []
     for comp, truth in zip(completions, ground_truth):
         txt = comp[0]["content"] if isinstance(comp, list) else str(comp)
@@ -265,14 +220,22 @@ def load_24b_lora(FastLanguageModel, model_path: str, max_seq_len: int = 3072):
     return model, tokenizer
 
 
+def _load_rows(load_dataset, filename: str, split: str = "train"):
+    path = DATA_DIR / filename
+    rows = load_dataset("json", data_files={split: str(path)}, split=split)
+    if "forecast_format" not in rows.column_names or rows.unique("forecast_format") != [FORMAT]:
+        raise ValueError(f"{path}: expected {FORMAT}, regenerate the dataset")
+    return rows
+
+
 def run_stage1_sft(base_model: str, out_dir: str) -> None:
     load_dataset, FastLanguageModel, SFTTrainer, SFTConfig, _, _, _ = _load_gpu_stack()
     if (Path(out_dir) / "adapter_config.json").exists():
         print(f"[Skip] SFT adapter already completed at {out_dir}")
         return
     model, tokenizer = load_24b_lora(FastLanguageModel, base_model)
-    ds = load_dataset("json", data_files={"train": "data/train_sfc_v51.jsonl"}, split="train")
-    ds = ds.select(range(min(3500, len(ds))))
+    ds = _load_rows(load_dataset, "train_sfc_v51.jsonl")
+    ds = ds.shuffle(seed=42).select(range(min(3500, len(ds))))
 
     def _fmt(ex):
         return {
@@ -310,9 +273,9 @@ def run_stage2_grpo_1step(sft_dir: str, out_dir: str) -> None:
         print(f"[Skip] Stage-2 1Q-GRPO adapter already completed at {out_dir}")
         return
     model, tokenizer = load_24b_lora(FastLanguageModel, sft_dir)
-    train_ds = load_dataset("json", data_files={"train": "data/train_sfc_v51.jsonl"}, split="train")
-    eval_ds = load_dataset("json", data_files={"eval": "data/eval_sfc_v51.jsonl"}, split="eval")
-    eval_ds = eval_ds.select(range(min(200, len(eval_ds))))
+    train_ds = _load_rows(load_dataset, "train_sfc_v51.jsonl")
+    eval_ds = _load_rows(load_dataset, "eval_sfc_v51.jsonl", "eval")
+    eval_ds = eval_ds.shuffle(seed=42).select(range(min(200, len(eval_ds))))
 
     trainer = GRPOTrainer(
         model=model,
@@ -365,7 +328,7 @@ def run_stage3_grpo_4q_chained(grpo_1q_dir: str, out_dir: str) -> None:
             return super()._prepare_inputs(generation_batch)
 
     model, tokenizer = load_24b_lora(FastLanguageModel, grpo_1q_dir)
-    ep_ds = load_dataset("json", data_files={"train": "data/train_episodes_4q_v51.jsonl"}, split="train")
+    ep_ds = _load_rows(load_dataset, "train_episodes_4q_v51.jsonl")
 
     trainer = Chained4QGRPOTrainer(
         model=model,
@@ -399,7 +362,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--stage", choices=["sft", "grpo_1q", "grpo_4q"], required=True)
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--out", default="checkpoints/magistral_24b_sfc")
+    parser.add_argument("--out", default=CHECKPOINT_PREFIX)
     args = parser.parse_args()
 
     if args.stage == "sft":

@@ -13,12 +13,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-from stress_test_v5_0 import HardenedMacroEconomyV51, inject_adversarial_policy
+from stress_test_v5_0 import inject_adversarial_policy
 from build_dataset_v51 import (
+    CHECKPOINT_PREFIX, DATA_DIR, FORMAT, REPORT_DIR, SIGN_THRESHOLD, TARGETS, ForecastEconomy,
     SYSTEM_PROMPT_V51,
     SCALES_V51_FULL,
     TARGET_KEYS_V51,
-    compute_deltas_v51,
+    compute_deltas_v51, raw_step_v51, feedback_state_v51,
 )
 from eval_v51_benchmarks import (
     EvalExample,
@@ -29,19 +30,7 @@ from eval_v51_benchmarks import (
     load_jsonl_examples,
 )
 
-LEVEL_SCALES_V51: Dict[str, float] = {
-    "unemployed": 25.0,
-    "unfilled_vacancies": 18.0,
-    "land_price_usd": 750.0,
-    "house_price_usd": 550.0,
-    "mortgages_total_k": 45.0,
-    "foreclosures": 4.0,
-    "inflation_ann_pct": 3.5,
-    "capex_rd_k": 22.0,
-    "bank_car_pct": 1.8,
-    "med_frontier_tfp": 0.08,
-    "economy_mean_tfp": 0.08,
-}
+LEVEL_SCALES_V51 = {t.level: t.rollout_scale for t in TARGETS.values()}
 ENDOGENOUS_LEVEL_KEYS: Tuple[str, ...] = tuple(LEVEL_SCALES_V51.keys())
 
 HORIZON_BUCKETS: Tuple[Tuple[str, int, int], ...] = (
@@ -70,7 +59,7 @@ def _rollout_world_worker(
 ) -> GroundTruthWorldTrajectory:
     idx, n_normal_worlds, is_adv, horizon, warmup_qtrs, mc_runs = spec
     seed_base = 8000 + idx
-    sim = HardenedMacroEconomyV51(world_seed=seed_base * 149, nat_seed=seed_base * 983)
+    sim = ForecastEconomy(world_seed=seed_base * 149, nat_seed=seed_base * 983)
     for _ in range(warmup_qtrs):
         sim.step_town()
 
@@ -114,8 +103,8 @@ def _rollout_world_worker(
                 "fed_rate_pct": pol_h["announced_fed_rate_pct"],
                 "top_tax_pct": pol_h["top_bracket_4_pct"],
             }
-            for k in ENDOGENOUS_LEVEL_KEYS:
-                prec = 4 if "tfp" in k else (2 if k in ("mortgages_total_k", "inflation_ann_pct", "capex_rd_k", "bank_car_pct") else 1)
+            for target in TARGETS.values():
+                k, prec = target.level, target.digits
                 ens_state[k] = round(sum(float(s[k]) for s in step_states) / mc_runs, prec)
 
             ens_delta = compute_deltas_v51(prev_ens_state, ens_state, damping=1.0)
@@ -150,20 +139,13 @@ def generate_80q_eval_worlds(
 
 
 def check_structural_domain_violations(raw_next_state: Dict[str, Any], pred_delta: Dict[str, float]) -> Dict[str, bool]:
-    neg_stock = (
-        raw_next_state["unemployed"] < -0.5
-        or raw_next_state["unfilled_vacancies"] < -0.5
-        or raw_next_state["land_price_usd"] <= 1.0
-        or raw_next_state["house_price_usd"] <= 1.0
-        or raw_next_state["mortgages_total_k"] < -0.5
-        or raw_next_state["foreclosures"] < -0.5
-        or raw_next_state["capex_rd_k"] < -0.5
-        or raw_next_state["bank_car_pct"] < -0.1
-    )
-    tfp_decay = (pred_delta["d_mean_tfp"] < -1e-4) or (pred_delta["d_med_tfp"] < -1e-4)
+    neg_stock = any(
+        raw_next_state[t.level] < 0 for t in TARGETS.values() if t.level != "inflation_ann_pct"
+    ) or min(raw_next_state["land_price_usd"], raw_next_state["house_price_usd"]) <= 1.0
+    tfp_decay = pred_delta["d_med_tfp"] < -1e-4
     explosive = (
         abs(raw_next_state["inflation_ann_pct"]) > 250.0
-        or raw_next_state["land_price_usd"] > 500_000.0
+        or max(raw_next_state["land_price_usd"], raw_next_state["house_price_usd"]) > 500_000.0
         or raw_next_state["unemployed"] > 1000.0
     )
     return {
@@ -182,28 +164,9 @@ def integrate_predicted_state(
     parse_failed = pred_delta is None
     d = pred_delta if pred_delta is not None else {k: 0.0 for k in TARGET_KEYS_V51}
 
-    raw_next = {
-        "quarter": int(prev_state["quarter"]) + 1,
-        "fed_rate_pct": announced_pol["announced_fed_rate_pct"],
-        "top_tax_pct": announced_pol["top_bracket_4_pct"],
-        "unemployed": round(prev_state["unemployed"] + d["d_unemployed"], 1),
-        "unfilled_vacancies": round(prev_state["unfilled_vacancies"] + d["d_vacancies"], 1),
-        "land_price_usd": round(prev_state["land_price_usd"] * (1.0 + d["d_land_price_pct"] / 100.0), 1),
-        "house_price_usd": round(prev_state["house_price_usd"] * (1.0 + d["d_house_price_pct"] / 100.0), 1),
-        "mortgages_total_k": round(prev_state["mortgages_total_k"] + d["d_mortgages_k"], 2),
-        "foreclosures": round(prev_state["foreclosures"] + d["d_foreclosures"], 1),
-        "inflation_ann_pct": round(prev_state["inflation_ann_pct"] + d["d_inflation_pct"], 2),
-        "capex_rd_k": round(prev_state["capex_rd_k"] + d["d_capex_rd_k"], 2),
-        "bank_car_pct": round(prev_state["bank_car_pct"] + d["d_bank_car_pct"], 2),
-        "med_frontier_tfp": round(prev_state["med_frontier_tfp"] + d["d_med_tfp"], 4),
-        "economy_mean_tfp": round(prev_state["economy_mean_tfp"] + d["d_mean_tfp"], 4),
-    }
+    raw_next = raw_step_v51(prev_state, announced_pol, d)
     violations = check_structural_domain_violations(raw_next, d)
-
-    safe_next = dict(raw_next)
-    safe_next["land_price_usd"] = round(max(1.0, min(1_000_000.0, raw_next["land_price_usd"])), 1)
-    safe_next["house_price_usd"] = round(max(1.0, min(1_000_000.0, raw_next["house_price_usd"])), 1)
-    safe_next["inflation_ann_pct"] = round(max(-500.0, min(500.0, raw_next["inflation_ann_pct"])), 2)
+    safe_next = feedback_state_v51(raw_next)
     return safe_next, d, violations, parse_failed
 
 
@@ -353,7 +316,7 @@ def summarize_80q_rollout(
                 delta_errs.append(min(15.0, d_err))
 
                 for k, s in SCALES_V51_FULL.items():
-                    if abs(true_d[k]) >= 0.20 * s:
+                    if abs(true_d[k]) >= SIGN_THRESHOLD * s:
                         sign_tot += 1
                         if pred_d[k] != 0.0 and ((pred_d[k] > 0) == (true_d[k] > 0)):
                             sign_hits += 1
@@ -409,15 +372,15 @@ def print_80q_rollout_report(title: str, summaries: Dict[str, Dict[str, Any]]) -
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="80-Quarter Autoregressive Rollout Benchmark (AB-SFC v5.3)")
-    parser.add_argument("--train-file", default="data/train_sfc_v51.jsonl")
+    parser.add_argument("--train-file", default=DATA_DIR / "train_sfc_v51.jsonl")
     parser.add_argument("--base-model", default="mistralai/Magistral-Small-2507")
-    parser.add_argument("--grpo-lora", default="checkpoints/magistral_24b_sfc_grpo")
+    parser.add_argument("--grpo-lora", default=CHECKPOINT_PREFIX + "_grpo")
     parser.add_argument("--backend", choices=["vllm", "baselines_only"], default="vllm")
     parser.add_argument("--horizon", type=int, default=80)
     parser.add_argument("--normal-worlds", type=int, default=16)
     parser.add_argument("--adversarial-worlds", type=int, default=8)
     parser.add_argument("--mc-runs", type=int, default=8, help="Poledna Monte Carlo ABM ceiling runs K (0 to skip)")
-    parser.add_argument("--out-json", default="results/eval_v51_rollout_80q.json")
+    parser.add_argument("--out-json", default=REPORT_DIR / "eval_v51_rollout_80q.json")
     args = parser.parse_args()
 
     train_examples = load_jsonl_examples(Path(args.train_file))
@@ -448,6 +411,7 @@ def main() -> None:
             all_rollouts["5. GRPO Magistral-24B"] = grpo_rec
 
     report = {
+        "forecast_format": FORMAT,
         "normal_80q_worlds": {
             k: summarize_80q_rollout(worlds, rec, only_adversarial=False) for k, rec in all_rollouts.items()
         },
