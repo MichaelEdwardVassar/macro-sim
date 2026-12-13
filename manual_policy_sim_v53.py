@@ -1,0 +1,313 @@
+"""
+manual_policy_sim_v53.py
+Runs MacroEconomyV53 from scratch (default: 10 years / 40 quarters) with manual control over:
+  1. Federal Reserve Policy Interest Rate (`fed_rate_pct`: 0.0% .. 25.0%)
+  2. Progressive Income Tax Schedule (`top_tax_pct`: scales all 4 brackets via `tax_mult = top_tax / 38.0`)
+  3. Statutory Commercial Bank Reserve Requirement Ratio (`reserve_req_pct`: 0.0% .. 40.0%)
+
+Supports batch runs, scheduled mid-decade regime changes (`--schedule`), JSON export,
+and a live turn-by-turn interactive REPL (`--interactive`).
+"""
+from __future__ import annotations
+import argparse
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from clean_sfc_v5_3 import MacroEconomyV53
+
+
+class ControllableMacroEconomyV53(MacroEconomyV53):
+    """
+    Extends MacroEconomyV53 with:
+      - Manual / scheduled overrides for Fed interest rate, 4-bracket tax multiplier, and Reserve Requirement.
+      - Binding Reserve Requirement Ratio (`reserve_req_rate`): protects required reserves in interbank
+        lending, widens bank loan/mortgage spreads when reserve coverage approaches the statutory floor,
+        and gates unpenalized credit expansion when excess reserves run dry.
+    """
+
+    def __init__(
+        self,
+        world_seed: int = 42,
+        nat_seed: int = 90042,
+        init_reserve_req_pct: float = 10.0,
+    ) -> None:
+        self.reserve_req_rate: float = max(0.0, min(0.50, init_reserve_req_pct / 100.0))
+        self._manual_fed_pct: Optional[float] = None
+        self._manual_top_tax_pct: Optional[float] = None
+        self._manual_rrr_pct: Optional[float] = None
+        super().__init__(world_seed=world_seed, nat_seed=nat_seed)
+
+    def set_manual_policy(
+        self,
+        fed_rate_pct: Optional[float] = None,
+        top_tax_pct: Optional[float] = None,
+        tax_mult: Optional[float] = None,
+        reserve_req_pct: Optional[float] = None,
+    ) -> Dict[str, float]:
+        """
+        Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
+        or call `clear_manual_policy()` to return to stochastic exogenous announcements.
+        """
+        if fed_rate_pct is not None:
+            self._manual_fed_pct = round(max(0.0, min(25.0, float(fed_rate_pct))), 2)
+        if top_tax_pct is not None:
+            self._manual_top_tax_pct = round(max(0.0, min(65.0, float(top_tax_pct))), 2)
+        elif tax_mult is not None:
+            self._manual_top_tax_pct = round(max(0.0, min(65.0, 38.0 * float(tax_mult))), 2)
+        if reserve_req_pct is not None:
+            self._manual_rrr_pct = round(max(0.0, min(50.0, float(reserve_req_pct))), 2)
+            self.reserve_req_rate = self._manual_rrr_pct / 100.0
+
+        self._pending_policy = None
+        return self.announce_next_policy()
+
+    def clear_manual_policy(self) -> None:
+        """Releases manual overrides back to the simulator's stochastic exogenous process."""
+        self._manual_fed_pct = None
+        self._manual_top_tax_pct = None
+        self._manual_rrr_pct = None
+        self._pending_policy = None
+
+    def _bank_reserve_ratio(self, bank: str) -> float:
+        dep_liab = max(1_00, -self.ledger.get(bank, "deposit_liab"))
+        reserves = max(0, self.ledger.get(bank, "reserves"))
+        return reserves / dep_liab
+
+    def _required_reserves_cents(self, bank: str, extra_deposit_cents: int = 0) -> int:
+        dep_liab = max(0, -self.ledger.get(bank, "deposit_liab")) + max(0, extra_deposit_cents)
+        return int(round(self.reserve_req_rate * dep_liab))
+
+    def _settle_reserves(self, needy: str, needed: int) -> None:
+        """Protects statutory required reserves (`RRR * deposit_liab`) before lending excess interbank reserves."""
+        have = self.ledger.get(needy, "reserves")
+        if have >= needed:
+            return
+        short = needed - have
+        other = "BankB" if needy == "BankA" else "BankA"
+        other_floor = max(80_000_00, self._required_reserves_cents(other))
+        excess = max(0, self.ledger.get(other, "reserves") - other_floor)
+        ib = min(short, excess)
+        if ib > 0:
+            self.ledger.post([
+                (other, "reserves", -ib), (needy, "reserves", +ib),
+                (other, "ib_asset", +ib), (needy, "ib_liab", -ib),
+            ])
+            short -= ib
+        if short > 0:
+            self.ledger.post([
+                ("Fed", "discount_loans", +short), (needy, "fed_borrowing", -short),
+                (needy, "reserves", +short), ("Fed", "reserve_liab", -short),
+            ])
+
+    def _loan_rate(self, bank: str) -> float:
+        """Combines Fed policy rate + Basel CAR equity spread + Statutory Reserve-Requirement liquidity spread."""
+        base_rate = super()._loan_rate(bank)
+        if self.reserve_req_rate <= 0.0:
+            return base_rate
+        res_ratio = self._bank_reserve_ratio(bank)
+        buffer_target = self.reserve_req_rate * 1.15
+        if res_ratio >= buffer_target:
+            return base_rate
+        liq_shortfall = (buffer_target - res_ratio) / max(0.02, buffer_target)
+        return base_rate + min(0.08, 0.055 * liq_shortfall)
+
+    def _max_reserve_compliant_credit(self, bank: str, requested_cents: int) -> int:
+        """
+        Caps new endogenous deposit creation when a bank sits below its statutory reserve ratio,
+        allowing partial discount-window expansion only if Basel CAR is strong (> 9.5%).
+        """
+        if requested_cents <= 0 or self.reserve_req_rate <= 0.001:
+            return max(0, requested_cents)
+        reserves = max(0, self.ledger.get(bank, "reserves"))
+        cur_dep = max(0, -self.ledger.get(bank, "deposit_liab"))
+        max_total_dep = int(reserves / self.reserve_req_rate)
+        headroom = max(0, max_total_dep - cur_dep)
+        if headroom >= requested_cents:
+            return requested_cents
+        fallback = int((requested_cents - headroom) * 0.25) if self._bank_car(bank) > 0.095 else 0
+        return headroom + fallback
+
+    def _create_loan(self, bank: str, borrower: str, cents: int) -> None:
+        allowed = self._max_reserve_compliant_credit(bank, cents) if self.quarter > 0 else cents
+        super()._create_loan(bank, borrower, allowed)
+
+    def _create_mortgage(self, bank: str, hid: str, cents: int) -> None:
+        allowed = self._max_reserve_compliant_credit(bank, cents) if self.quarter > 0 else cents
+        super()._create_mortgage(bank, hid, allowed)
+
+    def announce_next_policy(self) -> Dict[str, float]:
+        if self._pending_policy is not None:
+            return self._pending_policy
+
+        pol = dict(super().announce_next_policy())
+        if self._manual_fed_pct is not None:
+            pol["announced_fed_rate_pct"] = self._manual_fed_pct
+        if self._manual_top_tax_pct is not None:
+            pol["top_bracket_4_pct"] = self._manual_top_tax_pct
+            pol["announced_tax_mult"] = round(self._manual_top_tax_pct / 38.0, 4)
+        if self._manual_rrr_pct is not None:
+            self.reserve_req_rate = self._manual_rrr_pct / 100.0
+
+        pol["announced_reserve_req_pct"] = round(self.reserve_req_rate * 100.0, 2)
+        self._pending_policy = pol
+        return self._pending_policy
+
+    def step_town(self) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        state, diag = super().step_town()
+        avg_res_pct = round(50.0 * (self._bank_reserve_ratio("BankA") + self._bank_reserve_ratio("BankB")), 2)
+        diag["reserve_req_pct"] = round(self.reserve_req_rate * 100.0, 2)
+        diag["actual_reserve_ratio_pct"] = avg_res_pct
+        return state, diag
+
+
+def parse_policy_schedule(spec: str) -> Dict[int, Dict[str, float]]:
+    schedule: Dict[int, Dict[str, float]] = {}
+    if not spec.strip():
+        return schedule
+    alias_map = {
+        "fed": "fed_rate_pct",
+        "rate": "fed_rate_pct",
+        "tax": "top_tax_pct",
+        "tax_top": "top_tax_pct",
+        "rrr": "reserve_req_pct",
+        "res": "reserve_req_pct",
+    }
+    for block in spec.split(";"):
+        block = block.strip()
+        if not block:
+            continue
+        q_str, kv_str = block.split(":", 1)
+        q_num = int(q_str.strip())
+        updates: Dict[str, float] = {}
+        for item in kv_str.split(","):
+            k, v = item.split("=", 1)
+            canon_k = alias_map.get(k.strip().lower(), k.strip())
+            updates[canon_k] = float(v.strip())
+        schedule[q_num] = updates
+    return schedule
+
+
+def print_quarter_row(state: Dict[str, Any], diag: Dict[str, Any], show_header: bool = False) -> None:
+    if show_header:
+        print(
+            f"{'Qtr':>4} | {'Fed%':>5} | {'Tax%':>5} | {'RRR%':>5} | {'Res%':>5} | "
+            f"{'U / V':>7} | {'House$':>7} | {'Rent$':>6} | {'Own%':>5} | "
+            f"{'Mort$k':>7} | {'CAR%':>5} | {'MeanTFP':>7}"
+        )
+        print("-" * 98)
+    uv = f"{int(state['unemployed']):>2}/{int(state['unfilled_vacancies']):<2}"
+    print(
+        f"Q{state['quarter']:<3} | {state['fed_rate_pct']:>5.2f} | {state['top_tax_pct']:>5.1f} | "
+        f"{diag['reserve_req_pct']:>5.1f} | {diag['actual_reserve_ratio_pct']:>5.1f} | "
+        f"{uv:>7} | {state['house_price_usd']:>7.1f} | {diag['market_rent_usd']:>6.2f} | "
+        f"{diag['homeownership_pct']:>5.1f} | {state['mortgages_total_k']:>7.1f} | "
+        f"{state['bank_car_pct']:>5.1f} | {state['economy_mean_tfp']:>7.4f}"
+    )
+
+
+def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) -> List[Dict[str, Any]]:
+    print("\n=== AB-SFC v5.3 Interactive Policy Desk ===")
+    print("Commands at any prompt:")
+    print("  [Enter] or 'step [N]'   -> Advance 1 (or N) quarters")
+    print("  'fed=5.5 tax=42 rrr=15' -> Manually lock Fed rate %, Top Tax %, and/or Reserve Req %")
+    print("  'auto'                  -> Release manual locks back to stochastic exogenous policy")
+    print("  'quit'                  -> Exit simulation\n")
+
+    records: List[Dict[str, Any]] = []
+    printed_header = False
+
+    while sim.quarter < total_quarters:
+        pol = sim.announce_next_policy()
+        cmd = input(
+            f"[Next Q{sim.quarter + 1} | Announced Fed={pol['announced_fed_rate_pct']}% "
+            f"Tax={pol['top_bracket_4_pct']}% RRR={pol['announced_reserve_req_pct']}%] > "
+        ).strip()
+
+        steps_to_run = 1
+        if cmd.lower() in ("q", "quit", "exit"):
+            break
+        elif cmd.lower() == "auto":
+            sim.clear_manual_policy()
+            print("  -> Released manual overrides (stochastic policy active).")
+            continue
+        elif cmd.lower().startswith("step"):
+            parts = cmd.split()
+            steps_to_run = int(parts[1]) if len(parts) > 1 else 1
+        elif "=" in cmd:
+            updates: Dict[str, float] = {}
+            for tok in cmd.replace(",", " ").split():
+                if "=" in tok:
+                    k, v = tok.split("=", 1)
+                    k = k.lower()
+                    if k in ("fed", "rate"):
+                        updates["fed_rate_pct"] = float(v)
+                    elif k in ("tax", "tax_top"):
+                        updates["top_tax_pct"] = float(v)
+                    elif k in ("rrr", "res", "reserve"):
+                        updates["reserve_req_pct"] = float(v)
+            new_p = sim.set_manual_policy(**updates)
+            print(f"  -> Locked policy: {new_p}")
+            continue
+
+        for _ in range(min(steps_to_run, total_quarters - sim.quarter)):
+            st, dg = sim.step_town()
+            print_quarter_row(st, dg, show_header=not printed_header)
+            printed_header = True
+            records.append({"state": st, "diagnostics": dg})
+
+    return records
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="10-Year AB-SFC v5.3 Simulator with Manual Policy Controls")
+    parser.add_argument("--years", type=int, default=10, help="Horizon in years (default: 10 = 40 quarters)")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--fed", type=float, default=None, help="Manual Fed interest rate %% (e.g. 4.5)")
+    parser.add_argument("--tax-top", type=float, default=None, help="Manual top income tax bracket %% (e.g. 38.0)")
+    parser.add_argument("--reserve-req", type=float, default=10.0, help="Initial Reserve Requirement %% (default: 10.0)")
+    parser.add_argument(
+        "--schedule",
+        type=str,
+        default="",
+        help="Optional quarter-keyed regime changes, e.g. '21:fed=12.0,tax_top=50,rrr=22'",
+    )
+    parser.add_argument("--interactive", action="store_true", help="Launch live turn-by-turn policy REPL")
+    parser.add_argument("--out-json", type=str, default="results/manual_10yr_run.json")
+    args = parser.parse_args()
+
+    total_quarters = args.years * 4
+    sim = ControllableMacroEconomyV53(
+        world_seed=args.seed,
+        nat_seed=args.seed + 90_000,
+        init_reserve_req_pct=args.reserve_req,
+    )
+
+    if args.fed is not None or args.tax_top is not None:
+        sim.set_manual_policy(
+            fed_rate_pct=args.fed,
+            top_tax_pct=args.tax_top,
+            reserve_req_pct=args.reserve_req,
+        )
+
+    if args.interactive:
+        records = run_interactive_repl(sim, total_quarters)
+    else:
+        sched = parse_policy_schedule(args.schedule)
+        records = []
+        print(f"Running ControllableMacroEconomyV53 from scratch for {args.years} years ({total_quarters} quarters)...")
+        for q in range(1, total_quarters + 1):
+            if q in sched:
+                sim.set_manual_policy(**sched[q])
+            st, dg = sim.step_town()
+            print_quarter_row(st, dg, show_header=(q == 1))
+            records.append({"state": st, "diagnostics": dg})
+
+    out_p = Path(args.out_json)
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    out_p.write_text(json.dumps(records, indent=2), encoding="utf-8")
+    print(f"\nSaved {len(records)}-quarter trajectory (SFC verified $0.00 drift) -> {out_p}")
+
+
+if __name__ == "__main__":
+    main()

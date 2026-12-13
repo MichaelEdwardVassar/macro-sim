@@ -1,0 +1,19 @@
+# Virtualenvs, Local Standalone Python & Secrets
+.venv/
+.tools/
+.python/
+.uv-cache/
+.env_gpu
+__pycache__/
+*.py[cod]
+
+# Generated Datasets, Checkpoints & Logs (too large for Git; backed up to GCS/Drive/HF)
+data/
+checkpoints/
+results/
+*.jsonl
+*.log
+*.safetensors
+*.bin
+*.zip
+wandb/

@@ -1,0 +1,554 @@
+"""
+clean_sfc_v5_0.py
+Closed-Economy Benchmark AB-SFC v5.0 Simulator (stdlib only).
+Exposes modular underwriting, FDIC-check, and self-tooling hooks for v5.1/v5.2/v5.3.
+"""
+from __future__ import annotations
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Tuple
+import math
+import random
+
+SECTORS = (
+    "FOOD", "RAW_MAT", "ENERGY", "CONSTRUCTION", "MACHINERY",
+    "TEXTILES", "LUXURY", "MEDICINE", "FINANCE_BIZ"
+)
+GUILDS = ("UNSKILLED", "MEDICAL", "ENG", "TRADES", "WHITE_COLLAR")
+
+SECTOR_GUILD = {
+    "FOOD": "UNSKILLED",
+    "RAW_MAT": "UNSKILLED",
+    "ENERGY": "ENG",
+    "CONSTRUCTION": "TRADES",
+    "MACHINERY": "ENG",
+    "TEXTILES": "UNSKILLED",
+    "LUXURY": "TRADES",
+    "MEDICINE": "MEDICAL",
+    "FINANCE_BIZ": "WHITE_COLLAR",
+}
+GUILD_HOME_SECTOR = {
+    "MEDICAL": "MEDICINE",
+    "ENG": "MACHINERY",
+    "TRADES": "CONSTRUCTION",
+    "WHITE_COLLAR": "FINANCE_BIZ",
+}
+
+SECTOR_INIT_PRICE_CENTS: Dict[str, int] = {
+    "FOOD": 48_00,
+    "RAW_MAT": 85_00,
+    "ENERGY": 32_00,
+    "CONSTRUCTION": 2_400_00,
+    "MACHINERY": 175_00,
+    "TEXTILES": 115_00,
+    "LUXURY": 170_00,
+    "MEDICINE": 220_00,
+    "FINANCE_BIZ": 165_00,
+}
+
+SECTOR_PROD_SCALE: Dict[str, float] = {
+    "FOOD": 5.40,
+    "RAW_MAT": 2.65,
+    "ENERGY": 12.50,
+    "CONSTRUCTION": 0.44,
+    "MACHINERY": 2.35,
+    "TEXTILES": 1.85,
+    "LUXURY": 2.15,
+    "MEDICINE": 2.40,
+    "FINANCE_BIZ": 2.20,
+}
+
+DEPR_HOUSING = 0.0125
+DEPR_STRUCT = 0.0125
+DEPR_MACH = 0.0400
+DEPR_INFRA = 0.0200
+DEPR_WARDROBE = 0.0800
+DEPR_LUXURY = 0.0450
+
+LAMBDA_INTRA = 0.100
+CROSS_SECTOR_CAP = 0.50
+LAMBDA_CROSS = LAMBDA_INTRA * 0.20
+
+
+class Ledger:
+    """Zero-sum financial double-entry ledger in integer cents."""
+
+    def __init__(self) -> None:
+        self.tx_seq: int = 0
+        self.balances: Dict[Tuple[str, str], int] = {}
+
+    def get(self, entity: str, account: str) -> int:
+        return self.balances.get((entity, account), 0)
+
+    def post(self, legs: List[Tuple[str, str, int]]) -> int:
+        if sum(d for _, _, d in legs) != 0:
+            raise AssertionError(f"SFC Unbalanced transaction: {legs}")
+        self.tx_seq += 1
+        bal = self.balances
+        for ent, acct, delta in legs:
+            if delta:
+                key = (ent, acct)
+                bal[key] = bal.get(key, 0) + delta
+        return self.tx_seq
+
+
+@dataclass
+class CitizenV5:
+    hid: str
+    bank: str
+    age_qtrs: int
+    is_landlord: bool = False
+    land_parcels: float = 0.0
+    housing_stock: float = 1.0
+    extra_whole_homes: List[float] = field(default_factory=list)
+    rental_housing_stock: float = 0.0
+    living_with_parent_id: str | None = None
+    renting_units: float = 0.0
+    wardrobe_stock: float = 1.0
+    luxury_goods_stock: float = 0.0
+    last_luxury_service_u: float = 0.0
+    work_hours_frac: float = 1.0
+    literacy: float = 0.72
+    guild: str = "UNSKILLED"
+    guild_proficiency: float = 1.0
+    qtrs_out_of_guild: int = 0
+    apprentice_in: str | None = None
+    apprentice_qtrs: int = 0
+    dependents_qtrs: List[int] = field(default_factory=list)
+    health: float = 1.0
+    illness_severity: float = 0.0
+    nutrition: float = 1.0
+    alive: bool = True
+    employed_at: str | None = None
+    job_tenure_qtrs: int = 0
+    last_gross_cents: int = 0
+    last_net_cents: int = 0
+
+    @property
+    def retired(self) -> bool:
+        return self.age_qtrs >= 260
+
+
+@dataclass
+class FirmV5:
+    fid: str
+    sector: str
+    bank: str
+    structures: float = 14.0
+    machinery: float = 14.0
+    land_owned: float = 0.0
+    inventory: float = 5.0
+    price_cents: int = 12_00
+    unskilled_wage_cents: int = 190_00
+    guild_wage_cents: int = 400_00
+    expected_demand: float = 16.0
+    expected_roi: float = 0.09
+    last_rd_intensity: float = 0.0
+    open_vacancies: int = 0
+    open_vacancies_unskilled: int = 0
+    stocked_out_last_q: bool = False
+    workers: List[str] = field(default_factory=list)
+    intra_know: Dict[str, float] = field(default_factory=lambda: {s: 0.0 for s in SECTORS})
+    cross_know: Dict[str, float] = field(default_factory=lambda: {s: 0.0 for s in SECTORS})
+
+    def tfp(self, sector: str | None = None) -> float:
+        s = sector or self.sector
+        return 1.0 + self.intra_know[s] + self.cross_know[s]
+
+    def switch_sector(
+        self,
+        new_sec: str,
+        pub_intra: Dict[str, float],
+        pub_cross: Dict[str, float],
+        mkt_price_cents: int | None = None,
+    ) -> None:
+        if new_sec == self.sector:
+            return
+        self.sector = new_sec
+        self.price_cents = mkt_price_cents if mkt_price_cents is not None else SECTOR_INIT_PRICE_CENTS[new_sec]
+        self.machinery *= 0.40
+        self.structures *= 0.85
+        self.inventory = 0.4 if new_sec == "CONSTRUCTION" else 2.0
+        self.expected_demand = 1.2 if new_sec == "CONSTRUCTION" else 8.0
+        self.last_rd_intensity = 0.0
+        self.intra_know[new_sec] = max(self.intra_know[new_sec], pub_intra[new_sec] * 0.5)
+        self.cross_know[new_sec] = max(self.cross_know[new_sec], pub_cross[new_sec] * 0.5)
+
+
+class ClosedMacroEconomyV50:
+    TOTAL_LAND = 1000.0
+
+    def __init__(self, world_seed: int = 42, nat_seed: int = 90042) -> None:
+        self.rng = random.Random(world_seed)
+        self.nat_rng = random.Random(nat_seed)
+        self.ledger = Ledger()
+        self.quarter = 0
+
+        self.policy_rate = round(self.nat_rng.uniform(0.025, 0.075), 4)
+        self.tax_mult = round(self.nat_rng.uniform(0.80, 1.25), 3)
+        self.public_infra = self.rng.uniform(450.0, 580.0)
+        self.price_index = 100.0
+        self.expected_infl = 0.02
+
+        self.land_price_cents: int = 1_800_00
+        self.house_price_cents: int = 2_500_00
+        self.last_avg_rent_per_parcel_cents: int = 28_00
+
+        self.intra_frontier: Dict[str, float] = {s: 0.0 for s in SECTORS}
+        self.general_pool_contrib: Dict[str, float] = {s: 0.0 for s in SECTORS}
+        self.pub_intra_base: Dict[str, float] = {s: 0.0 for s in SECTORS}
+        self.pub_cross_base: Dict[str, float] = {s: 0.0 for s in SECTORS}
+        self.last_rd_velocity: Dict[str, float] = {s: 0.0 for s in SECTORS}
+
+        self.banks = ["BankA", "BankB"]
+        self.citizens: Dict[str, CitizenV5] = {}
+        self.next_hid_seq = 0
+        self.firms: Dict[str, FirmV5] = {}
+        self.history: List[Dict[str, Any]] = []
+        self._pending_policy: Dict[str, float] | None = None
+
+        self._bootstrap()
+
+    def _bootstrap(self) -> None:
+        eq_buf = self.rng.randint(140_000_00, 210_000_00)
+        for b in self.banks:
+            self.ledger.post([
+                (b, "reserves", +700_000_00), ("Fed", "reserve_liab", -700_000_00),
+                ("Fed", "tbills", +700_000_00), ("Treasury", "tbill_liab", -700_000_00),
+                ("Treasury", "tsa_fed", +eq_buf), ("Fed", "tsa_liab", -eq_buf),
+            ])
+            self.ledger.post([
+                ("Treasury", "tsa_fed", -eq_buf), ("Fed", "tsa_liab", +eq_buf),
+                (b, "reserves", +eq_buf), ("Fed", "reserve_liab", -eq_buf),
+                (b, "bank_equity", -eq_buf), ("Shareholders", "bank_equity_asset", +eq_buf),
+            ])
+
+        guild_quotas = [("MEDICAL", 28), ("ENG", 42), ("TRADES", 55), ("WHITE_COLLAR", 25)]
+        assigned: List[str] = []
+        for g_name, cnt in guild_quotas:
+            assigned.extend([g_name] * cnt)
+        while len(assigned) < 1000:
+            assigned.append("UNSKILLED")
+        self.rng.shuffle(assigned)
+
+        for i in range(1000):
+            hid = f"H{self.next_hid_seq}"
+            self.next_hid_seq += 1
+            bank = self.banks[i % 2]
+            age_q = self.rng.randint(260, 320) if i >= 830 else self.rng.randint(72, 252)
+            is_ll = i < 50
+            parcels = 20.0 if is_ll else 0.0
+            g = "UNSKILLED" if is_ll else assigned[i]
+            kids: List[int] = []
+            if 80 <= age_q <= 180:
+                if self.rng.random() < 0.65:
+                    kids.append(self.rng.randint(1, 71))
+                if self.rng.random() < 0.35:
+                    kids.append(self.rng.randint(1, 71))
+            init_house = (
+                2.20 if is_ll
+                else (1.85 if (age_q >= 176 and self.rng.random() < 0.30) else 1.05)
+            )
+            init_lux = (
+                2.10 if is_ll
+                else (0.95 if g != "UNSKILLED" else (0.45 if age_q >= 148 else 0.15))
+            )
+            c = CitizenV5(
+                hid=hid, bank=bank, age_qtrs=age_q, is_landlord=is_ll,
+                land_parcels=parcels, housing_stock=init_house,
+                luxury_goods_stock=init_lux,
+                literacy=self.rng.uniform(0.60, 0.95), guild=g, dependents_qtrs=kids,
+                last_net_cents=180_00,
+            )
+            self.citizens[hid] = c
+            if 72 <= age_q <= 140 and not is_ll:
+                self._create_mortgage(bank, hid, 1_100_00)
+            else:
+                self._create_loan(bank, hid, 350_00)
+
+        base_counts = {
+            "FOOD": 34, "RAW_MAT": 16, "ENERGY": 18, "CONSTRUCTION": 22,
+            "MACHINERY": 20, "TEXTILES": 22, "LUXURY": 18, "MEDICINE": 16, "FINANCE_BIZ": 14,
+        }
+        fid_idx = 0
+        for sec, cnt in base_counts.items():
+            for _ in range(cnt):
+                fid = f"F{fid_idx}"
+                fid_idx += 1
+                bank = self.banks[fid_idx % 2]
+                init_p = SECTOR_INIT_PRICE_CENTS[sec]
+                init_inv = 35.0 if sec == "FOOD" else (0.8 if sec == "CONSTRUCTION" else 6.0)
+                self.firms[fid] = FirmV5(
+                    fid=fid,
+                    sector=sec,
+                    bank=bank,
+                    price_cents=init_p,
+                    inventory=init_inv,
+                    expected_demand=init_inv * 1.1,
+                )
+                self._create_loan(bank, fid, 5_500_00)
+
+        self.validate_sfc()
+
+    def _on_bank_loss_check(self, bank: str) -> int:
+        return 0
+
+    def _calc_mortgage_draw(self, hid: str, house_gap: float, p_con: int) -> int:
+        c = self.citizens[hid]
+        cur_m = -self.ledger.get(hid, "mortgage_liab")
+        max_ltv_loan = int(0.80 * (c.housing_stock + house_gap) * self.house_price_cents) - cur_m
+        spend_need = int(house_gap * p_con)
+        if max_ltv_loan > 50_00 and self._mortgage_rate(c.bank) < 0.115:
+            return min(max_ltv_loan, int(spend_need * 0.80))
+        return 0
+
+    def _allow_self_capex(self) -> bool:
+        return False
+
+    def _create_loan(self, bank: str, borrower: str, cents: int) -> None:
+        if cents <= 0:
+            return
+        self.ledger.post([
+            (borrower, "deposit", +cents), (bank, "deposit_liab", -cents),
+            (bank, "loans", +cents), (borrower, "loan_liab", -cents),
+        ])
+
+    def _create_mortgage(self, bank: str, hid: str, cents: int) -> None:
+        if cents <= 0:
+            return
+        self.ledger.post([
+            (hid, "deposit", +cents), (bank, "deposit_liab", -cents),
+            (bank, "mortgages", +cents), (hid, "mortgage_liab", -cents),
+        ])
+
+    def _bank_car(self, bank: str) -> float:
+        risk_assets = max(
+            1_00,
+            self.ledger.get(bank, "loans") + int(0.50 * self.ledger.get(bank, "mortgages")),
+        )
+        eq = max(0, -self.ledger.get(bank, "bank_equity"))
+        return eq / risk_assets
+
+    def _loan_rate(self, bank: str) -> float:
+        car = self._bank_car(bank)
+        spread = 0.018 + (0.055 * max(0.0, 0.095 - car) / 0.02 if car < 0.095 else 0.0)
+        return self.policy_rate + min(0.12, spread)
+
+    def _mortgage_rate(self, bank: str) -> float:
+        return self._loan_rate(bank) - 0.004
+
+    def _deposit_rate(self) -> float:
+        return max(0.0, self.policy_rate - 0.015)
+
+    def _settle_reserves(self, needy: str, needed: int) -> None:
+        have = self.ledger.get(needy, "reserves")
+        if have >= needed:
+            return
+        short = needed - have
+        other = "BankB" if needy == "BankA" else "BankA"
+        excess = max(0, self.ledger.get(other, "reserves") - 80_000_00)
+        ib = min(short, excess)
+        if ib > 0:
+            self.ledger.post([
+                (other, "reserves", -ib), (needy, "reserves", +ib),
+                (other, "ib_asset", +ib), (needy, "ib_liab", -ib),
+            ])
+            short -= ib
+        if short > 0:
+            self.ledger.post([
+                ("Fed", "discount_loans", +short), (needy, "fed_borrowing", -short),
+                (needy, "reserves", +short), ("Fed", "reserve_liab", -short),
+            ])
+
+    def _transfer(self, payer: str, p_bank: str, payee: str, r_bank: str, cents: int) -> bool:
+        if cents <= 0:
+            return True
+        if self.ledger.get(payer, "deposit") < cents:
+            return False
+        if p_bank == r_bank:
+            if payer != payee:
+                self.ledger.post([(payer, "deposit", -cents), (payee, "deposit", +cents)])
+        else:
+            self._settle_reserves(p_bank, cents)
+            self.ledger.post([
+                (payer, "deposit", -cents), (p_bank, "deposit_liab", +cents),
+                (payee, "deposit", +cents), (r_bank, "deposit_liab", -cents),
+                (p_bank, "reserves", -cents), (r_bank, "reserves", +cents),
+            ])
+        return True
+
+    def _gov_pay(self, payee: str, r_bank: str, cents: int) -> None:
+        if cents <= 0:
+            return
+        tsa = self.ledger.get("Treasury", "tsa_fed")
+        if tsa < cents:
+            issue = cents - tsa + 50_000_00
+            self.ledger.post([
+                ("Treasury", "tbill_liab", -issue), ("Fed", "tbills", +issue),
+                ("Treasury", "tsa_fed", +issue), ("Fed", "tsa_liab", -issue),
+            ])
+        self.ledger.post([
+            ("Treasury", "tsa_fed", -cents), ("Fed", "tsa_liab", +cents),
+            (r_bank, "reserves", +cents), ("Fed", "reserve_liab", -cents),
+            (r_bank, "deposit_liab", -cents), (payee, "deposit", +cents),
+        ])
+
+    def _collect_tax(self, hid: str, cents: int) -> int:
+        avail = min(cents, max(0, self.ledger.get(hid, "deposit")))
+        if avail <= 0:
+            return 0
+        b = self.citizens[hid].bank
+        self._settle_reserves(b, avail)
+        self.ledger.post([
+            (hid, "deposit", -avail), (b, "deposit_liab", +avail),
+            (b, "reserves", -avail), ("Fed", "reserve_liab", +avail),
+            ("Fed", "tsa_liab", -avail), ("Treasury", "tsa_fed", +avail),
+        ])
+        return avail
+
+    @staticmethod
+    def progressive_tax(gross_cents: int, mult: float) -> int:
+        brackets = [(150_00, 0.0), (350_00, 0.12 * mult), (750_00, 0.24 * mult), (10**12, 0.38 * mult)]
+        tax, prev = 0.0, 0
+        for cap, rate in brackets:
+            if gross_cents <= prev:
+                break
+            tax += (min(gross_cents, cap) - prev) * min(0.65, rate)
+            prev = cap
+        return int(round(tax))
+
+    def _record_within_firm_rd(self, f: FirmV5, rd_spend_cents: int, mach_price_cents: int) -> None:
+        if rd_spend_cents <= 0:
+            f.last_rd_intensity = 0.0
+            return
+        real_rd_units = rd_spend_cents / max(100, mach_price_cents)
+        scale_norm = max(8.0, f.structures + f.machinery)
+        f.last_rd_intensity = real_rd_units / scale_norm
+        delta_rd = 0.018 * f.last_rd_intensity
+
+        s = f.sector
+        f.intra_know[s] += delta_rd
+        if f.intra_know[s] > self.intra_frontier[s]:
+            self.intra_frontier[s] = f.intra_know[s]
+            self.general_pool_contrib[s] = CROSS_SECTOR_CAP * self.intra_frontier[s]
+
+    def _diffuse_rd_absorptive(self, prev_frontiers: Dict[str, float]) -> None:
+        for s in SECTORS:
+            f_intra = self.intra_frontier[s]
+            ext_pool = max((self.general_pool_contrib[k] for k in SECTORS if k != s), default=0.0)
+            self.pub_intra_base[s] += 0.03 * max(0.0, f_intra - self.pub_intra_base[s])
+            self.pub_cross_base[s] += 0.006 * max(0.0, ext_pool - self.pub_cross_base[s])
+            self.last_rd_velocity[s] = max(0.0, (f_intra - prev_frontiers[s]) / (1.0 + prev_frontiers[s]))
+
+        for f in self.firms.values():
+            if f.last_rd_intensity <= 0.0:
+                continue
+            absorptive = f.last_rd_intensity / (f.last_rd_intensity + 0.035)
+            s = f.sector
+            f_intra = self.intra_frontier[s]
+            ext_pool = max((self.general_pool_contrib[k] for k in SECTORS if k != s), default=0.0)
+            f.intra_know[s] += (LAMBDA_INTRA * absorptive) * max(0.0, f_intra - f.intra_know[s])
+            f.cross_know[s] += (LAMBDA_CROSS * absorptive) * max(0.0, ext_pool - f.cross_know[s])
+
+    def _update_asset_valuations(self, p_const_cents: int) -> None:
+        avg_r_loan = 0.5 * (self._loan_rate("BankA") + self._loan_rate("BankB"))
+        cap_rate_land = max(0.025, avg_r_loan + 0.020 - min(0.035, max(-0.02, self.expected_infl * 0.5)))
+        target_land_p = int(round((4.0 * self.last_avg_rent_per_parcel_cents) / cap_rate_land))
+        self.land_price_cents = max(300_00, int(0.65 * self.land_price_cents + 0.35 * target_land_p))
+
+        cap_rate_house = max(0.035, (avg_r_loan - 0.004) + 0.050 - min(0.03, max(-0.02, self.expected_infl * 0.5)))
+        imputed_q_rent = int(p_const_cents * 0.065)
+        fin_house_val = int(round((4.0 * imputed_q_rent) / cap_rate_house))
+        replacement_cost = int(p_const_cents * 1.15)
+        target_house_p = int(0.45 * replacement_cost + 0.55 * fin_house_val)
+        self.house_price_cents = max(250_00, int(0.70 * self.house_price_cents + 0.30 * target_house_p))
+
+    def announce_next_policy(self) -> Dict[str, float]:
+        if self._pending_policy is not None:
+            return self._pending_policy
+        shock = self.nat_rng.gauss(0.0, 0.0045)
+        if self.nat_rng.random() < 0.10:
+            shock += self.nat_rng.choice([-0.0275, +0.0325])
+        next_fed = max(0.005, min(0.16, self.policy_rate + 0.12 * (0.045 - self.policy_rate) + shock))
+
+        next_mult = self.tax_mult
+        if self.nat_rng.random() < 0.10:
+            next_mult = max(0.65, min(1.45, next_mult + self.nat_rng.choice([-0.22, +0.22])))
+
+        self._pending_policy = {
+            "announced_fed_rate_pct": round(next_fed * 100.0, 2),
+            "announced_tax_mult": round(next_mult, 3),
+            "top_bracket_4_pct": round(min(65.0, 38.0 * next_mult), 2),
+        }
+        return self._pending_policy
+
+    def _settle_estate_sfc(self, dec: CitizenV5) -> None:
+        dec.alive = False
+        dec.employed_at = None
+        cash = self.ledger.get(dec.hid, "deposit")
+        for acct_asset, acct_liab in (("loans", "loan_liab"), ("mortgages", "mortgage_liab")):
+            debt = -self.ledger.get(dec.hid, acct_liab)
+            repay = min(cash, debt)
+            if repay > 0:
+                self.ledger.post([
+                    (dec.hid, "deposit", -repay), (dec.bank, "deposit_liab", +repay),
+                    (dec.bank, acct_asset, -repay), (dec.hid, acct_liab, +repay),
+                ])
+                cash -= repay
+                debt -= repay
+            if debt > 0:
+                self.ledger.post([
+                    (dec.bank, acct_asset, -debt), (dec.hid, acct_liab, +debt),
+                    (dec.bank, "bank_equity", +debt), ("Shareholders", "bank_equity_asset", -debt),
+                ])
+
+        survivors = [c for c in self.citizens.values() if c.alive and c.hid != dec.hid]
+        if survivors:
+            target_heir_age = max(152, dec.age_qtrs - 112)
+            heir = min(
+                survivors,
+                key=lambda x: (not dec.is_landlord or not x.is_landlord, abs(x.age_qtrs - target_heir_age)),
+            )
+            if cash > 1_000_00:
+                cash -= self._collect_tax(dec.hid, int((cash - 1_000_00) * 0.15))
+            if cash > 0:
+                self._transfer(dec.hid, dec.bank, heir.hid, heir.bank, cash)
+            bequeathed_homes = (
+                ([dec.housing_stock] if dec.housing_stock >= 0.20 else [])
+                + [h for h in dec.extra_whole_homes if h >= 0.20]
+            )
+            if heir.housing_stock < 0.20 and bequeathed_homes:
+                heir.housing_stock = bequeathed_homes.pop(0)
+            elif dec.housing_stock > 0.0 and dec.housing_stock < 0.20 and heir.housing_stock < 0.20:
+                heir.housing_stock += dec.housing_stock
+            if bequeathed_homes:
+                heir.extra_whole_homes.extend(bequeathed_homes)
+            heir.luxury_goods_stock += dec.luxury_goods_stock
+            heir.land_parcels += dec.land_parcels
+            if dec.land_parcels > 0:
+                heir.is_landlord = True
+            heir.dependents_qtrs.extend(dec.dependents_qtrs)
+        elif cash > 0:
+            self._collect_tax(dec.hid, cash)
+        dec.housing_stock = 0.0
+        dec.extra_whole_homes.clear()
+        dec.luxury_goods_stock = 0.0
+        dec.land_parcels = 0.0
+        dec.dependents_qtrs.clear()
+
+    def _graduate_child(self, parent: CitizenV5, school_quality: float) -> CitizenV5:
+        hid = f"H{self.next_hid_seq}"
+        self.next_hid_seq += 1
+        bank = self.banks[self.next_hid_seq % 2]
+        lit = min(0.99, 0.35 + 0.45 * school_quality + 0.20 * parent.literacy)
+        child = CitizenV5(
+            hid=hid, bank=bank, age_qtrs=72, literacy=round(lit, 2),
+            housing_stock=0.45, last_net_cents=160_00,
+        )
+        self.citizens[hid] = child
+        gift = int(self.ledger.get(parent.hid, "deposit") * 0.14)
+        if gift > 0:
+            self._transfer(parent.hid, parent.bank, child.hid, child.bank, gift)
+        return child
+
+    def validate_sfc(self) -> None:
+        assert sum(self.ledger.balances.values()) == 0, "Global SFC net-zero violation!"
