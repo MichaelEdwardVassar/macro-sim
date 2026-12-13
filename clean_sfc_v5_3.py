@@ -123,8 +123,8 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
         dec.dependents_qtrs.clear()
 
     def validate_sfc(self) -> None:
+        super().validate_sfc()
         bal = self.ledger.balances
-        assert sum(bal.values()) == 0, f"Global SFC sum != 0: {sum(bal.values())}"
 
         pairs = (
             ("deposit", "deposit_liab"),
