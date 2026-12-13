@@ -8,6 +8,7 @@ Canonical MacroEconomyV53 Engine:
 """
 from __future__ import annotations
 from typing import Any, Dict, List, Tuple
+import hashlib
 import math
 
 from clean_sfc_v5_0 import (
@@ -22,6 +23,14 @@ from clean_sfc_v5_2_patch import MacroEconomyV52Mixin
 
 class BaseHardenedSFC(ClosedMacroEconomyV50):
     """FDIC recapitalization, DTI mortgage underwriting & bilateral SFC invariants."""
+
+    # Annual mortgage-rate thresholds, including the bank spread.
+    FIRST_HOME_RATE_CUTOFF = 0.135
+    UPGRADE_RATE_CUTOFF = 0.115
+
+    def _servicing_rate(self, bank: str) -> float:
+        """Outstanding mortgages reprice each quarter at the current rate."""
+        return self._mortgage_rate(bank)
 
     def _on_bank_loss_check(self, bank: str) -> int:
         risk_assets = max(
@@ -47,7 +56,7 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
 
     def _calc_mortgage_draw(self, hid: str, house_gap: float, p_con: int) -> int:
         c = self.citizens[hid]
-        if self._mortgage_rate(c.bank) >= 0.115:
+        if self._mortgage_rate(c.bank) >= self.UPGRADE_RATE_CUTOFF:
             return 0
         cur_m = -self.ledger.get(hid, "mortgage_liab")
         max_ltv = int(0.80 * (c.housing_stock + house_gap) * self.house_price_cents) - cur_m
@@ -260,7 +269,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         if needed_mortgage <= 0:
             return True, total_cost, 0
 
-        if c.employed_at is None or self._bank_car(c.bank) <= 0.082 or self._mortgage_rate(c.bank) >= 0.135:
+        if c.employed_at is None or self._bank_car(c.bank) <= 0.082 or self._mortgage_rate(c.bank) >= self.FIRST_HOME_RATE_CUTOFF:
             return False, 0, 0
 
         cur_m = -self.ledger.get(c.hid, "mortgage_liab")
@@ -895,7 +904,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     f.inventory += out
                     rent_due = min(self.ledger.get(f.fid, "deposit") // 2, int(round(0.35 * out * f.price_cents)))
                     if rent_due > 0 and landlords:
-                        ll = landlords[hash(f.fid) % len(landlords)]
+                        # Stable across processes without consuming a world RNG draw.
+                        slot = int.from_bytes(hashlib.blake2b(f.fid.encode(), digest_size=8).digest(), "big")
+                        ll = landlords[slot % len(landlords)]
                         if self._transfer(f.fid, f.bank, ll.hid, ll.bank, rent_due):
                             ll.last_gross_cents += rent_due
                             total_land_rent_cents += rent_due
@@ -972,7 +983,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
             mort_debt = -self.ledger.get(c.hid, "mortgage_liab")
             if mort_debt > 0:
-                r_m = self._mortgage_rate(c.bank) / 4.0
+                r_m = self._servicing_rate(c.bank) / 4.0
                 m_int = int(round(mort_debt * r_m))
                 m_prin = min(mort_debt, max(1_00, mort_debt // 80))
                 house_mkt_val = int(c.housing_stock * self.house_price_cents)
@@ -1764,6 +1775,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "luxury_home_upgrades": luxury_home_upgrades,
             "market_rent_usd": round(self.rent_price_cents / 100.0, 2),
             "rental_vacancy_pct": round(rental_vacancy_rate * 100.0, 1),
+            "rental_supply_units": round(total_rental_supply, 4),
+            "rental_leased_units": round(total_rental_units_leased, 4),
             "new_mortgages": new_mortgages,
             "resale_units_traded": round(resale_units_traded, 2),
             "mean_luxury_goods_stock": mean_lux_stock,
