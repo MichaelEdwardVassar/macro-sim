@@ -37,7 +37,9 @@ def classify_posting_legs(legs: List[Tuple[str, str, int]]) -> str:
     if "loans" in accts:
         if "bank_equity" in accts:
             return "COMMERCIAL_LOAN_WRITEOFF"
-        return "COMMERCIAL_LOAN"
+        return "COMMERCIAL_LOAN_OR_LIQUIDATION_RECOVERY"
+    if accts == {"deposit_liab", "reserves"}:
+        return "BANK_SWITCH_RESERVE_SETTLEMENT"
     if "bank_equity" in accts and "deposit" in accts:
         eq_delta = sum(d for _, a, d in legs if a == "bank_equity")
         return "DEPOSIT_INTEREST" if eq_delta > 0 else "LOAN_INTEREST_OR_REO"

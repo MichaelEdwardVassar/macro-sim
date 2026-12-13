@@ -329,6 +329,12 @@ def main() -> None:
         for q in range(1, total_quarters + 1):
             if q in sched:
                 sim.set_manual_policy(**sched[q])
+            if (q + 1) in sched:
+                nxt = sched[q + 1]
+                sim.set_forward_guidance(
+                    fed_rate_pct=nxt.get("fed_rate_pct"),
+                    top_tax_pct=nxt.get("top_tax_pct"),
+                )
             st, dg = sim.step_town()
             print_quarter_row(st, dg, show_header=(q == 1))
             records.append({"state": st, "diagnostics": dg})

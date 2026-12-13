@@ -74,8 +74,11 @@ def sac_ar1_forecast(
     fallback: float,
     beta_min: float = -0.45,
     beta_max: float = 0.90,
+    window: int = 8,
 ) -> float:
-    """Hommes & Zhu (2014) / Poledna et al. (2023) Sample Autocorrelation AR(1) learning rule."""
+    """Hommes & Zhu (2014) / Poledna et al. (2023) 8-quarter rolling Sample Autocorrelation AR(1) learning rule."""
+    if window > 0 and len(series) > window:
+        series = series[-window:]
     n = len(series)
     if n == 0:
         return fallback
@@ -143,6 +146,8 @@ class CitizenV5:
     job_tenure_qtrs: int = 0
     last_gross_cents: int = 0
     last_net_cents: int = 0
+    listed_dom_qtrs: int = 0
+    listed_ask_unit_cents: int = 0
 
     @property
     def retired(self) -> bool:
@@ -167,6 +172,8 @@ class FirmV5:
     open_vacancies: int = 0
     open_vacancies_unskilled: int = 0
     stocked_out_last_q: bool = False
+    illiquid_streak: int = 0
+    age_qtrs: int = 12
     demand_history: List[float] = field(default_factory=list)
     workers: List[str] = field(default_factory=list)
     intra_know: Dict[str, float] = field(default_factory=lambda: {s: 0.0 for s in SECTORS})
@@ -213,6 +220,9 @@ class ClosedMacroEconomyV50:
         self.price_index = 100.0
         self.expected_infl = 0.02
         self.infl_history: List[float] = [0.02]
+        self.house_price_growth_history: List[float] = [0.0]
+        self.policy_rate_history: List[float] = [self.policy_rate]
+        self.tax_mult_history: List[float] = [self.tax_mult]
 
         self.land_price_cents: int = 1_800_00
         self.house_price_cents: int = 2_500_00
@@ -228,8 +238,10 @@ class ClosedMacroEconomyV50:
         self.citizens: Dict[str, CitizenV5] = {}
         self.next_hid_seq = 0
         self.firms: Dict[str, FirmV5] = {}
+        self.next_fid_seq = 0
         self.history: List[Dict[str, Any]] = []
         self._pending_policy: Dict[str, float] | None = None
+        self._forward_guidance_policy: Dict[str, float] | None = None
 
         self._bootstrap()
 
@@ -311,6 +323,7 @@ class ClosedMacroEconomyV50:
                     expected_demand=init_inv * 1.1,
                 )
                 self._create_loan(bank, fid, 5_500_00)
+        self.next_fid_seq = fid_idx
 
         self.validate_sfc()
 
@@ -363,6 +376,56 @@ class ClosedMacroEconomyV50:
 
     def _deposit_rate(self) -> float:
         return max(0.0, self.policy_rate - 0.015)
+
+    def set_forward_guidance(
+        self,
+        fed_rate_pct: float | None = None,
+        tax_mult: float | None = None,
+        top_tax_pct: float | None = None,
+    ) -> None:
+        """Sets explicit 1-quarter-ahead HANK forward guidance for micro-agent expectations."""
+        if fed_rate_pct is None and tax_mult is None and top_tax_pct is None:
+            self._forward_guidance_policy = None
+            return
+        fg_fed = round(float(fed_rate_pct), 2) if fed_rate_pct is not None else round(self.policy_rate * 100.0, 2)
+        if tax_mult is not None:
+            fg_mult = round(float(tax_mult), 3)
+        elif top_tax_pct is not None:
+            fg_mult = round(float(top_tax_pct) / 38.0, 3)
+        else:
+            fg_mult = round(self.tax_mult, 3)
+        self._forward_guidance_policy = {
+            "announced_fed_rate_pct": fg_fed,
+            "announced_tax_mult": fg_mult,
+            "top_bracket_4_pct": round(min(65.0, 38.0 * fg_mult), 2),
+        }
+
+    def _choose_bank_logit(self, beta_rate: float = 45.0, use_mortgage: bool = False) -> str:
+        """Imperfect-information logit bank choice preferring lower interest spreads and stronger Basel CAR."""
+        r_a = self._mortgage_rate("BankA") if use_mortgage else self._loan_rate("BankA")
+        r_b = self._mortgage_rate("BankB") if use_mortgage else self._loan_rate("BankB")
+        car_a = self._bank_car("BankA")
+        car_b = self._bank_car("BankB")
+        diff = max(-8.0, min(8.0, beta_rate * (r_a - r_b) - 4.0 * (car_a - car_b)))
+        p_a = 1.0 / (1.0 + math.exp(diff))
+        return "BankA" if self.rng.random() < p_a else "BankB"
+
+    def _switch_entity_bank(self, entity_id: str, cur_bank: str, new_bank: str) -> str:
+        """Switches a debt-free citizen or firm between commercial banks with zero-sum reserve settlement."""
+        if cur_bank == new_bank:
+            return cur_bank
+        if self.ledger.get(entity_id, "loan_liab") != 0 or self.ledger.get(entity_id, "mortgage_liab") != 0:
+            return cur_bank
+        dep = self.ledger.get(entity_id, "deposit")
+        if dep > 0:
+            self._settle_reserves(cur_bank, dep)
+            self.ledger.post([
+                (cur_bank, "deposit_liab", +dep),
+                (new_bank, "deposit_liab", -dep),
+                (cur_bank, "reserves", -dep),
+                (new_bank, "reserves", +dep),
+            ])
+        return new_bank
 
     def _settle_reserves(self, needy: str, needed: int) -> None:
         have = self.ledger.get(needy, "reserves")
@@ -607,6 +670,8 @@ class ClosedMacroEconomyV50:
             self._collect_tax(dec.hid, cash)
         dec.housing_stock = 0.0
         dec.extra_whole_homes.clear()
+        dec.listed_dom_qtrs = 0
+        dec.listed_ask_unit_cents = 0
         dec.luxury_goods_stock = 0.0
         dec.land_parcels = 0.0
         dec.dependents_qtrs.clear()
