@@ -236,9 +236,13 @@ class ClosedMacroEconomyV50:
     def _bootstrap(self) -> None:
         eq_buf = self.rng.randint(140_000_00, 210_000_00)
         for b in self.banks:
+            # Finance the reserve buffer like later discount-window advances.
+            # Only the equity injection is a Treasury outlay financed by bills.
+            advance = 700_000_00
             self.ledger.post([
-                (b, "reserves", +700_000_00), ("Fed", "reserve_liab", -700_000_00),
-                ("Fed", "tbills", +700_000_00), ("Treasury", "tbill_liab", -700_000_00),
+                (b, "reserves", +advance), ("Fed", "reserve_liab", -advance),
+                ("Fed", "discount_loans", +advance), (b, "fed_borrowing", -advance),
+                ("Fed", "tbills", +eq_buf), ("Treasury", "tbill_liab", -eq_buf),
                 ("Treasury", "tsa_fed", +eq_buf), ("Fed", "tsa_liab", -eq_buf),
             ])
             self.ledger.post([
@@ -628,3 +632,11 @@ class ClosedMacroEconomyV50:
 
     def validate_sfc(self) -> None:
         assert sum(self.ledger.balances.values()) == 0, "Global SFC net-zero violation!"
+        # These institutions record equity explicitly (the Fed starts at zero).
+        # Global asset/liability pairs cannot detect a posting to the wrong bank.
+        residuals = dict.fromkeys([*self.banks, "Fed"], 0)
+        for (entity, _), cents in self.ledger.balances.items():
+            if entity in residuals:
+                residuals[entity] += cents
+        for entity, residual in residuals.items():
+            assert residual == 0, f"{entity} balance sheet off by {residual} cents"

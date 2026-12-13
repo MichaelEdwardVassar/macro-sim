@@ -62,3 +62,11 @@ Every quarter in `MacroEconomyV53`, money moves strictly through zero-sum intege
   - Treasury procures across **all `CONSTRUCTION` firms** to maintain/grow `public_infra` (which boosts private productivity via `(public_infra / 500)^0.10`), procures public-health **`MEDICINE`** (dampening epidemic shocks), and buys municipal **`ENERGY`**.
   - Treasury collects progressive income & estate taxes, issues T-bills, and pays **quarterly coupon interest** (`0.92 × policy_rate / 4`) on all T-bills held by commercial banks and households/landlords—activating true Godley–Lavoie sovereign debt-service dynamics under high interest rates.
 - **Macro Inflation Expectations:** Household and asset-pricing inflation expectations use **Hommes–Zhu rolling AR(1) sample-autocorrelation learning** over trailing CPI inflation.
+
+### Opening balance sheets
+
+Each bank starts with a $700,000 advance from the Fed and a separate Treasury-funded equity injection. The Fed holds the advance as a discount loan and the bills issued to finance the injection. Both amounts create reserves, but only the injection counts as bank equity. As with subsequent discount-window advances, the simulator currently models neither interest nor repayment on these advances. This convention leaves starting reserves, risk-weighted capital and lending rules unchanged.
+
+The sum of each commercial bank’s assets less liabilities and book equity must be zero cents. The Fed has zero modeled net worth. These additional checks apply at initialization and every quarter. Households and the Treasury can have nonzero net financial wealth.
+
+This choice changes the starting supply of tradable Treasury bills from $1.4 million to the combined equity injections. Bank and household portfolios, coupon income and subsequent paths can therefore change.
