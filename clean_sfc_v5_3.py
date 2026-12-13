@@ -1786,6 +1786,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "rd_active_firms": sum(1 for f in self.firms.values() if f.last_rd_intensity > 0),
             "luxury_mpc_pct": round(luxury_mpc * 100.0, 1),
             "fdic_bailout_k": round(fdic_bailout_cents / 100_000.0, 2),
+            # The legacy state["foreclosures"] combines both event types.
+            "home_foreclosures": foreclosures,
+            "firm_defaults": firm_defaults,
         }
         self.history.append(state)
         return state, diag
