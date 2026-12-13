@@ -3,7 +3,13 @@ set -euo pipefail
 
 MODE="full_gpu"
 BASE_MODEL="${BASE_MODEL:-mistralai/Magistral-Small-2507}"
-CKPT_PREFIX="${CKPT_PREFIX:-checkpoints/magistral_24b_sfc}"
+export SFC_FORECAST_SCHEMA="${SFC_FORECAST_SCHEMA:-v51}"
+case "${SFC_FORECAST_SCHEMA}" in
+    v51|housing) ;;
+    *) echo "SFC_FORECAST_SCHEMA must be v51 or housing" >&2; exit 2 ;;
+esac
+FORMAT="${SFC_FORECAST_SCHEMA}-v2"
+CKPT_PREFIX="${CKPT_PREFIX:-checkpoints/magistral_24b_sfc_${FORMAT}}"
 GCS_BUCKET="${GCS_BUCKET:-}"
 RCLONE_GDRIVE_DEST="${RCLONE_GDRIVE_DEST:-}"
 HF_UPLOAD_REPO="${HF_UPLOAD_REPO:-}"
@@ -93,8 +99,8 @@ import clean_sfc_v5_0, clean_sfc_v5_2_patch, clean_sfc_v5_3
 import manual_policy_sim_v53, tx_inspector_v53
 import stress_test_v5_0, build_dataset_v51, train_24b_grpo, eval_v51_benchmarks, eval_v51_rollout_80q
 assert stress_test_v5_0.HardenedMacroEconomyV51 is clean_sfc_v5_3.MacroEconomyV53
-assert len(build_dataset_v51.TARGET_KEYS_V51) == 11
-print('All 10 v5.3 modules and 11-key schemas verified cleanly!')
+assert set(build_dataset_v51.PERTURB_STD) == set(eval_v51_rollout_80q.LEVEL_SCALES_V51)
+print('Verified format', build_dataset_v51.FORMAT, 'with', len(build_dataset_v51.TARGET_KEYS_V51), 'targets')
 "
 
 echo "======================================================================"
@@ -106,10 +112,10 @@ echo "======================================================================"
 echo " [Step 2/6] Building v5.3 Perturbed 1-Step & 4Q Chained Datasets"
 echo "======================================================================"
 mkdir -p data checkpoints results
-if [[ ! -s "data/train_sfc_v51.jsonl" || ! -s "data/train_episodes_4q_v51.jsonl" ]]; then
+if [[ ! -s "data/${FORMAT}/train_sfc_v51.jsonl" || ! -s "data/${FORMAT}/train_episodes_4q_v51.jsonl" || ! -s "data/${FORMAT}/eval_sfc_v51.jsonl" ]]; then
     "${PY_BIN}" build_dataset_v51.py
 else
-    echo "[Skip] Existing dataset files found in data/."
+    echo "[Skip] Existing dataset files found in data/${FORMAT}/."
 fi
 
 if [[ "${MODE}" == "cpu_smoke" ]]; then
