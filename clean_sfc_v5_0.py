@@ -69,6 +69,27 @@ CROSS_SECTOR_CAP = 0.50
 LAMBDA_CROSS = LAMBDA_INTRA * 0.20
 
 
+def sac_ar1_forecast(
+    series: List[float],
+    fallback: float,
+    beta_min: float = -0.45,
+    beta_max: float = 0.90,
+) -> float:
+    """Hommes & Zhu (2014) / Poledna et al. (2023) Sample Autocorrelation AR(1) learning rule."""
+    n = len(series)
+    if n == 0:
+        return fallback
+    if n < 4:
+        return 0.65 * fallback + 0.35 * series[-1]
+    mean_y = sum(series) / n
+    var_num = sum((y - mean_y) ** 2 for y in series)
+    if var_num < 1e-10:
+        return mean_y
+    cov_num = sum((series[t] - mean_y) * (series[t - 1] - mean_y) for t in range(1, n))
+    beta = max(beta_min, min(beta_max, cov_num / var_num))
+    return mean_y + beta * (series[-1] - mean_y)
+
+
 class Ledger:
     """Zero-sum financial double-entry ledger in integer cents."""
 
@@ -146,6 +167,7 @@ class FirmV5:
     open_vacancies: int = 0
     open_vacancies_unskilled: int = 0
     stocked_out_last_q: bool = False
+    demand_history: List[float] = field(default_factory=list)
     workers: List[str] = field(default_factory=list)
     intra_know: Dict[str, float] = field(default_factory=lambda: {s: 0.0 for s in SECTORS})
     cross_know: Dict[str, float] = field(default_factory=lambda: {s: 0.0 for s in SECTORS})
@@ -169,6 +191,7 @@ class FirmV5:
         self.structures *= 0.85
         self.inventory = 0.4 if new_sec == "CONSTRUCTION" else 2.0
         self.expected_demand = 1.2 if new_sec == "CONSTRUCTION" else 8.0
+        self.demand_history.clear()
         self.last_rd_intensity = 0.0
         self.intra_know[new_sec] = max(self.intra_know[new_sec], pub_intra[new_sec] * 0.5)
         self.cross_know[new_sec] = max(self.cross_know[new_sec], pub_cross[new_sec] * 0.5)
@@ -185,9 +208,11 @@ class ClosedMacroEconomyV50:
 
         self.policy_rate = round(self.nat_rng.uniform(0.025, 0.075), 4)
         self.tax_mult = round(self.nat_rng.uniform(0.80, 1.25), 3)
-        self.public_infra = self.rng.uniform(450.0, 580.0)
+        self.gov_spend_mult: float = 1.0
+        self.public_infra = self.rng.uniform(480.0, 560.0)
         self.price_index = 100.0
         self.expected_infl = 0.02
+        self.infl_history: List[float] = [0.02]
 
         self.land_price_cents: int = 1_800_00
         self.house_price_cents: int = 2_500_00
@@ -344,6 +369,18 @@ class ClosedMacroEconomyV50:
         if have >= needed:
             return
         short = needed - have
+        # 1. Liquidate / repo commercial bank T-bill holdings at the Fed before borrowing
+        own_tb = self.ledger.get(needy, "tbills")
+        if own_tb > 0:
+            sell_tb = min(short, own_tb)
+            self.ledger.post([
+                (needy, "tbills", -sell_tb), ("Fed", "tbills", +sell_tb),
+                (needy, "reserves", +sell_tb), ("Fed", "reserve_liab", -sell_tb),
+            ])
+            short -= sell_tb
+        if short <= 0:
+            return
+        # 2. Interbank market
         other = "BankB" if needy == "BankA" else "BankA"
         excess = max(0, self.ledger.get(other, "reserves") - 80_000_00)
         ib = min(short, excess)
@@ -353,11 +390,53 @@ class ClosedMacroEconomyV50:
                 (other, "ib_asset", +ib), (needy, "ib_liab", -ib),
             ])
             short -= ib
+        # 3. Central Bank discount window
         if short > 0:
             self.ledger.post([
                 ("Fed", "discount_loans", +short), (needy, "fed_borrowing", -short),
                 (needy, "reserves", +short), ("Fed", "reserve_liab", -short),
             ])
+
+    def _ensure_treasury_tsa(self, needed_cents: int) -> None:
+        tsa = self.ledger.get("Treasury", "tsa_fed")
+        if tsa < needed_cents:
+            issue = needed_cents - tsa + 50_000_00
+            self.ledger.post([
+                ("Treasury", "tbill_liab", -issue), ("Fed", "tbills", +issue),
+                ("Treasury", "tsa_fed", +issue), ("Fed", "tsa_liab", -issue),
+            ])
+
+    def _buy_citizen_tbills(self, hid: str, cents: int) -> int:
+        if cents <= 0:
+            return 0
+        c = self.citizens[hid]
+        fed_tb = self.ledger.get("Fed", "tbills")
+        dep = self.ledger.get(hid, "deposit")
+        amt = min(cents, fed_tb, dep)
+        if amt <= 0:
+            return 0
+        self._settle_reserves(c.bank, amt)
+        self.ledger.post([
+            (hid, "deposit", -amt), (c.bank, "deposit_liab", +amt),
+            (c.bank, "reserves", -amt), ("Fed", "reserve_liab", +amt),
+            (hid, "tbills", +amt), ("Fed", "tbills", -amt),
+        ])
+        return amt
+
+    def _redeem_citizen_tbills(self, hid: str, cents: int) -> int:
+        if cents <= 0:
+            return 0
+        c = self.citizens[hid]
+        tb_bal = self.ledger.get(hid, "tbills")
+        amt = min(cents, tb_bal)
+        if amt <= 0:
+            return 0
+        self.ledger.post([
+            (hid, "tbills", -amt), ("Fed", "tbills", +amt),
+            (c.bank, "reserves", +amt), ("Fed", "reserve_liab", -amt),
+            (c.bank, "deposit_liab", -amt), (hid, "deposit", +amt),
+        ])
+        return amt
 
     def _transfer(self, payer: str, p_bank: str, payee: str, r_bank: str, cents: int) -> bool:
         if cents <= 0:
@@ -379,13 +458,7 @@ class ClosedMacroEconomyV50:
     def _gov_pay(self, payee: str, r_bank: str, cents: int) -> None:
         if cents <= 0:
             return
-        tsa = self.ledger.get("Treasury", "tsa_fed")
-        if tsa < cents:
-            issue = cents - tsa + 50_000_00
-            self.ledger.post([
-                ("Treasury", "tbill_liab", -issue), ("Fed", "tbills", +issue),
-                ("Treasury", "tsa_fed", +issue), ("Fed", "tsa_liab", -issue),
-            ])
+        self._ensure_treasury_tsa(cents)
         self.ledger.post([
             ("Treasury", "tsa_fed", -cents), ("Fed", "tsa_liab", +cents),
             (r_bank, "reserves", +cents), ("Fed", "reserve_liab", -cents),
@@ -484,6 +557,9 @@ class ClosedMacroEconomyV50:
     def _settle_estate_sfc(self, dec: CitizenV5) -> None:
         dec.alive = False
         dec.employed_at = None
+        dec_tb = self.ledger.get(dec.hid, "tbills")
+        if dec_tb > 0:
+            self._redeem_citizen_tbills(dec.hid, dec_tb)
         cash = self.ledger.get(dec.hid, "deposit")
         for acct_asset, acct_liab in (("loans", "loan_liab"), ("mortgages", "mortgage_liab")):
             debt = -self.ledger.get(dec.hid, acct_liab)

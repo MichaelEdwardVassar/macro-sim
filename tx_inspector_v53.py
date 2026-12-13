@@ -28,6 +28,10 @@ def classify_posting_legs(legs: List[Tuple[str, str, int]]) -> str:
         return "INTERBANK_RESERVE_LOAN"
     if "tbills" in accts and "bank_equity" in accts:
         return "FDIC_BANK_RECAP"
+    if "tbills" in accts and "tsa_fed" not in accts:
+        return "TBILL_PORTFOLIO_OR_REPO"
+    if "tsa_fed" in accts and "bank_equity" in accts:
+        return "TBILL_BANK_COUPON"
     if "tsa_fed" in accts:
         return "TREASURY_FISCAL_OR_TAX"
     if "loans" in accts:

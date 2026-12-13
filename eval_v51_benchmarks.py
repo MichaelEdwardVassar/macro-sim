@@ -1,11 +1,21 @@
 """
 eval_v51_benchmarks.py
-11-Key AB-SFC v5.3 1-Step Benchmark Suite (Persistence, Ridge, Base-24B, GRPO-24B).
+11-Key AB-SFC v5.3+ 1-Step Benchmark Suite:
+  0. Poledna et al. (2023) Conditional Monte Carlo ABM Ensemble Ceiling (K=8)
+  1. Persistence (Δ=0)
+  2. Multi-Target L2 Ridge Regression
+  3. Litterman-Minnesota Bayesian VAR — BVARX(4)
+  4. Base Magistral-24B
+  5. GRPO Magistral-24B
 """
 from __future__ import annotations
 import argparse
+from concurrent.futures import ProcessPoolExecutor
+import copy
 import json
 import math
+import os
+import random
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +36,20 @@ STATE_FEATURE_KEYS: Tuple[str, ...] = (
     "land_price_usd", "house_price_usd", "mortgages_total_k", "foreclosures",
     "inflation_ann_pct", "capex_rd_k", "bank_car_pct", "med_frontier_tfp", "economy_mean_tfp",
 )
+
+TARGET_TO_STATE_KEY: Dict[str, str] = {
+    "d_unemployed": "unemployed",
+    "d_vacancies": "unfilled_vacancies",
+    "d_land_price_pct": "land_price_usd",
+    "d_house_price_pct": "house_price_usd",
+    "d_mortgages_k": "mortgages_total_k",
+    "d_foreclosures": "foreclosures",
+    "d_inflation_pct": "inflation_ann_pct",
+    "d_capex_rd_k": "capex_rd_k",
+    "d_bank_car_pct": "bank_car_pct",
+    "d_med_tfp": "med_frontier_tfp",
+    "d_mean_tfp": "economy_mean_tfp",
+}
 
 
 @dataclass
@@ -87,36 +111,100 @@ def load_jsonl_examples(path: Path, max_rows: int | None = None) -> List[EvalExa
     return examples
 
 
-def synthesize_adversarial_v51_examples(num_worlds: int = 16, quarters_per_world: int = 40) -> List[EvalExample]:
-    out: List[EvalExample] = []
-    idx_counter = 100_000
+def _mc_1step_world_worker(
+    spec: Tuple[int, int, int, int | None, int, bool]
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, float]]]:
+    """Simulates a world and computes K-run conditional Monte Carlo 1-step ensemble predictions at every quarter."""
+    world_seed, nat_seed, quarters, adv_regime_slot, mc_runs, build_eval_payloads = spec
+    sim = HardenedMacroEconomyV51(world_seed=world_seed, nat_seed=nat_seed)
+    for _ in range(16):
+        sim.step_town()
+
+    payloads: List[Dict[str, Any]] = []
+    mc_preds: List[Dict[str, float]] = []
+
+    for q in range(1, quarters + 1):
+        win4 = [dict(x) for x in sim.history[-4:]]
+        prev = dict(sim.history[-1])
+        if adv_regime_slot is not None:
+            inject_adversarial_policy(sim, adv_regime_slot, q)
+        pol = dict(sim.announce_next_policy())
+
+        if mc_runs > 0:
+            acc = {k: 0.0 for k in TARGET_KEYS_V51}
+            for m in range(mc_runs):
+                clone = copy.deepcopy(sim)
+                clone.rng = random.Random(world_seed * 1009 + q * 131 + (m + 1) * 7919)
+                clone._pending_policy = dict(pol)
+                c_curr, _ = clone.step_town()
+                c_d = compute_deltas_v51(prev, c_curr, damping=1.0)
+                for k in TARGET_KEYS_V51:
+                    acc[k] += c_d[k]
+            mc_preds.append({k: round(acc[k] / mc_runs, 4) for k in TARGET_KEYS_V51})
+
+        curr, _ = sim.step_town()
+        if build_eval_payloads:
+            truth = compute_deltas_v51(prev, curr, damping=1.0)
+            payloads.append({"win4": win4, "pol": pol, "truth": truth})
+
+    return payloads, mc_preds
+
+
+def synthesize_adversarial_v51_examples(
+    num_worlds: int = 16,
+    quarters_per_world: int = 40,
+    mc_runs: int = 0,
+) -> Tuple[List[EvalExample], List[Dict[str, float]]]:
+    specs = []
     for offset in range(1, num_worlds + 1):
         seed_id = 5000 + offset
-        regime_slot = ((offset - 1) % 4) * 15 + 2
-        sim = HardenedMacroEconomyV51(world_seed=seed_id * 131, nat_seed=seed_id * 977)
-        for _ in range(16):
-            sim.step_town()
+        regime_slot = min(50, ((offset - 1) % 4) * 15 + 2)
+        specs.append((seed_id * 131, seed_id * 977, quarters_per_world, regime_slot, mc_runs, True))
 
-        for q in range(1, quarters_per_world + 1):
-            win4 = [dict(x) for x in sim.history[-4:]]
-            prev = sim.history[-1]
-            inject_adversarial_policy(sim, min(50, regime_slot), q)
-            pol = dict(sim.announce_next_policy())
-            curr, _ = sim.step_town()
-            truth = compute_deltas_v51(prev, curr, damping=1.0)
+    workers = min(max(1, (os.cpu_count() or 4)), 10)
+    out: List[EvalExample] = []
+    mc_all: List[Dict[str, float]] = []
+    idx_counter = 100_000
 
-            user_txt = (
-                f"TRAILING_4Q_STATE:\n{json.dumps(win4, indent=2)}\n\n"
-                f"ANNOUNCED_NEXT_QUARTER_POLICY:\n{json.dumps(pol, indent=2)}"
-            )
-            msgs = [
-                {"role": "system", "content": SYSTEM_PROMPT_V51},
-                {"role": "user", "content": user_txt},
-            ]
-            is_shock, tags = classify_shock_quarter(win4, pol)
-            out.append(EvalExample(idx_counter, msgs, win4, pol, truth, is_shock, tags))
-            idx_counter += 1
-    return out
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for payloads, mc_w in pool.map(_mc_1step_world_worker, specs, chunksize=2):
+            mc_all.extend(mc_w)
+            for item in payloads:
+                win4, pol, truth = item["win4"], item["pol"], item["truth"]
+                user_txt = (
+                    f"TRAILING_4Q_STATE:\n{json.dumps(win4, indent=2)}\n\n"
+                    f"ANNOUNCED_NEXT_QUARTER_POLICY:\n{json.dumps(pol, indent=2)}"
+                )
+                msgs = [
+                    {"role": "system", "content": SYSTEM_PROMPT_V51},
+                    {"role": "user", "content": user_txt},
+                ]
+                is_shock, tags = classify_shock_quarter(win4, pol)
+                out.append(EvalExample(idx_counter, msgs, win4, pol, truth, is_shock, tags))
+                idx_counter += 1
+    return out, mc_all
+
+
+def compute_heldout_mc_ceiling(n_rows: int, mc_runs: int = 8) -> List[Dict[str, float]]:
+    """Replays held-out eval seeds (1001..1040, 60q/world) in parallel to compute K-seed 1-step MC ceiling."""
+    if n_rows <= 0 or mc_runs <= 0:
+        return []
+    total_eval_seeds = 40
+    quarters_pw = 60
+    needed_worlds = min(total_eval_seeds, math.ceil(n_rows / quarters_pw))
+    specs = []
+    for idx in range(needed_worlds):
+        s = 1001 + idx
+        is_adv = (idx / total_eval_seeds) >= (1.0 - 0.15)
+        adv_slot = ((s % 50) + 1) if is_adv else None
+        specs.append((s * 131, s * 977, quarters_pw, adv_slot, mc_runs, False))
+
+    workers = min(max(1, (os.cpu_count() or 4)), 10)
+    mc_preds: List[Dict[str, float]] = []
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for _, mc_w in pool.map(_mc_1step_world_worker, specs, chunksize=1):
+            mc_preds.extend(mc_w)
+    return mc_preds[:n_rows]
 
 
 def featurize_example(ex: EvalExample) -> np.ndarray:
@@ -175,6 +263,93 @@ class MultiTargetRidgeForecaster:
 
         self.weights = np.linalg.solve(Xb.T @ Xb + self.best_alpha * eye, Xb.T @ Y)
         print(f"[Ridge] Fit on {len(train_examples):,} rows | Selected L2 alpha={self.best_alpha}")
+
+    def predict_all(self, eval_examples: List[EvalExample]) -> List[Dict[str, float]]:
+        assert self.weights is not None and self.x_mean is not None and self.x_std is not None
+        X = np.vstack([featurize_example(e) for e in eval_examples])
+        Xs = (X - self.x_mean) / self.x_std
+        Xb = np.hstack([Xs, np.ones((Xs.shape[0], 1), dtype=np.float64)])
+        preds = Xb @ self.weights
+        return [{k: round(float(row[j]), 4) for j, k in enumerate(TARGET_KEYS_V51)} for row in preds]
+
+
+class MinnesotaBVARForecaster:
+    """
+    4-Lag Bayesian VAR with Exogenous Policy Conditioning (BVARX-4) using a Litterman-Minnesota prior:
+      - Quadratic lag-decay precision (`l^2` penalty for lag l in {1, 2, 3, 4}),
+      - Cross-variable shrinkage (`theta_cross = 4.0x` tighter prior on cross-series lags vs own-series lags),
+      - Weakly shrunk announced policy block (`Fed rate`, `Top tax`, policy jumps) and unpenalized intercept.
+    """
+
+    def __init__(
+        self,
+        lambdas: Tuple[float, ...] = (0.5, 2.0, 10.0, 40.0, 150.0, 500.0),
+        cross_tightness: float = 4.0,
+    ) -> None:
+        self.lambdas = lambdas
+        self.cross_tightness = cross_tightness
+        self.x_mean: np.ndarray | None = None
+        self.x_std: np.ndarray | None = None
+        self.weights: np.ndarray | None = None
+        self.best_lambda: float = 10.0
+
+    def _prior_diag_for_target(self, target_key: str) -> np.ndarray:
+        own_state_k = TARGET_TO_STATE_KEY[target_key]
+        n_s = len(STATE_FEATURE_KEYS)
+        penalties: List[float] = []
+        # 4 lag blocks in chronological order [t-3 (lag 4), t-2 (lag 3), t-1 (lag 2), t (lag 1)]
+        for block_idx in range(4):
+            lag_l = 4 - block_idx
+            lag_decay = float(lag_l ** 2)
+            for s_k in STATE_FEATURE_KEYS:
+                mult = 1.0 if s_k == own_state_k else self.cross_tightness
+                penalties.append(mult * lag_decay)
+        # First-difference momentum block (q_last - q_prev)
+        for s_k in STATE_FEATURE_KEYS:
+            penalties.append(0.75 if s_k == own_state_k else (0.65 * self.cross_tightness))
+        # 5 exogenous announced policy features + 1 intercept
+        penalties.extend([0.25] * 5)
+        penalties.append(0.0)
+        assert len(penalties) == 4 * n_s + n_s + 5 + 1
+        return np.asarray(penalties, dtype=np.float64)
+
+    def fit(self, train_examples: List[EvalExample]) -> None:
+        X = np.vstack([featurize_example(e) for e in train_examples])
+        Y = np.asarray([[e.ground_truth[k] for k in TARGET_KEYS_V51] for e in train_examples], dtype=np.float64)
+
+        self.x_mean = X.mean(axis=0, keepdims=True)
+        self.x_std = np.where(X.std(axis=0, keepdims=True) < 1e-8, 1.0, X.std(axis=0, keepdims=True))
+        Xs = (X - self.x_mean) / self.x_std
+        Xb = np.hstack([Xs, np.ones((Xs.shape[0], 1), dtype=np.float64)])
+
+        split = max(1, int(0.85 * len(Xb)))
+        X_tr, X_va = Xb[:split], Xb[split:]
+        Y_tr, Y_va = Y[:split], Y[split:]
+        scale_vec = np.asarray([SCALES_V51_FULL[k] for k in TARGET_KEYS_V51], dtype=np.float64)
+
+        prior_diags = [self._prior_diag_for_target(tk) for tk in TARGET_KEYS_V51]
+        xtx_tr = X_tr.T @ X_tr
+        xty_tr = X_tr.T @ Y_tr
+
+        best_err = float("inf")
+        for lam in self.lambdas:
+            W_cand = np.column_stack([
+                np.linalg.solve(xtx_tr + lam * np.diag(prior_diags[j]), xty_tr[:, j])
+                for j in range(len(TARGET_KEYS_V51))
+            ])
+            if len(X_va) > 0:
+                norm_mae = float(np.mean(np.abs((X_va @ W_cand) - Y_va) / scale_vec))
+                if norm_mae < best_err:
+                    best_err = norm_mae
+                    self.best_lambda = lam
+
+        xtx_full = Xb.T @ Xb
+        xty_full = Xb.T @ Y
+        self.weights = np.column_stack([
+            np.linalg.solve(xtx_full + self.best_lambda * np.diag(prior_diags[j]), xty_full[:, j])
+            for j in range(len(TARGET_KEYS_V51))
+        ])
+        print(f"[Minnesota BVAR(4)] Fit on {len(train_examples):,} rows | Selected lambda={self.best_lambda}")
 
     def predict_all(self, eval_examples: List[EvalExample]) -> List[Dict[str, float]]:
         assert self.weights is not None and self.x_mean is not None and self.x_std is not None
@@ -339,33 +514,51 @@ def main() -> None:
     parser.add_argument("--grpo-lora", default="checkpoints/magistral_24b_sfc_grpo")
     parser.add_argument("--backend", choices=["vllm", "baselines_only"], default="vllm")
     parser.add_argument("--max-eval", type=int, default=600)
+    parser.add_argument("--mc-runs", type=int, default=8, help="Poledna Monte Carlo ABM ceiling runs K (0 to skip)")
     parser.add_argument("--include-adversarial", action="store_true")
     parser.add_argument("--out-json", default="results/eval_v51_report.json")
     args = parser.parse_args()
 
     train_examples = load_jsonl_examples(Path(args.train_file))
     eval_examples = load_jsonl_examples(Path(args.eval_file), max_rows=args.max_eval)
+    n_heldout = len(eval_examples)
+    mc_preds_all: List[Dict[str, float]] = []
+    if args.mc_runs > 0:
+        print(f"[Poledna MC-{args.mc_runs}] Computing {args.mc_runs}-seed conditional ABM ceiling on held-out quarters...")
+        mc_preds_all.extend(compute_heldout_mc_ceiling(n_heldout, mc_runs=args.mc_runs))
+
     if args.include_adversarial:
-        adv = synthesize_adversarial_v51_examples(num_worlds=16, quarters_per_world=40)
+        adv, adv_mc = synthesize_adversarial_v51_examples(
+            num_worlds=16, quarters_per_world=40, mc_runs=args.mc_runs
+        )
         print(f"[Stress] Appended {len(adv):,} adversarial ZLB / 16% Volcker quarters.")
         eval_examples.extend(adv)
+        if args.mc_runs > 0:
+            mc_preds_all.extend(adv_mc)
 
-    model_preds: Dict[str, Tuple[List[Dict[str, float] | None], List[bool] | None, bool]] = {
-        "1. Persistence (Δ=0)": (predict_persistence(eval_examples), None, False)
-    }
+    model_preds: Dict[str, Tuple[List[Dict[str, float] | None], List[bool] | None, bool]] = {}
+    if args.mc_runs > 0 and len(mc_preds_all) == len(eval_examples):
+        model_preds[f"0. Poledna MC-{args.mc_runs} Ceiling"] = (mc_preds_all, None, False)
+
+    model_preds["1. Persistence (Δ=0)"] = (predict_persistence(eval_examples), None, False)
+
     ridge = MultiTargetRidgeForecaster()
     ridge.fit(train_examples)
     model_preds["2. Ridge Regression (L2)"] = (ridge.predict_all(eval_examples), None, False)
+
+    bvar = MinnesotaBVARForecaster()
+    bvar.fit(train_examples)
+    model_preds["3. Minnesota BVAR(4)"] = (bvar.predict_all(eval_examples), None, False)
 
     if args.backend != "baselines_only":
         base_texts, grpo_texts = run_24b_batched_inference(
             args.base_model, args.grpo_lora, eval_examples, backend=args.backend
         )
         base_parsed = [extract_pred_json(t) for t in base_texts]
-        model_preds["3. Base Magistral-24B"] = ([p for p, _ in base_parsed], [c for _, c in base_parsed], True)
+        model_preds["4. Base Magistral-24B"] = ([p for p, _ in base_parsed], [c for _, c in base_parsed], True)
         if grpo_texts:
             grpo_parsed = [extract_pred_json(t) for t in grpo_texts]
-            model_preds["4. GRPO Magistral-24B"] = ([p for p, _ in grpo_parsed], [c for _, c in grpo_parsed], True)
+            model_preds["5. GRPO Magistral-24B"] = ([p for p, _ in grpo_parsed], [c for _, c in grpo_parsed], True)
 
     normal_idx = [i for i, e in enumerate(eval_examples) if not e.is_shock]
     shock_idx = [i for i, e in enumerate(eval_examples) if e.is_shock]

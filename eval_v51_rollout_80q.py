@@ -4,8 +4,11 @@ eval_v51_rollout_80q.py
 """
 from __future__ import annotations
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import copy
 import json
+import os
+import random
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -19,6 +22,7 @@ from build_dataset_v51 import (
 )
 from eval_v51_benchmarks import (
     EvalExample,
+    MinnesotaBVARForecaster,
     MultiTargetRidgeForecaster,
     classify_shock_quarter,
     extract_pred_json,
@@ -58,6 +62,74 @@ class GroundTruthWorldTrajectory:
     announced_policies: List[Dict[str, float]]
     true_states: List[Dict[str, Any]]
     true_deltas: List[Dict[str, float]]
+    mc_records: List[Dict[str, Any]] | None = None
+
+
+def _rollout_world_worker(
+    spec: Tuple[int, int, bool, int, int, int]
+) -> GroundTruthWorldTrajectory:
+    idx, n_normal_worlds, is_adv, horizon, warmup_qtrs, mc_runs = spec
+    seed_base = 8000 + idx
+    sim = HardenedMacroEconomyV51(world_seed=seed_base * 149, nat_seed=seed_base * 983)
+    for _ in range(warmup_qtrs):
+        sim.step_town()
+
+    sim_t0 = copy.deepcopy(sim) if mc_runs > 0 else None
+    init_win4 = copy.deepcopy(sim.history[-4:])
+    policies: List[Dict[str, float]] = []
+    states: List[Dict[str, Any]] = []
+    deltas: List[Dict[str, float]] = []
+
+    for h in range(1, horizon + 1):
+        prev_s = sim.history[-1]
+        if is_adv:
+            adv_slot = ((idx - n_normal_worlds) % 4) * 15 + 2
+            inject_adversarial_policy(sim, min(50, adv_slot), h)
+        pol = copy.deepcopy(sim.announce_next_policy())
+        curr_s, _ = sim.step_town()
+        policies.append(pol)
+        states.append(copy.deepcopy(curr_s))
+        deltas.append(compute_deltas_v51(prev_s, curr_s, damping=1.0))
+
+    mc_records: List[Dict[str, Any]] | None = None
+    if mc_runs > 0 and sim_t0 is not None:
+        clones = []
+        for m in range(mc_runs):
+            cl = copy.deepcopy(sim_t0)
+            cl.rng = random.Random(seed_base * 10_007 + (m + 1) * 7_919)
+            clones.append(cl)
+
+        mc_records = []
+        prev_ens_state = copy.deepcopy(init_win4[-1])
+        for h in range(horizon):
+            pol_h = policies[h]
+            step_states = []
+            for cl in clones:
+                cl._pending_policy = dict(pol_h)
+                cs, _ = cl.step_town()
+                step_states.append(cs)
+
+            ens_state: Dict[str, Any] = {
+                "quarter": int(prev_ens_state["quarter"]) + 1,
+                "fed_rate_pct": pol_h["announced_fed_rate_pct"],
+                "top_tax_pct": pol_h["top_bracket_4_pct"],
+            }
+            for k in ENDOGENOUS_LEVEL_KEYS:
+                prec = 4 if "tfp" in k else (2 if k in ("mortgages_total_k", "inflation_ann_pct", "capex_rd_k", "bank_car_pct") else 1)
+                ens_state[k] = round(sum(float(s[k]) for s in step_states) / mc_runs, prec)
+
+            ens_delta = compute_deltas_v51(prev_ens_state, ens_state, damping=1.0)
+            viol = check_structural_domain_violations(ens_state, ens_delta)
+            mc_records.append({
+                "pred_state": ens_state,
+                "pred_delta": ens_delta,
+                "violations": viol,
+                "parse_failed": False,
+            })
+            prev_ens_state = ens_state
+
+    tag = f"adv_seed_{seed_base}" if is_adv else f"norm_seed_{seed_base}"
+    return GroundTruthWorldTrajectory(tag, is_adv, init_win4, policies, states, deltas, mc_records)
 
 
 def generate_80q_eval_worlds(
@@ -65,35 +137,16 @@ def generate_80q_eval_worlds(
     n_adversarial_worlds: int = 8,
     horizon: int = 80,
     warmup_qtrs: int = 16,
+    mc_runs: int = 8,
 ) -> List[GroundTruthWorldTrajectory]:
-    worlds: List[GroundTruthWorldTrajectory] = []
     total = n_normal_worlds + n_adversarial_worlds
-    for idx in range(total):
-        is_adv = idx >= n_normal_worlds
-        seed_base = 8000 + idx
-        sim = HardenedMacroEconomyV51(world_seed=seed_base * 149, nat_seed=seed_base * 983)
-        for _ in range(warmup_qtrs):
-            sim.step_town()
-
-        init_win4 = copy.deepcopy(sim.history[-4:])
-        policies: List[Dict[str, float]] = []
-        states: List[Dict[str, Any]] = []
-        deltas: List[Dict[str, float]] = []
-
-        for h in range(1, horizon + 1):
-            prev_s = sim.history[-1]
-            if is_adv:
-                adv_slot = ((idx - n_normal_worlds) % 4) * 15 + 2
-                inject_adversarial_policy(sim, min(50, adv_slot), h)
-            pol = copy.deepcopy(sim.announce_next_policy())
-            curr_s, _ = sim.step_town()
-            policies.append(pol)
-            states.append(copy.deepcopy(curr_s))
-            deltas.append(compute_deltas_v51(prev_s, curr_s, damping=1.0))
-
-        tag = f"adv_seed_{seed_base}" if is_adv else f"norm_seed_{seed_base}"
-        worlds.append(GroundTruthWorldTrajectory(tag, is_adv, init_win4, policies, states, deltas))
-    return worlds
+    specs = [
+        (idx, n_normal_worlds, idx >= n_normal_worlds, horizon, warmup_qtrs, mc_runs)
+        for idx in range(total)
+    ]
+    workers = min(max(1, (os.cpu_count() or 4)), 10)
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(_rollout_world_worker, specs, chunksize=1))
 
 
 def check_structural_domain_violations(raw_next_state: Dict[str, Any], pred_delta: Dict[str, float]) -> Dict[str, bool]:
@@ -363,6 +416,7 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=80)
     parser.add_argument("--normal-worlds", type=int, default=16)
     parser.add_argument("--adversarial-worlds", type=int, default=8)
+    parser.add_argument("--mc-runs", type=int, default=8, help="Poledna Monte Carlo ABM ceiling runs K (0 to skip)")
     parser.add_argument("--out-json", default="results/eval_v51_rollout_80q.json")
     args = parser.parse_args()
 
@@ -370,19 +424,28 @@ def main() -> None:
     ridge = MultiTargetRidgeForecaster()
     ridge.fit(train_examples)
 
-    worlds = generate_80q_eval_worlds(args.normal_worlds, args.adversarial_worlds, args.horizon)
-    all_rollouts: Dict[str, List[List[Dict[str, Any]]]] = {
-        "1. Persistence (Frozen)": rollout_tabular_forecaster(worlds, None, args.horizon),
-        "2. Ridge Autoregressive": rollout_tabular_forecaster(worlds, ridge, args.horizon),
-    }
+    bvar = MinnesotaBVARForecaster()
+    bvar.fit(train_examples)
+
+    if args.mc_runs > 0:
+        print(f"[Poledna MC-{args.mc_runs}] Simulating {args.normal_worlds + args.adversarial_worlds} worlds x {args.horizon}q + {args.mc_runs}-run MC ABM ceiling...")
+    worlds = generate_80q_eval_worlds(
+        args.normal_worlds, args.adversarial_worlds, args.horizon, mc_runs=args.mc_runs
+    )
+    all_rollouts: Dict[str, List[List[Dict[str, Any]]]] = {}
+    if args.mc_runs > 0 and all(w.mc_records is not None for w in worlds):
+        all_rollouts[f"0. Poledna MC-{args.mc_runs} (Oracle)"] = [w.mc_records for w in worlds]  # type: ignore[misc]
+    all_rollouts["1. Persistence (Frozen)"] = rollout_tabular_forecaster(worlds, None, args.horizon)
+    all_rollouts["2. Ridge Autoregressive"] = rollout_tabular_forecaster(worlds, ridge, args.horizon)
+    all_rollouts["3. BVAR(4) Minnesota"] = rollout_tabular_forecaster(worlds, bvar, args.horizon)  # type: ignore[arg-type]
 
     if args.backend == "vllm":
         base_rec, grpo_rec = rollout_24b_vllm_synchronized(
             worlds, args.base_model, args.grpo_lora, args.horizon
         )
-        all_rollouts["3. Base Magistral-24B"] = base_rec
+        all_rollouts["4. Base Magistral-24B"] = base_rec
         if grpo_rec is not None:
-            all_rollouts["4. GRPO Magistral-24B"] = grpo_rec
+            all_rollouts["5. GRPO Magistral-24B"] = grpo_rec
 
     report = {
         "normal_80q_worlds": {

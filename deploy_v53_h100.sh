@@ -63,22 +63,26 @@ Every quarter in `MacroEconomyV53`, money moves strictly through zero-sum intege
    - **Experiential Luxury Services (`last_luxury_service_u`):** Non-storable dining/travel/hospitality (`LUXURY`) and personal wealth/concierge services (`FINANCE_BIZ`) consumed in the current quarter, **saturating** at `1.10 × family_eq` units/quarter.
    - Renters actively saving for a 20% home down payment cut both luxury budgets by **65%**; higher real bank deposit rates also curb luxury demand.
 
-### C. Luxury-Driven Fertility & Whole-Property Estates
+### C. Luxury-Driven Fertility, Crime/Policing Exposure & Whole-Property Estates
 - **Fertility tied to luxury consumption (not raw income):** Independent prime-age adults (ages 20–43, `< 3` children, well-nourished) have children along a saturating curve driven by their **realized discretionary luxury experience** per family-equivalent (service flow from durable luxury stock + experiential luxury services + spacious/luxury housing above bare shelter). High rents or tight credit that crowd out luxury consumption naturally delay fertility.
-- **Estates:** Upon death, debts are repaid from cash (or written off against bank equity), estates above \$1,000 pay a 15% estate tax, and cash, durable luxury goods, and intact whole homes transfer to a generational heir (separate from the heir's existing home if the heir already owns one).
+- **Endogenous Crime (Redistribution + Destruction Checked by Policing):** Working-age non-landlords experiencing acute economic deprivation (unemployed, `nutrition < 0.85`, or depleted deposits) commit property crime at a rate suppressed exponentially by **police per capita (`GOV_POLICE`)**:
+  - *SFC-exact redistribution (`$0.00` leak):* Cash theft from affluent households or firm tills via `_transfer`, plus fencing `60%` of stolen durable luxury goods to the offender.
+  - *Physical property destruction:* Burglary and vandalism destroy `40%` of targeted luxury goods, inflict residential housing damage, and destroy firm `inventory` (`3.5%`) and `structures` (`1.0%`), lowering corporate `ROI` when policing is underfunded.
+- **Estates & T-Bill Redemption:** Upon death, any household T-bill holdings are redeemed into cash deposits first, debts are repaid from cash (or written off against bank equity), estates above \$1,000 pay a 15% estate tax, and remaining cash, durable luxury goods, and intact whole homes transfer to a generational heir.
 
 ---
 
 ## 2. Landlords
-- **Income:** Collect agricultural land rents (35% of farm output), residential tenant rents, and corporate dividends.
+- **Income:** Collect agricultural land rents (35% of farm output), residential tenant rents, corporate dividends, and quarterly coupon interest on sovereign T-bill holdings.
 - **Rent setting:** Market rent rises (`+3.0%/qtr`, bounded by wage affordability) when rental vacancy is `< 7%`, and falls (`-2.5%/qtr`) when vacancy exceeds `14%`.
-- **Portfolio rule:** Landlords maintain rental stock and acquire **intact whole resale homes** (or new `>= 1.0u` `CONSTRUCTION` builds) **only** when vacancy is tight (`< 9%`) *and* net rental yield competes with risk-free bank deposit rates.
+- **Portfolio rule (Housing vs. Deposits vs. T-Bills):** Landlords maintain rental stock and acquire **intact whole resale homes** (or new `>= 1.0u` `CONSTRUCTION` builds) when vacancy is tight (`< 9%`) *and* net rental yield beats financial rates; when sovereign T-bill coupon yields beat bank deposit rates and compete with net rental yields (e.g., during high-rate tightening), liquid landlords shift excess cash into **coupon-bearing T-bills** (draining bank reserves and crowding out new rental supply).
 
 ---
 
 ## 3. Businesses (180 Firms Across 9 Sectors)
 - **Sector switching:** Firms compare average `ROI` across all 9 sectors; a fraction of firms in lagging sectors (provided `> 8` firms remain) retool into the highest-ROI sector at market price, taking a capital-conversion haircut and adopting 50% of public sector R&D.
-- **Hiring, layoffs & poaching:** Firms forecast demand from trailing B2C + B2B sales and set target headcount where marginal revenue product equals wage + working-capital loan interest (`CONSTRUCTION` hires hybrid `TRADES` + `UNSKILLED` crews). Firms lay off excess staff, borrow against physical collateral for payroll if needed, hire from the unemployed pool, and poach from lower-paying rivals when the unemployed pool is empty.
+- **Hommes–Zhu / Poledna Rolling AR(1) Demand Expectations:** Instead of fixed exponential weights, each firm maintains a 12-quarter sales window (including B2C, B2B, and B2G government procurement) and forecasts demand via **Sample Autocorrelation AR(1) learning**, endogenously increasing trend persistence in sustained booms/slumps and reverting rapidly in choppy regimes.
+- **Hiring, layoffs & poaching:** Firms set target headcount where marginal revenue product equals wage + working-capital loan interest (`CONSTRUCTION` hires hybrid `TRADES` + `UNSKILLED` crews). Firms lay off excess staff, borrow against physical collateral for payroll if needed, hire from the unemployed pool, and poach from lower-paying rivals when the unemployed pool is empty.
 - **B2B inputs & production:** Firms buy **Energy** (shortages cut factory utilization), **Raw Materials** (`CONSTRUCTION`, `MACHINERY`), and **Finance/Business Services**, then produce output scaled by capital, public infrastructure, firm `TFP`, and each worker's health, skill, and `work_hours_frac`.
 - **Inventory-driven pricing & vacancy-driven wages:**
   - *Stockout* → raise price (`+2.8%`, up to a wage-indexed markup ceiling). *Excess unsold inventory (`> 65%` of expected demand)* → cut price (`-2.8%`, down to a replacement-cost floor).
@@ -88,8 +92,12 @@ Every quarter in `MacroEconomyV53`, money moves strictly through zero-sum intege
 ---
 
 ## 4. Commercial Banks, Treasury & Central Bank
-- **Commercial Banks (`BankA`, `BankB`):** Endogenously create deposits when issuing loans/mortgages, settle cross-bank transfers via Central Bank reserves (interbank or Fed discount window), price loan spreads off the Fed rate + Basel `CAR` + statutory Reserve Requirement Ratio (`RRR`), and receive Treasury/FDIC recapitalization if losses push `CAR < 4.5%`.
-- **Treasury & Fed:** Fed sets the policy interest rate; Treasury collects progressive income & estate taxes and issues Fed-cleared T-bills to fund public workers, infrastructure, pensions, and unemployment benefits.
+- **Commercial Banks (`BankA`, `BankB`):** Endogenously create deposits when issuing loans/mortgages, allocate excess reserves above statutory/liquidity buffers into **`0%`-risk-weight coupon-bearing T-bills**, liquidate T-bills at the Fed before tapping interbank loans or the Fed discount window, price loan spreads off the Fed rate + Basel `CAR` + statutory Reserve Requirement Ratio (`RRR`), and receive Treasury/FDIC recapitalization if losses push `CAR < 4.5%`.
+- **Functional Government (`GOV_POLICE` & `GOV_EDU`), Multi-Firm B2G & Coupon T-Bills:**
+  - Public staffing and procurement scale with tax multiplier, population, and fiscal stance (`gov_spend_mult`): **`GOV_POLICE`** suppresses crime and property destruction, while **`GOV_EDU`** sets youth `school_quality` and expands guild apprenticeship supervision capacity.
+  - Treasury procures across **all `CONSTRUCTION` firms** to maintain/grow `public_infra` (which boosts private productivity via `(public_infra / 500)^0.10`), procures public-health **`MEDICINE`** (dampening epidemic shocks), and buys municipal **`ENERGY`**.
+  - Treasury collects progressive income & estate taxes, issues T-bills, and pays **quarterly coupon interest** (`0.92 × policy_rate / 4`) on all T-bills held by commercial banks and households/landlords—activating true Godley–Lavoie sovereign debt-service dynamics under high interest rates.
+- **Macro Inflation Expectations:** Household and asset-pricing inflation expectations use **Hommes–Zhu rolling AR(1) sample-autocorrelation learning** over trailing CPI inflation.
 __EOF_AB_SFC_V53_PAYLOAD__
 
 cat > clean_sfc_v5_0.py <<'__EOF_AB_SFC_V53_PAYLOAD__'
@@ -162,6 +170,27 @@ DEPR_LUXURY = 0.0450
 LAMBDA_INTRA = 0.100
 CROSS_SECTOR_CAP = 0.50
 LAMBDA_CROSS = LAMBDA_INTRA * 0.20
+
+
+def sac_ar1_forecast(
+    series: List[float],
+    fallback: float,
+    beta_min: float = -0.45,
+    beta_max: float = 0.90,
+) -> float:
+    """Hommes & Zhu (2014) / Poledna et al. (2023) Sample Autocorrelation AR(1) learning rule."""
+    n = len(series)
+    if n == 0:
+        return fallback
+    if n < 4:
+        return 0.65 * fallback + 0.35 * series[-1]
+    mean_y = sum(series) / n
+    var_num = sum((y - mean_y) ** 2 for y in series)
+    if var_num < 1e-10:
+        return mean_y
+    cov_num = sum((series[t] - mean_y) * (series[t - 1] - mean_y) for t in range(1, n))
+    beta = max(beta_min, min(beta_max, cov_num / var_num))
+    return mean_y + beta * (series[-1] - mean_y)
 
 
 class Ledger:
@@ -241,6 +270,7 @@ class FirmV5:
     open_vacancies: int = 0
     open_vacancies_unskilled: int = 0
     stocked_out_last_q: bool = False
+    demand_history: List[float] = field(default_factory=list)
     workers: List[str] = field(default_factory=list)
     intra_know: Dict[str, float] = field(default_factory=lambda: {s: 0.0 for s in SECTORS})
     cross_know: Dict[str, float] = field(default_factory=lambda: {s: 0.0 for s in SECTORS})
@@ -264,6 +294,7 @@ class FirmV5:
         self.structures *= 0.85
         self.inventory = 0.4 if new_sec == "CONSTRUCTION" else 2.0
         self.expected_demand = 1.2 if new_sec == "CONSTRUCTION" else 8.0
+        self.demand_history.clear()
         self.last_rd_intensity = 0.0
         self.intra_know[new_sec] = max(self.intra_know[new_sec], pub_intra[new_sec] * 0.5)
         self.cross_know[new_sec] = max(self.cross_know[new_sec], pub_cross[new_sec] * 0.5)
@@ -280,9 +311,11 @@ class ClosedMacroEconomyV50:
 
         self.policy_rate = round(self.nat_rng.uniform(0.025, 0.075), 4)
         self.tax_mult = round(self.nat_rng.uniform(0.80, 1.25), 3)
-        self.public_infra = self.rng.uniform(450.0, 580.0)
+        self.gov_spend_mult: float = 1.0
+        self.public_infra = self.rng.uniform(480.0, 560.0)
         self.price_index = 100.0
         self.expected_infl = 0.02
+        self.infl_history: List[float] = [0.02]
 
         self.land_price_cents: int = 1_800_00
         self.house_price_cents: int = 2_500_00
@@ -439,6 +472,18 @@ class ClosedMacroEconomyV50:
         if have >= needed:
             return
         short = needed - have
+        # 1. Liquidate / repo commercial bank T-bill holdings at the Fed before borrowing
+        own_tb = self.ledger.get(needy, "tbills")
+        if own_tb > 0:
+            sell_tb = min(short, own_tb)
+            self.ledger.post([
+                (needy, "tbills", -sell_tb), ("Fed", "tbills", +sell_tb),
+                (needy, "reserves", +sell_tb), ("Fed", "reserve_liab", -sell_tb),
+            ])
+            short -= sell_tb
+        if short <= 0:
+            return
+        # 2. Interbank market
         other = "BankB" if needy == "BankA" else "BankA"
         excess = max(0, self.ledger.get(other, "reserves") - 80_000_00)
         ib = min(short, excess)
@@ -448,11 +493,53 @@ class ClosedMacroEconomyV50:
                 (other, "ib_asset", +ib), (needy, "ib_liab", -ib),
             ])
             short -= ib
+        # 3. Central Bank discount window
         if short > 0:
             self.ledger.post([
                 ("Fed", "discount_loans", +short), (needy, "fed_borrowing", -short),
                 (needy, "reserves", +short), ("Fed", "reserve_liab", -short),
             ])
+
+    def _ensure_treasury_tsa(self, needed_cents: int) -> None:
+        tsa = self.ledger.get("Treasury", "tsa_fed")
+        if tsa < needed_cents:
+            issue = needed_cents - tsa + 50_000_00
+            self.ledger.post([
+                ("Treasury", "tbill_liab", -issue), ("Fed", "tbills", +issue),
+                ("Treasury", "tsa_fed", +issue), ("Fed", "tsa_liab", -issue),
+            ])
+
+    def _buy_citizen_tbills(self, hid: str, cents: int) -> int:
+        if cents <= 0:
+            return 0
+        c = self.citizens[hid]
+        fed_tb = self.ledger.get("Fed", "tbills")
+        dep = self.ledger.get(hid, "deposit")
+        amt = min(cents, fed_tb, dep)
+        if amt <= 0:
+            return 0
+        self._settle_reserves(c.bank, amt)
+        self.ledger.post([
+            (hid, "deposit", -amt), (c.bank, "deposit_liab", +amt),
+            (c.bank, "reserves", -amt), ("Fed", "reserve_liab", +amt),
+            (hid, "tbills", +amt), ("Fed", "tbills", -amt),
+        ])
+        return amt
+
+    def _redeem_citizen_tbills(self, hid: str, cents: int) -> int:
+        if cents <= 0:
+            return 0
+        c = self.citizens[hid]
+        tb_bal = self.ledger.get(hid, "tbills")
+        amt = min(cents, tb_bal)
+        if amt <= 0:
+            return 0
+        self.ledger.post([
+            (hid, "tbills", -amt), ("Fed", "tbills", +amt),
+            (c.bank, "reserves", +amt), ("Fed", "reserve_liab", -amt),
+            (c.bank, "deposit_liab", -amt), (hid, "deposit", +amt),
+        ])
+        return amt
 
     def _transfer(self, payer: str, p_bank: str, payee: str, r_bank: str, cents: int) -> bool:
         if cents <= 0:
@@ -474,13 +561,7 @@ class ClosedMacroEconomyV50:
     def _gov_pay(self, payee: str, r_bank: str, cents: int) -> None:
         if cents <= 0:
             return
-        tsa = self.ledger.get("Treasury", "tsa_fed")
-        if tsa < cents:
-            issue = cents - tsa + 50_000_00
-            self.ledger.post([
-                ("Treasury", "tbill_liab", -issue), ("Fed", "tbills", +issue),
-                ("Treasury", "tsa_fed", +issue), ("Fed", "tsa_liab", -issue),
-            ])
+        self._ensure_treasury_tsa(cents)
         self.ledger.post([
             ("Treasury", "tsa_fed", -cents), ("Fed", "tsa_liab", +cents),
             (r_bank, "reserves", +cents), ("Fed", "reserve_liab", -cents),
@@ -579,6 +660,9 @@ class ClosedMacroEconomyV50:
     def _settle_estate_sfc(self, dec: CitizenV5) -> None:
         dec.alive = False
         dec.employed_at = None
+        dec_tb = self.ledger.get(dec.hid, "tbills")
+        if dec_tb > 0:
+            self._redeem_citizen_tbills(dec.hid, dec_tb)
         cash = self.ledger.get(dec.hid, "deposit")
         for acct_asset, acct_liab in (("loans", "loan_liab"), ("mortgages", "mortgage_liab")):
             debt = -self.ledger.get(dec.hid, acct_liab)
@@ -663,7 +747,7 @@ class MacroEconomyV52Mixin:
     """Shared labor-mobility & wage-lookup helpers used by MacroEconomyV53."""
 
     def _worker_current_wage(self, c: CitizenV5) -> int:
-        if c.employed_at is None or c.employed_at == "GOV":
+        if c.employed_at is None or str(c.employed_at).startswith("GOV"):
             return 0
         f = self.firms[c.employed_at]
         if f.sector == "CONSTRUCTION":
@@ -694,6 +778,7 @@ from clean_sfc_v5_0 import (
     SECTORS, GUILDS, SECTOR_GUILD, GUILD_HOME_SECTOR,
     SECTOR_INIT_PRICE_CENTS, SECTOR_PROD_SCALE,
     DEPR_HOUSING, DEPR_STRUCT, DEPR_MACH, DEPR_INFRA, DEPR_WARDROBE, DEPR_LUXURY,
+    sac_ar1_forecast,
     CitizenV5, FirmV5, ClosedMacroEconomyV50,
 )
 from clean_sfc_v5_2_patch import MacroEconomyV52Mixin
@@ -743,6 +828,9 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
     def _settle_estate_sfc(self, dec: CitizenV5) -> None:
         dec.alive = False
         dec.employed_at = None
+        dec_tb = self.ledger.get(dec.hid, "tbills")
+        if dec_tb > 0:
+            self._redeem_citizen_tbills(dec.hid, dec_tb)
         cash = self.ledger.get(dec.hid, "deposit")
 
         for acct_asset, acct_liab in (("loans", "loan_liab"), ("mortgages", "mortgage_liab")):
@@ -821,7 +909,7 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
         alive = [c for c in self.citizens.values() if c.alive]
         for c in self.citizens.values():
             if not c.alive:
-                for acct in ("deposit", "loan_liab", "mortgage_liab"):
+                for acct in ("deposit", "loan_liab", "mortgage_liab", "tbills"):
                     assert self.ledger.get(c.hid, acct) == 0, f"Dead citizen {c.hid} holds {acct}!"
         if alive:
             land_sum = sum(c.land_parcels for c in alive)
@@ -1061,24 +1149,90 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         target_hp = int(0.42 * (p_con_est * 1.08) + 0.58 * yield_val)
         self.house_price_cents = max(600_00, int(0.78 * self.house_price_cents + 0.22 * target_hp))
 
-        # 1. Quarterly Deposit Interest
+        # 1. Quarterly Deposit Interest & Coupon-Bearing Sovereign T-Bills
+        gov_outlays_cents, fdic_bailout_cents = 0, 0
+        tbill_interest_cents = 0
         r_dep_q = self._deposit_rate() / 4.0
+        r_tbill_q = max(0.0025, self.policy_rate * 0.92) / 4.0
+
+        for b in self.banks:
+            b_tb = self.ledger.get(b, "tbills")
+            if b_tb > 0:
+                coup_b = int(round(b_tb * r_tbill_q))
+                if coup_b > 0:
+                    self._ensure_treasury_tsa(coup_b)
+                    self.ledger.post([
+                        ("Treasury", "tsa_fed", -coup_b), ("Fed", "tsa_liab", +coup_b),
+                        (b, "reserves", +coup_b), ("Fed", "reserve_liab", -coup_b),
+                        (b, "bank_equity", -coup_b), ("Shareholders", "bank_equity_asset", +coup_b),
+                    ])
+                    gov_outlays_cents += coup_b
+                    tbill_interest_cents += coup_b
+
         for c in self.citizens.values():
             c.last_gross_cents = 0
             c.renting_units = 0.0
-            if c.alive and r_dep_q > 0:
-                dep_bal = self.ledger.get(c.hid, "deposit")
-                if dep_bal > 0:
-                    bank_eq = -self.ledger.get(c.bank, "bank_equity")
-                    int_pay = min(int(round(dep_bal * r_dep_q)), max(0, bank_eq - 20_000_00) // 400)
-                    if int_pay > 0:
-                        self.ledger.post([
-                            (c.bank, "bank_equity", +int_pay),
-                            ("Shareholders", "bank_equity_asset", -int_pay),
-                            (c.bank, "deposit_liab", -int_pay),
-                            (c.hid, "deposit", +int_pay),
-                        ])
-                        c.last_gross_cents += int_pay
+            if c.alive:
+                if r_dep_q > 0:
+                    dep_bal = self.ledger.get(c.hid, "deposit")
+                    if dep_bal > 0:
+                        bank_eq = -self.ledger.get(c.bank, "bank_equity")
+                        int_pay = min(int(round(dep_bal * r_dep_q)), max(0, bank_eq - 20_000_00) // 400)
+                        if int_pay > 0:
+                            self.ledger.post([
+                                (c.bank, "bank_equity", +int_pay),
+                                ("Shareholders", "bank_equity_asset", -int_pay),
+                                (c.bank, "deposit_liab", -int_pay),
+                                (c.hid, "deposit", +int_pay),
+                            ])
+                            c.last_gross_cents += int_pay
+                c_tb = self.ledger.get(c.hid, "tbills")
+                if c_tb > 0:
+                    coup_c = int(round(c_tb * r_tbill_q))
+                    if coup_c > 0:
+                        self._gov_pay(c.hid, c.bank, coup_c)
+                        c.last_gross_cents += coup_c
+                        gov_outlays_cents += coup_c
+                        tbill_interest_cents += coup_c
+
+        # Commercial banks allocate excess reserves above statutory/liquidity buffers into 0%-risk-weight T-bills
+        for b in self.banks:
+            dep_liab_b = max(0, -self.ledger.get(b, "deposit_liab"))
+            rrr_b = getattr(self, "reserve_req_rate", 0.10)
+            res_floor_b = max(120_000_00, int(dep_liab_b * max(0.14, rrr_b * 1.30)))
+            have_res_b = self.ledger.get(b, "reserves")
+            fed_tb_avail = self.ledger.get("Fed", "tbills")
+            if have_res_b > res_floor_b and fed_tb_avail > 50_000_00:
+                buy_b_tb = min(fed_tb_avail // 5, (have_res_b - res_floor_b) // 4)
+                if buy_b_tb > 100_00:
+                    self.ledger.post([
+                        (b, "reserves", -buy_b_tb), ("Fed", "reserve_liab", +buy_b_tb),
+                        (b, "tbills", +buy_b_tb), ("Fed", "tbills", -buy_b_tb),
+                    ])
+
+        # Commercial banks distribute excess equity above an 18.5% Basel CAR buffer as bank dividends to shareholders
+        live_landlords_b = [c for c in self.citizens.values() if c.alive and c.is_landlord]
+        for b in self.banks:
+            risk_assets_b = max(
+                1_00,
+                self.ledger.get(b, "loans") + int(0.50 * self.ledger.get(b, "mortgages")),
+            )
+            cur_eq_b = max(0, -self.ledger.get(b, "bank_equity"))
+            target_cap_eq = max(180_000_00, int(0.185 * risk_assets_b))
+            if cur_eq_b > target_cap_eq:
+                b_owners = [c for c in live_landlords_b if c.bank == b]
+                if b_owners:
+                    div_pool = int((cur_eq_b - target_cap_eq) * 0.35)
+                    per_owner = div_pool // len(b_owners)
+                    if per_owner > 10_00:
+                        for bo in b_owners:
+                            self.ledger.post([
+                                (b, "bank_equity", +per_owner),
+                                ("Shareholders", "bank_equity_asset", -per_owner),
+                                (b, "deposit_liab", -per_owner),
+                                (bo.hid, "deposit", +per_owner),
+                            ])
+                            bo.last_gross_cents += per_owner
 
         # 2. Sector Switching
         sec_rois = {
@@ -1103,8 +1257,19 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     f.switch_sector(best_sec, self.pub_intra_base, self.pub_cross_base, mkt_price_cents=best_sec_avg_p)
                     f.stocked_out_last_q = False
 
-        # 3. Guild Apprenticeship & Self-Funded Retraining
+        # 3. Guild Apprenticeship & Self-Funded Retraining (Boosted by Public Education Capacity)
+        # First clear stale GOV employment on citizens who retired, fell ill, died, or started apprenticing
+        for c in self.citizens.values():
+            if str(c.employed_at).startswith("GOV"):
+                if not (c.alive and not c.retired and c.apprentice_in is None and c.health >= 0.45 and not c.is_landlord):
+                    c.employed_at, c.job_tenure_qtrs = None, 0
+
         alive_adults = [c for c in self.citizens.values() if c.alive and not c.retired]
+        pop_scale = max(0.75, len(alive_adults) / 830.0)
+        fisc_scale = max(0.50, min(1.65, (0.50 + 0.50 * self.tax_mult) * getattr(self, "gov_spend_mult", 1.0)))
+        cur_edu_cnt = sum(1 for c in alive_adults if c.employed_at in ("GOV_EDU", "GOV"))
+        school_quality_pre = min(1.0, max(0.35, cur_edu_cnt / max(10.0, 20.0 * pop_scale)))
+
         avg_unskilled_w = sum(f.unskilled_wage_cents for f in self.firms.values()) / len(self.firms)
         guild_prod_share: Dict[str, float] = {g: 1.0 for g in GUILDS}
         edu_quits = 0
@@ -1120,7 +1285,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             prem = avg_gw / max(1.0, avg_unskilled_w)
             req_q = 8 if g in ("MEDICAL", "ENG") else 4
             teach_frac = min(0.30, max(0.04, 0.12 * (prem - 1.25))) if prem > 1.25 else 0.04
-            slots = int(len(masters) * (teach_frac / 0.25))
+            slots = int(len(masters) * (teach_frac / 0.25) * (0.85 + 0.30 * school_quality_pre))
 
             apps = [c for c in alive_adults if c.apprentice_in == g]
             if len(apps) < slots and prem >= 1.25:
@@ -1162,8 +1327,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     app.apprentice_in, app.apprentice_qtrs = None, 0
             guild_prod_share[g] = max(0.70, 1.0 - (len(supervised) * 0.25) / len(masters))
 
-        # 4. Labor Market: Endogenous Leisure Choice, Voluntary Quits, Hybrid Construction & Direct Poaching
-        gov_outlays_cents, fdic_bailout_cents = 0, 0
+        # 4. Labor Market: Endogenous Leisure Choice, Functional Public Services (Policing & Education) & Poaching
         voluntary_quits, poached_switches = 0, 0
         leisure_reducers = 0
 
@@ -1219,24 +1383,57 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     w.job_tenure_qtrs += 1
             f.workers = retained
 
-        pub_incumbents = [
+        # Migrate any legacy generic "GOV" workers evenly into functional GOV_POLICE & GOV_EDU services
+        for idx_g, c in enumerate([x for x in alive_adults if x.employed_at == "GOV"]):
+            c.employed_at = "GOV_POLICE" if (idx_g % 2 == 0) else "GOV_EDU"
+
+        police_incumbents = [
             c for c in alive_adults
-            if c.employed_at == "GOV" and c.apprentice_in is None and c.health >= 0.45 and not c.is_landlord
+            if c.employed_at == "GOV_POLICE" and c.apprentice_in is None and c.health >= 0.45 and not c.is_landlord
+        ]
+        edu_incumbents = [
+            c for c in alive_adults
+            if c.employed_at == "GOV_EDU" and c.apprentice_in is None and c.health >= 0.45 and not c.is_landlord
         ]
         unemp_pool = [
             c for c in alive_adults
             if c.employed_at is None and c.apprentice_in is None and c.health >= 0.45 and not c.is_landlord
         ]
         self.rng.shuffle(unemp_pool)
-        while len(pub_incumbents) < 34 and unemp_pool:
+
+        target_police = max(6, int(round(16 * pop_scale * fisc_scale)))
+        target_edu = max(8, int(round(20 * pop_scale * fisc_scale)))
+        while len(police_incumbents) > target_police:
+            laid_off_p = police_incumbents.pop()
+            laid_off_p.employed_at, laid_off_p.job_tenure_qtrs = None, 0
+            unemp_pool.append(laid_off_p)
+        while len(edu_incumbents) > target_edu:
+            laid_off_e = edu_incumbents.pop()
+            laid_off_e.employed_at, laid_off_e.job_tenure_qtrs = None, 0
+            unemp_pool.append(laid_off_e)
+
+        while len(police_incumbents) < target_police and unemp_pool:
             hire = unemp_pool.pop()
-            hire.employed_at, hire.job_tenure_qtrs = "GOV", 0
-            pub_incumbents.append(hire)
-        for c in pub_incumbents:
-            w_pub = max(1_00, int(round(avg_unskilled_w * 1.15 * c.work_hours_frac)))
-            self._gov_pay(c.hid, c.bank, w_pub)
-            c.last_gross_cents += w_pub
-            gov_outlays_cents += w_pub
+            hire.employed_at, hire.job_tenure_qtrs = "GOV_POLICE", 0
+            police_incumbents.append(hire)
+        while len(edu_incumbents) < target_edu and unemp_pool:
+            hire = unemp_pool.pop()
+            hire.employed_at, hire.job_tenure_qtrs = "GOV_EDU", 0
+            edu_incumbents.append(hire)
+
+        for c in police_incumbents:
+            w_pol = max(1_00, int(round(avg_unskilled_w * 1.18 * c.work_hours_frac)))
+            self._gov_pay(c.hid, c.bank, w_pol)
+            c.last_gross_cents += w_pol
+            gov_outlays_cents += w_pol
+            c.job_tenure_qtrs += 1
+        for c in edu_incumbents:
+            w_edu = max(1_00, int(round(avg_unskilled_w * 1.15 * c.work_hours_frac)))
+            self._gov_pay(c.hid, c.bank, w_edu)
+            c.last_gross_cents += w_edu
+            gov_outlays_cents += w_edu
+            c.job_tenure_qtrs += 1
+        school_quality_now = min(1.0, len(edu_incumbents) / max(10.0, 20.0 * pop_scale))
 
         total_vacancies = 0
         target_guild_map: Dict[str, int] = {}
@@ -1389,8 +1586,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     w.employed_at, w.job_tenure_qtrs = None, 0
             f.workers = surviving
 
-        # 5. Production & Depreciation
+        # 5. Production, Depreciation & Multi-Firm B2G Procurement (Infrastructure, Public Health & Operations)
         firm_rev = {fid: 0 for fid in self.firms}
+        units_sold = {fid: 0.0 for fid in self.firms}
         landlords = [c for c in self.citizens.values() if c.alive and (c.is_landlord or c.land_parcels > 0)]
         food_firms = [f for f in self.firms.values() if f.sector == "FOOD"]
         land_per_farm = self.TOTAL_LAND / max(1, len(food_firms))
@@ -1478,21 +1676,43 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         if total_land_rent_cents > 0:
             self.last_avg_rent_per_parcel_cents = max(8_00, int(total_land_rent_cents / self.TOTAL_LAND))
 
+        def gov_buy_sector(sec: str, want_u: float, max_sec_share: float = 0.35) -> float:
+            nonlocal gov_outlays_cents
+            sec_firms = sorted(
+                [f for f in self.firms.values() if f.sector == sec and f.inventory > 0.05],
+                key=lambda x: x.price_cents,
+            )
+            tot_avail = sum(f.inventory for f in sec_firms)
+            capped_want = min(want_u, tot_avail * max_sec_share)
+            got_g = 0.0
+            for gf in sec_firms:
+                if capped_want - got_g <= 1e-4:
+                    break
+                qg = min(capped_want - got_g, gf.inventory * 0.55)
+                cg = int(round(qg * gf.price_cents))
+                if cg > 0:
+                    self._gov_pay(gf.fid, gf.bank, cg)
+                    gf.inventory -= qg
+                    firm_rev[gf.fid] += cg
+                    units_sold[gf.fid] += qg
+                    gov_outlays_cents += cg
+                    got_g += qg
+            return got_g
+
+        # Multi-firm Public Infrastructure maintenance & expansion (fixes single-firm procurement bottleneck!)
+        infra_decay_loss = self.public_infra * DEPR_INFRA
         self.public_infra *= (1.0 - DEPR_INFRA)
-        const_firms = sorted(
-            [f for f in self.firms.values() if f.sector == "CONSTRUCTION" and f.inventory > 0.1],
-            key=lambda x: x.price_cents,
+        target_infra = 525.0 * pop_scale * fisc_scale
+        want_const_gov = max(
+            0.25,
+            min(4.5 * fisc_scale, (infra_decay_loss + 0.14 * max(-45.0, target_infra - self.public_infra)) / 7.5),
         )
-        if const_firms:
-            cf = const_firms[0]
-            pq = min(1.5, cf.inventory * 0.25)
-            pc = int(round(pq * cf.price_cents))
-            if pc > 0:
-                self._gov_pay(cf.fid, cf.bank, pc)
-                cf.inventory -= pq
-                firm_rev[cf.fid] += pc
-                gov_outlays_cents += pc
-                self.public_infra += pq * 7.5
+        got_const_gov = gov_buy_sector("CONSTRUCTION", want_const_gov, max_sec_share=0.35)
+        self.public_infra += got_const_gov * 7.5
+
+        # Broadened B2G Input-Output demand: Public-Health Medicine (dampens epidemics) & Municipal Energy
+        got_pub_med = gov_buy_sector("MEDICINE", 1.8 * pop_scale * fisc_scale, max_sec_share=0.25)
+        gov_buy_sector("ENERGY", 3.2 * pop_scale * fisc_scale, max_sec_share=0.20)
 
         # 6. Pensions, Tax & Mortgage Servicing (Cross-Bank Reserve-Settled REO Foreclosures!)
         tax_rev_cents, foreclosures = 0, 0
@@ -1575,7 +1795,6 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             s: sorted([f for f in self.firms.values() if f.sector == s and f.inventory > 0.05], key=lambda x: x.price_cents)
             for s in SECTORS
         }
-        units_sold = {fid: 0.0 for fid in self.firms}
 
         def buy_sec(hh: CitizenV5, sec: str, want: float, budget: int) -> float:
             got = 0.0
@@ -1618,6 +1837,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         for c in self.citizens.values():
             if not c.alive:
                 continue
+            # Redeem T-bills automatically if household liquid deposit buffer runs low
+            c_tb_pre = self.ledger.get(c.hid, "tbills")
+            if c_tb_pre > 0 and self.ledger.get(c.hid, "deposit") < int(0.85 * natural_wage_cents):
+                self._redeem_citizen_tbills(c.hid, min(c_tb_pre, int(1.5 * natural_wage_cents)))
             c.housing_stock *= (1.0 - DEPR_HOUSING)
             c.extra_whole_homes = [h * (1.0 - DEPR_HOUSING) for h in c.extra_whole_homes if h * (1.0 - DEPR_HOUSING) >= 0.25]
             c.luxury_goods_stock *= (1.0 - DEPR_LUXURY)
@@ -1674,7 +1897,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         resale_units_traded = 0.0
         whole_homes_resold, luxury_home_upgrades = 0, 0
         used_lux_traded_u, total_lux_serv_u = 0.0, 0.0
-        epidem = 0.035 if self.rng.random() < 0.08 else 0.0
+        pub_health_shield = math.exp(-0.38 * got_pub_med)
+        epidem = (0.035 * pub_health_shield) if self.rng.random() < 0.08 else 0.0
 
         live_hids = [k for k, v in self.citizens.items() if v.alive]
         self.rng.shuffle(live_hids)
@@ -1934,7 +2158,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             kept_kids: List[int] = []
             for ka in c.dependents_qtrs:
                 if ka + 1 >= 72:
-                    self._graduate_child(c, school_quality=min(1.0, len(pub_incumbents) / 30.0))
+                    self._graduate_child(c, school_quality=school_quality_now)
                 else:
                     kept_kids.append(ka + 1)
             c.dependents_qtrs = kept_kids
@@ -1952,6 +2176,78 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         buy_sec(c, "MEDICINE", 0.35, self.ledger.get(hid, "deposit") // 3)
                         c.dependents_qtrs.append(0)
                         births += 1
+
+        # 7A-Crime. Endogenous Crime (SFC Property Redistribution + Physical Destruction) Checked by Policing
+        surviving_citizens = [c for c in self.citizens.values() if c.alive]
+        police_eff = sum(
+            c.health * c.work_hours_frac for c in surviving_citizens if c.employed_at == "GOV_POLICE"
+        )
+        police_per_100 = (100.0 * police_eff) / max(50, len(surviving_citizens))
+        police_deterrence = math.exp(-0.75 * police_per_100)
+
+        affluent_victims = [
+            c for c in surviving_citizens
+            if self.ledger.get(c.hid, "deposit") > int(1.25 * natural_wage_cents) or c.luxury_goods_stock > 0.65
+        ]
+        firm_list_crime = list(self.firms.values())
+        crime_incidents = 0
+        crime_stolen_cents = 0
+        crime_destroyed_cents = 0
+
+        for offender in surviving_citizens:
+            if offender.retired or offender.is_landlord or str(offender.employed_at).startswith("GOV"):
+                continue
+            off_dep = self.ledger.get(offender.hid, "deposit")
+            is_deprived = (
+                offender.employed_at is None
+                or offender.nutrition < 0.85
+                or off_dep < int(0.35 * natural_wage_cents)
+            )
+            if not is_deprived:
+                continue
+            depriv_score = (
+                (0.45 if offender.employed_at is None else 0.06)
+                + 0.70 * max(0.0, 0.90 - offender.nutrition)
+                + (0.35 if off_dep < int(0.35 * natural_wage_cents) else 0.0)
+            )
+            p_crime = min(0.42, 0.115 * depriv_score * police_deterrence)
+            if self.rng.random() >= p_crime:
+                continue
+
+            crime_incidents += 1
+            if affluent_victims and self.rng.random() < 0.55:
+                vic = self.rng.choice(affluent_victims)
+                if vic.alive and vic.hid != offender.hid:
+                    vic_dep = self.ledger.get(vic.hid, "deposit")
+                    steal_c = min(int(vic_dep * 0.055), int(0.42 * natural_wage_cents))
+                    if steal_c > 0 and self._transfer(vic.hid, vic.bank, offender.hid, offender.bank, steal_c):
+                        crime_stolen_cents += steal_c
+                    if vic.luxury_goods_stock > 0.20:
+                        lux_hit = vic.luxury_goods_stock * 0.11
+                        lux_fenced = lux_hit * 0.60
+                        lux_destroyed = lux_hit - lux_fenced
+                        vic.luxury_goods_stock = max(0.0, vic.luxury_goods_stock - lux_hit)
+                        offender.luxury_goods_stock += lux_fenced
+                        crime_stolen_cents += int(round(lux_fenced * p_lux_used))
+                        crime_destroyed_cents += int(round(lux_destroyed * p_lux))
+                    if vic.housing_stock > 0.50:
+                        h_dmg = min(0.030, vic.housing_stock * 0.012)
+                        vic.housing_stock -= h_dmg
+                        crime_destroyed_cents += int(round(h_dmg * self.house_price_cents))
+            elif firm_list_crime:
+                vf = self.rng.choice(firm_list_crime)
+                till_steal = min(self.ledger.get(vf.fid, "deposit") // 28, int(0.38 * natural_wage_cents))
+                if till_steal > 0 and self._transfer(vf.fid, vf.bank, offender.hid, offender.bank, till_steal):
+                    firm_rev[vf.fid] = max(0, firm_rev[vf.fid] - till_steal)
+                    crime_stolen_cents += till_steal
+                if vf.sector != "ENERGY" and vf.inventory > 0.10:
+                    inv_dmg = vf.inventory * 0.035
+                    vf.inventory -= inv_dmg
+                    crime_destroyed_cents += int(round(inv_dmg * vf.price_cents))
+                if vf.structures > 1.0:
+                    st_dmg = vf.structures * 0.010
+                    vf.structures -= st_dmg
+                    crime_destroyed_cents += int(round(st_dmg * 350_00))
 
         # 7B. Landlord Whole-Home Acquisitions & Vacancy-Driven Market Rent
         # Refresh live landlords & active whole-home listings after Step 7 mortality!
@@ -2001,6 +2297,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 if bought_whole_ll == 0.0 and inv_budget >= p_con and rental_vacancy_rate < 0.06 and net_rental_yield > 0.75 * self._deposit_rate():
                     ll.rental_housing_stock += buy_sec(ll, "CONSTRUCTION", 1.0, inv_budget)
 
+        # Wealthy landlords allocate excess cash into coupon-bearing T-bills when sovereign yield beats deposits/rentals
+        r_tbill_ann = max(0.01, self.policy_rate * 0.92)
+        if landlords and r_tbill_ann > self._deposit_rate() and r_tbill_ann >= net_rental_yield - 0.015:
+            for ll in sorted(landlords, key=lambda x: self.ledger.get(x.hid, "deposit"), reverse=True)[:12]:
+                ll_excess = self.ledger.get(ll.hid, "deposit") - 3_200_00
+                if ll_excess > 400_00 and self.ledger.get("Fed", "tbills") > 40_000_00:
+                    self._buy_citizen_tbills(ll.hid, ll_excess // 5)
+
         unabsorbed_resale = sum(
             lst["units"] for lst in whole_home_listings if lst["active"] and lst["seller"].alive
         )
@@ -2032,9 +2336,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             elif f.sector == "ENERGY":
                 f.inventory = 0.0
 
-            # Track units_sold including B2B revenue so upstream ENERGY/RAW_MAT/MACHINERY/FINANCE_BIZ see real demand!
+            # Track units_sold including B2B/B2G revenue + Hommes-Zhu / Poledna Rolling AR(1) Demand Learning
             eff_sold = max(units_sold[f.fid], firm_rev[f.fid] / max(1, f.price_cents))
-            f.expected_demand = 0.65 * f.expected_demand + 0.35 * max(0.5, eff_sold)
+            f.demand_history.append(max(0.5, eff_sold))
+            if len(f.demand_history) > 12:
+                del f.demand_history[:-12]
+            f.expected_demand = max(0.5, sac_ar1_forecast(f.demand_history, f.expected_demand))
             if f.sector == "CONSTRUCTION":
                 w_buf_unit = (f.guild_wage_cents + f.unskilled_wage_cents) // 2
             else:
@@ -2168,7 +2475,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         ) / len(self.firms)
         new_cpi = avg_rel_p * 100.0
         infl_ann = ((new_cpi / max(1e-6, self.price_index)) - 1.0) * 400.0
-        self.expected_infl = 0.75 * self.expected_infl + 0.25 * (infl_ann / 100.0)
+        self.infl_history.append(max(-0.50, min(1.00, infl_ann / 100.0)))
+        if len(self.infl_history) > 12:
+            del self.infl_history[:-12]
+        self.expected_infl = max(-0.20, min(0.50, sac_ar1_forecast(self.infl_history, self.expected_infl)))
         self.price_index = new_cpi
 
         state = {
@@ -2200,6 +2510,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         mean_lux_stock = round(
             sum(c.luxury_goods_stock for c in alive_all) / max(1, len(alive_all)), 2
         )
+        n_gov_police = sum(1 for c in alive_all if c.employed_at == "GOV_POLICE")
+        n_gov_edu = sum(1 for c in alive_all if c.employed_at == "GOV_EDU")
+        total_tbills_k = round(-self.ledger.get("Treasury", "tbill_liab") / 100_000.0, 2)
+        priv_tbills_cents = (
+            self.ledger.get("BankA", "tbills")
+            + self.ledger.get("BankB", "tbills")
+            + sum(self.ledger.get(c.hid, "tbills") for c in alive_all)
+        )
         diag = {
             "homeownership_pct": homeownership_pct,
             "active_tenants": active_tenants,
@@ -2217,6 +2535,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "luxury_services_u": round(total_lux_serv_u, 2),
             "avg_work_hours_pct": avg_hours_pct,
             "leisure_reducers": leisure_reducers,
+            "public_infra": round(self.public_infra, 2),
+            "gov_police": n_gov_police,
+            "gov_teachers": n_gov_edu,
+            "crime_incidents": crime_incidents,
+            "crime_stolen_usd": round(crime_stolen_cents / 100.0, 1),
+            "crime_destroyed_usd": round(crime_destroyed_cents / 100.0, 1),
+            "tbills_total_k": total_tbills_k,
+            "tbills_private_k": round(priv_tbills_cents / 100_000.0, 2),
+            "tbill_interest_k": round(tbill_interest_cents / 100_000.0, 2),
             "poached_switches": poached_switches,
             "voluntary_quits": voluntary_quits,
             "edu_quits": edu_quits,
@@ -2275,12 +2602,15 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         world_seed: int = 42,
         nat_seed: int = 90042,
         init_reserve_req_pct: float = 10.0,
+        init_gov_spend_mult: float = 1.0,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(0.50, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
         self._manual_top_tax_pct: Optional[float] = None
         self._manual_rrr_pct: Optional[float] = None
+        self._manual_gov_spend_mult: Optional[float] = None
         super().__init__(world_seed=world_seed, nat_seed=nat_seed)
+        self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
     def set_manual_policy(
         self,
@@ -2288,6 +2618,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         top_tax_pct: Optional[float] = None,
         tax_mult: Optional[float] = None,
         reserve_req_pct: Optional[float] = None,
+        gov_spend_mult: Optional[float] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -2302,6 +2633,9 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         if reserve_req_pct is not None:
             self._manual_rrr_pct = round(max(0.0, min(50.0, float(reserve_req_pct))), 2)
             self.reserve_req_rate = self._manual_rrr_pct / 100.0
+        if gov_spend_mult is not None:
+            self._manual_gov_spend_mult = round(max(0.35, min(2.00, float(gov_spend_mult))), 2)
+            self.gov_spend_mult = self._manual_gov_spend_mult
 
         self._pending_policy = None
         return self.announce_next_policy()
@@ -2311,6 +2645,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         self._manual_fed_pct = None
         self._manual_top_tax_pct = None
         self._manual_rrr_pct = None
+        self._manual_gov_spend_mult = None
+        self.gov_spend_mult = 1.0
         self._pending_policy = None
 
     def _bank_reserve_ratio(self, bank: str) -> float:
@@ -2323,11 +2659,21 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         return int(round(self.reserve_req_rate * dep_liab))
 
     def _settle_reserves(self, needy: str, needed: int) -> None:
-        """Protects statutory required reserves (`RRR * deposit_liab`) before lending excess interbank reserves."""
+        """Liquidates T-bills first, then protects statutory required reserves (`RRR * deposit_liab`) in interbank lending."""
         have = self.ledger.get(needy, "reserves")
         if have >= needed:
             return
         short = needed - have
+        own_tb = self.ledger.get(needy, "tbills")
+        if own_tb > 0:
+            sell_tb = min(short, own_tb)
+            self.ledger.post([
+                (needy, "tbills", -sell_tb), ("Fed", "tbills", +sell_tb),
+                (needy, "reserves", +sell_tb), ("Fed", "reserve_liab", -sell_tb),
+            ])
+            short -= sell_tb
+        if short <= 0:
+            return
         other = "BankB" if needy == "BankA" else "BankA"
         other_floor = max(80_000_00, self._required_reserves_cents(other))
         excess = max(0, self.ledger.get(other, "reserves") - other_floor)
@@ -2392,8 +2738,11 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             pol["announced_tax_mult"] = round(self._manual_top_tax_pct / 38.0, 4)
         if self._manual_rrr_pct is not None:
             self.reserve_req_rate = self._manual_rrr_pct / 100.0
+        if self._manual_gov_spend_mult is not None:
+            self.gov_spend_mult = self._manual_gov_spend_mult
 
         pol["announced_reserve_req_pct"] = round(self.reserve_req_rate * 100.0, 2)
+        pol["announced_gov_spend_mult"] = round(self.gov_spend_mult, 2)
         self._pending_policy = pol
         return self._pending_policy
 
@@ -2402,6 +2751,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         avg_res_pct = round(50.0 * (self._bank_reserve_ratio("BankA") + self._bank_reserve_ratio("BankB")), 2)
         diag["reserve_req_pct"] = round(self.reserve_req_rate * 100.0, 2)
         diag["actual_reserve_ratio_pct"] = avg_res_pct
+        diag["gov_spend_mult"] = round(self.gov_spend_mult, 2)
         return state, diag
 
 
@@ -2416,6 +2766,7 @@ def parse_policy_schedule(spec: str) -> Dict[int, Dict[str, float]]:
         "tax_top": "top_tax_pct",
         "rrr": "reserve_req_pct",
         "res": "reserve_req_pct",
+        "gov": "gov_spend_mult",
     }
     for block in spec.split(";"):
         block = block.strip()
@@ -2435,18 +2786,19 @@ def parse_policy_schedule(spec: str) -> Dict[int, Dict[str, float]]:
 def print_quarter_row(state: Dict[str, Any], diag: Dict[str, Any], show_header: bool = False) -> None:
     if show_header:
         print(
-            f"{'Qtr':>4} | {'Fed%':>5} | {'Tax%':>5} | {'RRR%':>5} | {'Res%':>5} | "
+            f"{'Qtr':>4} | {'Fed%':>5} | {'Tax%':>5} | {'RRR%':>5} | {'GovX':>4} | "
             f"{'U / V':>7} | {'House$':>7} | {'Rent$':>6} | {'Own%':>5} | "
-            f"{'Mort$k':>7} | {'CAR%':>5} | {'MeanTFP':>7}"
+            f"{'Infra':>6} | {'Crimes':>6} | {'TBill$k':>7} | {'MeanTFP':>7}"
         )
-        print("-" * 98)
+        print("-" * 112)
     uv = f"{int(state['unemployed']):>2}/{int(state['unfilled_vacancies']):<2}"
     print(
         f"Q{state['quarter']:<3} | {state['fed_rate_pct']:>5.2f} | {state['top_tax_pct']:>5.1f} | "
-        f"{diag['reserve_req_pct']:>5.1f} | {diag['actual_reserve_ratio_pct']:>5.1f} | "
+        f"{diag['reserve_req_pct']:>5.1f} | {diag.get('gov_spend_mult', 1.0):>4.2f} | "
         f"{uv:>7} | {state['house_price_usd']:>7.1f} | {diag['market_rent_usd']:>6.2f} | "
-        f"{diag['homeownership_pct']:>5.1f} | {state['mortgages_total_k']:>7.1f} | "
-        f"{state['bank_car_pct']:>5.1f} | {state['economy_mean_tfp']:>7.4f}"
+        f"{diag['homeownership_pct']:>5.1f} | {diag.get('public_infra', 500.0):>6.1f} | "
+        f"{diag.get('crime_incidents', 0):>6d} | {diag.get('tbills_total_k', 0.0):>7.1f} | "
+        f"{state['economy_mean_tfp']:>7.4f}"
     )
 
 
@@ -2490,6 +2842,8 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["top_tax_pct"] = float(v)
                     elif k in ("rrr", "res", "reserve"):
                         updates["reserve_req_pct"] = float(v)
+                    elif k in ("gov", "gov_spend"):
+                        updates["gov_spend_mult"] = float(v)
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -2510,11 +2864,12 @@ def main() -> None:
     parser.add_argument("--fed", type=float, default=None, help="Manual Fed interest rate %% (e.g. 4.5)")
     parser.add_argument("--tax-top", type=float, default=None, help="Manual top income tax bracket %% (e.g. 38.0)")
     parser.add_argument("--reserve-req", type=float, default=10.0, help="Initial Reserve Requirement %% (default: 10.0)")
+    parser.add_argument("--gov-spend", type=float, default=1.0, help="Government spending multiplier (default: 1.0)")
     parser.add_argument(
         "--schedule",
         type=str,
         default="",
-        help="Optional quarter-keyed regime changes, e.g. '21:fed=12.0,tax_top=50,rrr=22'",
+        help="Optional quarter-keyed regime changes, e.g. '21:fed=12.0,tax_top=50,rrr=22,gov=0.6'",
     )
     parser.add_argument("--interactive", action="store_true", help="Launch live turn-by-turn policy REPL")
     parser.add_argument("--out-json", type=str, default="results/manual_10yr_run.json")
@@ -2525,13 +2880,15 @@ def main() -> None:
         world_seed=args.seed,
         nat_seed=args.seed + 90_000,
         init_reserve_req_pct=args.reserve_req,
+        init_gov_spend_mult=args.gov_spend,
     )
 
-    if args.fed is not None or args.tax_top is not None:
+    if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:
         sim.set_manual_policy(
             fed_rate_pct=args.fed,
             top_tax_pct=args.tax_top,
             reserve_req_pct=args.reserve_req,
+            gov_spend_mult=args.gov_spend,
         )
 
     if args.interactive:
@@ -2588,6 +2945,10 @@ def classify_posting_legs(legs: List[Tuple[str, str, int]]) -> str:
         return "INTERBANK_RESERVE_LOAN"
     if "tbills" in accts and "bank_equity" in accts:
         return "FDIC_BANK_RECAP"
+    if "tbills" in accts and "tsa_fed" not in accts:
+        return "TBILL_PORTFOLIO_OR_REPO"
+    if "tsa_fed" in accts and "bank_equity" in accts:
+        return "TBILL_BANK_COUPON"
     if "tsa_fed" in accts:
         return "TREASURY_FISCAL_OR_TAX"
     if "loans" in accts:
@@ -2980,7 +3341,7 @@ def perturb_window_4q(window_4q: List[Dict[str, Any]], rng: random.Random, scale
             elif k in ("mortgages_total_k", "capex_rd_k"):
                 s[k] = round(max(0.0, val), 2)
             elif k == "bank_car_pct":
-                s[k] = round(max(4.0, min(28.0, val)), 2)
+                s[k] = round(max(4.0, min(65.0, val)), 2)
             elif k in ("med_frontier_tfp", "economy_mean_tfp"):
                 prev_tfp = noisy_win[idx - 1][k] if idx > 0 else 1.0
                 s[k] = round(max(prev_tfp, val), 4)
@@ -3008,7 +3369,7 @@ def integrate_step_v51(prev_state: Dict[str, Any], pol: Dict[str, float], d: Dic
         "foreclosures": round(max(0.0, prev_state["foreclosures"] + d["d_foreclosures"]), 1),
         "inflation_ann_pct": round(max(-200.0, min(300.0, prev_state["inflation_ann_pct"] + d["d_inflation_pct"])), 2),
         "capex_rd_k": round(max(0.0, prev_state["capex_rd_k"] + d["d_capex_rd_k"]), 2),
-        "bank_car_pct": round(max(0.0, min(35.0, prev_state["bank_car_pct"] + d["d_bank_car_pct"])), 2),
+        "bank_car_pct": round(max(0.0, min(65.0, prev_state["bank_car_pct"] + d["d_bank_car_pct"])), 2),
         "med_frontier_tfp": round(
             max(prev_state["med_frontier_tfp"], prev_state["med_frontier_tfp"] + max(0.0, d["d_med_tfp"])), 4
         ),
@@ -3037,9 +3398,11 @@ def synthesize_cot_v51(
         f"{diag['active_tenants']} tenants at ${diag['market_rent_usd']}/qtr rent, {diag['rental_vacancy_pct']}% vacancy). "
         f"Land moves {deltas['d_land_price_pct']:+.2f}%, Housing {deltas['d_house_price_pct']:+.2f}%, "
         f"Mortgages {deltas['d_mortgages_k']:+.2f}k, Foreclosures {deltas['d_foreclosures']:+.1f}, Bank CAR {deltas['d_bank_car_pct']:+.2f}%.\n"
-        f"3. Saturating Luxury, Leisure & Absorptive R&D: Mean durable luxury stock={diag.get('mean_luxury_goods_stock', 0.0)}u "
+        f"3. Saturating Luxury, Leisure, Public Goods & Absorptive R&D: Mean durable luxury stock={diag.get('mean_luxury_goods_stock', 0.0)}u "
         f"({diag.get('used_luxury_resold_u', 0.0)}u resold used) + {diag.get('luxury_services_u', 0.0)}u luxury services; "
-        f"avg work hours={diag.get('avg_work_hours_pct', 100.0)}% ({diag.get('leisure_reducers', 0)} saturated workers choosing leisure); "
+        f"avg work hours={diag.get('avg_work_hours_pct', 100.0)}% ({diag.get('leisure_reducers', 0)} choosing leisure); "
+        f"Public infra={diag.get('public_infra', 500.0)} ({diag.get('gov_police', 16)} police / {diag.get('gov_teachers', 20)} teachers, "
+        f"{diag.get('crime_incidents', 0)} crimes, private T-bills=${diag.get('tbills_private_k', 0.0)}k); "
         f"{diag['poached_switches']} poaches, {diag['edu_quits']} guild-study quits. "
         f"Unemployment shifts {deltas['d_unemployed']:+.1f} vs vacancies {deltas['d_vacancies']:+.1f}; "
         f"{diag['rd_active_firms']} R&D-active firms lift Med TFP {deltas['d_med_tfp']:+.4f} and Mean TFP {deltas['d_mean_tfp']:+.4f}.\n"
@@ -3591,12 +3954,22 @@ __EOF_AB_SFC_V53_PAYLOAD__
 cat > eval_v51_benchmarks.py <<'__EOF_AB_SFC_V53_PAYLOAD__'
 """
 eval_v51_benchmarks.py
-11-Key AB-SFC v5.3 1-Step Benchmark Suite (Persistence, Ridge, Base-24B, GRPO-24B).
+11-Key AB-SFC v5.3+ 1-Step Benchmark Suite:
+  0. Poledna et al. (2023) Conditional Monte Carlo ABM Ensemble Ceiling (K=8)
+  1. Persistence (Δ=0)
+  2. Multi-Target L2 Ridge Regression
+  3. Litterman-Minnesota Bayesian VAR — BVARX(4)
+  4. Base Magistral-24B
+  5. GRPO Magistral-24B
 """
 from __future__ import annotations
 import argparse
+from concurrent.futures import ProcessPoolExecutor
+import copy
 import json
 import math
+import os
+import random
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -3617,6 +3990,20 @@ STATE_FEATURE_KEYS: Tuple[str, ...] = (
     "land_price_usd", "house_price_usd", "mortgages_total_k", "foreclosures",
     "inflation_ann_pct", "capex_rd_k", "bank_car_pct", "med_frontier_tfp", "economy_mean_tfp",
 )
+
+TARGET_TO_STATE_KEY: Dict[str, str] = {
+    "d_unemployed": "unemployed",
+    "d_vacancies": "unfilled_vacancies",
+    "d_land_price_pct": "land_price_usd",
+    "d_house_price_pct": "house_price_usd",
+    "d_mortgages_k": "mortgages_total_k",
+    "d_foreclosures": "foreclosures",
+    "d_inflation_pct": "inflation_ann_pct",
+    "d_capex_rd_k": "capex_rd_k",
+    "d_bank_car_pct": "bank_car_pct",
+    "d_med_tfp": "med_frontier_tfp",
+    "d_mean_tfp": "economy_mean_tfp",
+}
 
 
 @dataclass
@@ -3678,36 +4065,100 @@ def load_jsonl_examples(path: Path, max_rows: int | None = None) -> List[EvalExa
     return examples
 
 
-def synthesize_adversarial_v51_examples(num_worlds: int = 16, quarters_per_world: int = 40) -> List[EvalExample]:
-    out: List[EvalExample] = []
-    idx_counter = 100_000
+def _mc_1step_world_worker(
+    spec: Tuple[int, int, int, int | None, int, bool]
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, float]]]:
+    """Simulates a world and computes K-run conditional Monte Carlo 1-step ensemble predictions at every quarter."""
+    world_seed, nat_seed, quarters, adv_regime_slot, mc_runs, build_eval_payloads = spec
+    sim = HardenedMacroEconomyV51(world_seed=world_seed, nat_seed=nat_seed)
+    for _ in range(16):
+        sim.step_town()
+
+    payloads: List[Dict[str, Any]] = []
+    mc_preds: List[Dict[str, float]] = []
+
+    for q in range(1, quarters + 1):
+        win4 = [dict(x) for x in sim.history[-4:]]
+        prev = dict(sim.history[-1])
+        if adv_regime_slot is not None:
+            inject_adversarial_policy(sim, adv_regime_slot, q)
+        pol = dict(sim.announce_next_policy())
+
+        if mc_runs > 0:
+            acc = {k: 0.0 for k in TARGET_KEYS_V51}
+            for m in range(mc_runs):
+                clone = copy.deepcopy(sim)
+                clone.rng = random.Random(world_seed * 1009 + q * 131 + (m + 1) * 7919)
+                clone._pending_policy = dict(pol)
+                c_curr, _ = clone.step_town()
+                c_d = compute_deltas_v51(prev, c_curr, damping=1.0)
+                for k in TARGET_KEYS_V51:
+                    acc[k] += c_d[k]
+            mc_preds.append({k: round(acc[k] / mc_runs, 4) for k in TARGET_KEYS_V51})
+
+        curr, _ = sim.step_town()
+        if build_eval_payloads:
+            truth = compute_deltas_v51(prev, curr, damping=1.0)
+            payloads.append({"win4": win4, "pol": pol, "truth": truth})
+
+    return payloads, mc_preds
+
+
+def synthesize_adversarial_v51_examples(
+    num_worlds: int = 16,
+    quarters_per_world: int = 40,
+    mc_runs: int = 0,
+) -> Tuple[List[EvalExample], List[Dict[str, float]]]:
+    specs = []
     for offset in range(1, num_worlds + 1):
         seed_id = 5000 + offset
-        regime_slot = ((offset - 1) % 4) * 15 + 2
-        sim = HardenedMacroEconomyV51(world_seed=seed_id * 131, nat_seed=seed_id * 977)
-        for _ in range(16):
-            sim.step_town()
+        regime_slot = min(50, ((offset - 1) % 4) * 15 + 2)
+        specs.append((seed_id * 131, seed_id * 977, quarters_per_world, regime_slot, mc_runs, True))
 
-        for q in range(1, quarters_per_world + 1):
-            win4 = [dict(x) for x in sim.history[-4:]]
-            prev = sim.history[-1]
-            inject_adversarial_policy(sim, min(50, regime_slot), q)
-            pol = dict(sim.announce_next_policy())
-            curr, _ = sim.step_town()
-            truth = compute_deltas_v51(prev, curr, damping=1.0)
+    workers = min(max(1, (os.cpu_count() or 4)), 10)
+    out: List[EvalExample] = []
+    mc_all: List[Dict[str, float]] = []
+    idx_counter = 100_000
 
-            user_txt = (
-                f"TRAILING_4Q_STATE:\n{json.dumps(win4, indent=2)}\n\n"
-                f"ANNOUNCED_NEXT_QUARTER_POLICY:\n{json.dumps(pol, indent=2)}"
-            )
-            msgs = [
-                {"role": "system", "content": SYSTEM_PROMPT_V51},
-                {"role": "user", "content": user_txt},
-            ]
-            is_shock, tags = classify_shock_quarter(win4, pol)
-            out.append(EvalExample(idx_counter, msgs, win4, pol, truth, is_shock, tags))
-            idx_counter += 1
-    return out
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for payloads, mc_w in pool.map(_mc_1step_world_worker, specs, chunksize=2):
+            mc_all.extend(mc_w)
+            for item in payloads:
+                win4, pol, truth = item["win4"], item["pol"], item["truth"]
+                user_txt = (
+                    f"TRAILING_4Q_STATE:\n{json.dumps(win4, indent=2)}\n\n"
+                    f"ANNOUNCED_NEXT_QUARTER_POLICY:\n{json.dumps(pol, indent=2)}"
+                )
+                msgs = [
+                    {"role": "system", "content": SYSTEM_PROMPT_V51},
+                    {"role": "user", "content": user_txt},
+                ]
+                is_shock, tags = classify_shock_quarter(win4, pol)
+                out.append(EvalExample(idx_counter, msgs, win4, pol, truth, is_shock, tags))
+                idx_counter += 1
+    return out, mc_all
+
+
+def compute_heldout_mc_ceiling(n_rows: int, mc_runs: int = 8) -> List[Dict[str, float]]:
+    """Replays held-out eval seeds (1001..1040, 60q/world) in parallel to compute K-seed 1-step MC ceiling."""
+    if n_rows <= 0 or mc_runs <= 0:
+        return []
+    total_eval_seeds = 40
+    quarters_pw = 60
+    needed_worlds = min(total_eval_seeds, math.ceil(n_rows / quarters_pw))
+    specs = []
+    for idx in range(needed_worlds):
+        s = 1001 + idx
+        is_adv = (idx / total_eval_seeds) >= (1.0 - 0.15)
+        adv_slot = ((s % 50) + 1) if is_adv else None
+        specs.append((s * 131, s * 977, quarters_pw, adv_slot, mc_runs, False))
+
+    workers = min(max(1, (os.cpu_count() or 4)), 10)
+    mc_preds: List[Dict[str, float]] = []
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        for _, mc_w in pool.map(_mc_1step_world_worker, specs, chunksize=1):
+            mc_preds.extend(mc_w)
+    return mc_preds[:n_rows]
 
 
 def featurize_example(ex: EvalExample) -> np.ndarray:
@@ -3766,6 +4217,93 @@ class MultiTargetRidgeForecaster:
 
         self.weights = np.linalg.solve(Xb.T @ Xb + self.best_alpha * eye, Xb.T @ Y)
         print(f"[Ridge] Fit on {len(train_examples):,} rows | Selected L2 alpha={self.best_alpha}")
+
+    def predict_all(self, eval_examples: List[EvalExample]) -> List[Dict[str, float]]:
+        assert self.weights is not None and self.x_mean is not None and self.x_std is not None
+        X = np.vstack([featurize_example(e) for e in eval_examples])
+        Xs = (X - self.x_mean) / self.x_std
+        Xb = np.hstack([Xs, np.ones((Xs.shape[0], 1), dtype=np.float64)])
+        preds = Xb @ self.weights
+        return [{k: round(float(row[j]), 4) for j, k in enumerate(TARGET_KEYS_V51)} for row in preds]
+
+
+class MinnesotaBVARForecaster:
+    """
+    4-Lag Bayesian VAR with Exogenous Policy Conditioning (BVARX-4) using a Litterman-Minnesota prior:
+      - Quadratic lag-decay precision (`l^2` penalty for lag l in {1, 2, 3, 4}),
+      - Cross-variable shrinkage (`theta_cross = 4.0x` tighter prior on cross-series lags vs own-series lags),
+      - Weakly shrunk announced policy block (`Fed rate`, `Top tax`, policy jumps) and unpenalized intercept.
+    """
+
+    def __init__(
+        self,
+        lambdas: Tuple[float, ...] = (0.5, 2.0, 10.0, 40.0, 150.0, 500.0),
+        cross_tightness: float = 4.0,
+    ) -> None:
+        self.lambdas = lambdas
+        self.cross_tightness = cross_tightness
+        self.x_mean: np.ndarray | None = None
+        self.x_std: np.ndarray | None = None
+        self.weights: np.ndarray | None = None
+        self.best_lambda: float = 10.0
+
+    def _prior_diag_for_target(self, target_key: str) -> np.ndarray:
+        own_state_k = TARGET_TO_STATE_KEY[target_key]
+        n_s = len(STATE_FEATURE_KEYS)
+        penalties: List[float] = []
+        # 4 lag blocks in chronological order [t-3 (lag 4), t-2 (lag 3), t-1 (lag 2), t (lag 1)]
+        for block_idx in range(4):
+            lag_l = 4 - block_idx
+            lag_decay = float(lag_l ** 2)
+            for s_k in STATE_FEATURE_KEYS:
+                mult = 1.0 if s_k == own_state_k else self.cross_tightness
+                penalties.append(mult * lag_decay)
+        # First-difference momentum block (q_last - q_prev)
+        for s_k in STATE_FEATURE_KEYS:
+            penalties.append(0.75 if s_k == own_state_k else (0.65 * self.cross_tightness))
+        # 5 exogenous announced policy features + 1 intercept
+        penalties.extend([0.25] * 5)
+        penalties.append(0.0)
+        assert len(penalties) == 4 * n_s + n_s + 5 + 1
+        return np.asarray(penalties, dtype=np.float64)
+
+    def fit(self, train_examples: List[EvalExample]) -> None:
+        X = np.vstack([featurize_example(e) for e in train_examples])
+        Y = np.asarray([[e.ground_truth[k] for k in TARGET_KEYS_V51] for e in train_examples], dtype=np.float64)
+
+        self.x_mean = X.mean(axis=0, keepdims=True)
+        self.x_std = np.where(X.std(axis=0, keepdims=True) < 1e-8, 1.0, X.std(axis=0, keepdims=True))
+        Xs = (X - self.x_mean) / self.x_std
+        Xb = np.hstack([Xs, np.ones((Xs.shape[0], 1), dtype=np.float64)])
+
+        split = max(1, int(0.85 * len(Xb)))
+        X_tr, X_va = Xb[:split], Xb[split:]
+        Y_tr, Y_va = Y[:split], Y[split:]
+        scale_vec = np.asarray([SCALES_V51_FULL[k] for k in TARGET_KEYS_V51], dtype=np.float64)
+
+        prior_diags = [self._prior_diag_for_target(tk) for tk in TARGET_KEYS_V51]
+        xtx_tr = X_tr.T @ X_tr
+        xty_tr = X_tr.T @ Y_tr
+
+        best_err = float("inf")
+        for lam in self.lambdas:
+            W_cand = np.column_stack([
+                np.linalg.solve(xtx_tr + lam * np.diag(prior_diags[j]), xty_tr[:, j])
+                for j in range(len(TARGET_KEYS_V51))
+            ])
+            if len(X_va) > 0:
+                norm_mae = float(np.mean(np.abs((X_va @ W_cand) - Y_va) / scale_vec))
+                if norm_mae < best_err:
+                    best_err = norm_mae
+                    self.best_lambda = lam
+
+        xtx_full = Xb.T @ Xb
+        xty_full = Xb.T @ Y
+        self.weights = np.column_stack([
+            np.linalg.solve(xtx_full + self.best_lambda * np.diag(prior_diags[j]), xty_full[:, j])
+            for j in range(len(TARGET_KEYS_V51))
+        ])
+        print(f"[Minnesota BVAR(4)] Fit on {len(train_examples):,} rows | Selected lambda={self.best_lambda}")
 
     def predict_all(self, eval_examples: List[EvalExample]) -> List[Dict[str, float]]:
         assert self.weights is not None and self.x_mean is not None and self.x_std is not None
@@ -3930,33 +4468,51 @@ def main() -> None:
     parser.add_argument("--grpo-lora", default="checkpoints/magistral_24b_sfc_grpo")
     parser.add_argument("--backend", choices=["vllm", "baselines_only"], default="vllm")
     parser.add_argument("--max-eval", type=int, default=600)
+    parser.add_argument("--mc-runs", type=int, default=8, help="Poledna Monte Carlo ABM ceiling runs K (0 to skip)")
     parser.add_argument("--include-adversarial", action="store_true")
     parser.add_argument("--out-json", default="results/eval_v51_report.json")
     args = parser.parse_args()
 
     train_examples = load_jsonl_examples(Path(args.train_file))
     eval_examples = load_jsonl_examples(Path(args.eval_file), max_rows=args.max_eval)
+    n_heldout = len(eval_examples)
+    mc_preds_all: List[Dict[str, float]] = []
+    if args.mc_runs > 0:
+        print(f"[Poledna MC-{args.mc_runs}] Computing {args.mc_runs}-seed conditional ABM ceiling on held-out quarters...")
+        mc_preds_all.extend(compute_heldout_mc_ceiling(n_heldout, mc_runs=args.mc_runs))
+
     if args.include_adversarial:
-        adv = synthesize_adversarial_v51_examples(num_worlds=16, quarters_per_world=40)
+        adv, adv_mc = synthesize_adversarial_v51_examples(
+            num_worlds=16, quarters_per_world=40, mc_runs=args.mc_runs
+        )
         print(f"[Stress] Appended {len(adv):,} adversarial ZLB / 16% Volcker quarters.")
         eval_examples.extend(adv)
+        if args.mc_runs > 0:
+            mc_preds_all.extend(adv_mc)
 
-    model_preds: Dict[str, Tuple[List[Dict[str, float] | None], List[bool] | None, bool]] = {
-        "1. Persistence (Δ=0)": (predict_persistence(eval_examples), None, False)
-    }
+    model_preds: Dict[str, Tuple[List[Dict[str, float] | None], List[bool] | None, bool]] = {}
+    if args.mc_runs > 0 and len(mc_preds_all) == len(eval_examples):
+        model_preds[f"0. Poledna MC-{args.mc_runs} Ceiling"] = (mc_preds_all, None, False)
+
+    model_preds["1. Persistence (Δ=0)"] = (predict_persistence(eval_examples), None, False)
+
     ridge = MultiTargetRidgeForecaster()
     ridge.fit(train_examples)
     model_preds["2. Ridge Regression (L2)"] = (ridge.predict_all(eval_examples), None, False)
+
+    bvar = MinnesotaBVARForecaster()
+    bvar.fit(train_examples)
+    model_preds["3. Minnesota BVAR(4)"] = (bvar.predict_all(eval_examples), None, False)
 
     if args.backend != "baselines_only":
         base_texts, grpo_texts = run_24b_batched_inference(
             args.base_model, args.grpo_lora, eval_examples, backend=args.backend
         )
         base_parsed = [extract_pred_json(t) for t in base_texts]
-        model_preds["3. Base Magistral-24B"] = ([p for p, _ in base_parsed], [c for _, c in base_parsed], True)
+        model_preds["4. Base Magistral-24B"] = ([p for p, _ in base_parsed], [c for _, c in base_parsed], True)
         if grpo_texts:
             grpo_parsed = [extract_pred_json(t) for t in grpo_texts]
-            model_preds["4. GRPO Magistral-24B"] = ([p for p, _ in grpo_parsed], [c for _, c in grpo_parsed], True)
+            model_preds["5. GRPO Magistral-24B"] = ([p for p, _ in grpo_parsed], [c for _, c in grpo_parsed], True)
 
     normal_idx = [i for i, e in enumerate(eval_examples) if not e.is_shock]
     shock_idx = [i for i, e in enumerate(eval_examples) if e.is_shock]
@@ -4000,8 +4556,11 @@ eval_v51_rollout_80q.py
 """
 from __future__ import annotations
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import copy
 import json
+import os
+import random
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -4015,6 +4574,7 @@ from build_dataset_v51 import (
 )
 from eval_v51_benchmarks import (
     EvalExample,
+    MinnesotaBVARForecaster,
     MultiTargetRidgeForecaster,
     classify_shock_quarter,
     extract_pred_json,
@@ -4054,6 +4614,74 @@ class GroundTruthWorldTrajectory:
     announced_policies: List[Dict[str, float]]
     true_states: List[Dict[str, Any]]
     true_deltas: List[Dict[str, float]]
+    mc_records: List[Dict[str, Any]] | None = None
+
+
+def _rollout_world_worker(
+    spec: Tuple[int, int, bool, int, int, int]
+) -> GroundTruthWorldTrajectory:
+    idx, n_normal_worlds, is_adv, horizon, warmup_qtrs, mc_runs = spec
+    seed_base = 8000 + idx
+    sim = HardenedMacroEconomyV51(world_seed=seed_base * 149, nat_seed=seed_base * 983)
+    for _ in range(warmup_qtrs):
+        sim.step_town()
+
+    sim_t0 = copy.deepcopy(sim) if mc_runs > 0 else None
+    init_win4 = copy.deepcopy(sim.history[-4:])
+    policies: List[Dict[str, float]] = []
+    states: List[Dict[str, Any]] = []
+    deltas: List[Dict[str, float]] = []
+
+    for h in range(1, horizon + 1):
+        prev_s = sim.history[-1]
+        if is_adv:
+            adv_slot = ((idx - n_normal_worlds) % 4) * 15 + 2
+            inject_adversarial_policy(sim, min(50, adv_slot), h)
+        pol = copy.deepcopy(sim.announce_next_policy())
+        curr_s, _ = sim.step_town()
+        policies.append(pol)
+        states.append(copy.deepcopy(curr_s))
+        deltas.append(compute_deltas_v51(prev_s, curr_s, damping=1.0))
+
+    mc_records: List[Dict[str, Any]] | None = None
+    if mc_runs > 0 and sim_t0 is not None:
+        clones = []
+        for m in range(mc_runs):
+            cl = copy.deepcopy(sim_t0)
+            cl.rng = random.Random(seed_base * 10_007 + (m + 1) * 7_919)
+            clones.append(cl)
+
+        mc_records = []
+        prev_ens_state = copy.deepcopy(init_win4[-1])
+        for h in range(horizon):
+            pol_h = policies[h]
+            step_states = []
+            for cl in clones:
+                cl._pending_policy = dict(pol_h)
+                cs, _ = cl.step_town()
+                step_states.append(cs)
+
+            ens_state: Dict[str, Any] = {
+                "quarter": int(prev_ens_state["quarter"]) + 1,
+                "fed_rate_pct": pol_h["announced_fed_rate_pct"],
+                "top_tax_pct": pol_h["top_bracket_4_pct"],
+            }
+            for k in ENDOGENOUS_LEVEL_KEYS:
+                prec = 4 if "tfp" in k else (2 if k in ("mortgages_total_k", "inflation_ann_pct", "capex_rd_k", "bank_car_pct") else 1)
+                ens_state[k] = round(sum(float(s[k]) for s in step_states) / mc_runs, prec)
+
+            ens_delta = compute_deltas_v51(prev_ens_state, ens_state, damping=1.0)
+            viol = check_structural_domain_violations(ens_state, ens_delta)
+            mc_records.append({
+                "pred_state": ens_state,
+                "pred_delta": ens_delta,
+                "violations": viol,
+                "parse_failed": False,
+            })
+            prev_ens_state = ens_state
+
+    tag = f"adv_seed_{seed_base}" if is_adv else f"norm_seed_{seed_base}"
+    return GroundTruthWorldTrajectory(tag, is_adv, init_win4, policies, states, deltas, mc_records)
 
 
 def generate_80q_eval_worlds(
@@ -4061,35 +4689,16 @@ def generate_80q_eval_worlds(
     n_adversarial_worlds: int = 8,
     horizon: int = 80,
     warmup_qtrs: int = 16,
+    mc_runs: int = 8,
 ) -> List[GroundTruthWorldTrajectory]:
-    worlds: List[GroundTruthWorldTrajectory] = []
     total = n_normal_worlds + n_adversarial_worlds
-    for idx in range(total):
-        is_adv = idx >= n_normal_worlds
-        seed_base = 8000 + idx
-        sim = HardenedMacroEconomyV51(world_seed=seed_base * 149, nat_seed=seed_base * 983)
-        for _ in range(warmup_qtrs):
-            sim.step_town()
-
-        init_win4 = copy.deepcopy(sim.history[-4:])
-        policies: List[Dict[str, float]] = []
-        states: List[Dict[str, Any]] = []
-        deltas: List[Dict[str, float]] = []
-
-        for h in range(1, horizon + 1):
-            prev_s = sim.history[-1]
-            if is_adv:
-                adv_slot = ((idx - n_normal_worlds) % 4) * 15 + 2
-                inject_adversarial_policy(sim, min(50, adv_slot), h)
-            pol = copy.deepcopy(sim.announce_next_policy())
-            curr_s, _ = sim.step_town()
-            policies.append(pol)
-            states.append(copy.deepcopy(curr_s))
-            deltas.append(compute_deltas_v51(prev_s, curr_s, damping=1.0))
-
-        tag = f"adv_seed_{seed_base}" if is_adv else f"norm_seed_{seed_base}"
-        worlds.append(GroundTruthWorldTrajectory(tag, is_adv, init_win4, policies, states, deltas))
-    return worlds
+    specs = [
+        (idx, n_normal_worlds, idx >= n_normal_worlds, horizon, warmup_qtrs, mc_runs)
+        for idx in range(total)
+    ]
+    workers = min(max(1, (os.cpu_count() or 4)), 10)
+    with ProcessPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(_rollout_world_worker, specs, chunksize=1))
 
 
 def check_structural_domain_violations(raw_next_state: Dict[str, Any], pred_delta: Dict[str, float]) -> Dict[str, bool]:
@@ -4359,6 +4968,7 @@ def main() -> None:
     parser.add_argument("--horizon", type=int, default=80)
     parser.add_argument("--normal-worlds", type=int, default=16)
     parser.add_argument("--adversarial-worlds", type=int, default=8)
+    parser.add_argument("--mc-runs", type=int, default=8, help="Poledna Monte Carlo ABM ceiling runs K (0 to skip)")
     parser.add_argument("--out-json", default="results/eval_v51_rollout_80q.json")
     args = parser.parse_args()
 
@@ -4366,19 +4976,28 @@ def main() -> None:
     ridge = MultiTargetRidgeForecaster()
     ridge.fit(train_examples)
 
-    worlds = generate_80q_eval_worlds(args.normal_worlds, args.adversarial_worlds, args.horizon)
-    all_rollouts: Dict[str, List[List[Dict[str, Any]]]] = {
-        "1. Persistence (Frozen)": rollout_tabular_forecaster(worlds, None, args.horizon),
-        "2. Ridge Autoregressive": rollout_tabular_forecaster(worlds, ridge, args.horizon),
-    }
+    bvar = MinnesotaBVARForecaster()
+    bvar.fit(train_examples)
+
+    if args.mc_runs > 0:
+        print(f"[Poledna MC-{args.mc_runs}] Simulating {args.normal_worlds + args.adversarial_worlds} worlds x {args.horizon}q + {args.mc_runs}-run MC ABM ceiling...")
+    worlds = generate_80q_eval_worlds(
+        args.normal_worlds, args.adversarial_worlds, args.horizon, mc_runs=args.mc_runs
+    )
+    all_rollouts: Dict[str, List[List[Dict[str, Any]]]] = {}
+    if args.mc_runs > 0 and all(w.mc_records is not None for w in worlds):
+        all_rollouts[f"0. Poledna MC-{args.mc_runs} (Oracle)"] = [w.mc_records for w in worlds]  # type: ignore[misc]
+    all_rollouts["1. Persistence (Frozen)"] = rollout_tabular_forecaster(worlds, None, args.horizon)
+    all_rollouts["2. Ridge Autoregressive"] = rollout_tabular_forecaster(worlds, ridge, args.horizon)
+    all_rollouts["3. BVAR(4) Minnesota"] = rollout_tabular_forecaster(worlds, bvar, args.horizon)  # type: ignore[arg-type]
 
     if args.backend == "vllm":
         base_rec, grpo_rec = rollout_24b_vllm_synchronized(
             worlds, args.base_model, args.grpo_lora, args.horizon
         )
-        all_rollouts["3. Base Magistral-24B"] = base_rec
+        all_rollouts["4. Base Magistral-24B"] = base_rec
         if grpo_rec is not None:
-            all_rollouts["4. GRPO Magistral-24B"] = grpo_rec
+            all_rollouts["5. GRPO Magistral-24B"] = grpo_rec
 
     report = {
         "normal_80q_worlds": {

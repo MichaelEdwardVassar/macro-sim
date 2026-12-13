@@ -14,6 +14,7 @@ from clean_sfc_v5_0 import (
     SECTORS, GUILDS, SECTOR_GUILD, GUILD_HOME_SECTOR,
     SECTOR_INIT_PRICE_CENTS, SECTOR_PROD_SCALE,
     DEPR_HOUSING, DEPR_STRUCT, DEPR_MACH, DEPR_INFRA, DEPR_WARDROBE, DEPR_LUXURY,
+    sac_ar1_forecast,
     CitizenV5, FirmV5, ClosedMacroEconomyV50,
 )
 from clean_sfc_v5_2_patch import MacroEconomyV52Mixin
@@ -63,6 +64,9 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
     def _settle_estate_sfc(self, dec: CitizenV5) -> None:
         dec.alive = False
         dec.employed_at = None
+        dec_tb = self.ledger.get(dec.hid, "tbills")
+        if dec_tb > 0:
+            self._redeem_citizen_tbills(dec.hid, dec_tb)
         cash = self.ledger.get(dec.hid, "deposit")
 
         for acct_asset, acct_liab in (("loans", "loan_liab"), ("mortgages", "mortgage_liab")):
@@ -141,7 +145,7 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
         alive = [c for c in self.citizens.values() if c.alive]
         for c in self.citizens.values():
             if not c.alive:
-                for acct in ("deposit", "loan_liab", "mortgage_liab"):
+                for acct in ("deposit", "loan_liab", "mortgage_liab", "tbills"):
                     assert self.ledger.get(c.hid, acct) == 0, f"Dead citizen {c.hid} holds {acct}!"
         if alive:
             land_sum = sum(c.land_parcels for c in alive)
@@ -381,24 +385,90 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         target_hp = int(0.42 * (p_con_est * 1.08) + 0.58 * yield_val)
         self.house_price_cents = max(600_00, int(0.78 * self.house_price_cents + 0.22 * target_hp))
 
-        # 1. Quarterly Deposit Interest
+        # 1. Quarterly Deposit Interest & Coupon-Bearing Sovereign T-Bills
+        gov_outlays_cents, fdic_bailout_cents = 0, 0
+        tbill_interest_cents = 0
         r_dep_q = self._deposit_rate() / 4.0
+        r_tbill_q = max(0.0025, self.policy_rate * 0.92) / 4.0
+
+        for b in self.banks:
+            b_tb = self.ledger.get(b, "tbills")
+            if b_tb > 0:
+                coup_b = int(round(b_tb * r_tbill_q))
+                if coup_b > 0:
+                    self._ensure_treasury_tsa(coup_b)
+                    self.ledger.post([
+                        ("Treasury", "tsa_fed", -coup_b), ("Fed", "tsa_liab", +coup_b),
+                        (b, "reserves", +coup_b), ("Fed", "reserve_liab", -coup_b),
+                        (b, "bank_equity", -coup_b), ("Shareholders", "bank_equity_asset", +coup_b),
+                    ])
+                    gov_outlays_cents += coup_b
+                    tbill_interest_cents += coup_b
+
         for c in self.citizens.values():
             c.last_gross_cents = 0
             c.renting_units = 0.0
-            if c.alive and r_dep_q > 0:
-                dep_bal = self.ledger.get(c.hid, "deposit")
-                if dep_bal > 0:
-                    bank_eq = -self.ledger.get(c.bank, "bank_equity")
-                    int_pay = min(int(round(dep_bal * r_dep_q)), max(0, bank_eq - 20_000_00) // 400)
-                    if int_pay > 0:
-                        self.ledger.post([
-                            (c.bank, "bank_equity", +int_pay),
-                            ("Shareholders", "bank_equity_asset", -int_pay),
-                            (c.bank, "deposit_liab", -int_pay),
-                            (c.hid, "deposit", +int_pay),
-                        ])
-                        c.last_gross_cents += int_pay
+            if c.alive:
+                if r_dep_q > 0:
+                    dep_bal = self.ledger.get(c.hid, "deposit")
+                    if dep_bal > 0:
+                        bank_eq = -self.ledger.get(c.bank, "bank_equity")
+                        int_pay = min(int(round(dep_bal * r_dep_q)), max(0, bank_eq - 20_000_00) // 400)
+                        if int_pay > 0:
+                            self.ledger.post([
+                                (c.bank, "bank_equity", +int_pay),
+                                ("Shareholders", "bank_equity_asset", -int_pay),
+                                (c.bank, "deposit_liab", -int_pay),
+                                (c.hid, "deposit", +int_pay),
+                            ])
+                            c.last_gross_cents += int_pay
+                c_tb = self.ledger.get(c.hid, "tbills")
+                if c_tb > 0:
+                    coup_c = int(round(c_tb * r_tbill_q))
+                    if coup_c > 0:
+                        self._gov_pay(c.hid, c.bank, coup_c)
+                        c.last_gross_cents += coup_c
+                        gov_outlays_cents += coup_c
+                        tbill_interest_cents += coup_c
+
+        # Commercial banks allocate excess reserves above statutory/liquidity buffers into 0%-risk-weight T-bills
+        for b in self.banks:
+            dep_liab_b = max(0, -self.ledger.get(b, "deposit_liab"))
+            rrr_b = getattr(self, "reserve_req_rate", 0.10)
+            res_floor_b = max(120_000_00, int(dep_liab_b * max(0.14, rrr_b * 1.30)))
+            have_res_b = self.ledger.get(b, "reserves")
+            fed_tb_avail = self.ledger.get("Fed", "tbills")
+            if have_res_b > res_floor_b and fed_tb_avail > 50_000_00:
+                buy_b_tb = min(fed_tb_avail // 5, (have_res_b - res_floor_b) // 4)
+                if buy_b_tb > 100_00:
+                    self.ledger.post([
+                        (b, "reserves", -buy_b_tb), ("Fed", "reserve_liab", +buy_b_tb),
+                        (b, "tbills", +buy_b_tb), ("Fed", "tbills", -buy_b_tb),
+                    ])
+
+        # Commercial banks distribute excess equity above an 18.5% Basel CAR buffer as bank dividends to shareholders
+        live_landlords_b = [c for c in self.citizens.values() if c.alive and c.is_landlord]
+        for b in self.banks:
+            risk_assets_b = max(
+                1_00,
+                self.ledger.get(b, "loans") + int(0.50 * self.ledger.get(b, "mortgages")),
+            )
+            cur_eq_b = max(0, -self.ledger.get(b, "bank_equity"))
+            target_cap_eq = max(180_000_00, int(0.185 * risk_assets_b))
+            if cur_eq_b > target_cap_eq:
+                b_owners = [c for c in live_landlords_b if c.bank == b]
+                if b_owners:
+                    div_pool = int((cur_eq_b - target_cap_eq) * 0.35)
+                    per_owner = div_pool // len(b_owners)
+                    if per_owner > 10_00:
+                        for bo in b_owners:
+                            self.ledger.post([
+                                (b, "bank_equity", +per_owner),
+                                ("Shareholders", "bank_equity_asset", -per_owner),
+                                (b, "deposit_liab", -per_owner),
+                                (bo.hid, "deposit", +per_owner),
+                            ])
+                            bo.last_gross_cents += per_owner
 
         # 2. Sector Switching
         sec_rois = {
@@ -423,8 +493,19 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     f.switch_sector(best_sec, self.pub_intra_base, self.pub_cross_base, mkt_price_cents=best_sec_avg_p)
                     f.stocked_out_last_q = False
 
-        # 3. Guild Apprenticeship & Self-Funded Retraining
+        # 3. Guild Apprenticeship & Self-Funded Retraining (Boosted by Public Education Capacity)
+        # First clear stale GOV employment on citizens who retired, fell ill, died, or started apprenticing
+        for c in self.citizens.values():
+            if str(c.employed_at).startswith("GOV"):
+                if not (c.alive and not c.retired and c.apprentice_in is None and c.health >= 0.45 and not c.is_landlord):
+                    c.employed_at, c.job_tenure_qtrs = None, 0
+
         alive_adults = [c for c in self.citizens.values() if c.alive and not c.retired]
+        pop_scale = max(0.75, len(alive_adults) / 830.0)
+        fisc_scale = max(0.50, min(1.65, (0.50 + 0.50 * self.tax_mult) * getattr(self, "gov_spend_mult", 1.0)))
+        cur_edu_cnt = sum(1 for c in alive_adults if c.employed_at in ("GOV_EDU", "GOV"))
+        school_quality_pre = min(1.0, max(0.35, cur_edu_cnt / max(10.0, 20.0 * pop_scale)))
+
         avg_unskilled_w = sum(f.unskilled_wage_cents for f in self.firms.values()) / len(self.firms)
         guild_prod_share: Dict[str, float] = {g: 1.0 for g in GUILDS}
         edu_quits = 0
@@ -440,7 +521,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             prem = avg_gw / max(1.0, avg_unskilled_w)
             req_q = 8 if g in ("MEDICAL", "ENG") else 4
             teach_frac = min(0.30, max(0.04, 0.12 * (prem - 1.25))) if prem > 1.25 else 0.04
-            slots = int(len(masters) * (teach_frac / 0.25))
+            slots = int(len(masters) * (teach_frac / 0.25) * (0.85 + 0.30 * school_quality_pre))
 
             apps = [c for c in alive_adults if c.apprentice_in == g]
             if len(apps) < slots and prem >= 1.25:
@@ -482,8 +563,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     app.apprentice_in, app.apprentice_qtrs = None, 0
             guild_prod_share[g] = max(0.70, 1.0 - (len(supervised) * 0.25) / len(masters))
 
-        # 4. Labor Market: Endogenous Leisure Choice, Voluntary Quits, Hybrid Construction & Direct Poaching
-        gov_outlays_cents, fdic_bailout_cents = 0, 0
+        # 4. Labor Market: Endogenous Leisure Choice, Functional Public Services (Policing & Education) & Poaching
         voluntary_quits, poached_switches = 0, 0
         leisure_reducers = 0
 
@@ -539,24 +619,57 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     w.job_tenure_qtrs += 1
             f.workers = retained
 
-        pub_incumbents = [
+        # Migrate any legacy generic "GOV" workers evenly into functional GOV_POLICE & GOV_EDU services
+        for idx_g, c in enumerate([x for x in alive_adults if x.employed_at == "GOV"]):
+            c.employed_at = "GOV_POLICE" if (idx_g % 2 == 0) else "GOV_EDU"
+
+        police_incumbents = [
             c for c in alive_adults
-            if c.employed_at == "GOV" and c.apprentice_in is None and c.health >= 0.45 and not c.is_landlord
+            if c.employed_at == "GOV_POLICE" and c.apprentice_in is None and c.health >= 0.45 and not c.is_landlord
+        ]
+        edu_incumbents = [
+            c for c in alive_adults
+            if c.employed_at == "GOV_EDU" and c.apprentice_in is None and c.health >= 0.45 and not c.is_landlord
         ]
         unemp_pool = [
             c for c in alive_adults
             if c.employed_at is None and c.apprentice_in is None and c.health >= 0.45 and not c.is_landlord
         ]
         self.rng.shuffle(unemp_pool)
-        while len(pub_incumbents) < 34 and unemp_pool:
+
+        target_police = max(6, int(round(16 * pop_scale * fisc_scale)))
+        target_edu = max(8, int(round(20 * pop_scale * fisc_scale)))
+        while len(police_incumbents) > target_police:
+            laid_off_p = police_incumbents.pop()
+            laid_off_p.employed_at, laid_off_p.job_tenure_qtrs = None, 0
+            unemp_pool.append(laid_off_p)
+        while len(edu_incumbents) > target_edu:
+            laid_off_e = edu_incumbents.pop()
+            laid_off_e.employed_at, laid_off_e.job_tenure_qtrs = None, 0
+            unemp_pool.append(laid_off_e)
+
+        while len(police_incumbents) < target_police and unemp_pool:
             hire = unemp_pool.pop()
-            hire.employed_at, hire.job_tenure_qtrs = "GOV", 0
-            pub_incumbents.append(hire)
-        for c in pub_incumbents:
-            w_pub = max(1_00, int(round(avg_unskilled_w * 1.15 * c.work_hours_frac)))
-            self._gov_pay(c.hid, c.bank, w_pub)
-            c.last_gross_cents += w_pub
-            gov_outlays_cents += w_pub
+            hire.employed_at, hire.job_tenure_qtrs = "GOV_POLICE", 0
+            police_incumbents.append(hire)
+        while len(edu_incumbents) < target_edu and unemp_pool:
+            hire = unemp_pool.pop()
+            hire.employed_at, hire.job_tenure_qtrs = "GOV_EDU", 0
+            edu_incumbents.append(hire)
+
+        for c in police_incumbents:
+            w_pol = max(1_00, int(round(avg_unskilled_w * 1.18 * c.work_hours_frac)))
+            self._gov_pay(c.hid, c.bank, w_pol)
+            c.last_gross_cents += w_pol
+            gov_outlays_cents += w_pol
+            c.job_tenure_qtrs += 1
+        for c in edu_incumbents:
+            w_edu = max(1_00, int(round(avg_unskilled_w * 1.15 * c.work_hours_frac)))
+            self._gov_pay(c.hid, c.bank, w_edu)
+            c.last_gross_cents += w_edu
+            gov_outlays_cents += w_edu
+            c.job_tenure_qtrs += 1
+        school_quality_now = min(1.0, len(edu_incumbents) / max(10.0, 20.0 * pop_scale))
 
         total_vacancies = 0
         target_guild_map: Dict[str, int] = {}
@@ -709,8 +822,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     w.employed_at, w.job_tenure_qtrs = None, 0
             f.workers = surviving
 
-        # 5. Production & Depreciation
+        # 5. Production, Depreciation & Multi-Firm B2G Procurement (Infrastructure, Public Health & Operations)
         firm_rev = {fid: 0 for fid in self.firms}
+        units_sold = {fid: 0.0 for fid in self.firms}
         landlords = [c for c in self.citizens.values() if c.alive and (c.is_landlord or c.land_parcels > 0)]
         food_firms = [f for f in self.firms.values() if f.sector == "FOOD"]
         land_per_farm = self.TOTAL_LAND / max(1, len(food_firms))
@@ -798,21 +912,43 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         if total_land_rent_cents > 0:
             self.last_avg_rent_per_parcel_cents = max(8_00, int(total_land_rent_cents / self.TOTAL_LAND))
 
+        def gov_buy_sector(sec: str, want_u: float, max_sec_share: float = 0.35) -> float:
+            nonlocal gov_outlays_cents
+            sec_firms = sorted(
+                [f for f in self.firms.values() if f.sector == sec and f.inventory > 0.05],
+                key=lambda x: x.price_cents,
+            )
+            tot_avail = sum(f.inventory for f in sec_firms)
+            capped_want = min(want_u, tot_avail * max_sec_share)
+            got_g = 0.0
+            for gf in sec_firms:
+                if capped_want - got_g <= 1e-4:
+                    break
+                qg = min(capped_want - got_g, gf.inventory * 0.55)
+                cg = int(round(qg * gf.price_cents))
+                if cg > 0:
+                    self._gov_pay(gf.fid, gf.bank, cg)
+                    gf.inventory -= qg
+                    firm_rev[gf.fid] += cg
+                    units_sold[gf.fid] += qg
+                    gov_outlays_cents += cg
+                    got_g += qg
+            return got_g
+
+        # Multi-firm Public Infrastructure maintenance & expansion (fixes single-firm procurement bottleneck!)
+        infra_decay_loss = self.public_infra * DEPR_INFRA
         self.public_infra *= (1.0 - DEPR_INFRA)
-        const_firms = sorted(
-            [f for f in self.firms.values() if f.sector == "CONSTRUCTION" and f.inventory > 0.1],
-            key=lambda x: x.price_cents,
+        target_infra = 525.0 * pop_scale * fisc_scale
+        want_const_gov = max(
+            0.25,
+            min(4.5 * fisc_scale, (infra_decay_loss + 0.14 * max(-45.0, target_infra - self.public_infra)) / 7.5),
         )
-        if const_firms:
-            cf = const_firms[0]
-            pq = min(1.5, cf.inventory * 0.25)
-            pc = int(round(pq * cf.price_cents))
-            if pc > 0:
-                self._gov_pay(cf.fid, cf.bank, pc)
-                cf.inventory -= pq
-                firm_rev[cf.fid] += pc
-                gov_outlays_cents += pc
-                self.public_infra += pq * 7.5
+        got_const_gov = gov_buy_sector("CONSTRUCTION", want_const_gov, max_sec_share=0.35)
+        self.public_infra += got_const_gov * 7.5
+
+        # Broadened B2G Input-Output demand: Public-Health Medicine (dampens epidemics) & Municipal Energy
+        got_pub_med = gov_buy_sector("MEDICINE", 1.8 * pop_scale * fisc_scale, max_sec_share=0.25)
+        gov_buy_sector("ENERGY", 3.2 * pop_scale * fisc_scale, max_sec_share=0.20)
 
         # 6. Pensions, Tax & Mortgage Servicing (Cross-Bank Reserve-Settled REO Foreclosures!)
         tax_rev_cents, foreclosures = 0, 0
@@ -895,7 +1031,6 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             s: sorted([f for f in self.firms.values() if f.sector == s and f.inventory > 0.05], key=lambda x: x.price_cents)
             for s in SECTORS
         }
-        units_sold = {fid: 0.0 for fid in self.firms}
 
         def buy_sec(hh: CitizenV5, sec: str, want: float, budget: int) -> float:
             got = 0.0
@@ -938,6 +1073,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         for c in self.citizens.values():
             if not c.alive:
                 continue
+            # Redeem T-bills automatically if household liquid deposit buffer runs low
+            c_tb_pre = self.ledger.get(c.hid, "tbills")
+            if c_tb_pre > 0 and self.ledger.get(c.hid, "deposit") < int(0.85 * natural_wage_cents):
+                self._redeem_citizen_tbills(c.hid, min(c_tb_pre, int(1.5 * natural_wage_cents)))
             c.housing_stock *= (1.0 - DEPR_HOUSING)
             c.extra_whole_homes = [h * (1.0 - DEPR_HOUSING) for h in c.extra_whole_homes if h * (1.0 - DEPR_HOUSING) >= 0.25]
             c.luxury_goods_stock *= (1.0 - DEPR_LUXURY)
@@ -994,7 +1133,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         resale_units_traded = 0.0
         whole_homes_resold, luxury_home_upgrades = 0, 0
         used_lux_traded_u, total_lux_serv_u = 0.0, 0.0
-        epidem = 0.035 if self.rng.random() < 0.08 else 0.0
+        pub_health_shield = math.exp(-0.38 * got_pub_med)
+        epidem = (0.035 * pub_health_shield) if self.rng.random() < 0.08 else 0.0
 
         live_hids = [k for k, v in self.citizens.items() if v.alive]
         self.rng.shuffle(live_hids)
@@ -1254,7 +1394,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             kept_kids: List[int] = []
             for ka in c.dependents_qtrs:
                 if ka + 1 >= 72:
-                    self._graduate_child(c, school_quality=min(1.0, len(pub_incumbents) / 30.0))
+                    self._graduate_child(c, school_quality=school_quality_now)
                 else:
                     kept_kids.append(ka + 1)
             c.dependents_qtrs = kept_kids
@@ -1272,6 +1412,78 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         buy_sec(c, "MEDICINE", 0.35, self.ledger.get(hid, "deposit") // 3)
                         c.dependents_qtrs.append(0)
                         births += 1
+
+        # 7A-Crime. Endogenous Crime (SFC Property Redistribution + Physical Destruction) Checked by Policing
+        surviving_citizens = [c for c in self.citizens.values() if c.alive]
+        police_eff = sum(
+            c.health * c.work_hours_frac for c in surviving_citizens if c.employed_at == "GOV_POLICE"
+        )
+        police_per_100 = (100.0 * police_eff) / max(50, len(surviving_citizens))
+        police_deterrence = math.exp(-0.75 * police_per_100)
+
+        affluent_victims = [
+            c for c in surviving_citizens
+            if self.ledger.get(c.hid, "deposit") > int(1.25 * natural_wage_cents) or c.luxury_goods_stock > 0.65
+        ]
+        firm_list_crime = list(self.firms.values())
+        crime_incidents = 0
+        crime_stolen_cents = 0
+        crime_destroyed_cents = 0
+
+        for offender in surviving_citizens:
+            if offender.retired or offender.is_landlord or str(offender.employed_at).startswith("GOV"):
+                continue
+            off_dep = self.ledger.get(offender.hid, "deposit")
+            is_deprived = (
+                offender.employed_at is None
+                or offender.nutrition < 0.85
+                or off_dep < int(0.35 * natural_wage_cents)
+            )
+            if not is_deprived:
+                continue
+            depriv_score = (
+                (0.45 if offender.employed_at is None else 0.06)
+                + 0.70 * max(0.0, 0.90 - offender.nutrition)
+                + (0.35 if off_dep < int(0.35 * natural_wage_cents) else 0.0)
+            )
+            p_crime = min(0.42, 0.115 * depriv_score * police_deterrence)
+            if self.rng.random() >= p_crime:
+                continue
+
+            crime_incidents += 1
+            if affluent_victims and self.rng.random() < 0.55:
+                vic = self.rng.choice(affluent_victims)
+                if vic.alive and vic.hid != offender.hid:
+                    vic_dep = self.ledger.get(vic.hid, "deposit")
+                    steal_c = min(int(vic_dep * 0.055), int(0.42 * natural_wage_cents))
+                    if steal_c > 0 and self._transfer(vic.hid, vic.bank, offender.hid, offender.bank, steal_c):
+                        crime_stolen_cents += steal_c
+                    if vic.luxury_goods_stock > 0.20:
+                        lux_hit = vic.luxury_goods_stock * 0.11
+                        lux_fenced = lux_hit * 0.60
+                        lux_destroyed = lux_hit - lux_fenced
+                        vic.luxury_goods_stock = max(0.0, vic.luxury_goods_stock - lux_hit)
+                        offender.luxury_goods_stock += lux_fenced
+                        crime_stolen_cents += int(round(lux_fenced * p_lux_used))
+                        crime_destroyed_cents += int(round(lux_destroyed * p_lux))
+                    if vic.housing_stock > 0.50:
+                        h_dmg = min(0.030, vic.housing_stock * 0.012)
+                        vic.housing_stock -= h_dmg
+                        crime_destroyed_cents += int(round(h_dmg * self.house_price_cents))
+            elif firm_list_crime:
+                vf = self.rng.choice(firm_list_crime)
+                till_steal = min(self.ledger.get(vf.fid, "deposit") // 28, int(0.38 * natural_wage_cents))
+                if till_steal > 0 and self._transfer(vf.fid, vf.bank, offender.hid, offender.bank, till_steal):
+                    firm_rev[vf.fid] = max(0, firm_rev[vf.fid] - till_steal)
+                    crime_stolen_cents += till_steal
+                if vf.sector != "ENERGY" and vf.inventory > 0.10:
+                    inv_dmg = vf.inventory * 0.035
+                    vf.inventory -= inv_dmg
+                    crime_destroyed_cents += int(round(inv_dmg * vf.price_cents))
+                if vf.structures > 1.0:
+                    st_dmg = vf.structures * 0.010
+                    vf.structures -= st_dmg
+                    crime_destroyed_cents += int(round(st_dmg * 350_00))
 
         # 7B. Landlord Whole-Home Acquisitions & Vacancy-Driven Market Rent
         # Refresh live landlords & active whole-home listings after Step 7 mortality!
@@ -1321,6 +1533,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 if bought_whole_ll == 0.0 and inv_budget >= p_con and rental_vacancy_rate < 0.06 and net_rental_yield > 0.75 * self._deposit_rate():
                     ll.rental_housing_stock += buy_sec(ll, "CONSTRUCTION", 1.0, inv_budget)
 
+        # Wealthy landlords allocate excess cash into coupon-bearing T-bills when sovereign yield beats deposits/rentals
+        r_tbill_ann = max(0.01, self.policy_rate * 0.92)
+        if landlords and r_tbill_ann > self._deposit_rate() and r_tbill_ann >= net_rental_yield - 0.015:
+            for ll in sorted(landlords, key=lambda x: self.ledger.get(x.hid, "deposit"), reverse=True)[:12]:
+                ll_excess = self.ledger.get(ll.hid, "deposit") - 3_200_00
+                if ll_excess > 400_00 and self.ledger.get("Fed", "tbills") > 40_000_00:
+                    self._buy_citizen_tbills(ll.hid, ll_excess // 5)
+
         unabsorbed_resale = sum(
             lst["units"] for lst in whole_home_listings if lst["active"] and lst["seller"].alive
         )
@@ -1352,9 +1572,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             elif f.sector == "ENERGY":
                 f.inventory = 0.0
 
-            # Track units_sold including B2B revenue so upstream ENERGY/RAW_MAT/MACHINERY/FINANCE_BIZ see real demand!
+            # Track units_sold including B2B/B2G revenue + Hommes-Zhu / Poledna Rolling AR(1) Demand Learning
             eff_sold = max(units_sold[f.fid], firm_rev[f.fid] / max(1, f.price_cents))
-            f.expected_demand = 0.65 * f.expected_demand + 0.35 * max(0.5, eff_sold)
+            f.demand_history.append(max(0.5, eff_sold))
+            if len(f.demand_history) > 12:
+                del f.demand_history[:-12]
+            f.expected_demand = max(0.5, sac_ar1_forecast(f.demand_history, f.expected_demand))
             if f.sector == "CONSTRUCTION":
                 w_buf_unit = (f.guild_wage_cents + f.unskilled_wage_cents) // 2
             else:
@@ -1488,7 +1711,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         ) / len(self.firms)
         new_cpi = avg_rel_p * 100.0
         infl_ann = ((new_cpi / max(1e-6, self.price_index)) - 1.0) * 400.0
-        self.expected_infl = 0.75 * self.expected_infl + 0.25 * (infl_ann / 100.0)
+        self.infl_history.append(max(-0.50, min(1.00, infl_ann / 100.0)))
+        if len(self.infl_history) > 12:
+            del self.infl_history[:-12]
+        self.expected_infl = max(-0.20, min(0.50, sac_ar1_forecast(self.infl_history, self.expected_infl)))
         self.price_index = new_cpi
 
         state = {
@@ -1520,6 +1746,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         mean_lux_stock = round(
             sum(c.luxury_goods_stock for c in alive_all) / max(1, len(alive_all)), 2
         )
+        n_gov_police = sum(1 for c in alive_all if c.employed_at == "GOV_POLICE")
+        n_gov_edu = sum(1 for c in alive_all if c.employed_at == "GOV_EDU")
+        total_tbills_k = round(-self.ledger.get("Treasury", "tbill_liab") / 100_000.0, 2)
+        priv_tbills_cents = (
+            self.ledger.get("BankA", "tbills")
+            + self.ledger.get("BankB", "tbills")
+            + sum(self.ledger.get(c.hid, "tbills") for c in alive_all)
+        )
         diag = {
             "homeownership_pct": homeownership_pct,
             "active_tenants": active_tenants,
@@ -1537,6 +1771,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "luxury_services_u": round(total_lux_serv_u, 2),
             "avg_work_hours_pct": avg_hours_pct,
             "leisure_reducers": leisure_reducers,
+            "public_infra": round(self.public_infra, 2),
+            "gov_police": n_gov_police,
+            "gov_teachers": n_gov_edu,
+            "crime_incidents": crime_incidents,
+            "crime_stolen_usd": round(crime_stolen_cents / 100.0, 1),
+            "crime_destroyed_usd": round(crime_destroyed_cents / 100.0, 1),
+            "tbills_total_k": total_tbills_k,
+            "tbills_private_k": round(priv_tbills_cents / 100_000.0, 2),
+            "tbill_interest_k": round(tbill_interest_cents / 100_000.0, 2),
             "poached_switches": poached_switches,
             "voluntary_quits": voluntary_quits,
             "edu_quits": edu_quits,

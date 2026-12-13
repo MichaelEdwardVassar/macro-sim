@@ -27,22 +27,26 @@ Every quarter in `MacroEconomyV53`, money moves strictly through zero-sum intege
    - **Experiential Luxury Services (`last_luxury_service_u`):** Non-storable dining/travel/hospitality (`LUXURY`) and personal wealth/concierge services (`FINANCE_BIZ`) consumed in the current quarter, **saturating** at `1.10 × family_eq` units/quarter.
    - Renters actively saving for a 20% home down payment cut both luxury budgets by **65%**; higher real bank deposit rates also curb luxury demand.
 
-### C. Luxury-Driven Fertility & Whole-Property Estates
+### C. Luxury-Driven Fertility, Crime/Policing Exposure & Whole-Property Estates
 - **Fertility tied to luxury consumption (not raw income):** Independent prime-age adults (ages 20–43, `< 3` children, well-nourished) have children along a saturating curve driven by their **realized discretionary luxury experience** per family-equivalent (service flow from durable luxury stock + experiential luxury services + spacious/luxury housing above bare shelter). High rents or tight credit that crowd out luxury consumption naturally delay fertility.
-- **Estates:** Upon death, debts are repaid from cash (or written off against bank equity), estates above \$1,000 pay a 15% estate tax, and cash, durable luxury goods, and intact whole homes transfer to a generational heir (separate from the heir's existing home if the heir already owns one).
+- **Endogenous Crime (Redistribution + Destruction Checked by Policing):** Working-age non-landlords experiencing acute economic deprivation (unemployed, `nutrition < 0.85`, or depleted deposits) commit property crime at a rate suppressed exponentially by **police per capita (`GOV_POLICE`)**:
+  - *SFC-exact redistribution (`$0.00` leak):* Cash theft from affluent households or firm tills via `_transfer`, plus fencing `60%` of stolen durable luxury goods to the offender.
+  - *Physical property destruction:* Burglary and vandalism destroy `40%` of targeted luxury goods, inflict residential housing damage, and destroy firm `inventory` (`3.5%`) and `structures` (`1.0%`), lowering corporate `ROI` when policing is underfunded.
+- **Estates & T-Bill Redemption:** Upon death, any household T-bill holdings are redeemed into cash deposits first, debts are repaid from cash (or written off against bank equity), estates above \$1,000 pay a 15% estate tax, and remaining cash, durable luxury goods, and intact whole homes transfer to a generational heir.
 
 ---
 
 ## 2. Landlords
-- **Income:** Collect agricultural land rents (35% of farm output), residential tenant rents, and corporate dividends.
+- **Income:** Collect agricultural land rents (35% of farm output), residential tenant rents, corporate dividends, and quarterly coupon interest on sovereign T-bill holdings.
 - **Rent setting:** Market rent rises (`+3.0%/qtr`, bounded by wage affordability) when rental vacancy is `< 7%`, and falls (`-2.5%/qtr`) when vacancy exceeds `14%`.
-- **Portfolio rule:** Landlords maintain rental stock and acquire **intact whole resale homes** (or new `>= 1.0u` `CONSTRUCTION` builds) **only** when vacancy is tight (`< 9%`) *and* net rental yield competes with risk-free bank deposit rates.
+- **Portfolio rule (Housing vs. Deposits vs. T-Bills):** Landlords maintain rental stock and acquire **intact whole resale homes** (or new `>= 1.0u` `CONSTRUCTION` builds) when vacancy is tight (`< 9%`) *and* net rental yield beats financial rates; when sovereign T-bill coupon yields beat bank deposit rates and compete with net rental yields (e.g., during high-rate tightening), liquid landlords shift excess cash into **coupon-bearing T-bills** (draining bank reserves and crowding out new rental supply).
 
 ---
 
 ## 3. Businesses (180 Firms Across 9 Sectors)
 - **Sector switching:** Firms compare average `ROI` across all 9 sectors; a fraction of firms in lagging sectors (provided `> 8` firms remain) retool into the highest-ROI sector at market price, taking a capital-conversion haircut and adopting 50% of public sector R&D.
-- **Hiring, layoffs & poaching:** Firms forecast demand from trailing B2C + B2B sales and set target headcount where marginal revenue product equals wage + working-capital loan interest (`CONSTRUCTION` hires hybrid `TRADES` + `UNSKILLED` crews). Firms lay off excess staff, borrow against physical collateral for payroll if needed, hire from the unemployed pool, and poach from lower-paying rivals when the unemployed pool is empty.
+- **Hommes–Zhu / Poledna Rolling AR(1) Demand Expectations:** Instead of fixed exponential weights, each firm maintains a 12-quarter sales window (including B2C, B2B, and B2G government procurement) and forecasts demand via **Sample Autocorrelation AR(1) learning**, endogenously increasing trend persistence in sustained booms/slumps and reverting rapidly in choppy regimes.
+- **Hiring, layoffs & poaching:** Firms set target headcount where marginal revenue product equals wage + working-capital loan interest (`CONSTRUCTION` hires hybrid `TRADES` + `UNSKILLED` crews). Firms lay off excess staff, borrow against physical collateral for payroll if needed, hire from the unemployed pool, and poach from lower-paying rivals when the unemployed pool is empty.
 - **B2B inputs & production:** Firms buy **Energy** (shortages cut factory utilization), **Raw Materials** (`CONSTRUCTION`, `MACHINERY`), and **Finance/Business Services**, then produce output scaled by capital, public infrastructure, firm `TFP`, and each worker's health, skill, and `work_hours_frac`.
 - **Inventory-driven pricing & vacancy-driven wages:**
   - *Stockout* → raise price (`+2.8%`, up to a wage-indexed markup ceiling). *Excess unsold inventory (`> 65%` of expected demand)* → cut price (`-2.8%`, down to a replacement-cost floor).
@@ -52,5 +56,9 @@ Every quarter in `MacroEconomyV53`, money moves strictly through zero-sum intege
 ---
 
 ## 4. Commercial Banks, Treasury & Central Bank
-- **Commercial Banks (`BankA`, `BankB`):** Endogenously create deposits when issuing loans/mortgages, settle cross-bank transfers via Central Bank reserves (interbank or Fed discount window), price loan spreads off the Fed rate + Basel `CAR` + statutory Reserve Requirement Ratio (`RRR`), and receive Treasury/FDIC recapitalization if losses push `CAR < 4.5%`.
-- **Treasury & Fed:** Fed sets the policy interest rate; Treasury collects progressive income & estate taxes and issues Fed-cleared T-bills to fund public workers, infrastructure, pensions, and unemployment benefits.
+- **Commercial Banks (`BankA`, `BankB`):** Endogenously create deposits when issuing loans/mortgages, allocate excess reserves above statutory/liquidity buffers into **`0%`-risk-weight coupon-bearing T-bills**, liquidate T-bills at the Fed before tapping interbank loans or the Fed discount window, price loan spreads off the Fed rate + Basel `CAR` + statutory Reserve Requirement Ratio (`RRR`), and receive Treasury/FDIC recapitalization if losses push `CAR < 4.5%`.
+- **Functional Government (`GOV_POLICE` & `GOV_EDU`), Multi-Firm B2G & Coupon T-Bills:**
+  - Public staffing and procurement scale with tax multiplier, population, and fiscal stance (`gov_spend_mult`): **`GOV_POLICE`** suppresses crime and property destruction, while **`GOV_EDU`** sets youth `school_quality` and expands guild apprenticeship supervision capacity.
+  - Treasury procures across **all `CONSTRUCTION` firms** to maintain/grow `public_infra` (which boosts private productivity via `(public_infra / 500)^0.10`), procures public-health **`MEDICINE`** (dampening epidemic shocks), and buys municipal **`ENERGY`**.
+  - Treasury collects progressive income & estate taxes, issues T-bills, and pays **quarterly coupon interest** (`0.92 × policy_rate / 4`) on all T-bills held by commercial banks and households/landlords—activating true Godley–Lavoie sovereign debt-service dynamics under high interest rates.
+- **Macro Inflation Expectations:** Household and asset-pricing inflation expectations use **Hommes–Zhu rolling AR(1) sample-autocorrelation learning** over trailing CPI inflation.

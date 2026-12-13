@@ -31,12 +31,15 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         world_seed: int = 42,
         nat_seed: int = 90042,
         init_reserve_req_pct: float = 10.0,
+        init_gov_spend_mult: float = 1.0,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(0.50, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
         self._manual_top_tax_pct: Optional[float] = None
         self._manual_rrr_pct: Optional[float] = None
+        self._manual_gov_spend_mult: Optional[float] = None
         super().__init__(world_seed=world_seed, nat_seed=nat_seed)
+        self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
     def set_manual_policy(
         self,
@@ -44,6 +47,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         top_tax_pct: Optional[float] = None,
         tax_mult: Optional[float] = None,
         reserve_req_pct: Optional[float] = None,
+        gov_spend_mult: Optional[float] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -58,6 +62,9 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         if reserve_req_pct is not None:
             self._manual_rrr_pct = round(max(0.0, min(50.0, float(reserve_req_pct))), 2)
             self.reserve_req_rate = self._manual_rrr_pct / 100.0
+        if gov_spend_mult is not None:
+            self._manual_gov_spend_mult = round(max(0.35, min(2.00, float(gov_spend_mult))), 2)
+            self.gov_spend_mult = self._manual_gov_spend_mult
 
         self._pending_policy = None
         return self.announce_next_policy()
@@ -67,6 +74,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         self._manual_fed_pct = None
         self._manual_top_tax_pct = None
         self._manual_rrr_pct = None
+        self._manual_gov_spend_mult = None
+        self.gov_spend_mult = 1.0
         self._pending_policy = None
 
     def _bank_reserve_ratio(self, bank: str) -> float:
@@ -79,11 +88,21 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         return int(round(self.reserve_req_rate * dep_liab))
 
     def _settle_reserves(self, needy: str, needed: int) -> None:
-        """Protects statutory required reserves (`RRR * deposit_liab`) before lending excess interbank reserves."""
+        """Liquidates T-bills first, then protects statutory required reserves (`RRR * deposit_liab`) in interbank lending."""
         have = self.ledger.get(needy, "reserves")
         if have >= needed:
             return
         short = needed - have
+        own_tb = self.ledger.get(needy, "tbills")
+        if own_tb > 0:
+            sell_tb = min(short, own_tb)
+            self.ledger.post([
+                (needy, "tbills", -sell_tb), ("Fed", "tbills", +sell_tb),
+                (needy, "reserves", +sell_tb), ("Fed", "reserve_liab", -sell_tb),
+            ])
+            short -= sell_tb
+        if short <= 0:
+            return
         other = "BankB" if needy == "BankA" else "BankA"
         other_floor = max(80_000_00, self._required_reserves_cents(other))
         excess = max(0, self.ledger.get(other, "reserves") - other_floor)
@@ -148,8 +167,11 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             pol["announced_tax_mult"] = round(self._manual_top_tax_pct / 38.0, 4)
         if self._manual_rrr_pct is not None:
             self.reserve_req_rate = self._manual_rrr_pct / 100.0
+        if self._manual_gov_spend_mult is not None:
+            self.gov_spend_mult = self._manual_gov_spend_mult
 
         pol["announced_reserve_req_pct"] = round(self.reserve_req_rate * 100.0, 2)
+        pol["announced_gov_spend_mult"] = round(self.gov_spend_mult, 2)
         self._pending_policy = pol
         return self._pending_policy
 
@@ -158,6 +180,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         avg_res_pct = round(50.0 * (self._bank_reserve_ratio("BankA") + self._bank_reserve_ratio("BankB")), 2)
         diag["reserve_req_pct"] = round(self.reserve_req_rate * 100.0, 2)
         diag["actual_reserve_ratio_pct"] = avg_res_pct
+        diag["gov_spend_mult"] = round(self.gov_spend_mult, 2)
         return state, diag
 
 
@@ -172,6 +195,7 @@ def parse_policy_schedule(spec: str) -> Dict[int, Dict[str, float]]:
         "tax_top": "top_tax_pct",
         "rrr": "reserve_req_pct",
         "res": "reserve_req_pct",
+        "gov": "gov_spend_mult",
     }
     for block in spec.split(";"):
         block = block.strip()
@@ -191,18 +215,19 @@ def parse_policy_schedule(spec: str) -> Dict[int, Dict[str, float]]:
 def print_quarter_row(state: Dict[str, Any], diag: Dict[str, Any], show_header: bool = False) -> None:
     if show_header:
         print(
-            f"{'Qtr':>4} | {'Fed%':>5} | {'Tax%':>5} | {'RRR%':>5} | {'Res%':>5} | "
+            f"{'Qtr':>4} | {'Fed%':>5} | {'Tax%':>5} | {'RRR%':>5} | {'GovX':>4} | "
             f"{'U / V':>7} | {'House$':>7} | {'Rent$':>6} | {'Own%':>5} | "
-            f"{'Mort$k':>7} | {'CAR%':>5} | {'MeanTFP':>7}"
+            f"{'Infra':>6} | {'Crimes':>6} | {'TBill$k':>7} | {'MeanTFP':>7}"
         )
-        print("-" * 98)
+        print("-" * 112)
     uv = f"{int(state['unemployed']):>2}/{int(state['unfilled_vacancies']):<2}"
     print(
         f"Q{state['quarter']:<3} | {state['fed_rate_pct']:>5.2f} | {state['top_tax_pct']:>5.1f} | "
-        f"{diag['reserve_req_pct']:>5.1f} | {diag['actual_reserve_ratio_pct']:>5.1f} | "
+        f"{diag['reserve_req_pct']:>5.1f} | {diag.get('gov_spend_mult', 1.0):>4.2f} | "
         f"{uv:>7} | {state['house_price_usd']:>7.1f} | {diag['market_rent_usd']:>6.2f} | "
-        f"{diag['homeownership_pct']:>5.1f} | {state['mortgages_total_k']:>7.1f} | "
-        f"{state['bank_car_pct']:>5.1f} | {state['economy_mean_tfp']:>7.4f}"
+        f"{diag['homeownership_pct']:>5.1f} | {diag.get('public_infra', 500.0):>6.1f} | "
+        f"{diag.get('crime_incidents', 0):>6d} | {diag.get('tbills_total_k', 0.0):>7.1f} | "
+        f"{state['economy_mean_tfp']:>7.4f}"
     )
 
 
@@ -246,6 +271,8 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["top_tax_pct"] = float(v)
                     elif k in ("rrr", "res", "reserve"):
                         updates["reserve_req_pct"] = float(v)
+                    elif k in ("gov", "gov_spend"):
+                        updates["gov_spend_mult"] = float(v)
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -266,11 +293,12 @@ def main() -> None:
     parser.add_argument("--fed", type=float, default=None, help="Manual Fed interest rate %% (e.g. 4.5)")
     parser.add_argument("--tax-top", type=float, default=None, help="Manual top income tax bracket %% (e.g. 38.0)")
     parser.add_argument("--reserve-req", type=float, default=10.0, help="Initial Reserve Requirement %% (default: 10.0)")
+    parser.add_argument("--gov-spend", type=float, default=1.0, help="Government spending multiplier (default: 1.0)")
     parser.add_argument(
         "--schedule",
         type=str,
         default="",
-        help="Optional quarter-keyed regime changes, e.g. '21:fed=12.0,tax_top=50,rrr=22'",
+        help="Optional quarter-keyed regime changes, e.g. '21:fed=12.0,tax_top=50,rrr=22,gov=0.6'",
     )
     parser.add_argument("--interactive", action="store_true", help="Launch live turn-by-turn policy REPL")
     parser.add_argument("--out-json", type=str, default="results/manual_10yr_run.json")
@@ -281,13 +309,15 @@ def main() -> None:
         world_seed=args.seed,
         nat_seed=args.seed + 90_000,
         init_reserve_req_pct=args.reserve_req,
+        init_gov_spend_mult=args.gov_spend,
     )
 
-    if args.fed is not None or args.tax_top is not None:
+    if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:
         sim.set_manual_policy(
             fed_rate_pct=args.fed,
             top_tax_pct=args.tax_top,
             reserve_req_pct=args.reserve_req,
+            gov_spend_mult=args.gov_spend,
         )
 
     if args.interactive:

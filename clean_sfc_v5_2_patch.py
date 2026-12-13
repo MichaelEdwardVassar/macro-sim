@@ -11,7 +11,7 @@ class MacroEconomyV52Mixin:
     """Shared labor-mobility & wage-lookup helpers used by MacroEconomyV53."""
 
     def _worker_current_wage(self, c: CitizenV5) -> int:
-        if c.employed_at is None or c.employed_at == "GOV":
+        if c.employed_at is None or str(c.employed_at).startswith("GOV"):
             return 0
         f = self.firms[c.employed_at]
         if f.sector == "CONSTRUCTION":

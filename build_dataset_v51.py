@@ -129,7 +129,7 @@ def perturb_window_4q(window_4q: List[Dict[str, Any]], rng: random.Random, scale
             elif k in ("mortgages_total_k", "capex_rd_k"):
                 s[k] = round(max(0.0, val), 2)
             elif k == "bank_car_pct":
-                s[k] = round(max(4.0, min(28.0, val)), 2)
+                s[k] = round(max(4.0, min(65.0, val)), 2)
             elif k in ("med_frontier_tfp", "economy_mean_tfp"):
                 prev_tfp = noisy_win[idx - 1][k] if idx > 0 else 1.0
                 s[k] = round(max(prev_tfp, val), 4)
@@ -157,7 +157,7 @@ def integrate_step_v51(prev_state: Dict[str, Any], pol: Dict[str, float], d: Dic
         "foreclosures": round(max(0.0, prev_state["foreclosures"] + d["d_foreclosures"]), 1),
         "inflation_ann_pct": round(max(-200.0, min(300.0, prev_state["inflation_ann_pct"] + d["d_inflation_pct"])), 2),
         "capex_rd_k": round(max(0.0, prev_state["capex_rd_k"] + d["d_capex_rd_k"]), 2),
-        "bank_car_pct": round(max(0.0, min(35.0, prev_state["bank_car_pct"] + d["d_bank_car_pct"])), 2),
+        "bank_car_pct": round(max(0.0, min(65.0, prev_state["bank_car_pct"] + d["d_bank_car_pct"])), 2),
         "med_frontier_tfp": round(
             max(prev_state["med_frontier_tfp"], prev_state["med_frontier_tfp"] + max(0.0, d["d_med_tfp"])), 4
         ),
@@ -186,9 +186,11 @@ def synthesize_cot_v51(
         f"{diag['active_tenants']} tenants at ${diag['market_rent_usd']}/qtr rent, {diag['rental_vacancy_pct']}% vacancy). "
         f"Land moves {deltas['d_land_price_pct']:+.2f}%, Housing {deltas['d_house_price_pct']:+.2f}%, "
         f"Mortgages {deltas['d_mortgages_k']:+.2f}k, Foreclosures {deltas['d_foreclosures']:+.1f}, Bank CAR {deltas['d_bank_car_pct']:+.2f}%.\n"
-        f"3. Saturating Luxury, Leisure & Absorptive R&D: Mean durable luxury stock={diag.get('mean_luxury_goods_stock', 0.0)}u "
+        f"3. Saturating Luxury, Leisure, Public Goods & Absorptive R&D: Mean durable luxury stock={diag.get('mean_luxury_goods_stock', 0.0)}u "
         f"({diag.get('used_luxury_resold_u', 0.0)}u resold used) + {diag.get('luxury_services_u', 0.0)}u luxury services; "
-        f"avg work hours={diag.get('avg_work_hours_pct', 100.0)}% ({diag.get('leisure_reducers', 0)} saturated workers choosing leisure); "
+        f"avg work hours={diag.get('avg_work_hours_pct', 100.0)}% ({diag.get('leisure_reducers', 0)} choosing leisure); "
+        f"Public infra={diag.get('public_infra', 500.0)} ({diag.get('gov_police', 16)} police / {diag.get('gov_teachers', 20)} teachers, "
+        f"{diag.get('crime_incidents', 0)} crimes, private T-bills=${diag.get('tbills_private_k', 0.0)}k); "
         f"{diag['poached_switches']} poaches, {diag['edu_quits']} guild-study quits. "
         f"Unemployment shifts {deltas['d_unemployed']:+.1f} vs vacancies {deltas['d_vacancies']:+.1f}; "
         f"{diag['rd_active_firms']} R&D-active firms lift Med TFP {deltas['d_med_tfp']:+.4f} and Mean TFP {deltas['d_mean_tfp']:+.4f}.\n"
