@@ -43,6 +43,7 @@ git add \
     eval_v51_rollout_80q.py \
     setup_cloud_gpu.sh \
     run_all.sh \
+    build_deploy_bundle.py \
     deploy_v53_h100.sh \
     init_github_repo.sh
 

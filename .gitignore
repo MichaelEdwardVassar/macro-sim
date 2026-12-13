@@ -17,3 +17,6 @@ results/
 *.bin
 *.zip
 wandb/
+
+# Generated standalone deployment script
+dist/
