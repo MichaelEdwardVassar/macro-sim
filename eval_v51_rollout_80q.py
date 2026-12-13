@@ -24,6 +24,7 @@ from eval_v51_benchmarks import (
     EvalExample,
     MinnesotaBVARForecaster,
     MultiTargetRidgeForecaster,
+    DollarPriceRidge,
     classify_shock_quarter,
     extract_pred_json,
     load_jsonl_examples,
@@ -220,7 +221,7 @@ def build_rollout_messages(window_4q: List[Dict[str, Any]], announced_pol: Dict[
 
 def rollout_tabular_forecaster(
     worlds: List[GroundTruthWorldTrajectory],
-    ridge_model: MultiTargetRidgeForecaster | None,
+    ridge_model: MultiTargetRidgeForecaster | DollarPriceRidge | MinnesotaBVARForecaster | None,
     horizon: int,
 ) -> List[List[Dict[str, Any]]]:
     W = len(worlds)
@@ -327,6 +328,8 @@ def summarize_80q_rollout(
     bucket_results: Dict[str, Dict[str, float]] = {}
 
     for b_name, h_start, h_end in HORIZON_BUCKETS:
+        if h_start > horizon:
+            continue
         lvl_errs, delta_errs = [], []
         sign_hits, sign_tot, viol_cnt, parse_ok, steps_cnt = 0, 0, 0, 0, 0
 
@@ -389,11 +392,13 @@ def summarize_80q_rollout(
 
 def print_80q_rollout_report(title: str, summaries: Dict[str, Dict[str, Any]]) -> None:
     print(f"\n{'=' * 106}\n {title}\n{'=' * 106}")
-    b_labels = [b[0] for b in HORIZON_BUCKETS]
+    b_labels = next((list(s["buckets"]) for s in summaries.values() if s), [])
+    if not b_labels:
+        return
     print(
         f"{'Forecaster':<24} | {'StableQ':>7} | "
         + " | ".join(f"{lbl.split()[0]:>9}" for lbl in b_labels)
-        + f" | {'Q61-80 Sign%':>12} | {'Q61-80 Viol%':>12}"
+        + f" | {'Last Sign%':>12} | {'Last Viol%':>12}"
     )
     print("-" * 106)
     for name, s in summaries.items():
@@ -420,6 +425,8 @@ def main() -> None:
     parser.add_argument("--out-json", default="results/eval_v51_rollout_80q.json")
     args = parser.parse_args()
 
+    if not 1 <= args.horizon <= 80:
+        parser.error("--horizon must be between 1 and 80 quarters")
     train_examples = load_jsonl_examples(Path(args.train_file))
     ridge = MultiTargetRidgeForecaster()
     ridge.fit(train_examples)
@@ -437,7 +444,10 @@ def main() -> None:
         all_rollouts[f"0. Poledna MC-{args.mc_runs} (Oracle)"] = [w.mc_records for w in worlds]  # type: ignore[misc]
     all_rollouts["1. Persistence (Frozen)"] = rollout_tabular_forecaster(worlds, None, args.horizon)
     all_rollouts["2. Ridge Autoregressive"] = rollout_tabular_forecaster(worlds, ridge, args.horizon)
-    all_rollouts["3. BVAR(4) Minnesota"] = rollout_tabular_forecaster(worlds, bvar, args.horizon)  # type: ignore[arg-type]
+    all_rollouts["2b. Ridge ($ prices)"] = rollout_tabular_forecaster(
+        worlds, DollarPriceRidge(ridge, train_examples), args.horizon
+    )
+    all_rollouts["3. BVAR(4) Minnesota"] = rollout_tabular_forecaster(worlds, bvar, args.horizon)
 
     if args.backend == "vllm":
         base_rec, grpo_rec = rollout_24b_vllm_synchronized(
@@ -455,13 +465,13 @@ def main() -> None:
             k: summarize_80q_rollout(worlds, rec, only_adversarial=True) for k, rec in all_rollouts.items()
         },
     }
-    print_80q_rollout_report("NORMAL HELD-OUT WORLDS (80-QUARTER LEVEL DRIFT)", report["normal_80q_worlds"])
-    print_80q_rollout_report("ADVERSARIAL ZLB <-> 16% VOLCKER WORLDS (80Q DRIFT)", report["adversarial_zlb_volcker_80q_worlds"])
+    print_80q_rollout_report(f"NORMAL HELD-OUT WORLDS ({args.horizon}-QUARTER LEVEL DRIFT)", report["normal_80q_worlds"])
+    print_80q_rollout_report(f"ADVERSARIAL ZLB <-> 16% VOLCKER WORLDS ({args.horizon}Q DRIFT)", report["adversarial_zlb_volcker_80q_worlds"])
 
     out_p = Path(args.out_json)
     out_p.parent.mkdir(parents=True, exist_ok=True)
     out_p.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(f"\nSaved full 80-quarter rollout report to {out_p}")
+    print(f"\nSaved {args.horizon}-quarter rollout report to {out_p}")
 
 
 if __name__ == "__main__":

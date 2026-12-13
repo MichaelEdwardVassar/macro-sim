@@ -48,8 +48,8 @@ chmod +x deploy_v53_h100.sh && ./deploy_v53_h100.sh
 | `stress_test_v5_0.py` | 50-seed extreme ZLB (0.5%) / Volcker (16%) stress verification gate |
 | `build_dataset_v51.py` | Multi-seed 11-key dataset builder with 35% state jitter & 4Q chained episodes |
 | `train_24b_grpo.py` | Unsloth + colocated vLLM + TRL 3-stage 24B post-training script |
-| `eval_v51_benchmarks.py` | 1-step Normal & Extreme-Shock benchmark (Poledna MC-8 Ceiling, Persistence, Ridge, Minnesota BVAR-4, Base/GRPO-24B) |
-| `eval_v51_rollout_80q.py` | 80-quarter (20-year) closed-loop rollout evaluator (MC-8 Ceiling, Persistence, Ridge, BVAR-4, Base/GRPO-24B) |
+| `eval_v51_benchmarks.py` | [One-step benchmark](BENCHMARKS.md) with conditional MC, persistence, percentage and dollar-price ridge, Minnesota BVAR-4 and Base/GRPO-24B |
+| `eval_v51_rollout_80q.py` | 80-quarter (20-year) closed-loop rollout evaluator using the same controls |
 | `setup_cloud_gpu.sh` | CUDA 12.x / 13.0 auto-detect & `uv` GPU environment installer |
 | `run_all.sh` | End-to-end execution harness with cloud backup (GCS / Drive / HF) & auto-poweroff |
 | `deploy_v53_h100.sh` | Single-file self-extracting 13-file bundle for one-command H100/A100 pod execution |

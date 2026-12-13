@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Data generation and conditional MC replay run in separate interpreters.
+export PYTHONHASHSEED="${PYTHONHASHSEED:-0}"
 
 MODE="full_gpu"
 BASE_MODEL="${BASE_MODEL:-mistralai/Magistral-Small-2507}"
