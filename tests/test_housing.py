@@ -72,6 +72,40 @@ class WholeHomes(unittest.TestCase):
         self.assertEqual(s.ledger.balances, before)
         s.validate_sfc()
 
+    def test_short_entry_credit_is_reversed_during_the_actual_quarter(self):
+        s = MacroEconomyV53(137, 997)
+        create, reverse = s._create_mortgage, s._return_mortgage
+        pending = {}
+        cancelled = []
+
+        def balances(c):
+            return (s.ledger.get(c.hid, "deposit"), s.ledger.get(c.hid, "mortgage_liab"),
+                    s.ledger.get(c.bank, "deposit_liab"), s.ledger.get(c.bank, "mortgages"),
+                    c.housing_stock)
+
+        def cap_credit(bank, hid, requested):
+            c = s.citizens[hid]
+            if c.housing_stock < 0.2:
+                pending[hid] = (balances(c), requested - 1)
+                requested -= 1
+            create(bank, hid, requested)
+
+        def observe_return(c, drawn):
+            reverse(c, drawn)
+            if c.hid in pending:
+                before, expected = pending.pop(c.hid)
+                self.assertEqual(drawn, expected)
+                self.assertEqual(balances(c), before)
+                cancelled.append(c.hid)
+
+        with patch.object(s, "_create_mortgage", cap_credit), patch.object(s, "_return_mortgage", observe_return):
+            for _ in range(10):
+                s._pending_policy = dict(announced_fed_rate_pct=0.5, announced_tax_mult=1.0, top_bracket_4_pct=38.0)
+                _, d = s.step_town()
+                self.assertEqual(d["financed_first_homebuyers"], 0)
+                self.assertFalse(pending)
+        self.assertTrue(cancelled)
+
     def test_first_home_counter_is_for_completed_homes_only(self):
         s = MacroEconomyV53(137, 997)
         buyers = 0
