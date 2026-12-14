@@ -11,16 +11,18 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroecono
 - **50/50 Food Spoilage Split, `FINANCE_BIZ` Commodity-Merchant Grain Arbitrage & 50/50 Household Pantries:** Every `FOOD` harvest splits 50/50 between high-spoilage perishables (`25%/qtr` spoilage) and low-spoilage grain/staples (`3%/qtr` spoilage). Households maintain 50/50 home pantries (`~1.0–1.5 × sub_food_u`) that cushion nutrition through brief harvest dips and price spikes (eating perishables FIFO before staples, inherited evenly across heirs). `FINANCE_BIZ` firms act as commodity merchants buying strictly unsold low-spoilage `food_staple_inv` when real food prices sit cheaply below their 20-quarter trailing benchmark (or during staple gluts) and releasing stored grain during real price spikes or farm shortages, with full inventory-basis accrual accounting (`grain_stock` valued on balance sheet, COGS & 3% storage spoilage recognized cleanly, zero orphaned grain on closure/sector switch).
 - **Order-Book Housing, Rent-vs.-Buy Arbitrage, Leveraged BTL & Classic Malthus `sqrt(cultivated_land)` Land Expansion:** Young adults climb a 3-stage tenure ladder (parental co-residence -> rental -> 20%-down/40%-DTI indivisible homebuying with rent-vs.-buy user-cost checks). Individual seller ask prices with persistent `DOM` markdowns drive emergent `VWAP` house-price discovery with zero artificial dollar floors/ceilings. Profitable farms and liquid citizens clear progressively more marginal land beyond the `1,000` prime valley parcels ($q_{\text{marg}}(L) = (1000/L)^{0.45}$) up to the classic Malthus geometric frontier rate of `sqrt(cultivated_land)` parcels/quarter, constrained organically by surplus cash, profitability, and real B2B `CONSTRUCTION` + `MACHINERY` capacity.
 - **Profit-Seeking Banks, True Bank Failures (`CAR < 3.0%`) & 4-Tier Costly FDIC Resolution:** Banks price credit for profit (default-loss EMA + risk-based FDIC assessments + CAR scarcity) and carry maturity-transformed bond and mortgage portfolios. Breaching `3.0%` CAR triggers 8-quarter FDIC receivership, equity wipeout + shareholder clawback, uninsured-depositor bail-in (`> $12,000`), `"FDIC"` insurance fund drawdown, and costly Treasury bridge credit repaid via industry assessments.
+- **Toggleable Market-Clearing Sovereign Bond Market (`market_clearing_treasury`) & Coupled vs. Decoupled Spending (`coupled_spending`):** Toggle `coupled_spending=False` (`--decoupled-spending`) to fix baseline real government spending (`base_fisc = 1.0`) independent of `tax_mult`. Toggle `market_clearing_treasury=True` (`--market-clearing-treasury`) to replace default Fed monetization with direct primary Treasury auctions to households and commercial banks, surplus debt retirement, discretionary fiscal austerity on auction shortfalls, explicit Emergency Fed Backstop telemetry under Fiscal Dominance, private secondary T-bill clearing, and an unbounded endogenous sovereign yield (`tbill_yield`) that transmits full crowding out across corporate bonds, bank loans (`max(policy_rate, tbill_yield)`), mortgages, bank MTM losses, and VC startup hurdles.
 - **8-Quarter AR(1) Learning, HANK Forward Guidance & Multi-Branch Counterfactual Explorer:** Demand, inflation, and house-price expectations use 8Q Hommes–Zhu rolling AR(1) learning; agents front-run pre-announced policy shifts via `announce_next_policy()` / `set_forward_guidance()`; and `explorer_v53.py` records yearly state checkpoints for rewinding and forking counterfactual branches into an interactive HTML dashboard.
 
 ## Quick Start
 
 ```bash
-# 1. Run 50-seed ZLB (0.5%) / Volcker (16%) stress gate (verifies 10 bilateral SFC pairs & 0 ghost zombies)
-.venv/bin/python stress_test_v5_0.py
+# 1. Run 50-seed ZLB (0.5%) / Volcker (16%) stress gate (for default Fed mode or --both-treasury-modes)
+.venv/bin/python stress_test_v5_0.py --both-treasury-modes
 
-# 2. Run 10-year manual policy simulation (Interest, Top Tax, Reserve Req, Gov Spending)
+# 2. Run 10-year manual policy simulation (with optional --market-clearing-treasury and --decoupled-spending)
 .venv/bin/python manual_policy_sim_v53.py --years 10 --fed 4.5 --tax-top 38 --reserve-req 10 --gov-spend 1.0
+.venv/bin/python manual_policy_sim_v53.py --years 10 --fed 4.0 --tax-top 15 --market-clearing-treasury --decoupled-spending
 
 # 3. Run scheduled mid-decade policy shock (e.g. Volcker + Reserve hike + Fiscal austerity at Q21)
 .venv/bin/python manual_policy_sim_v53.py --years 10 --fed 3.0 --tax-top 38 --reserve-req 10 --gov-spend 1.1 \
@@ -31,7 +33,10 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroecono
 .venv/bin/python explorer_v53.py --branch century_v54 --years 130 --seed 42
 .venv/bin/python explorer_v53.py --fork-from baseline:10 --branch volcker_y10 --years 30 --fed 16.5 --tax-top 46
 
-# 5. Inspect individual double-entry transactions & entity T-accounts
+# 5. Run 100-year (400-quarter) 2x2 Sovereign Bond & Fiscal-Coupling comparative experiment (36 worlds)
+.venv/bin/python run_sovereign_century.py --workers 10 --out-json results/sovereign_century_2x2.json
+
+# 6. Inspect individual double-entry transactions & entity T-accounts
 .venv/bin/python tx_inspector_v53.py --years 10 --inspect-quarter 20 --category CORP_BOND
 ```
 
@@ -46,7 +51,9 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroecono
 | `manual_policy_sim_v53.py` | Manual / scheduled / REPL policy desk for Fed interest, progressive tax, reserve ratio & gov spending |
 | `explorer_v53.py` | Multi-branch yearly-checkpointing counterfactual simulator, Markov life expectancy & HTML explorer |
 | `tx_inspector_v53.py` | Transaction-level double-entry journal & entity T-account auditor (all 10 bilateral pairs) |
-| `stress_test_v5_0.py` | 50-seed extreme ZLB (0.5%) / Volcker (16%) stress verification gate |
+| `run_policy_grid.py` | Paired multi-seed Tax × Reserve Requirement policy grid runner (`--market-clearing-treasury`, `--decoupled-spending`) |
+| `run_sovereign_century.py` | 100-year (400-quarter) 2×2 comparative experiment (Fed vs. Market-Clearing Treasury × Coupled vs. Fixed Spending) |
+| `stress_test_v5_0.py` | 50-seed extreme ZLB (0.5%) / Volcker (16%) stress verification gate (`--both-treasury-modes`) |
 | `build_dataset_v51.py` | Multi-seed dataset builder with state jitter & 4Q chained episodes |
 | `train_24b_grpo.py` | Unsloth + colocated vLLM + TRL 3-stage 24B post-training script |
 | `eval_v51_benchmarks.py` | 1-step Normal & Extreme-Shock benchmark (Poledna MC-8 Ceiling, Persistence, Ridge, Minnesota BVAR-4, 24B) |

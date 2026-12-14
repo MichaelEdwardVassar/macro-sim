@@ -48,7 +48,7 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
             self.last_bank_failures += 1
         self.bank_receivership_qtrs[bank] = 8
         # Receivership marks underwater legacy bond/mortgage portfolio yields partway toward current market rates
-        cur_tb_y = max(0.01, self.policy_rate * 0.90)
+        cur_tb_y = self._spot_tbill_yield()
         self.bank_bond_yield[bank] = 0.45 * self.bank_bond_yield.get(bank, cur_tb_y) + 0.55 * cur_tb_y
         self.bank_mort_yield[bank] = 0.45 * self.bank_mort_yield.get(bank, self.policy_rate + 0.02) + 0.55 * self._mortgage_rate(bank)
 
@@ -245,9 +245,20 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
     MIN_FIRST_HOME_UNITS = 1.00
     MIN_DOWN_PAYMENT_PCT = 0.20
 
-    def __init__(self, world_seed: int = 42, nat_seed: int = 90042) -> None:
+    def __init__(
+        self,
+        world_seed: int = 42,
+        nat_seed: int = 90042,
+        market_clearing_treasury: bool = False,
+        coupled_spending: bool = True,
+    ) -> None:
         self.rent_price_cents: int = 50_00
-        super().__init__(world_seed=world_seed, nat_seed=nat_seed)
+        super().__init__(
+            world_seed=world_seed,
+            nat_seed=nat_seed,
+            market_clearing_treasury=market_clearing_treasury,
+            coupled_spending=coupled_spending,
+        )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
         older_owners = [
@@ -582,7 +593,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
     def _best_financial_returns(self) -> Tuple[float, float, float, float, float]:
         """Returns (r_dep, r_tbill, r_corp_net, best_nom_return, best_real_return)."""
         r_dep = self._deposit_rate()
-        r_tbill = max(0.01, self.policy_rate * 0.90)
+        r_tbill = self._spot_tbill_yield()
         r_corp_net = self.corp_bond_yield - 4.0 * self.corp_bond_loss_ema
         r_eq_adj = 0.75 * max(0.0, self.last_equity_div_yield)
         best_nom = max(r_dep, r_tbill, r_corp_net - 0.005, r_eq_adj)
@@ -952,6 +963,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.quarter += 1
         self.policy_rate = pol["announced_fed_rate_pct"] / 100.0
         self.tax_mult = pol["announced_tax_mult"]
+        if not self.market_clearing_treasury:
+            self.tbill_yield = max(0.01, self.policy_rate * 0.90)
+        else:
+            self.tbill_yield = max(max(0.005, self.policy_rate * 0.85), self.tbill_yield)
         prev_intra = dict(self.intra_frontier)
 
         self.policy_rate_history.append(self.policy_rate)
@@ -1011,6 +1026,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_merchant_grain_cost_cents = 0
         self.last_pantry_drawn_u = 0.0
         self.last_pantry_restocked_u = 0.0
+        self.last_tbill_auction_need_cents = 0
+        self.last_tbill_auction_demand_cents = 0
+        self.last_tbill_auction_issued_priv_cents = 0
+        self.last_tbill_auction_shortfall_cents = 0
+        self.last_fed_monetized_cents = 0
+        self.last_tbill_retired_cents = 0
+        self.last_tbill_secondary_dealer_cents = 0
+        self._q_priv_auction_exhausted = False
+        self._last_natural_wage_est = natural_wage_est
         prev_rd_earnings_by_guild = dict(self.last_rd_earnings_by_guild)
         self.last_rd_earnings_by_guild = {g: 0 for g in GUILDS}
         for b in self.banks:
@@ -1035,9 +1059,13 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         # 1. Quarterly Deposit Interest, Maturity-Transformed Bank Bond Coupons & Risk-Based FDIC Assessments
         gov_outlays_cents, fdic_bailout_cents = 0, 0
+        gov_wages_q_cents = 0
         tbill_interest_cents = 0
-        r_tbill_spot_ann = max(0.01, self.policy_rate * 0.90)
+        r_tbill_spot_ann = self._spot_tbill_yield()
         r_tbill_q = r_tbill_spot_ann / 4.0
+        self.last_treasury_austerity_mult = self._treasury_austerity_state if self.market_clearing_treasury else 1.0
+        if self.market_clearing_treasury and self.last_treasury_austerity_mult < 0.99:
+            self.cum_austerity_qtrs += 1
 
         for b in self.banks:
             # Multi-year sovereign bond portfolio (~2.8yr duration: 9%/qtr rollover); mortgages reprice 10%/qtr
@@ -1125,25 +1153,38 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         for b in self.banks:
             fdic_bailout_cents += self._resolve_bank_if_failed(b)
 
-        # Commercial banks allocate excess reserves above statutory/liquidity buffers into 0%-risk-weight T-bills
-        for b in self.banks:
-            dep_liab_b = max(0, -self.ledger.get(b, "deposit_liab"))
-            rrr_b = getattr(self, "reserve_req_rate", 0.10)
-            res_floor_b = max(120_000_00, int(dep_liab_b * max(0.14, rrr_b * 1.30)))
-            have_res_b = self.ledger.get(b, "reserves")
-            fed_tb_avail = self.ledger.get("Fed", "tbills")
-            if have_res_b > res_floor_b and fed_tb_avail > 50_000_00:
-                buy_b_tb = min(fed_tb_avail // 5, (have_res_b - res_floor_b) // 4)
-                if buy_b_tb > 100_00:
-                    old_tb = max(0, self.ledger.get(b, "tbills"))
-                    self.ledger.post([
-                        (b, "reserves", -buy_b_tb), ("Fed", "reserve_liab", +buy_b_tb),
-                        (b, "tbills", +buy_b_tb), ("Fed", "tbills", -buy_b_tb),
-                    ])
-                    new_tot_tb = old_tb + buy_b_tb
-                    self.bank_bond_yield[b] = (
-                        (old_tb * self.bank_bond_yield[b] + buy_b_tb * r_tbill_spot_ann) / max(1, new_tot_tb)
-                    )
+        # Commercial banks allocate excess reserves above statutory/liquidity buffers
+        if self.market_clearing_treasury:
+            # Repay any Fed discount-window borrowing first from excess reserves; new T-bills are bought via primary auctions & secondary markets
+            for b in self.banks:
+                fed_owe_b = -self.ledger.get(b, "fed_borrowing")
+                if fed_owe_b > 0:
+                    ex_res_b = max(0, self.ledger.get(b, "reserves") - self._bank_reserve_floor_cents(b))
+                    repay_dw = min(fed_owe_b, ex_res_b)
+                    if repay_dw > 0:
+                        self.ledger.post([
+                            (b, "reserves", -repay_dw), ("Fed", "reserve_liab", +repay_dw),
+                            ("Fed", "discount_loans", -repay_dw), (b, "fed_borrowing", +repay_dw),
+                        ])
+        else:
+            for b in self.banks:
+                dep_liab_b = max(0, -self.ledger.get(b, "deposit_liab"))
+                rrr_b = getattr(self, "reserve_req_rate", 0.10)
+                res_floor_b = max(120_000_00, int(dep_liab_b * max(0.14, rrr_b * 1.30)))
+                have_res_b = self.ledger.get(b, "reserves")
+                fed_tb_avail = self.ledger.get("Fed", "tbills")
+                if have_res_b > res_floor_b and fed_tb_avail > 50_000_00:
+                    buy_b_tb = min(fed_tb_avail // 5, (have_res_b - res_floor_b) // 4)
+                    if buy_b_tb > 100_00:
+                        old_tb = max(0, self.ledger.get(b, "tbills"))
+                        self.ledger.post([
+                            (b, "reserves", -buy_b_tb), ("Fed", "reserve_liab", +buy_b_tb),
+                            (b, "tbills", +buy_b_tb), ("Fed", "tbills", -buy_b_tb),
+                        ])
+                        new_tot_tb = old_tb + buy_b_tb
+                        self.bank_bond_yield[b] = (
+                            (old_tb * self.bank_bond_yield[b] + buy_b_tb * r_tbill_spot_ann) / max(1, new_tot_tb)
+                        )
 
         # Commercial banks distribute excess equity above target Basel CAR pro-rata by equity_shares
         # (strictly banned while in FDIC receivership or while system-wide FDIC deficit remains unpaid!)
@@ -1273,7 +1314,13 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         alive_adults = [c for c in self.citizens.values() if c.alive and not c.retired]
         pop_scale = max(0.75, len(alive_adults) / 830.0)
-        fisc_scale = max(0.50, min(1.65, (0.50 + 0.50 * self.tax_mult) * getattr(self, "gov_spend_mult", 1.0)))
+        base_fisc = (0.50 + 0.50 * self.tax_mult) if self.coupled_spending else 1.0
+        fisc_scale = max(0.35, min(1.85, base_fisc * getattr(self, "gov_spend_mult", 1.0)))
+        fisc_scale_eff = (
+            max(0.25, fisc_scale * self.last_treasury_austerity_mult)
+            if self.market_clearing_treasury
+            else fisc_scale
+        )
         cur_edu_cnt = sum(1 for c in alive_adults if c.employed_at in ("GOV_EDU", "GOV"))
         school_quality_pre = min(1.0, max(0.35, cur_edu_cnt / max(10.0, 20.0 * pop_scale)))
 
@@ -1359,7 +1406,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         voluntary_quits, poached_switches = 0, 0
         leisure_reducers = 0
         r_dep_now, r_tbill_now, r_corp_net_now, best_nom_return, best_real_return = self._best_financial_returns()
-        leisure_return_mult = math.exp(-2.5 * best_real_return)
+        leisure_return_mult = math.exp(max(-50.0, min(50.0, -2.5 * best_real_return)))
 
         for c in alive_adults:
             c.work_hours_frac = 1.0
@@ -1441,8 +1488,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         ]
         self.rng.shuffle(unemp_pool)
 
-        target_police = max(6, int(round(16 * pop_scale * fisc_scale)))
-        target_edu = max(8, int(round(20 * pop_scale * fisc_scale)))
+        target_police = max(6, int(round(16 * pop_scale * fisc_scale_eff)))
+        target_edu = max(8, int(round(20 * pop_scale * fisc_scale_eff)))
         while len(police_incumbents) > target_police:
             laid_off_p = police_incumbents.pop()
             laid_off_p.employed_at, laid_off_p.job_tenure_qtrs = None, 0
@@ -1466,12 +1513,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             self._gov_pay(c.hid, c.bank, w_pol)
             c.last_gross_cents += w_pol
             gov_outlays_cents += w_pol
+            gov_wages_q_cents += w_pol
             c.job_tenure_qtrs += 1
         for c in edu_incumbents:
             w_edu = max(1, int(round(avg_unskilled_w * 1.15 * c.work_hours_frac)))
             self._gov_pay(c.hid, c.bank, w_edu)
             c.last_gross_cents += w_edu
             gov_outlays_cents += w_edu
+            gov_wages_q_cents += w_edu
             c.job_tenure_qtrs += 1
         school_quality_now = min(1.0, len(edu_incumbents) / max(10.0, 20.0 * pop_scale))
 
@@ -1857,6 +1906,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         if total_land_rent_cents > 0 and tot_ll_land > 1e-4:
             self.last_avg_rent_per_parcel_cents = max(1, int(round(total_land_rent_cents / tot_ll_land)))
 
+        est_mandatory_step6 = self._last_q_mandatory_step6_cents
+
         def gov_buy_sector(sec: str, want_u: float, max_sec_share: float = 0.35) -> float:
             nonlocal gov_outlays_cents
             sec_cands = [f for f in self.firms.values() if f.sector == sec and f.inventory > 0.05]
@@ -1869,6 +1920,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     break
                 qg = min(capped_want - got_g, gf.inventory * 0.55)
                 cg = int(round(qg * gf.price_cents))
+                if self.market_clearing_treasury and cg > 0:
+                    # Discretionary B2G outlays strictly respect privately-financed TSA cash above mandatory Step 6 obligations
+                    avail_disc_tsa = max(0, self.ledger.get("Treasury", "tsa_fed") - est_mandatory_step6)
+                    if avail_disc_tsa <= 0:
+                        break
+                    if cg > avail_disc_tsa:
+                        qg = avail_disc_tsa / max(1, gf.price_cents)
+                        cg = min(avail_disc_tsa, int(round(qg * gf.price_cents)))
                 if cg > 0:
                     self._gov_pay(gf.fid, gf.bank, cg)
                     if gf.sector == "FOOD":
@@ -1884,20 +1943,21 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         # Multi-firm Public Infrastructure maintenance & expansion (fixes single-firm procurement bottleneck!)
         infra_decay_loss = self.public_infra * DEPR_INFRA
         self.public_infra *= (1.0 - DEPR_INFRA)
-        target_infra = 525.0 * pop_scale * fisc_scale
+        target_infra = 525.0 * pop_scale * fisc_scale_eff
         want_const_gov = max(
-            0.25,
-            min(4.5 * fisc_scale, (infra_decay_loss + 0.14 * max(-45.0, target_infra - self.public_infra)) / 7.5),
+            0.25 if not self.market_clearing_treasury else 0.0,
+            min(4.5 * fisc_scale_eff, (infra_decay_loss + 0.14 * max(-45.0, target_infra - self.public_infra)) / 7.5),
         )
         got_const_gov = gov_buy_sector("CONSTRUCTION", want_const_gov, max_sec_share=0.35)
         self.public_infra += got_const_gov * 7.5
 
         # Broadened B2G Input-Output demand: Public-Health Medicine (dampens epidemics) & Municipal Energy
-        got_pub_med = gov_buy_sector("MEDICINE", 1.8 * pop_scale * fisc_scale, max_sec_share=0.25)
-        gov_buy_sector("ENERGY", 3.2 * pop_scale * fisc_scale, max_sec_share=0.20)
+        got_pub_med = gov_buy_sector("MEDICINE", 1.8 * pop_scale * fisc_scale_eff, max_sec_share=0.25)
+        gov_buy_sector("ENERGY", 3.2 * pop_scale * fisc_scale_eff, max_sec_share=0.20)
 
         # 6. Pensions, Tax & Mortgage Servicing (Owner-Occupier & Leveraged BTL REO Foreclosures!)
         tax_rev_cents, foreclosures, btl_foreclosures = 0, 0, 0
+        pensions_ui_cents = 0
 
         for c in self.citizens.values():
             if not c.alive:
@@ -1907,6 +1967,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 self._gov_pay(c.hid, c.bank, pen)
                 c.last_gross_cents += pen
                 gov_outlays_cents += pen
+                pensions_ui_cents += pen
             elif (
                 c.employed_at is None
                 and c.apprentice_in is None
@@ -1918,6 +1979,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 self._gov_pay(c.hid, c.bank, ui_ben)
                 c.last_gross_cents += ui_ben
                 gov_outlays_cents += ui_ben
+                pensions_ui_cents += ui_ben
             tax_paid = self._collect_tax(c.hid, self.progressive_tax(c.last_gross_cents, self.tax_mult))
             tax_rev_cents += tax_paid
             c.last_net_cents = c.last_gross_cents - tax_paid
@@ -2024,6 +2086,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                 c.bank, c.hid, "mortgages", "mortgage_liab", target_wo
                             )
                         foreclosures += 1
+
+        # Record quarterly outlay estimates & retire Treasury surplus T-bills in market-clearing mode
+        self._last_q_non_interest_outlays_cents = max(50_000_00, gov_outlays_cents - tbill_interest_cents)
+        self._last_q_mandatory_step6_cents = max(20_000_00, pensions_ui_cents)
+        self._last_q_total_outlays_cents = max(50_000_00, gov_outlays_cents)
+        if self.market_clearing_treasury:
+            # Keep TGA lean (~150k or 1.25x non-interest outlays) so surplus cash returns reserves to the economy!
+            surplus_thresh = max(150_000_00, int(round(1.25 * self._last_q_non_interest_outlays_cents)))
+            self._retire_treasury_surplus(surplus_thresh)
 
         # 7. Order-Book Housing Ask Prices & DOM Markdowns, Rent-vs.-Buy Check & Stone-Geary / CES Allocation
         sec_pool = {
@@ -2261,6 +2332,19 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         used_lux_sellers: List[List[Any]] = []
         btl_fire_sale_listings = 0
 
+        if self.market_clearing_treasury:
+            # Fast O(1) liquid secondary-buyer pool for Step 7 citizen T-bill redemptions (sorted ascending so .pop() hits richest first)
+            liq_sec_thr = int(1.60 * natural_wage_cents) + 100_00
+            liq_cands_7 = [
+                (self.ledger.get(c_lb.hid, "deposit"), c_lb.hid)
+                for c_lb in self.citizens.values()
+                if c_lb.alive and self.ledger.get(c_lb.hid, "deposit") > liq_sec_thr
+            ]
+            liq_cands_7.sort(key=lambda it: it[0])
+            self._tb_sec_buyer_pool = [h for _, h in liq_cands_7[-180:]]
+        else:
+            self._tb_sec_buyer_pool = None
+
         for c in self.citizens.values():
             if not c.alive:
                 continue
@@ -2398,7 +2482,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         rp_lux_used = max(1e-6, p_lux_used / float(SECTOR_INIT_PRICE_CENTS["LUXURY"]))
         rp_fin = max(1e-6, p_fin / float(SECTOR_INIT_PRICE_CENTS["FINANCE_BIZ"]))
         eff_real_return = best_real_return + 0.35 * fwd_rate_delta
-        rp_save = math.exp(-4.2 * eff_real_return)
+        rp_save = max(1e-12, math.exp(max(-50.0, min(50.0, -4.2 * eff_real_return))))
         med_cov_sum, med_sick_cnt = 0.0, 0
 
         live_hids = [k for k, v in self.citizens.items() if v.alive]
@@ -2863,6 +2947,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         births += 1
 
         self.last_med_coverage = round(med_cov_sum / med_sick_cnt, 4) if med_sick_cnt > 0 else 1.0
+        self._tb_sec_buyer_pool = None
 
         # 7.2 Household Pantry Restocking (50% High-Spoilage Perishable / 50% Low-Spoilage Staple)
         # Executed after all households finish immediate consumption so discretionary restocking never starves survival demand.
@@ -3213,64 +3298,148 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             btl_mortgages_new -= 1
 
         # Smooth Household Financial Portfolio Allocation (Deposits vs Sovereign T-Bills vs Corporate Bonds)
+        # In market-clearing mode, Treasury holds its Primary Sovereign Bond Auction right here out of post-tax, post-consumption private savings!
         r_dep_port, r_tbill_ann, r_corp_net_port, _, _ = self._best_financial_returns()
-        beta_port = 45.0
-        u_dep = beta_port * (r_dep_port + 0.008)
-        u_tb = beta_port * (r_tbill_ann + 0.004)
-        # No-arbitrage credit demand: households only hold corporate bonds when expected net yield beats risk-free T-bills
-        cb_excess_spread = r_corp_net_port - r_tbill_ann
-        if cb_excess_spread > 0.002:
-            u_cb = beta_port * (r_corp_net_port - 0.005)
-            max_u_p = max(u_dep, u_tb, u_cb)
-            w_dep_p = math.exp(u_dep - max_u_p)
-            w_tb_p = math.exp(u_tb - max_u_p)
-            w_cb_p = math.exp(u_cb - max_u_p) * min(1.0, cb_excess_spread / 0.012)
-        else:
-            max_u_p = max(u_dep, u_tb)
-            w_dep_p = math.exp(u_dep - max_u_p)
-            w_tb_p = math.exp(u_tb - max_u_p)
-            w_cb_p = 0.0
-        w_tot_p = w_dep_p + w_tb_p + w_cb_p
-        share_tb_p = w_tb_p / w_tot_p
-        share_cb_p = w_cb_p / w_tot_p
+        _, share_tb_p, share_cb_p = self._household_portfolio_shares()
+
+        if self.market_clearing_treasury:
+            # Lean working TSA cash target (~0.60x non-interest quarterly outlays, min $60k): finances the TRUE net deficit
+            # without hoarding bank reserves in TGA or pre-demanding next quarter's coupons before coupons are paid!
+            target_tsa_nxt = max(60_000_00, int(round(0.60 * self._last_q_non_interest_outlays_cents)))
+            tsa_pre_auc = self.ledger.get("Treasury", "tsa_fed")
+            auc_need_q = max(0, target_tsa_nxt - tsa_pre_auc)
+            self.last_tbill_auction_need_cents += auc_need_q
+            issued_q = self._auction_treasury_to_private(
+                auc_need_q, natural_wage_est=natural_wage_cents, record_demand=True
+            )
+            short_q = max(0, auc_need_q - issued_q)
+            self.last_tbill_auction_shortfall_cents += short_q
+            if short_q > 0 or self.last_fed_monetized_cents > 0:
+                short_tot_q = short_q + self.last_fed_monetized_cents
+                denom_a = max(1, target_tsa_nxt + self.last_fed_monetized_cents)
+                cover_frac = max(0.35, 1.0 - (short_tot_q / float(denom_a)))
+                self._treasury_austerity_state = max(0.35, 0.55 * self._treasury_austerity_state + 0.45 * cover_frac)
+                self.cum_tbill_shortfall_qtrs += 1
+            else:
+                self._treasury_austerity_state = min(1.0, self._treasury_austerity_state + 0.12)
+            self.last_treasury_austerity_mult = self._treasury_austerity_state
 
         liq_buf_p = int(1.60 * natural_wage_cents)
         bond_buy_orders_raw: List[Tuple[str, str, int]] = []
         bond_sell_orders_raw: List[Tuple[str, str, int]] = []
+        tot_tb_buy_init = 0
+        tot_tb_sell_init = 0
 
-        for c in self.citizens.values():
-            if not c.alive:
-                continue
-            dep_c = self.ledger.get(c.hid, "deposit")
-            tb_c = self.ledger.get(c.hid, "tbills")
-            cb_c = self.ledger.get(c.hid, "corp_bonds")
-            fin_w_c = dep_c + tb_c + cb_c
-            investable = max(0, fin_w_c - liq_buf_p)
-            target_tb = int(round(investable * share_tb_p))
-            target_cb = int(round(investable * share_cb_p))
+        if self.market_clearing_treasury:
+            tb_buy_orders_raw: List[Tuple[str, str, int]] = []
+            tb_sell_orders_raw: List[Tuple[str, str, int]] = []
+            for c in self.citizens.values():
+                if not c.alive:
+                    continue
+                dep_c = self.ledger.get(c.hid, "deposit")
+                tb_c = self.ledger.get(c.hid, "tbills")
+                cb_c = self.ledger.get(c.hid, "corp_bonds")
+                investable = max(0, dep_c + tb_c + cb_c - liq_buf_p)
+                target_tb = int(round(investable * share_tb_p))
+                if tb_c > target_tb + 150_00:
+                    s_tb = min(tb_c, int(0.35 * (tb_c - target_tb)))
+                    if s_tb >= 100_00:
+                        tb_sell_orders_raw.append((c.hid, c.bank, s_tb))
+                elif tb_c < target_tb - 150_00:
+                    ex_dep = max(0, dep_c - liq_buf_p)
+                    b_tb = min(int(0.35 * (target_tb - tb_c)), ex_dep)
+                    if b_tb >= 100_00:
+                        tb_buy_orders_raw.append((c.hid, c.bank, b_tb))
 
-            # Smooth 35%/qtr rebalancing of T-bills (also creates natural deposit disintermediation when T-bill yields jump!)
-            if tb_c > target_tb + 150_00:
-                self._redeem_citizen_tbills(c.hid, min(tb_c, int(0.35 * (tb_c - target_tb))))
-            elif tb_c < target_tb - 150_00:
-                ex_dep = max(0, self.ledger.get(c.hid, "deposit") - liq_buf_p)
-                buy_tb = min(int(0.35 * (target_tb - tb_c)), ex_dep)
-                if buy_tb >= 100_00:
-                    self._buy_citizen_tbills(c.hid, buy_tb)
+            # Clear private household-to-household secondary T-bill market at par first
+            tot_tb_buy_init = sum(a for _, _, a in tb_buy_orders_raw)
+            tot_tb_sell_init = sum(a for _, _, a in tb_sell_orders_raw)
+            sec_tb_cleared = min(tot_tb_buy_init, tot_tb_sell_init)
+            rem_tb_buys: List[Tuple[str, str, int]] = []
+            rem_tb_sells: List[Tuple[str, str, int]] = []
+            if sec_tb_cleared > 0:
+                tb_b_caps = {h: a for h, _, a in tb_buy_orders_raw}
+                tb_s_caps = {h: a for h, _, a in tb_sell_orders_raw}
+                tb_b_sh = self._pro_rata_shares(sec_tb_cleared, [(h, float(a)) for h, _, a in tb_buy_orders_raw], caps=tb_b_caps)
+                tb_s_sh = self._pro_rata_shares(sec_tb_cleared, [(h, float(a)) for h, _, a in tb_sell_orders_raw], caps=tb_s_caps)
+                tb_b_map = dict(tb_b_sh)
+                tb_s_map = dict(tb_s_sh)
+                self._match_two_pointer_tbills_secondary(
+                    [(h, self.citizens[h].bank, a) for h, a in tb_b_sh],
+                    [(h, self.citizens[h].bank, a) for h, a in tb_s_sh],
+                )
+                for h, b_h, orig_a in tb_buy_orders_raw:
+                    left_b = orig_a - tb_b_map.get(h, 0)
+                    if left_b >= 100_00:
+                        rem_tb_buys.append((h, b_h, left_b))
+                for h, b_h, orig_a in tb_sell_orders_raw:
+                    left_s = orig_a - tb_s_map.get(h, 0)
+                    if left_s >= 100_00:
+                        rem_tb_sells.append((h, b_h, left_s))
+            else:
+                rem_tb_buys = list(tb_buy_orders_raw)
+                rem_tb_sells = list(tb_sell_orders_raw)
 
-            # Queue Corporate Bond buy/sell orders (35%/qtr rebalancing + cash-need liquidity sales)
-            dep_after_tb = self.ledger.get(c.hid, "deposit")
-            if cb_c < target_cb - 100_00 and dep_after_tb > liq_buf_p + 100_00:
-                b_ord = min(int(0.35 * (target_cb - cb_c)), dep_after_tb - liq_buf_p)
-                if b_ord >= 50_00:
-                    bond_buy_orders_raw.append((c.hid, c.bank, b_ord))
-            elif cb_c > target_cb + 100_00:
-                s_ord = min(cb_c, int(0.35 * (cb_c - target_cb)))
-                if s_ord >= 50_00:
-                    bond_sell_orders_raw.append((c.hid, c.bank, s_ord))
-            elif dep_after_tb < int(0.75 * liq_buf_p) and self.ledger.get(c.hid, "tbills") == 0 and cb_c >= 50_00:
-                em_sell = min(cb_c, max(50_00, liq_buf_p - dep_after_tb))
-                bond_sell_orders_raw.append((c.hid, c.bank, em_sell))
+            # Residual net sellers sell to commercial banks with excess reserves -> Treasury surplus -> Fed dealer fallback
+            for h_s, _, amt_s in rem_tb_sells:
+                self._redeem_citizen_tbills(h_s, amt_s)
+            # Residual net buyers buy from commercial banks' primary-dealer books at MTM (unfilled demand pushes yield down!)
+            for h_b, _, amt_b in rem_tb_buys:
+                self._bank_sell_tbills_to_citizen(h_b, amt_b, max_bank_frac=0.35)
+
+            for c in self.citizens.values():
+                if not c.alive:
+                    continue
+                dep_after_tb = self.ledger.get(c.hid, "deposit")
+                tb_c_now = self.ledger.get(c.hid, "tbills")
+                cb_c = self.ledger.get(c.hid, "corp_bonds")
+                investable = max(0, dep_after_tb + tb_c_now + cb_c - liq_buf_p)
+                target_cb = int(round(investable * share_cb_p))
+                if cb_c < target_cb - 100_00 and dep_after_tb > liq_buf_p + 100_00:
+                    b_ord = min(int(0.35 * (target_cb - cb_c)), dep_after_tb - liq_buf_p)
+                    if b_ord >= 50_00:
+                        bond_buy_orders_raw.append((c.hid, c.bank, b_ord))
+                elif cb_c > target_cb + 100_00:
+                    s_ord = min(cb_c, int(0.35 * (cb_c - target_cb)))
+                    if s_ord >= 50_00:
+                        bond_sell_orders_raw.append((c.hid, c.bank, s_ord))
+                elif dep_after_tb < int(0.75 * liq_buf_p) and tb_c_now == 0 and cb_c >= 50_00:
+                    em_sell = min(cb_c, max(50_00, liq_buf_p - dep_after_tb))
+                    bond_sell_orders_raw.append((c.hid, c.bank, em_sell))
+        else:
+            for c in self.citizens.values():
+                if not c.alive:
+                    continue
+                dep_c = self.ledger.get(c.hid, "deposit")
+                tb_c = self.ledger.get(c.hid, "tbills")
+                cb_c = self.ledger.get(c.hid, "corp_bonds")
+                fin_w_c = dep_c + tb_c + cb_c
+                investable = max(0, fin_w_c - liq_buf_p)
+                target_tb = int(round(investable * share_tb_p))
+                target_cb = int(round(investable * share_cb_p))
+
+                # Smooth 35%/qtr rebalancing of T-bills (also creates natural deposit disintermediation when T-bill yields jump!)
+                if tb_c > target_tb + 150_00:
+                    self._redeem_citizen_tbills(c.hid, min(tb_c, int(0.35 * (tb_c - target_tb))))
+                elif tb_c < target_tb - 150_00:
+                    ex_dep = max(0, self.ledger.get(c.hid, "deposit") - liq_buf_p)
+                    buy_tb = min(int(0.35 * (target_tb - tb_c)), ex_dep)
+                    if buy_tb >= 100_00:
+                        self._buy_citizen_tbills(c.hid, buy_tb)
+
+                # Queue Corporate Bond buy/sell orders (35%/qtr rebalancing + cash-need liquidity sales)
+                dep_after_tb = self.ledger.get(c.hid, "deposit")
+                if cb_c < target_cb - 100_00 and dep_after_tb > liq_buf_p + 100_00:
+                    b_ord = min(int(0.35 * (target_cb - cb_c)), dep_after_tb - liq_buf_p)
+                    if b_ord >= 50_00:
+                        bond_buy_orders_raw.append((c.hid, c.bank, b_ord))
+                elif cb_c > target_cb + 100_00:
+                    s_ord = min(cb_c, int(0.35 * (cb_c - target_cb)))
+                    if s_ord >= 50_00:
+                        bond_sell_orders_raw.append((c.hid, c.bank, s_ord))
+                elif dep_after_tb < int(0.75 * liq_buf_p) and self.ledger.get(c.hid, "tbills") == 0 and cb_c >= 50_00:
+                    em_sell = min(cb_c, max(50_00, liq_buf_p - dep_after_tb))
+                    bond_sell_orders_raw.append((c.hid, c.bank, em_sell))
 
         # Secondary Corporate Bond Market Clearing (household-to-household liquidity at par)
         tot_bond_buy_init = sum(a for _, _, a in bond_buy_orders_raw)
@@ -3340,6 +3509,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         avg_med_w_rd = self._guild_weighted_wage("MEDICAL")
         rd_deflator_eng = max(1, int(round(avg_eng_w_rd / 2.2)))
         rd_deflator_med = max(1, int(round(avg_med_w_rd / 2.2)))
+        if self.market_clearing_treasury:
+            # Deflate R&D by both specialist wages AND capital-goods prices so high-inflation regimes cannot create fake real R&D from CPI/wage lag
+            rd_deflator_eng = max(rd_deflator_eng, p_mach)
+            rd_deflator_med = max(rd_deflator_med, p_mach)
 
         mach_sellers = [x for x in self.firms.values() if x.sector == "MACHINERY" and x.inventory > 0.05]
         con_sellers = [x for x in self.firms.values() if x.sector == "CONSTRUCTION" and x.inventory > 0.02]
@@ -3521,6 +3694,67 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 f_bk = self.firms[fid_bk]
                 if self._bank_car(f_bk.bank) > min_c_bk:
                     self._create_loan(f_bk.bank, fid_bk, min(short_b, b_hr))
+
+        # Endogenous Market-Clearing Sovereign Bond Yield Discovery (True Walrasian Tâtonnement; NO upper ceiling!)
+        if self.market_clearing_treasury:
+            tot_priv_tb_now = (
+                self.ledger.get("BankA", "tbills")
+                + self.ledger.get("BankB", "tbills")
+                + sum(self.ledger.get(c.hid, "tbills") for c in self.citizens.values() if c.alive)
+            )
+            tot_tb_liab_now = -self.ledger.get("Treasury", "tbill_liab")
+            gross_out_q_cents = sum(int(round(firm_out_units.get(f.fid, 0.0) * f.price_cents)) for f in self.firms.values())
+            non_rent_b2b_cents = max(0, sum(firm_b2b_cost.values()) - total_land_rent_cents)
+            va_gdp_q_cents = max(100_000_00, gross_out_q_cents - non_rent_b2b_cents + gov_wages_q_cents)
+            ann_gdp_cents = 4 * va_gdp_q_cents
+
+            pub_debt_gdp = tot_tb_liab_now / float(ann_gdp_cents)
+            self._last_pub_debt_gdp = pub_debt_gdp
+            primary_def_gdp = max(0.0, ((gov_outlays_cents - tbill_interest_cents) - tax_rev_cents) * 4.0) / float(ann_gdp_cents)
+
+            auc_need = self.last_tbill_auction_need_cents
+            auc_dem = self.last_tbill_auction_demand_cents
+            auc_short = self.last_tbill_auction_shortfall_cents
+            fed_mon = self.last_fed_monetized_cents
+            retired_c = self.last_tbill_retired_cents
+
+            tot_sup_q = auc_need + self.last_tbill_secondary_dealer_cents
+            tot_dem_q = auc_dem + retired_c
+            flow_scale = max(50_000_00, float(tot_sup_q + tot_dem_q))
+            excess_flow = max(-1.0, min(1.0, (tot_sup_q - tot_dem_q) / flow_scale))
+
+            shortfall_frac = auc_short / max(50_000_00, float(auc_need + auc_short))
+            monet_frac = fed_mon / max(50_000_00, float(gov_outlays_cents))
+            dealer_frac = self.last_tbill_secondary_dealer_cents / max(50_000_00, float(tot_priv_tb_now + 100_000_00))
+            self._tbill_monet_ema = 0.88 * self._tbill_monet_ema + 0.12 * monet_frac
+            raw_imbal = max(0.0, excess_flow) + 1.2 * shortfall_frac + 2.0 * monet_frac + 0.8 * dealer_frac
+            self._tbill_stress_ema = 0.82 * self._tbill_stress_ema + 0.18 * raw_imbal
+
+            # Money-market floor anchored by central bank policy rate; smooth 20Q trend inflation & unbounded fiscal risk anchor
+            floor_y = max(0.005, self.policy_rate * 0.85)
+            fisher_y = max(floor_y, self._tbill_infl_ema + 0.008)
+            debt_over = max(0.0, pub_debt_gdp - 1.80)
+            debt_prem = 0.014 * math.log1p(debt_over)
+            prim_def_prem = 0.10 * math.log1p(max(0.0, primary_def_gdp - 0.015))
+
+            # Equilibrium market-clearing yield target (NO arbitrary upper ceiling, NO infinite backward-bending ratchet!)
+            if excess_flow > 0.0 or auc_short > 0 or fed_mon > 0:
+                mkt_spread = (
+                    0.028 * max(0.0, excess_flow)
+                    + 0.040 * shortfall_frac
+                    + 0.065 * monet_frac
+                    + 0.020 * dealer_frac
+                    + 0.048 * self._tbill_stress_ema
+                )
+                target_tb_y = max(floor_y, fisher_y + debt_prem + prim_def_prem + mkt_spread)
+            else:
+                compression = max(0.0, 1.0 + 0.80 * excess_flow)
+                base_risk = debt_prem + prim_def_prem + 0.048 * self._tbill_stress_ema
+                target_tb_y = max(floor_y, fisher_y + base_risk * compression + 0.020 * dealer_frac)
+
+            alpha_tb = 0.25 if (auc_short > 0 or fed_mon > 0) else 0.20
+            self.tbill_yield = max(floor_y, (1.0 - alpha_tb) * self.tbill_yield + alpha_tb * target_tb_y)
+            r_tbill_ann = self.tbill_yield
 
         # Free-floating endogenous corporate bond yield (default risk + market excess supply/demand; no-arbitrage over T-bills)
         excess_borrow_ratio = (tot_issue_req + tot_bond_sell_init - tot_bond_buy_init) / max(
@@ -4111,6 +4345,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         if len(self.infl_history) > 8:
             del self.infl_history[:-8]
         self.expected_infl = sac_ar1_forecast(self.infl_history, self.expected_infl, window=8)
+        self._tbill_infl_ema = 0.94 * self._tbill_infl_ema + 0.06 * (infl_ann / 100.0)
         self.price_index = new_cpi
         luxury_mpc = (sum(ces_cons_shares) / len(ces_cons_shares)) if ces_cons_shares else 0.35
 
@@ -4145,12 +4380,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         )
         n_gov_police = sum(1 for c in alive_all if c.employed_at == "GOV_POLICE")
         n_gov_edu = sum(1 for c in alive_all if c.employed_at == "GOV_EDU")
-        total_tbills_k = round(-self.ledger.get("Treasury", "tbill_liab") / 100_000.0, 2)
-        priv_tbills_cents = (
-            self.ledger.get("BankA", "tbills")
-            + self.ledger.get("BankB", "tbills")
-            + sum(self.ledger.get(c.hid, "tbills") for c in alive_all)
-        )
+        total_tbills_cents = -self.ledger.get("Treasury", "tbill_liab")
+        total_tbills_k = round(total_tbills_cents / 100_000.0, 2)
+        banks_tbills_cents = self.ledger.get("BankA", "tbills") + self.ledger.get("BankB", "tbills")
+        hh_tbills_cents = sum(self.ledger.get(c.hid, "tbills") for c in alive_all)
+        fed_tbills_cents = self.ledger.get("Fed", "tbills")
+        priv_tbills_cents = banks_tbills_cents + hh_tbills_cents
         total_corp_bonds_cents = sum(self.ledger.get(c.hid, "corp_bonds") for c in alive_all)
         equity_holders_count = sum(1 for c in alive_all if c.equity_shares > 1e-6)
         ghost_zombies_active = sum(1 for f in self.firms.values() if f.idle_streak >= 2)
@@ -4185,7 +4420,25 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "crime_destroyed_usd": round(crime_destroyed_cents / 100.0, 1),
             "tbills_total_k": total_tbills_k,
             "tbills_private_k": round(priv_tbills_cents / 100_000.0, 2),
+            "tbills_fed_k": round(fed_tbills_cents / 100_000.0, 2),
+            "tbills_banks_k": round(banks_tbills_cents / 100_000.0, 2),
+            "tbills_households_k": round(hh_tbills_cents / 100_000.0, 2),
+            "priv_tbill_share_pct": round(100.0 * priv_tbills_cents / max(1, total_tbills_cents), 2),
+            "tbill_yield_pct": round(self._spot_tbill_yield() * 100.0, 2),
             "tbill_interest_k": round(tbill_interest_cents / 100_000.0, 2),
+            "tbill_auction_need_k": round(self.last_tbill_auction_need_cents / 100_000.0, 2),
+            "tbill_auction_demand_k": round(self.last_tbill_auction_demand_cents / 100_000.0, 2),
+            "tbill_auction_issued_priv_k": round(self.last_tbill_auction_issued_priv_cents / 100_000.0, 2),
+            "tbill_auction_shortfall_k": round(self.last_tbill_auction_shortfall_cents / 100_000.0, 2),
+            "treasury_austerity_mult": round(self.last_treasury_austerity_mult, 3),
+            "fed_monetized_k": round(self.last_fed_monetized_cents / 100_000.0, 2),
+            "tbill_retired_k": round(self.last_tbill_retired_cents / 100_000.0, 2),
+            "treasury_tsa_k": round(self.ledger.get("Treasury", "tsa_fed") / 100_000.0, 2),
+            "gov_outlays_k": round(gov_outlays_cents / 100_000.0, 2),
+            "tax_rev_k": round(tax_rev_cents / 100_000.0, 2),
+            "effective_fisc_scale": round(fisc_scale_eff, 3),
+            "market_clearing_treasury": self.market_clearing_treasury,
+            "coupled_spending": self.coupled_spending,
             "corp_bonds_k": round(total_corp_bonds_cents / 100_000.0, 2),
             "corp_bond_yield_pct": round(self.corp_bond_yield * 100.0, 2),
             "corp_bond_loss_ann_pct": round(self.corp_bond_loss_ema * 400.0, 2),

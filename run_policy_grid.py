@@ -64,6 +64,8 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         nat_seed: int = 90042,
         init_reserve_req_pct: float = 10.0,
         init_gov_spend_mult: float = 1.0,
+        market_clearing_treasury: bool = False,
+        coupled_spending: bool = True,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -75,6 +77,8 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             nat_seed=nat_seed,
             init_reserve_req_pct=init_reserve_req_pct,
             init_gov_spend_mult=init_gov_spend_mult,
+            market_clearing_treasury=market_clearing_treasury,
+            coupled_spending=coupled_spending,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -211,11 +215,13 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     top_tax_pct = float(spec["top_tax_pct"])
     reserve_req_pct = float(spec["reserve_req_pct"])
     fed_rate_pct = float(spec.get("fed_rate_pct", FED_RATE_PCT))
+    regime_type = str(spec.get("regime_type", "coupled"))
     gov_spend_mult = float(spec.get("gov_spend_mult", 1.0))
+    market_clearing_treasury = bool(spec.get("market_clearing_treasury", False))
+    coupled_spending = bool(spec.get("coupled_spending", regime_type != "fixed_spend"))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
     quarters = int(spec.get("quarters", HORIZON_QUARTERS))
-    regime_type = str(spec.get("regime_type", "coupled"))
 
     t0 = time.perf_counter()
     try:
@@ -224,12 +230,16 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             nat_seed=nat_seed,
             init_reserve_req_pct=reserve_req_pct,
             init_gov_spend_mult=gov_spend_mult,
+            market_clearing_treasury=market_clearing_treasury,
+            coupled_spending=coupled_spending,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
             top_tax_pct=top_tax_pct,
             reserve_req_pct=reserve_req_pct,
             gov_spend_mult=gov_spend_mult,
+            market_clearing_treasury=market_clearing_treasury,
+            coupled_spending=coupled_spending,
         )
 
         # Initial population baseline before Q1
@@ -484,7 +494,11 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             "reserve_req_pct": reserve_req_pct,
             "fed_rate_pct": fed_rate_pct,
             "gov_spend_mult": round(sim.gov_spend_mult, 4),
-            "effective_fisc_scale": round((0.50 + 0.50 * (top_tax_pct / 38.0)) * sim.gov_spend_mult, 4),
+            "market_clearing_treasury": market_clearing_treasury,
+            "coupled_spending": coupled_spending,
+            "effective_fisc_scale": round(
+                ((0.50 + 0.50 * (top_tax_pct / 38.0)) if coupled_spending else 1.0) * sim.gov_spend_mult, 4
+            ),
             "world_seed": world_seed,
             "nat_seed": nat_seed,
             "quarters": quarters,
@@ -669,13 +683,16 @@ def aggregate_cell(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
     return agg
 
 
-def build_smoke_specs() -> List[Dict[str, Any]]:
+def build_smoke_specs(
+    market_clearing_treasury: bool = False,
+    coupled_spending: bool = True,
+) -> List[Dict[str, Any]]:
     corners = [
-        ("coupled", 10.0, 0.0, 1.0),
-        ("coupled", 10.0, 50.0, 1.0),
-        ("coupled", 65.0, 0.0, 1.0),
-        ("coupled", 65.0, 50.0, 1.0),
-        ("fixed_spend", 10.0, 10.0, fixed_spend_gov_mult(10.0)),
+        ("coupled", 10.0, 0.0, 1.0, coupled_spending),
+        ("coupled", 10.0, 50.0, 1.0, coupled_spending),
+        ("coupled", 65.0, 0.0, 1.0, coupled_spending),
+        ("coupled", 65.0, 50.0, 1.0, coupled_spending),
+        ("fixed_spend", 10.0, 10.0, 1.0, False),
     ]
     return [
         {
@@ -684,15 +701,20 @@ def build_smoke_specs() -> List[Dict[str, Any]]:
             "reserve_req_pct": rrr,
             "fed_rate_pct": FED_RATE_PCT,
             "gov_spend_mult": gsm,
+            "market_clearing_treasury": market_clearing_treasury,
+            "coupled_spending": c_flag,
             "world_seed": 42,
             "nat_seed": 90_042,
             "quarters": HORIZON_QUARTERS,
         }
-        for reg, tax, rrr, gsm in corners
+        for reg, tax, rrr, gsm, c_flag in corners
     ]
 
 
-def build_full_specs() -> List[Dict[str, Any]]:
+def build_full_specs(
+    market_clearing_treasury: bool = False,
+    coupled_spending: bool = True,
+) -> List[Dict[str, Any]]:
     specs: List[Dict[str, Any]] = []
     # 1. Primary 5 x 5 Coupled Factorial Grid (125 runs)
     for tax in TAX_LEVELS:
@@ -704,20 +726,23 @@ def build_full_specs() -> List[Dict[str, Any]]:
                     "reserve_req_pct": rrr,
                     "fed_rate_pct": FED_RATE_PCT,
                     "gov_spend_mult": 1.0,
+                    "market_clearing_treasury": market_clearing_treasury,
+                    "coupled_spending": coupled_spending,
                     "world_seed": seed,
                     "nat_seed": 90_000 + seed,
                     "quarters": HORIZON_QUARTERS,
                 })
     # 2. Fiscal Decomposition Slice (Fixed Real Spending, RRR=10%, 25 runs)
     for tax in TAX_LEVELS:
-        gsm = fixed_spend_gov_mult(tax)
         for seed in PAIRED_SEEDS:
             specs.append({
                 "regime_type": "fixed_spend",
                 "top_tax_pct": tax,
                 "reserve_req_pct": 10.0,
                 "fed_rate_pct": FED_RATE_PCT,
-                "gov_spend_mult": gsm,
+                "gov_spend_mult": 1.0,
+                "market_clearing_treasury": market_clearing_treasury,
+                "coupled_spending": False,
                 "world_seed": seed,
                 "nat_seed": 90_000 + seed,
                 "quarters": HORIZON_QUARTERS,
@@ -1062,12 +1087,35 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="AB-SFC v5.3 Paired Multi-Seed Policy Grid (Tax x RRR)")
     parser.add_argument("--smoke", action="store_true", help="Run quick 5-corner 1-seed smoke test only")
     parser.add_argument("--workers", type=int, default=10, help="Max worker processes (default: 10)")
+    parser.add_argument(
+        "--market-clearing-treasury",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Enable market-clearing sovereign bond auctions & endogenous T-bill yields",
+    )
+    parser.add_argument(
+        "--coupled-spending",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Couple primary-grid real government spending to tax_mult (use --no-coupled-spending for fixed spending)",
+    )
+    parser.add_argument(
+        "--decoupled-spending",
+        action="store_true",
+        help="Alias for --no-coupled-spending",
+    )
     parser.add_argument("--out-json", type=str, default="results/policy_grid_tax_rrr.json")
     parser.add_argument("--out-html", type=str, default="results/policy_grid_tax_rrr.html")
     args = parser.parse_args()
 
     max_workers = max(1, min(args.workers, os.cpu_count() or 10))
-    specs = build_smoke_specs() if args.smoke else build_full_specs()
+    coupled_flag = False if args.decoupled_spending else bool(args.coupled_spending)
+    mkt_flag = bool(args.market_clearing_treasury)
+    specs = (
+        build_smoke_specs(market_clearing_treasury=mkt_flag, coupled_spending=coupled_flag)
+        if args.smoke
+        else build_full_specs(market_clearing_treasury=mkt_flag, coupled_spending=coupled_flag)
+    )
     mode_lbl = "SMOKE TEST (5 extreme corners, seed=42)" if args.smoke else f"FULL GRID ({len(specs)} paired worlds)"
     print(f"Starting {mode_lbl} | horizon={HORIZON_YEARS}y ({HORIZON_QUARTERS}q) | fed={FED_RATE_PCT}% | workers={max_workers}")
 

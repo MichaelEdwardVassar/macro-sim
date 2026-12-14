@@ -336,12 +336,20 @@ class FirmV5:
 class ClosedMacroEconomyV50:
     TOTAL_LAND = 1000.0
 
-    def __init__(self, world_seed: int = 42, nat_seed: int = 90042) -> None:
+    def __init__(
+        self,
+        world_seed: int = 42,
+        nat_seed: int = 90042,
+        market_clearing_treasury: bool = False,
+        coupled_spending: bool = True,
+    ) -> None:
         self.rng = random.Random(world_seed)
         self.nat_rng = random.Random(nat_seed)
         self.ledger = Ledger()
         self.quarter = 0
         self.cultivated_land: float = self.TOTAL_LAND
+        self.market_clearing_treasury: bool = bool(market_clearing_treasury)
+        self.coupled_spending: bool = bool(coupled_spending)
 
         self.policy_rate = round(self.nat_rng.uniform(0.025, 0.075), 4)
         self.tax_mult = round(self.nat_rng.uniform(0.80, 1.25), 3)
@@ -366,6 +374,7 @@ class ClosedMacroEconomyV50:
 
         self.banks = ["BankA", "BankB"]
         init_tb_y = max(0.01, self.policy_rate * 0.90)
+        self.tbill_yield: float = init_tb_y
         self.bank_bond_yield: Dict[str, float] = {b: init_tb_y for b in self.banks}
         self.bank_mort_yield: Dict[str, float] = {b: self.policy_rate + 0.020 for b in self.banks}
         self.bank_loss_ema: Dict[str, float] = {b: 0.0025 for b in self.banks}
@@ -378,6 +387,32 @@ class ClosedMacroEconomyV50:
         self.last_shareholder_levy_cents: int = 0
         self.last_bank_failures: int = 0
         self._failed_banks_this_q: set[str] = set()
+
+        # Sovereign Bond Market & Fiscal Discipline Telemetry State
+        self.last_tbill_auction_need_cents: int = 0
+        self.last_tbill_auction_demand_cents: int = 0
+        self.last_tbill_auction_issued_priv_cents: int = 0
+        self.last_tbill_auction_shortfall_cents: int = 0
+        self.last_treasury_austerity_mult: float = 1.0
+        self.last_fed_monetized_cents: int = 0
+        self.last_tbill_retired_cents: int = 0
+        self.last_tbill_secondary_dealer_cents: int = 0
+        self.cum_tbill_issued_priv_cents: int = 0
+        self.cum_fed_monetized_cents: int = 0
+        self.cum_tbill_shortfall_qtrs: int = 0
+        self.cum_austerity_qtrs: int = 0
+        self._treasury_austerity_state: float = 1.0
+        self._tbill_stress_ema: float = 0.0
+        self._tbill_monet_ema: float = 0.0
+        self._tbill_infl_ema: float = 0.02
+        self._last_pub_debt_gdp: float = 1.8
+        self._last_q_non_interest_outlays_cents: int = 0
+        self._last_q_mandatory_step6_cents: int = 60_000_00
+        self._last_q_total_outlays_cents: int = 0
+        self._last_natural_wage_est: int = 190_00
+        self._in_treasury_auction: bool = False
+        self._q_priv_auction_exhausted: bool = False
+        self._tb_sec_buyer_pool: List[str] | None = None
 
         # Corporate Bond Market State (10th exact bilateral SFC pair: corp_bonds / corp_bond_liab)
         self.corp_bond_yield: float = self.policy_rate + 0.025
@@ -416,11 +451,21 @@ class ClosedMacroEconomyV50:
     def _bootstrap(self) -> None:
         eq_buf = self.rng.randint(64_000_00, 82_000_00)
         for b in self.banks:
-            self.ledger.post([
-                (b, "reserves", +700_000_00), ("Fed", "reserve_liab", -700_000_00),
-                ("Fed", "tbills", +700_000_00), ("Treasury", "tbill_liab", -700_000_00),
-                ("Treasury", "tsa_fed", +eq_buf), ("Fed", "tsa_liab", -eq_buf),
-            ])
+            if self.market_clearing_treasury:
+                # Realistic initial split: $250k reserves backed by Fed SOMA + $450k sovereign T-bills per commercial bank
+                # plus $125k/bank ($250k total) initial Treasury working cash buffer in TSA so Q1 outlays pay cleanly before Step 7B primary auction.
+                self.ledger.post([
+                    (b, "reserves", +250_000_00), ("Fed", "reserve_liab", -250_000_00),
+                    ("Fed", "tbills", +250_000_00), ("Treasury", "tbill_liab", -250_000_00),
+                    (b, "tbills", +450_000_00), ("Treasury", "tbill_liab", -450_000_00),
+                    ("Treasury", "tsa_fed", +125_000_00 + eq_buf), ("Fed", "tsa_liab", -(125_000_00 + eq_buf)),
+                ])
+            else:
+                self.ledger.post([
+                    (b, "reserves", +700_000_00), ("Fed", "reserve_liab", -700_000_00),
+                    ("Fed", "tbills", +700_000_00), ("Treasury", "tbill_liab", -700_000_00),
+                    ("Treasury", "tsa_fed", +eq_buf), ("Fed", "tsa_liab", -eq_buf),
+                ])
             self.ledger.post([
                 ("Treasury", "tsa_fed", -eq_buf), ("Fed", "tsa_liab", +eq_buf),
                 (b, "reserves", +eq_buf), ("Fed", "reserve_liab", -eq_buf),
@@ -602,13 +647,17 @@ class ClosedMacroEconomyV50:
         deficit_surcharge = 0.0012 if self.fdic_deficit_cents > 0 else 0.0
         return 0.00030 + risk_surcharge + deficit_surcharge
 
+    def _spot_tbill_yield(self) -> float:
+        return self.tbill_yield if self.market_clearing_treasury else max(0.01, self.policy_rate * 0.90)
+
     def _loan_rate(self, bank: str) -> float:
         car = self._bank_car(bank)
         loss_markup = 4.0 * self.bank_loss_ema.get(bank, 0.0025) * 1.35
         fdic_pass = 4.0 * self._fdic_assessment_rate_q(bank)
         cap_scarcity = 0.045 * max(0.0, 0.105 - car) / 0.025
         rec_pen = 0.015 if self.bank_receivership_qtrs.get(bank, 0) > 0 else 0.0
-        return self.policy_rate + 0.018 + loss_markup + fdic_pass + cap_scarcity + rec_pen
+        base_rate = max(self.policy_rate, self.tbill_yield) if self.market_clearing_treasury else self.policy_rate
+        return base_rate + 0.018 + loss_markup + fdic_pass + cap_scarcity + rec_pen
 
     def _mortgage_rate(self, bank: str) -> float:
         return max(0.001, self._loan_rate(bank) - 0.004)
@@ -677,18 +726,84 @@ class ClosedMacroEconomyV50:
             ])
         return new_bank
 
+    def _bank_reserve_floor_cents(self, bank: str) -> int:
+        dep_liab = max(0, -self.ledger.get(bank, "deposit_liab"))
+        rrr = getattr(self, "reserve_req_rate", 0.10)
+        return max(100_000_00, int(round(dep_liab * max(0.12, rrr * 1.15))))
+
+    def _sovereign_risk_haircut(self) -> float:
+        """Perceived annual fiscal/monetization risk drag on sovereign bonds when Debt/GDP > 200% or Fed monetizes."""
+        if not self.market_clearing_treasury:
+            return 0.0
+        debt_over = max(0.0, self._last_pub_debt_gdp - 2.0)
+        return 0.009 * math.log1p(debt_over) + 0.045 * self._tbill_monet_ema
+
+    def _household_portfolio_shares(self) -> Tuple[float, float, float]:
+        """Returns (share_dep, share_tb, share_cb) for investable household financial wealth."""
+        r_dep = self._deposit_rate()
+        r_tbill = self._spot_tbill_yield()
+        r_tbill_eff = r_tbill - self._sovereign_risk_haircut()
+        r_corp_net = self.corp_bond_yield - 4.0 * self.corp_bond_loss_ema
+        beta_port = 45.0
+        u_dep = beta_port * (r_dep + 0.008)
+        u_tb = beta_port * (r_tbill_eff + 0.004)
+        cb_excess_spread = r_corp_net - r_tbill
+        if cb_excess_spread > 0.002:
+            u_cb = beta_port * (r_corp_net - 0.005)
+            max_u_p = max(u_dep, u_tb, u_cb)
+            w_dep_p = math.exp(u_dep - max_u_p)
+            w_tb_p = math.exp(u_tb - max_u_p)
+            w_cb_p = math.exp(u_cb - max_u_p) * min(1.0, cb_excess_spread / 0.012)
+        else:
+            max_u_p = max(u_dep, u_tb)
+            w_dep_p = math.exp(u_dep - max_u_p)
+            w_tb_p = math.exp(u_tb - max_u_p)
+            w_cb_p = 0.0
+        w_tot_p = w_dep_p + w_tb_p + w_cb_p
+        return w_dep_p / w_tot_p, w_tb_p / w_tot_p, w_cb_p / w_tot_p
+
     def _liquidate_bank_tbills_mtm(self, needy: str, short: int) -> int:
         """Liquidates bank sovereign bond holdings to raise `short` reserves, realizing duration MTM losses if spot yield > coupon."""
         own_tb = self.ledger.get(needy, "tbills")
         if own_tb <= 0 or short <= 0:
             return 0
-        spot_y = max(0.01, self.policy_rate * 0.90)
+        spot_y = self._spot_tbill_yield()
         coup_y = self.bank_bond_yield.get(needy, spot_y)
         # ~3.5-year effective bond portfolio duration: selling low-coupon bonds in a high-rate regime realizes MTM discount loss
         price_ratio = 1.0 / (1.0 + 3.5 * max(0.0, spot_y - coup_y))
         need_face = min(own_tb, int(math.ceil(short / max(0.35, price_ratio))))
         if need_face <= 0:
             return 0
+        cash_raised = 0
+        # In market-clearing mode, try selling to the peer commercial bank with excess reserves before Fed repo/dealer!
+        if self.market_clearing_treasury:
+            other = "BankB" if needy == "BankA" else "BankA"
+            other_ex = max(0, self.ledger.get(other, "reserves") - self._bank_reserve_floor_cents(other))
+            if other_ex > 0 and self.ledger.get(other, "fed_borrowing") == 0:
+                max_face_peer = min(need_face, int(math.floor(other_ex / max(0.35, price_ratio))))
+                cash_peer = max(0, min(other_ex, max_face_peer, int(round(max_face_peer * price_ratio))))
+                if max_face_peer >= cash_peer > 0:
+                    mtm_peer = max_face_peer - cash_peer
+                    old_other_tb = max(0, self.ledger.get(other, "tbills"))
+                    legs_peer: List[Tuple[str, str, int]] = [
+                        (needy, "tbills", -max_face_peer), (other, "tbills", +max_face_peer),
+                        (other, "reserves", -cash_peer), (needy, "reserves", +cash_peer),
+                    ]
+                    if mtm_peer > 0:
+                        legs_peer.extend([
+                            (needy, "bank_equity", +mtm_peer),
+                            (other, "bank_equity", -mtm_peer),
+                        ])
+                        self.bank_q_losses_cents[needy] = self.bank_q_losses_cents.get(needy, 0) + mtm_peer
+                    self.ledger.post(legs_peer)
+                    self.bank_bond_yield[other] = (
+                        (old_other_tb * self.bank_bond_yield.get(other, spot_y) + max_face_peer * spot_y)
+                        / max(1, old_other_tb + max_face_peer)
+                    )
+                    need_face -= max_face_peer
+                    cash_raised += cash_peer
+        if need_face <= 0:
+            return cash_raised
         cash_proceeds = max(1, min(need_face, int(round(need_face * price_ratio))))
         mtm_loss = need_face - cash_proceeds
         self.ledger.post([
@@ -702,7 +817,9 @@ class ClosedMacroEconomyV50:
                 (needy, "bank_equity", +mtm_loss), ("Shareholders", "bank_equity_asset", -mtm_loss),
             ])
             self.bank_q_losses_cents[needy] = self.bank_q_losses_cents.get(needy, 0) + mtm_loss
-        return cash_proceeds
+        if self.market_clearing_treasury:
+            self.last_tbill_secondary_dealer_cents += need_face
+        return cash_raised + cash_proceeds
 
     def _settle_reserves(self, needy: str, needed: int) -> None:
         have = self.ledger.get(needy, "reserves")
@@ -730,14 +847,397 @@ class ClosedMacroEconomyV50:
                 (needy, "reserves", +short), ("Fed", "reserve_liab", -short),
             ])
 
-    def _ensure_treasury_tsa(self, needed_cents: int) -> None:
+    def _match_two_pointer_tbills_secondary(
+        self,
+        buyers: List[Tuple[str, str, int]],
+        sellers: List[Tuple[str, str, int]],
+    ) -> int:
+        """O(N+M) exact zero-sum household-to-household secondary T-bill clearing at par."""
+        if not buyers or not sellers:
+            return 0
+        total_cleared = 0
+        i, j = 0, 0
+        rem_b = buyers[0][2]
+        rem_s = sellers[0][2]
+        while i < len(buyers) and j < len(sellers):
+            if rem_b <= 0:
+                i += 1
+                if i < len(buyers):
+                    rem_b = buyers[i][2]
+                continue
+            if rem_s <= 0:
+                j += 1
+                if j < len(sellers):
+                    rem_s = sellers[j][2]
+                continue
+            amt = min(rem_b, rem_s)
+            b_id, b_bank, _ = buyers[i]
+            s_id, s_bank, _ = sellers[j]
+            if (
+                b_id != s_id
+                and amt > 0
+                and self.ledger.get(b_id, "deposit") >= amt
+                and self.ledger.get(s_id, "tbills") >= amt
+            ):
+                if b_bank == s_bank:
+                    legs: List[Tuple[str, str, int]] = [
+                        (b_id, "deposit", -amt),
+                        (s_id, "deposit", +amt),
+                        (b_id, "tbills", +amt),
+                        (s_id, "tbills", -amt),
+                    ]
+                else:
+                    self._settle_reserves(b_bank, amt)
+                    legs = [
+                        (b_id, "deposit", -amt),
+                        (b_bank, "deposit_liab", +amt),
+                        (b_bank, "reserves", -amt),
+                        (s_bank, "reserves", +amt),
+                        (s_bank, "deposit_liab", -amt),
+                        (s_id, "deposit", +amt),
+                        (b_id, "tbills", +amt),
+                        (s_id, "tbills", -amt),
+                    ]
+                self.ledger.post(legs)
+                total_cleared += amt
+            rem_b -= amt
+            rem_s -= amt
+        return total_cleared
+
+    def _bank_buy_citizen_tbills(self, hid: str, want_cents: int) -> int:
+        """Commercial banks with excess reserves buy T-bills from a selling citizen in the secondary market."""
+        if want_cents <= 0:
+            return 0
+        c = self.citizens[hid]
+        rem = min(want_cents, self.ledger.get(hid, "tbills"))
+        if rem <= 0:
+            return 0
+        bought = 0
+        other_b = "BankB" if c.bank == "BankA" else "BankA"
+        spot_y = self._spot_tbill_yield()
+        for b in (c.bank, other_b):
+            if rem <= 0:
+                break
+            if self.ledger.get(b, "fed_borrowing") != 0:
+                continue
+            ex_res = max(0, self.ledger.get(b, "reserves") - self._bank_reserve_floor_cents(b))
+            take = min(rem, ex_res)
+            if take <= 0:
+                continue
+            old_tb = max(0, self.ledger.get(b, "tbills"))
+            if b == c.bank:
+                self.ledger.post([
+                    (hid, "tbills", -take), (b, "tbills", +take),
+                    (b, "deposit_liab", -take), (hid, "deposit", +take),
+                ])
+            else:
+                self.ledger.post([
+                    (hid, "tbills", -take), (b, "tbills", +take),
+                    (b, "reserves", -take), (c.bank, "reserves", +take),
+                    (c.bank, "deposit_liab", -take), (hid, "deposit", +take),
+                ])
+            self.bank_bond_yield[b] = (
+                (old_tb * self.bank_bond_yield.get(b, spot_y) + take * spot_y) / max(1, old_tb + take)
+            )
+            rem -= take
+            bought += take
+        return bought
+
+    def _bank_sell_tbills_to_citizen(self, hid: str, spend_cents: int, max_bank_frac: float = 0.35) -> int:
+        """Commercial bank primary-dealer secondary sale of T-bills to a buying citizen at MTM yield."""
+        if spend_cents <= 0:
+            return 0
+        c = self.citizens[hid]
+        spend = min(spend_cents, self.ledger.get(hid, "deposit"))
+        if spend <= 0:
+            return 0
+        bought_cash = 0
+        other_b = "BankB" if c.bank == "BankA" else "BankA"
+        spot_y = self._spot_tbill_yield()
+        for b in (c.bank, other_b):
+            if spend <= 0:
+                break
+            bank_tb = self.ledger.get(b, "tbills")
+            if bank_tb <= 0:
+                continue
+            coup_y = self.bank_bond_yield.get(b, spot_y)
+            price_ratio = 1.0 / (1.0 + 3.5 * max(0.0, spot_y - coup_y))
+            max_face_b = int(round(bank_tb * max_bank_frac))
+            face_amt = min(max_face_b, bank_tb, int(round(spend / max(0.35, price_ratio))))
+            cash_paid = max(0, min(spend, face_amt, int(round(face_amt * price_ratio))))
+            if face_amt >= cash_paid > 0:
+                mtm_loss = face_amt - cash_paid
+                if b == c.bank:
+                    self.ledger.post([
+                        (hid, "deposit", -cash_paid), (b, "deposit_liab", +cash_paid),
+                        (b, "tbills", -face_amt), (hid, "tbills", +face_amt),
+                        (b, "bank_equity", +mtm_loss), ("Shareholders", "bank_equity_asset", -mtm_loss),
+                    ])
+                else:
+                    self._settle_reserves(c.bank, cash_paid)
+                    self.ledger.post([
+                        (hid, "deposit", -cash_paid), (c.bank, "deposit_liab", +cash_paid),
+                        (c.bank, "reserves", -cash_paid), (b, "reserves", +cash_paid),
+                        (b, "tbills", -face_amt), (hid, "tbills", +face_amt),
+                        (b, "bank_equity", +mtm_loss), ("Shareholders", "bank_equity_asset", -mtm_loss),
+                    ])
+                if mtm_loss > 0:
+                    self.bank_q_losses_cents[b] = self.bank_q_losses_cents.get(b, 0) + mtm_loss
+                bought_cash += cash_paid
+                spend -= cash_paid
+        return bought_cash
+
+    def _auction_treasury_to_private(
+        self,
+        target_raise_cents: int,
+        natural_wage_est: int | None = None,
+        record_demand: bool = True,
+    ) -> int:
+        """
+        Primary Treasury T-bill auction directly to private households & commercial banks (exact zero-sum SFC).
+        No default Fed monetization: households bid from excess deposits toward their yield-sensitive target T-bill share,
+        and commercial banks bid from excess reserves above statutory reserve & liquidity floors.
+        """
+        if self._in_treasury_auction:
+            return 0
+        self._in_treasury_auction = True
+        try:
+            nat_w = self._last_natural_wage_est if natural_wage_est is None else natural_wage_est
+            _, share_tb_p, _ = self._household_portfolio_shares()
+            liq_buf = int(1.60 * nat_w)
+            spot_y = self._spot_tbill_yield()
+            hh_spread = max(0.0, spot_y - self._deposit_rate())
+            rebal_spd = min(0.90, 0.50 + 3.5 * hh_spread)
+
+            hh_bids: List[Tuple[str, int]] = []
+            tot_hh_bid = 0
+            for c in self.citizens.values():
+                if not c.alive:
+                    continue
+                dep_c = self.ledger.get(c.hid, "deposit")
+                ex_dep = dep_c - liq_buf
+                if ex_dep < 50_00:
+                    continue
+                tb_c = self.ledger.get(c.hid, "tbills")
+                cb_c = self.ledger.get(c.hid, "corp_bonds")
+                target_tb = int(round((dep_c + tb_c + cb_c - liq_buf) * share_tb_p))
+                gap_tb = target_tb - tb_c
+                if gap_tb >= 50_00:
+                    bid = min(ex_dep, int(round(rebal_spd * gap_tb)))
+                    if bid >= 50_00:
+                        hh_bids.append((c.hid, bid))
+                        tot_hh_bid += bid
+
+            bank_bids: Dict[str, int] = {}
+            tot_bank_bid = 0
+            for b in self.banks:
+                res_floor_b = self._bank_reserve_floor_cents(b)
+                ex_res = max(0, self.ledger.get(b, "reserves") - res_floor_b)
+                if ex_res < 100_00:
+                    continue
+                tb_spread_b = spot_y - self._deposit_rate(b)
+                bid_frac = min(0.85, 0.25 + 4.0 * tb_spread_b) if tb_spread_b >= 0.0 else 0.10
+                if self.bank_receivership_qtrs.get(b, 0) > 0:
+                    bid_frac *= 0.45
+                b_bid = int(round(ex_res * bid_frac))
+                if b_bid >= 100_00:
+                    bank_bids[b] = b_bid
+                    tot_bank_bid += b_bid
+
+            tot_priv_demand = tot_hh_bid + tot_bank_bid
+            if record_demand:
+                self.last_tbill_auction_demand_cents += tot_priv_demand
+            if target_raise_cents <= 0 or tot_priv_demand <= 0:
+                return 0
+
+            # Allocate pro-rata between households and banks; settle households first so bank reserve headroom is exact
+            to_issue = min(target_raise_cents, tot_priv_demand)
+            hh_target = (
+                min(tot_hh_bid, int(round(to_issue * (tot_hh_bid / float(tot_priv_demand)))))
+                if tot_hh_bid > 0
+                else 0
+            )
+            issued_total = 0
+            hh_filled_map: Dict[str, int] = {}
+
+            if hh_target > 0 and hh_bids:
+                hh_caps = dict(hh_bids)
+                hh_alloc = self._pro_rata_shares(hh_target, [(h, float(a)) for h, a in hh_bids], caps=hh_caps)
+                for hid, amt in hh_alloc:
+                    c = self.citizens[hid]
+                    act = min(amt, self.ledger.get(hid, "deposit"))
+                    if act <= 0:
+                        continue
+                    self._settle_reserves(c.bank, act)
+                    self.ledger.post([
+                        (hid, "deposit", -act), (c.bank, "deposit_liab", +act),
+                        (c.bank, "reserves", -act), ("Fed", "reserve_liab", +act),
+                        ("Treasury", "tsa_fed", +act), ("Fed", "tsa_liab", -act),
+                        (hid, "tbills", +act), ("Treasury", "tbill_liab", -act),
+                    ])
+                    issued_total += act
+                    hh_filled_map[hid] = act
+
+            rem_need = max(0, target_raise_cents - issued_total)
+            if rem_need > 0 and bank_bids:
+                # Re-check each bank's genuine remaining excess reserves AFTER household deposit outflows
+                eff_bank_bids: List[Tuple[str, int]] = []
+                for b, orig_b in bank_bids.items():
+                    rem_ex = max(0, self.ledger.get(b, "reserves") - self._bank_reserve_floor_cents(b))
+                    cap_b = min(orig_b, rem_ex)
+                    if cap_b >= 1_00:
+                        eff_bank_bids.append((b, cap_b))
+                tot_eff_b = sum(a for _, a in eff_bank_bids)
+                bank_take = min(rem_need, tot_eff_b)
+                if bank_take > 0:
+                    b_alloc = self._pro_rata_shares(
+                        bank_take, [(b, float(a)) for b, a in eff_bank_bids], caps=dict(eff_bank_bids)
+                    )
+                    for b, amt in b_alloc:
+                        act_b = min(amt, max(0, self.ledger.get(b, "reserves") - self._bank_reserve_floor_cents(b)))
+                        if act_b <= 0:
+                            continue
+                        old_tb = max(0, self.ledger.get(b, "tbills"))
+                        self.ledger.post([
+                            (b, "reserves", -act_b), ("Fed", "reserve_liab", +act_b),
+                            ("Treasury", "tsa_fed", +act_b), ("Fed", "tsa_liab", -act_b),
+                            (b, "tbills", +act_b), ("Treasury", "tbill_liab", -act_b),
+                        ])
+                        self.bank_bond_yield[b] = (
+                            (old_tb * self.bank_bond_yield.get(b, spot_y) + act_b * spot_y) / max(1, old_tb + act_b)
+                        )
+                        issued_total += act_b
+
+            # Second pass to unfilled household bids if bank capacity shrank after household deposit withdrawals
+            rem_need2 = max(0, target_raise_cents - issued_total)
+            if rem_need2 > 0 and hh_bids:
+                rem_hh_bids = [
+                    (h, min(orig_a - hh_filled_map.get(h, 0), self.ledger.get(h, "deposit")))
+                    for h, orig_a in hh_bids
+                ]
+                rem_hh_bids = [(h, a) for h, a in rem_hh_bids if a >= 1_00]
+                tot_rem_hh = sum(a for _, a in rem_hh_bids)
+                take_hh2 = min(rem_need2, tot_rem_hh)
+                if take_hh2 > 0:
+                    hh_alloc2 = self._pro_rata_shares(
+                        take_hh2, [(h, float(a)) for h, a in rem_hh_bids], caps=dict(rem_hh_bids)
+                    )
+                    for hid, amt in hh_alloc2:
+                        c = self.citizens[hid]
+                        act = min(amt, self.ledger.get(hid, "deposit"))
+                        if act <= 0:
+                            continue
+                        self._settle_reserves(c.bank, act)
+                        self.ledger.post([
+                            (hid, "deposit", -act), (c.bank, "deposit_liab", +act),
+                            (c.bank, "reserves", -act), ("Fed", "reserve_liab", +act),
+                            ("Treasury", "tsa_fed", +act), ("Fed", "tsa_liab", -act),
+                            (hid, "tbills", +act), ("Treasury", "tbill_liab", -act),
+                        ])
+                        issued_total += act
+
+            self.last_tbill_auction_issued_priv_cents += issued_total
+            self.cum_tbill_issued_priv_cents += issued_total
+            return issued_total
+        finally:
+            self._in_treasury_auction = False
+
+    def _retire_treasury_surplus(self, surplus_thresh_cents: int = 150_000_00) -> int:
+        """Retires outstanding T-bills when TSA holds a fiscal surplus (Fed-held first, then pro-rata private)."""
         tsa = self.ledger.get("Treasury", "tsa_fed")
-        if tsa < needed_cents:
+        excess = tsa - surplus_thresh_cents
+        if excess <= 10_000_00:
+            return 0
+        retired_tot = 0
+
+        # 1. Retire Fed-held T-bills first (reversing any past emergency monetization / shrinking Fed SOMA)
+        fed_tb = self.ledger.get("Fed", "tbills")
+        ret_fed = min(excess, fed_tb)
+        if ret_fed > 0:
+            self.ledger.post([
+                ("Treasury", "tsa_fed", -ret_fed), ("Fed", "tsa_liab", +ret_fed),
+                ("Treasury", "tbill_liab", +ret_fed), ("Fed", "tbills", -ret_fed),
+            ])
+            excess -= ret_fed
+            retired_tot += ret_fed
+
+        # 2. Retire remaining surplus pro-rata across commercial banks & living citizens
+        if excess > 0:
+            priv_holders: List[Tuple[Tuple[str, str], int]] = []
+            for b in self.banks:
+                btb = self.ledger.get(b, "tbills")
+                if btb > 0:
+                    priv_holders.append((("B", b), btb))
+            for c in self.citizens.values():
+                if c.alive:
+                    htb = self.ledger.get(c.hid, "tbills")
+                    if htb > 0:
+                        priv_holders.append((("H", c.hid), htb))
+            tot_priv = sum(a for _, a in priv_holders)
+            ret_priv = min(excess, tot_priv)
+            if ret_priv > 0:
+                sh_ret = self._pro_rata_shares(
+                    ret_priv, [(k, float(a)) for k, a in priv_holders], caps=dict(priv_holders)
+                )
+                for (kind, ent_id), amt in sh_ret:
+                    if amt <= 0:
+                        continue
+                    if kind == "B":
+                        self.ledger.post([
+                            ("Treasury", "tsa_fed", -amt), ("Fed", "tsa_liab", +amt),
+                            (ent_id, "reserves", +amt), ("Fed", "reserve_liab", -amt),
+                            (ent_id, "tbills", -amt), ("Treasury", "tbill_liab", +amt),
+                        ])
+                    else:
+                        cb = self.citizens[ent_id].bank
+                        self.ledger.post([
+                            ("Treasury", "tsa_fed", -amt), ("Fed", "tsa_liab", +amt),
+                            (cb, "reserves", +amt), ("Fed", "reserve_liab", -amt),
+                            (cb, "deposit_liab", -amt), (ent_id, "deposit", +amt),
+                            (ent_id, "tbills", -amt), ("Treasury", "tbill_liab", +amt),
+                        ])
+                    retired_tot += amt
+
+        self.last_tbill_retired_cents += retired_tot
+        return retired_tot
+
+    def _ensure_treasury_tsa(self, needed_cents: int, mandatory: bool = True) -> None:
+        tsa = self.ledger.get("Treasury", "tsa_fed")
+        if tsa >= needed_cents:
+            return
+        if not self.market_clearing_treasury:
             issue = needed_cents - tsa + 50_000_00
             self.ledger.post([
                 ("Treasury", "tbill_liab", -issue), ("Fed", "tbills", +issue),
                 ("Treasury", "tsa_fed", +issue), ("Fed", "tsa_liab", -issue),
             ])
+            return
+
+        # Market-clearing mode: first tap private primary auction (unless already exhausted this quarter)
+        gap_exact = needed_cents - tsa
+        if not self._q_priv_auction_exhausted:
+            batch_buf = max(30_000_00, int(0.25 * max(50_000_00, self._last_q_total_outlays_cents)))
+            self.last_tbill_auction_need_cents += gap_exact
+            issued_intra = self._auction_treasury_to_private(gap_exact + batch_buf, record_demand=False)
+            if issued_intra < gap_exact:
+                # Private primary capacity is exhausted for this spending wave; avoid re-scanning 1,000 citizens per coupon!
+                self._q_priv_auction_exhausted = True
+        else:
+            self.last_tbill_auction_need_cents += gap_exact
+        tsa_after = self.ledger.get("Treasury", "tsa_fed")
+        if tsa_after >= needed_cents:
+            return
+
+        # Only strictly mandatory obligations may invoke the explicit Emergency Fed Backstop (Fiscal Dominance telemetry!)
+        short_fed = needed_cents - tsa_after
+        self.last_tbill_auction_shortfall_cents += short_fed
+        if mandatory and short_fed > 0:
+            self.ledger.post([
+                ("Treasury", "tbill_liab", -short_fed), ("Fed", "tbills", +short_fed),
+                ("Treasury", "tsa_fed", +short_fed), ("Fed", "tsa_liab", -short_fed),
+            ])
+            self.last_fed_monetized_cents += short_fed
+            self.cum_fed_monetized_cents += short_fed
 
     def _buy_citizen_tbills(self, hid: str, cents: int) -> int:
         if cents <= 0:
@@ -747,6 +1247,10 @@ class ClosedMacroEconomyV50:
         spend = min(cents, dep)
         if spend <= 0:
             return 0
+        if self.market_clearing_treasury:
+            # In market-clearing mode, citizens NEVER conjure T-bills from Fed SOMA; buy from bank dealer books at MTM
+            return self._bank_sell_tbills_to_citizen(hid, spend, max_bank_frac=0.35)
+
         fed_tb = max(0, self.ledger.get("Fed", "tbills") - 20_000_00)
         from_fed = min(spend, fed_tb)
         bought_total = 0
@@ -762,7 +1266,7 @@ class ClosedMacroEconomyV50:
         # Secondary bond market: if Fed's open-market portfolio is tapped, savers buy bonds from commercial bank's book at MTM price!
         bank_tb = self.ledger.get(c.bank, "tbills")
         if spend > 0 and bank_tb > 0:
-            spot_y = max(0.01, self.policy_rate * 0.90)
+            spot_y = self._spot_tbill_yield()
             coup_y = self.bank_bond_yield.get(c.bank, spot_y)
             price_ratio = 1.0 / (1.0 + 3.5 * max(0.0, spot_y - coup_y))
             face_amt = min(bank_tb, int(round(spend / max(0.35, price_ratio))))
@@ -787,12 +1291,93 @@ class ClosedMacroEconomyV50:
         amt = min(cents, tb_bal)
         if amt <= 0:
             return 0
-        self.ledger.post([
-            (hid, "tbills", -amt), ("Fed", "tbills", +amt),
-            (c.bank, "reserves", +amt), ("Fed", "reserve_liab", -amt),
-            (c.bank, "deposit_liab", -amt), (hid, "deposit", +amt),
-        ])
-        return amt
+        if not self.market_clearing_treasury:
+            self.ledger.post([
+                (hid, "tbills", -amt), ("Fed", "tbills", +amt),
+                (c.bank, "reserves", +amt), ("Fed", "reserve_liab", -amt),
+                (c.bank, "deposit_liab", -amt), (hid, "deposit", +amt),
+            ])
+            return amt
+
+        # Market-clearing secondary T-bill liquidity:
+        # 1. Sell to other liquid living households first (exact zero-sum private secondary market)
+        rem = amt
+        sold_tot = 0
+        liq_floor = int(1.60 * self._last_natural_wage_est)
+        pool = self._tb_sec_buyer_pool
+        if pool is not None:
+            while rem > 0 and pool:
+                b_hid = pool[-1]
+                bc = self.citizens.get(b_hid)
+                if bc is None or (not bc.alive) or b_hid == hid:
+                    pool.pop()
+                    continue
+                b_ex = self.ledger.get(b_hid, "deposit") - liq_floor
+                if b_ex < 50_00:
+                    pool.pop()
+                    continue
+                take = min(rem, b_ex // 2 if b_ex >= 100_00 else b_ex)
+                if take <= 0:
+                    pool.pop()
+                    continue
+                cleared = self._match_two_pointer_tbills_secondary(
+                    [(b_hid, bc.bank, take)], [(hid, c.bank, take)]
+                )
+                if cleared > 0:
+                    rem -= cleared
+                    sold_tot += cleared
+                else:
+                    pool.pop()
+        else:
+            # Fast bounded scan outside Step 7 (e.g. mortgage, VC, estate settlement)
+            checked = 0
+            for bc in self.citizens.values():
+                if rem <= 0 or checked >= 80:
+                    break
+                if (not bc.alive) or bc.hid == hid:
+                    continue
+                b_ex = self.ledger.get(bc.hid, "deposit") - liq_floor
+                if b_ex < 100_00:
+                    continue
+                checked += 1
+                take = min(rem, b_ex // 2)
+                cleared = self._match_two_pointer_tbills_secondary(
+                    [(bc.hid, bc.bank, take)], [(hid, c.bank, take)]
+                )
+                rem -= cleared
+                sold_tot += cleared
+
+        # 2. Sell any remaining amount to commercial banks holding excess reserves
+        if rem > 0:
+            bk_took = self._bank_buy_citizen_tbills(hid, rem)
+            rem -= bk_took
+            sold_tot += bk_took
+
+        # 3. Redeem against Treasury surplus TSA if available above working buffer
+        if rem > 0:
+            tsa_surp = max(0, self.ledger.get("Treasury", "tsa_fed") - max(150_000_00, self._last_q_total_outlays_cents))
+            tr_took = min(rem, tsa_surp)
+            if tr_took > 0:
+                self.ledger.post([
+                    ("Treasury", "tsa_fed", -tr_took), ("Fed", "tsa_liab", +tr_took),
+                    (c.bank, "reserves", +tr_took), ("Fed", "reserve_liab", -tr_took),
+                    (c.bank, "deposit_liab", -tr_took), (hid, "deposit", +tr_took),
+                    (hid, "tbills", -tr_took), ("Treasury", "tbill_liab", +tr_took),
+                ])
+                self.last_tbill_retired_cents += tr_took
+                rem -= tr_took
+                sold_tot += tr_took
+
+        # 4. Last-resort Fed dealer liquidity (records dealer absorption pressure -> drives sovereign yield UP!)
+        if rem > 0:
+            self.ledger.post([
+                (hid, "tbills", -rem), ("Fed", "tbills", +rem),
+                (c.bank, "reserves", +rem), ("Fed", "reserve_liab", -rem),
+                (c.bank, "deposit_liab", -rem), (hid, "deposit", +rem),
+            ])
+            self.last_tbill_secondary_dealer_cents += rem
+            sold_tot += rem
+        return sold_tot
 
     @staticmethod
     def _pro_rata_shares(

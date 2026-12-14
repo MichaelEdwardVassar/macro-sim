@@ -140,6 +140,8 @@ def _format_policy_desc(
     gov_spend: Optional[float],
     auto_policy: bool,
     schedule_spec: str,
+    market_clearing_treasury: Optional[bool] = None,
+    coupled_spending: Optional[bool] = None,
 ) -> str:
     parts: List[str] = []
     if auto_policy:
@@ -153,6 +155,12 @@ def _format_policy_desc(
             parts.append(f"RRR={reserve_req:.1f}%")
         if gov_spend is not None:
             parts.append(f"Gov={gov_spend:.2f}x")
+    if market_clearing_treasury is True:
+        parts.append("MktTreasury")
+    elif market_clearing_treasury is False:
+        parts.append("FedTreasury")
+    if coupled_spending is False:
+        parts.append("DecoupledSpend")
     if schedule_spec:
         parts.append(f"Sched({schedule_spec})")
     pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
@@ -173,6 +181,8 @@ def collect_simulation_telemetry(
     schedule_spec: str = "",
     fork_from: Optional[Tuple[str, int]] = None,
     checkpoints_root: Optional[Path] = None,
+    market_clearing_treasury: Optional[bool] = None,
+    coupled_spending: Optional[bool] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -217,12 +227,18 @@ def collect_simulation_telemetry(
 
         if auto_policy:
             sim.clear_manual_policy()
-        elif any(v is not None for v in (fed, tax_top, reserve_req, gov_spend)):
+            if market_clearing_treasury is not None:
+                sim.market_clearing_treasury = bool(market_clearing_treasury)
+            if coupled_spending is not None:
+                sim.coupled_spending = bool(coupled_spending)
+        elif any(v is not None for v in (fed, tax_top, reserve_req, gov_spend, market_clearing_treasury, coupled_spending)):
             sim.set_manual_policy(
                 fed_rate_pct=fed,
                 top_tax_pct=tax_top,
                 reserve_req_pct=reserve_req,
                 gov_spend_mult=gov_spend,
+                market_clearing_treasury=market_clearing_treasury,
+                coupled_spending=coupled_spending,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -232,6 +248,8 @@ def collect_simulation_telemetry(
             nat_seed=seed + 90_000,
             init_reserve_req_pct=init_rrr,
             init_gov_spend_mult=init_gov,
+            market_clearing_treasury=bool(market_clearing_treasury) if market_clearing_treasury is not None else False,
+            coupled_spending=bool(coupled_spending) if coupled_spending is not None else True,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -523,7 +541,16 @@ def collect_simulation_telemetry(
 
     all_d_sorted = sorted(all_death_ages)
     policy_desc = _format_policy_desc(
-        parent_branch, fork_year, fed, tax_top, reserve_req, gov_spend, auto_policy, schedule_spec
+        parent_branch,
+        fork_year,
+        fed,
+        tax_top,
+        reserve_req,
+        gov_spend,
+        auto_policy,
+        schedule_spec,
+        market_clearing_treasury=market_clearing_treasury,
+        coupled_spending=coupled_spending,
     )
     branch_meta = {
         "name": branch_name,
@@ -1461,6 +1488,23 @@ def main() -> None:
     parser.add_argument("--tax-top", type=float, default=None, help="Lock top income tax bracket %% on this branch")
     parser.add_argument("--reserve-req", type=float, default=None, help="Lock Reserve Requirement %% on this branch")
     parser.add_argument("--gov-spend", type=float, default=None, help="Lock Government spending multiplier on this branch")
+    parser.add_argument(
+        "--market-clearing-treasury",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Toggle market-clearing sovereign bond auctions & endogenous T-bill yields",
+    )
+    parser.add_argument(
+        "--coupled-spending",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Toggle coupled (0.5+0.5*tax_mult) vs decoupled (1.0) real government spending",
+    )
+    parser.add_argument(
+        "--decoupled-spending",
+        action="store_true",
+        help="Alias for --no-coupled-spending (fixes base_fisc=1.0 independent of tax_mult)",
+    )
     parser.add_argument("--auto-policy", action="store_true", help="Release any inherited manual policy overrides")
     parser.add_argument("--schedule", type=str, default="")
     parser.add_argument("--checkpoints-dir", type=str, default="results/checkpoints")
@@ -1525,6 +1569,7 @@ def main() -> None:
             f"Simulating branch '{args.branch}' for {args.years} years ({args.years * 4} quarters, seed={args.seed}) with yearly checkpoints..."
         )
 
+    coupled_arg = False if args.decoupled_spending else args.coupled_spending
     telemetry = collect_simulation_telemetry(
         branch_name=args.branch,
         years=args.years,
@@ -1537,6 +1582,8 @@ def main() -> None:
         schedule_spec=args.schedule,
         fork_from=fork_spec,
         checkpoints_root=ckpt_root,
+        market_clearing_treasury=args.market_clearing_treasury,
+        coupled_spending=coupled_arg,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)

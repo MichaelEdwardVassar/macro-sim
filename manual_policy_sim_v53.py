@@ -32,13 +32,20 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         nat_seed: int = 90042,
         init_reserve_req_pct: float = 10.0,
         init_gov_spend_mult: float = 1.0,
+        market_clearing_treasury: bool = False,
+        coupled_spending: bool = True,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(0.50, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
         self._manual_top_tax_pct: Optional[float] = None
         self._manual_rrr_pct: Optional[float] = None
         self._manual_gov_spend_mult: Optional[float] = None
-        super().__init__(world_seed=world_seed, nat_seed=nat_seed)
+        super().__init__(
+            world_seed=world_seed,
+            nat_seed=nat_seed,
+            market_clearing_treasury=market_clearing_treasury,
+            coupled_spending=coupled_spending,
+        )
         self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
     def set_manual_policy(
@@ -48,6 +55,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         tax_mult: Optional[float] = None,
         reserve_req_pct: Optional[float] = None,
         gov_spend_mult: Optional[float] = None,
+        market_clearing_treasury: Optional[bool] = None,
+        coupled_spending: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -65,6 +74,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         if gov_spend_mult is not None:
             self._manual_gov_spend_mult = round(max(0.35, min(2.00, float(gov_spend_mult))), 2)
             self.gov_spend_mult = self._manual_gov_spend_mult
+        if market_clearing_treasury is not None:
+            self.market_clearing_treasury = bool(market_clearing_treasury)
+        if coupled_spending is not None:
+            self.coupled_spending = bool(coupled_spending)
 
         self._pending_policy = None
         return self.announce_next_policy()
@@ -208,19 +221,18 @@ def parse_policy_schedule(spec: str) -> Dict[int, Dict[str, float]]:
 def print_quarter_row(state: Dict[str, Any], diag: Dict[str, Any], show_header: bool = False) -> None:
     if show_header:
         print(
-            f"{'Qtr':>4} | {'Fed%':>5} | {'Tax%':>5} | {'RRR%':>5} | {'GovX':>4} | "
+            f"{'Qtr':>4} | {'Fed%':>5} | {'TBY%':>5} | {'Tax%':>5} | {'RRR%':>5} | {'GovX':>4} | "
             f"{'U / V':>7} | {'House$':>7} | {'Rent$':>6} | {'Own%':>5} | "
-            f"{'Infra':>6} | {'Crimes':>6} | {'TBill$k':>7} | {'MeanTFP':>7}"
+            f"{'Infra':>6} | {'TBill$k':>7} | {'MeanTFP':>7}"
         )
-        print("-" * 112)
+        print("-" * 116)
     uv = f"{int(state['unemployed']):>2}/{int(state['unfilled_vacancies']):<2}"
     print(
-        f"Q{state['quarter']:<3} | {state['fed_rate_pct']:>5.2f} | {state['top_tax_pct']:>5.1f} | "
-        f"{diag['reserve_req_pct']:>5.1f} | {diag.get('gov_spend_mult', 1.0):>4.2f} | "
+        f"Q{state['quarter']:<3} | {state['fed_rate_pct']:>5.2f} | {diag.get('tbill_yield_pct', 0.0):>5.2f} | "
+        f"{state['top_tax_pct']:>5.1f} | {diag['reserve_req_pct']:>5.1f} | {diag.get('gov_spend_mult', 1.0):>4.2f} | "
         f"{uv:>7} | {state['house_price_usd']:>7.1f} | {diag['market_rent_usd']:>6.2f} | "
         f"{diag['homeownership_pct']:>5.1f} | {diag.get('public_infra', 500.0):>6.1f} | "
-        f"{diag.get('crime_incidents', 0):>6d} | {diag.get('tbills_total_k', 0.0):>7.1f} | "
-        f"{state['economy_mean_tfp']:>7.4f}"
+        f"{diag.get('tbills_total_k', 0.0):>7.1f} | {state['economy_mean_tfp']:>7.4f}"
     )
 
 
@@ -266,6 +278,10 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["reserve_req_pct"] = float(v)
                     elif k in ("gov", "gov_spend"):
                         updates["gov_spend_mult"] = float(v)
+                    elif k in ("mkt", "market_clearing_treasury"):
+                        updates["market_clearing_treasury"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("coupled", "coupled_spending"):
+                        updates["coupled_spending"] = bool(int(v))  # type: ignore[assignment]
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -288,6 +304,23 @@ def main() -> None:
     parser.add_argument("--reserve-req", type=float, default=10.0, help="Initial Reserve Requirement %% (default: 10.0)")
     parser.add_argument("--gov-spend", type=float, default=1.0, help="Government spending multiplier (default: 1.0)")
     parser.add_argument(
+        "--market-clearing-treasury",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Enable market-clearing sovereign bond auctions & endogenous T-bill yields (default: False)",
+    )
+    parser.add_argument(
+        "--coupled-spending",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Couple real government spending to tax_mult (0.5+0.5*tax_mult); use --no-coupled-spending for fixed base_fisc=1.0",
+    )
+    parser.add_argument(
+        "--decoupled-spending",
+        action="store_true",
+        help="Alias for --no-coupled-spending (fixes base_fisc=1.0 independent of tax_mult)",
+    )
+    parser.add_argument(
         "--schedule",
         type=str,
         default="",
@@ -297,12 +330,15 @@ def main() -> None:
     parser.add_argument("--out-json", type=str, default="results/manual_10yr_run.json")
     args = parser.parse_args()
 
+    coupled_flag = False if args.decoupled_spending else bool(args.coupled_spending)
     total_quarters = args.years * 4
     sim = ControllableMacroEconomyV53(
         world_seed=args.seed,
         nat_seed=args.seed + 90_000,
         init_reserve_req_pct=args.reserve_req,
         init_gov_spend_mult=args.gov_spend,
+        market_clearing_treasury=bool(args.market_clearing_treasury),
+        coupled_spending=coupled_flag,
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:
