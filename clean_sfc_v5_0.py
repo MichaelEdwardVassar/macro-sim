@@ -32,6 +32,13 @@ GUILD_HOME_SECTOR = {
     "TRADES": "CONSTRUCTION",
     "WHITE_COLLAR": "FINANCE_BIZ",
 }
+GUILD_SECTORS: Dict[str, Tuple[str, ...]] = {
+    "UNSKILLED": ("FOOD", "RAW_MAT", "TEXTILES", "CONSTRUCTION"),
+    "MEDICAL": ("MEDICINE",),
+    "ENG": ("MACHINERY", "ENERGY"),
+    "TRADES": ("CONSTRUCTION", "LUXURY"),
+    "WHITE_COLLAR": ("FINANCE_BIZ",),
+}
 
 SECTOR_INIT_PRICE_CENTS: Dict[str, int] = {
     "FOOD": 48_00,
@@ -45,17 +52,62 @@ SECTOR_INIT_PRICE_CENTS: Dict[str, int] = {
     "FINANCE_BIZ": 165_00,
 }
 
-SECTOR_PROD_SCALE: Dict[str, float] = {
-    "FOOD": 5.40,
-    "RAW_MAT": 2.65,
-    "ENERGY": 12.50,
-    "CONSTRUCTION": 0.44,
-    "MACHINERY": 2.35,
-    "TEXTILES": 1.85,
-    "LUXURY": 2.15,
-    "MEDICINE": 2.40,
-    "FINANCE_BIZ": 2.20,
+# Physical-capacity production parameters: output = min(cap_l, cap_k)
+# Calibrated at t=0 (structures=14, machinery=14) so initial firms start near balanced capacity & realistic unit costs.
+SECTOR_LABOR_PROD: Dict[str, float] = {
+    "FOOD": 8.00,
+    "RAW_MAT": 3.80,
+    "ENERGY": 20.00,
+    "CONSTRUCTION": 0.65,
+    "MACHINERY": 4.20,
+    "TEXTILES": 3.20,
+    "LUXURY": 4.60,
+    "MEDICINE": 3.60,
+    "FINANCE_BIZ": 4.40,
 }
+SECTOR_CAPITAL_PROD: Dict[str, float] = {
+    "FOOD": 2.00,
+    "RAW_MAT": 0.85,
+    "ENERGY": 2.80,
+    "CONSTRUCTION": 0.095,
+    "MACHINERY": 0.90,
+    "TEXTILES": 0.70,
+    "LUXURY": 0.66,
+    "MEDICINE": 0.52,
+    "FINANCE_BIZ": 0.64,
+}
+# Legacy alias preserved for external scripts that import SECTOR_PROD_SCALE
+SECTOR_PROD_SCALE: Dict[str, float] = dict(SECTOR_LABOR_PROD)
+
+# Illness-driven exponential aging mortality constants (people die of illness/malnutrition/accidents, NOT raw age)
+ILL_BASE = 0.0085
+ILL_SLOPE = 0.068
+SHOCK_BASE = 0.16
+SHOCK_SLOPE = 0.032
+MORT_ACCIDENT_Q = 0.00010
+MORT_K_ILL = 0.14
+MORT_P_ILL = 2.0
+MORT_K_NUT = 0.12
+MED_CURE_K = 0.85
+MED_CURE_ALPHA = 0.85
+
+
+def illness_age_params(age_yrs: float) -> Tuple[float, float, float, float]:
+    """Returns (immune_decay, immune_clear, age_ill_rate, shock_mean) for adult age_yrs >= 18."""
+    a = max(0.0, age_yrs - 18.0)
+    imm_decay = 0.60 + 0.30 * (1.0 - math.exp(-0.024 * a))
+    imm_clear = 0.045 * math.exp(-0.020 * a)
+    ill_rate = ILL_BASE * math.exp(ILL_SLOPE * a)
+    shock_mean = SHOCK_BASE * math.exp(SHOCK_SLOPE * a)
+    return imm_decay, imm_clear, ill_rate, shock_mean
+
+
+def med_cure_fraction(med_frontier_tfp: float, coverage: float) -> float:
+    """Fraction of current illness burden suppressed by MEDICINE given frontier TFP and prescription coverage [0,1]."""
+    cov = max(0.0, min(1.0, coverage))
+    if cov <= 0.0:
+        return 0.0
+    return 1.0 - math.exp(-MED_CURE_K * (max(0.1, med_frontier_tfp) ** MED_CURE_ALPHA) * cov)
 
 DEPR_HOUSING = 0.0125
 DEPR_STRUCT = 0.0125
@@ -111,7 +163,11 @@ class Ledger:
         for ent, acct, delta in legs:
             if delta:
                 key = (ent, acct)
-                bal[key] = bal.get(key, 0) + delta
+                new_val = bal.get(key, 0) + delta
+                if new_val:
+                    bal[key] = new_val
+                else:
+                    bal.pop(key, None)
         return self.tx_seq
 
 
@@ -120,6 +176,8 @@ class CitizenV5:
     hid: str
     bank: str
     age_qtrs: int
+    parent_id: str | None = None
+    equity_shares: float = 0.0
     is_landlord: bool = False
     land_parcels: float = 0.0
     housing_stock: float = 1.0
@@ -173,6 +231,7 @@ class FirmV5:
     open_vacancies_unskilled: int = 0
     stocked_out_last_q: bool = False
     illiquid_streak: int = 0
+    idle_streak: int = 0
     age_qtrs: int = 12
     demand_history: List[float] = field(default_factory=list)
     workers: List[str] = field(default_factory=list)
@@ -194,12 +253,13 @@ class FirmV5:
             return
         self.sector = new_sec
         self.price_cents = mkt_price_cents if mkt_price_cents is not None else SECTOR_INIT_PRICE_CENTS[new_sec]
-        self.machinery *= 0.40
-        self.structures *= 0.85
-        self.inventory = 0.4 if new_sec == "CONSTRUCTION" else 2.0
-        self.expected_demand = 1.2 if new_sec == "CONSTRUCTION" else 8.0
+        # Physical structures and unsold machinery are preserved/repurposed (excess machinery is sold before calling switch_sector)
+        self.inventory = 0.0
+        eff_k = max(0.5, (max(0.1, self.structures) ** 0.40) * (max(0.1, self.machinery) ** 0.60))
+        self.expected_demand = max(0.5, 0.85 * eff_k * SECTOR_CAPITAL_PROD[new_sec])
         self.demand_history.clear()
         self.last_rd_intensity = 0.0
+        self.idle_streak = 0
         self.intra_know[new_sec] = max(self.intra_know[new_sec], pub_intra[new_sec] * 0.5)
         self.cross_know[new_sec] = max(self.cross_know[new_sec], pub_cross[new_sec] * 0.5)
 
@@ -249,6 +309,21 @@ class ClosedMacroEconomyV50:
         self.last_shareholder_levy_cents: int = 0
         self.last_bank_failures: int = 0
         self._failed_banks_this_q: set[str] = set()
+
+        # Corporate Bond Market State (10th exact bilateral SFC pair: corp_bonds / corp_bond_liab)
+        self.corp_bond_yield: float = self.policy_rate + 0.025
+        self.corp_bond_loss_ema: float = 0.0020
+        self.last_corp_bond_issued_cents: int = 0
+        self.last_corp_bond_default_cents: int = 0
+        self.last_corp_bond_coupon_cents: int = 0
+        self.last_corp_bond_amort_cents: int = 0
+
+        # Broad Equity & Multi-Sector R&D / Health Telemetry State
+        self.last_equity_div_yield: float = 0.045
+        self.last_rd_earnings_by_guild: Dict[str, int] = {g: 0 for g in GUILDS}
+        self.last_med_coverage: float = 1.0
+        self.last_ghost_closures: int = 0
+
         self.citizens: Dict[str, CitizenV5] = {}
         self.next_hid_seq = 0
         self.firms: Dict[str, FirmV5] = {}
@@ -273,7 +348,7 @@ class ClosedMacroEconomyV50:
                 (b, "bank_equity", -eq_buf), ("Shareholders", "bank_equity_asset", +eq_buf),
             ])
 
-        guild_quotas = [("MEDICAL", 28), ("ENG", 42), ("TRADES", 55), ("WHITE_COLLAR", 25)]
+        guild_quotas = [("MEDICAL", 32), ("ENG", 110), ("TRADES", 72), ("WHITE_COLLAR", 36)]
         assigned: List[str] = []
         for g_name, cnt in guild_quotas:
             assigned.extend([g_name] * cnt)
@@ -288,7 +363,7 @@ class ClosedMacroEconomyV50:
             age_q = self.rng.randint(260, 320) if i >= 830 else self.rng.randint(72, 252)
             is_ll = i < 50
             parcels = 20.0 if is_ll else 0.0
-            g = "UNSKILLED" if is_ll else assigned[i]
+            g = assigned[i]
             kids: List[int] = []
             if 80 <= age_q <= 180:
                 if self.rng.random() < 0.65:
@@ -316,9 +391,48 @@ class ClosedMacroEconomyV50:
             else:
                 self._create_loan(bank, hid, 350_00)
 
+        # Seed realistic multi-generational parent_id links across initial 1,000 citizens
+        all_init = list(self.citizens.values())
+        parent_child_counts: Dict[str, int] = {c.hid: 0 for c in all_init}
+        for child_c in all_init:
+            if child_c.age_qtrs <= 220:
+                cand_parents = [
+                    p for p in all_init
+                    if p.hid != child_c.hid
+                    and 84 <= (p.age_qtrs - child_c.age_qtrs) <= 156
+                    and parent_child_counts[p.hid] < 3
+                ]
+                if cand_parents:
+                    chosen_p = self.rng.choice(cand_parents)
+                    child_c.parent_id = chosen_p.hid
+                    parent_child_counts[chosen_p.hid] += 1
+
+        # Seed broad initial equity_shares (10,000 total) across starting savers, skilled workers & landholders
+        eq_weights: List[Tuple[CitizenV5, float]] = []
+        for c in all_init:
+            w = 0.0
+            if c.land_parcels > 0:
+                w += 6.0
+            if c.age_qtrs >= 160:
+                w += 1.8 * ((c.age_qtrs - 140) / 100.0)
+            if c.guild != "UNSKILLED":
+                w += 1.6
+            if c.housing_stock >= 1.5:
+                w += 1.2
+            if w > 0.0 and (c.land_parcels > 0 or c.guild != "UNSKILLED" or self.rng.random() < 0.65):
+                eq_weights.append((c, w * self.rng.uniform(0.6, 1.5)))
+        tot_eq_w = sum(w for _, w in eq_weights)
+        if tot_eq_w > 0.0:
+            for c, w in eq_weights:
+                c.equity_shares = round(10_000.0 * (w / tot_eq_w), 4)
+
         base_counts = {
             "FOOD": 34, "RAW_MAT": 16, "ENERGY": 18, "CONSTRUCTION": 22,
             "MACHINERY": 20, "TEXTILES": 22, "LUXURY": 18, "MEDICINE": 16, "FINANCE_BIZ": 14,
+        }
+        init_dem_by_sec = {
+            "FOOD": 35.0, "RAW_MAT": 10.0, "ENERGY": 26.0, "CONSTRUCTION": 1.2,
+            "MACHINERY": 11.0, "TEXTILES": 8.0, "LUXURY": 8.0, "MEDICINE": 5.5, "FINANCE_BIZ": 7.5,
         }
         fid_idx = 0
         for sec, cnt in base_counts.items():
@@ -327,14 +441,15 @@ class ClosedMacroEconomyV50:
                 fid_idx += 1
                 bank = self.banks[fid_idx % 2]
                 init_p = SECTOR_INIT_PRICE_CENTS[sec]
-                init_inv = 35.0 if sec == "FOOD" else (0.8 if sec == "CONSTRUCTION" else 6.0)
+                init_dem = init_dem_by_sec[sec]
+                init_inv = 0.0 if sec == "ENERGY" else round(init_dem * 0.35, 2)
                 self.firms[fid] = FirmV5(
                     fid=fid,
                     sector=sec,
                     bank=bank,
                     price_cents=init_p,
                     inventory=init_inv,
-                    expected_demand=init_inv * 1.1,
+                    expected_demand=init_dem,
                 )
                 self._create_loan(bank, fid, 5_500_00)
         self.next_fid_seq = fid_idx
@@ -593,6 +708,212 @@ class ClosedMacroEconomyV50:
         ])
         return amt
 
+    @staticmethod
+    def _pro_rata_shares(
+        total_cents: int,
+        weighted_items: List[Tuple[Any, float]],
+        caps: Dict[Any, int] | None = None,
+    ) -> List[Tuple[Any, int]]:
+        """Exact largest-remainder integer-cent pro-rata allocation respecting optional per-key caps."""
+        if total_cents <= 0 or not weighted_items:
+            return []
+        active = [(k, float(w)) for k, w in weighted_items if w > 0.0]
+        if not active:
+            return []
+        alloc: Dict[Any, int] = {k: 0 for k, _ in active}
+        remaining = total_cents
+        pool = list(active)
+        while remaining > 0 and pool:
+            tot_w = sum(w for _, w in pool)
+            if tot_w <= 0.0:
+                break
+            fracs: List[Tuple[float, Any]] = []
+            hit_cap = False
+            next_pool: List[Tuple[Any, float]] = []
+            step_alloc: Dict[Any, int] = {}
+            for k, w in pool:
+                exact = remaining * (w / tot_w)
+                fl = int(math.floor(exact))
+                cap_rem = (caps[k] - alloc[k]) if (caps is not None and k in caps) else remaining
+                if cap_rem <= 0:
+                    continue
+                if fl >= cap_rem:
+                    step_alloc[k] = cap_rem
+                    hit_cap = True
+                else:
+                    step_alloc[k] = fl
+                    fracs.append((exact - fl, k))
+                    next_pool.append((k, w))
+            assigned = sum(step_alloc.values())
+            for k, v in step_alloc.items():
+                alloc[k] += v
+            remaining -= assigned
+            if remaining <= 0:
+                break
+            if hit_cap:
+                pool = next_pool
+                continue
+            # Distribute leftover remainder cents to largest fractional remainders
+            fracs.sort(key=lambda item: item[0], reverse=True)
+            for _, k in fracs:
+                if remaining <= 0:
+                    break
+                cap_rem = (caps[k] - alloc[k]) if (caps is not None and k in caps) else remaining
+                if cap_rem > 0:
+                    alloc[k] += 1
+                    remaining -= 1
+            break
+        return [(k, v) for k, v in alloc.items() if v > 0]
+
+    def _match_two_pointer_transfers(
+        self,
+        payers: List[Tuple[str, str, int]],
+        payees: List[Tuple[str, str, int]],
+        credit_citizen_gross: bool = False,
+    ) -> int:
+        """O(N+M) exact zero-sum direct deposit transfers between payers and payees with matching totals."""
+        if not payers or not payees:
+            return 0
+        total_sent = 0
+        i, j = 0, 0
+        rem_p = payers[0][2]
+        rem_r = payees[0][2]
+        while i < len(payers) and j < len(payees):
+            if rem_p <= 0:
+                i += 1
+                if i < len(payers):
+                    rem_p = payers[i][2]
+                continue
+            if rem_r <= 0:
+                j += 1
+                if j < len(payees):
+                    rem_r = payees[j][2]
+                continue
+            amt = min(rem_p, rem_r)
+            p_id, p_bank, _ = payers[i]
+            r_id, r_bank, _ = payees[j]
+            if self._transfer(p_id, p_bank, r_id, r_bank, amt):
+                total_sent += amt
+                if credit_citizen_gross and r_id in self.citizens:
+                    self.citizens[r_id].last_gross_cents += amt
+            rem_p -= amt
+            rem_r -= amt
+        return total_sent
+
+    def _match_two_pointer_corp_bonds(
+        self,
+        mode: str,
+        left: List[Tuple[str, str, int]],
+        right: List[Tuple[str, str, int]],
+    ) -> int:
+        """
+        O(N+M) exact zero-sum corporate bond clearing with cash settlement:
+          - mode='issue':     left=buying households, right=issuing firms
+          - mode='secondary': left=buying households, right=selling households
+          - mode='amortize':  left=amortizing firms,  right=bondholder households
+        """
+        if not left or not right:
+            return 0
+        total_cleared = 0
+        i, j = 0, 0
+        rem_l = left[0][2]
+        rem_r = right[0][2]
+        while i < len(left) and j < len(right):
+            if rem_l <= 0:
+                i += 1
+                if i < len(left):
+                    rem_l = left[i][2]
+                continue
+            if rem_r <= 0:
+                j += 1
+                if j < len(right):
+                    rem_r = right[j][2]
+                continue
+            amt = min(rem_l, rem_r)
+            l_id, l_bank, _ = left[i]
+            r_id, r_bank, _ = right[j]
+            if l_id != r_id and amt > 0 and self.ledger.get(l_id, "deposit") >= amt:
+                if l_bank == r_bank:
+                    legs: List[Tuple[str, str, int]] = [
+                        (l_id, "deposit", -amt),
+                        (r_id, "deposit", +amt),
+                    ]
+                else:
+                    self._settle_reserves(l_bank, amt)
+                    legs = [
+                        (l_id, "deposit", -amt),
+                        (l_bank, "deposit_liab", +amt),
+                        (l_bank, "reserves", -amt),
+                        (r_bank, "reserves", +amt),
+                        (r_bank, "deposit_liab", -amt),
+                        (r_id, "deposit", +amt),
+                    ]
+                if mode == "issue":
+                    legs.extend([(l_id, "corp_bonds", +amt), (r_id, "corp_bond_liab", -amt)])
+                elif mode == "secondary":
+                    legs.extend([(l_id, "corp_bonds", +amt), (r_id, "corp_bonds", -amt)])
+                elif mode == "amortize":
+                    legs.extend([(l_id, "corp_bond_liab", +amt), (r_id, "corp_bonds", -amt)])
+                else:
+                    raise ValueError(f"Unknown corp bond mode: {mode}")
+                self.ledger.post(legs)
+                total_cleared += amt
+            rem_l -= amt
+            rem_r -= amt
+        return total_cleared
+
+    def _liquidate_citizen_corp_bonds(self, hid: str, needed_cents: int, min_buyer_buf_cents: int = 800_00) -> int:
+        """Sells a citizen's corporate bonds at par to liquid living households to raise cash."""
+        have_cb = self.ledger.get(hid, "corp_bonds")
+        want_sell = min(needed_cents, have_cb)
+        if want_sell <= 0:
+            return 0
+        seller = self.citizens[hid]
+        buyers_raw: List[Tuple[CitizenV5, int]] = []
+        for c in self.citizens.values():
+            if not c.alive or c.hid == hid:
+                continue
+            ex = self.ledger.get(c.hid, "deposit") - min_buyer_buf_cents
+            if ex > 100_00:
+                buyers_raw.append((c, ex // 2))
+        if not buyers_raw:
+            return 0
+        buyers_raw.sort(key=lambda x: x[1], reverse=True)
+        buy_list: List[Tuple[str, str, int]] = []
+        acc = 0
+        for bc, cap in buyers_raw:
+            take = min(cap, want_sell - acc)
+            if take > 0:
+                buy_list.append((bc.hid, bc.bank, take))
+                acc += take
+            if acc >= want_sell:
+                break
+        if acc <= 0:
+            return 0
+        return self._match_two_pointer_corp_bonds("secondary", buy_list, [(seller.hid, seller.bank, acc)])
+
+    def _write_off_corp_bonds(self, fid: str, wo_cents: int) -> int:
+        """Writes down unpaid corp_bond_liab of firm `fid` pro-rata against all living bondholders with exact cent conservation."""
+        if wo_cents <= 0:
+            return 0
+        holders = [
+            (c.hid, self.ledger.get(c.hid, "corp_bonds"))
+            for c in self.citizens.values()
+            if c.alive and self.ledger.get(c.hid, "corp_bonds") > 0
+        ]
+        tot_held = sum(b for _, b in holders)
+        actual_wo = min(wo_cents, tot_held)
+        if actual_wo <= 0:
+            return 0
+        caps = {hid: b for hid, b in holders}
+        shares = self._pro_rata_shares(actual_wo, [(hid, float(b)) for hid, b in holders], caps=caps)
+        legs: List[Tuple[str, str, int]] = [(fid, "corp_bond_liab", +actual_wo)]
+        for hid, s_amt in shares:
+            legs.append((hid, "corp_bonds", -s_amt))
+        self.ledger.post(legs)
+        self.last_corp_bond_default_cents += actual_wo
+        return actual_wo
+
     def _transfer(self, payer: str, p_bank: str, payee: str, r_bank: str, cents: int) -> bool:
         if cents <= 0:
             return True
@@ -649,11 +970,12 @@ class ClosedMacroEconomyV50:
             f.last_rd_intensity = 0.0
             return
         real_rd_units = rd_spend_cents / max(1, rd_unit_cost_cents)
-        scale_norm = max(8.0, f.structures + f.machinery)
+        scale_norm = max(12.0, f.structures + f.machinery)
         f.last_rd_intensity = real_rd_units / scale_norm
-        delta_rd = 0.018 * f.last_rd_intensity
-
         s = f.sector
+        # Jones (1995) smooth frontier difficulty: prevents explosive runaway while keeping steady century-scale TFP growth
+        delta_rd = (0.020 * f.last_rd_intensity) / (1.0 + 0.45 * self.intra_frontier[s])
+
         f.intra_know[s] += delta_rd
         if f.intra_know[s] > self.intra_frontier[s]:
             self.intra_frontier[s] = f.intra_know[s]
@@ -712,10 +1034,25 @@ class ClosedMacroEconomyV50:
     def _settle_estate_sfc(self, dec: CitizenV5) -> None:
         dec.alive = False
         dec.employed_at = None
-        dec_tb = self.ledger.get(dec.hid, "tbills")
-        if dec_tb > 0:
-            self._redeem_citizen_tbills(dec.hid, dec_tb)
+        dec.job_tenure_qtrs = 0
+        for c_sub in self.citizens.values():
+            if c_sub.alive and getattr(c_sub, "living_with_parent_id", None) == dec.hid:
+                c_sub.living_with_parent_id = None
+
+        # Settle debts using cash first, redeeming T-bills / selling corporate bonds only as needed
+        tot_debt = (-self.ledger.get(dec.hid, "loan_liab")) + (-self.ledger.get(dec.hid, "mortgage_liab"))
         cash = self.ledger.get(dec.hid, "deposit")
+        if tot_debt > cash:
+            dec_tb = self.ledger.get(dec.hid, "tbills")
+            if dec_tb > 0:
+                self._redeem_citizen_tbills(dec.hid, min(dec_tb, tot_debt - cash))
+                cash = self.ledger.get(dec.hid, "deposit")
+        if tot_debt > cash:
+            dec_cb = self.ledger.get(dec.hid, "corp_bonds")
+            if dec_cb > 0:
+                self._liquidate_citizen_corp_bonds(dec.hid, min(dec_cb, tot_debt - cash))
+                cash = self.ledger.get(dec.hid, "deposit")
+
         for acct_asset, acct_liab in (("loans", "loan_liab"), ("mortgages", "mortgage_liab")):
             debt = -self.ledger.get(dec.hid, acct_liab)
             repay = min(cash, debt)
@@ -727,45 +1064,122 @@ class ClosedMacroEconomyV50:
                 cash -= repay
                 debt -= repay
             if debt > 0:
-                self.ledger.post([
-                    (dec.bank, acct_asset, -debt), (dec.hid, acct_liab, +debt),
-                    (dec.bank, "bank_equity", +debt), ("Shareholders", "bank_equity_asset", -debt),
-                ])
+                if hasattr(self, "_write_off_bank_claim"):
+                    self._write_off_bank_claim(dec.bank, dec.hid, acct_asset, acct_liab, debt)
+                else:
+                    self.ledger.post([
+                        (dec.bank, acct_asset, -debt), (dec.hid, acct_liab, +debt),
+                        (dec.bank, "bank_equity", +debt), ("Shareholders", "bank_equity_asset", -debt),
+                    ])
 
-        survivors = [c for c in self.citizens.values() if c.alive and c.hid != dec.hid]
-        if survivors:
-            target_heir_age = max(152, dec.age_qtrs - 112)
-            heir = min(
-                survivors,
-                key=lambda x: (not dec.is_landlord or not x.is_landlord, abs(x.age_qtrs - target_heir_age)),
-            )
+        # Determine heirs: ALL living adult children, or if childless, 2 younger living citizens chosen uniformly at random
+        heirs = [c for c in self.citizens.values() if c.alive and c.hid != dec.hid and c.parent_id == dec.hid]
+        if not heirs:
+            younger = [c for c in self.citizens.values() if c.alive and c.hid != dec.hid and c.age_qtrs < dec.age_qtrs]
+            pool_h = younger if younger else [c for c in self.citizens.values() if c.alive and c.hid != dec.hid]
+            if pool_h:
+                heirs = self.rng.sample(pool_h, min(2, len(pool_h)))
+
+        if heirs:
+            self.rng.shuffle(heirs)
+            n_heirs = len(heirs)
+            # 15% estate tax on cash above $1,000
+            cash = self.ledger.get(dec.hid, "deposit")
             if cash > 1_000_00:
                 cash -= self._collect_tax(dec.hid, int((cash - 1_000_00) * 0.15))
             if cash > 0:
-                self._transfer(dec.hid, dec.bank, heir.hid, heir.bank, cash)
+                q_cash, rem_c = divmod(cash, n_heirs)
+                for idx_h, h in enumerate(heirs):
+                    sh = q_cash + (1 if idx_h < rem_c else 0)
+                    if sh > 0:
+                        self._transfer(dec.hid, dec.bank, h.hid, h.bank, sh)
+
+            # Transfer remaining T-bills evenly across heirs
+            rem_tb = self.ledger.get(dec.hid, "tbills")
+            if rem_tb > 0:
+                q_tb, r_tb = divmod(rem_tb, n_heirs)
+                tb_legs: List[Tuple[str, str, int]] = [(dec.hid, "tbills", -rem_tb)]
+                for idx_h, h in enumerate(heirs):
+                    sh = q_tb + (1 if idx_h < r_tb else 0)
+                    if sh > 0:
+                        tb_legs.append((h.hid, "tbills", +sh))
+                self.ledger.post(tb_legs)
+
+            # Transfer remaining corporate bonds evenly across heirs
+            rem_cb = self.ledger.get(dec.hid, "corp_bonds")
+            if rem_cb > 0:
+                q_cb, r_cb = divmod(rem_cb, n_heirs)
+                cb_legs: List[Tuple[str, str, int]] = [(dec.hid, "corp_bonds", -rem_cb)]
+                for idx_h, h in enumerate(heirs):
+                    sh = q_cb + (1 if idx_h < r_cb else 0)
+                    if sh > 0:
+                        cb_legs.append((h.hid, "corp_bonds", +sh))
+                self.ledger.post(cb_legs)
+
+            # Distribute intact whole homes one-by-one to heirs in order of fewest homes owned
             bequeathed_homes = (
                 ([dec.housing_stock] if dec.housing_stock >= 0.20 else [])
-                + [h for h in dec.extra_whole_homes if h >= 0.20]
+                + [h_u for h_u in dec.extra_whole_homes if h_u >= 0.20]
             )
-            if heir.housing_stock < 0.20 and bequeathed_homes:
-                heir.housing_stock = bequeathed_homes.pop(0)
-            elif dec.housing_stock > 0.0 and dec.housing_stock < 0.20 and heir.housing_stock < 0.20:
-                heir.housing_stock += dec.housing_stock
-            if bequeathed_homes:
-                heir.extra_whole_homes.extend(bequeathed_homes)
-            heir.luxury_goods_stock += dec.luxury_goods_stock
-            heir.land_parcels += dec.land_parcels
-            if dec.land_parcels > 0:
-                heir.is_landlord = True
-            heir.dependents_qtrs.extend(dec.dependents_qtrs)
-        elif cash > 0:
-            self._collect_tax(dec.hid, cash)
+            bequeathed_homes.sort(reverse=True)
+            for bh in bequeathed_homes:
+                chosen_h = min(
+                    heirs,
+                    key=lambda x: ((1 if x.housing_stock >= 0.20 else 0) + len(x.extra_whole_homes), x.housing_stock),
+                )
+                if chosen_h.housing_stock < 0.20:
+                    chosen_h.housing_stock = bh
+                else:
+                    chosen_h.extra_whole_homes.append(bh)
+            if 0.0 < dec.housing_stock < 0.20:
+                low_h = min(heirs, key=lambda x: x.housing_stock)
+                low_h.housing_stock += dec.housing_stock
+
+            # Divide land parcels, rental housing, luxury goods, equity_shares & minor dependents evenly
+            each_land = dec.land_parcels / n_heirs
+            each_rental = getattr(dec, "rental_housing_stock", 0.0) / n_heirs
+            each_lux = dec.luxury_goods_stock / n_heirs
+            each_eq = dec.equity_shares / n_heirs
+            for h in heirs:
+                h.land_parcels += each_land
+                h.rental_housing_stock = getattr(h, "rental_housing_stock", 0.0) + each_rental
+                h.luxury_goods_stock += each_lux
+                h.equity_shares += each_eq
+                h.is_landlord = (h.land_parcels > 0.01 or h.rental_housing_stock > 0.25)
+            for idx_k, kid_age in enumerate(dec.dependents_qtrs):
+                heirs[idx_k % n_heirs].dependents_qtrs.append(kid_age)
+        else:
+            # Extinction fallback: sweep remaining financial balances cleanly
+            rem_tb = self.ledger.get(dec.hid, "tbills")
+            if rem_tb > 0:
+                self._redeem_citizen_tbills(dec.hid, rem_tb)
+            rem_cb = self.ledger.get(dec.hid, "corp_bonds")
+            if rem_cb > 0:
+                firms_cb = [
+                    (f.fid, -self.ledger.get(f.fid, "corp_bond_liab"))
+                    for f in self.firms.values()
+                    if self.ledger.get(f.fid, "corp_bond_liab") < 0
+                ]
+                caps_f = {fid: amt for fid, amt in firms_cb}
+                sh_f = self._pro_rata_shares(rem_cb, [(fid, float(amt)) for fid, amt in firms_cb], caps=caps_f)
+                if sh_f:
+                    legs_ext: List[Tuple[str, str, int]] = [(dec.hid, "corp_bonds", -sum(a for _, a in sh_f))]
+                    for fid, a in sh_f:
+                        legs_ext.append((fid, "corp_bond_liab", +a))
+                    self.ledger.post(legs_ext)
+            rem_cash = self.ledger.get(dec.hid, "deposit")
+            if rem_cash > 0:
+                self._collect_tax(dec.hid, rem_cash)
+
         dec.housing_stock = 0.0
         dec.extra_whole_homes.clear()
+        dec.rental_housing_stock = 0.0
         dec.listed_dom_qtrs = 0
         dec.listed_ask_unit_cents = 0
         dec.luxury_goods_stock = 0.0
         dec.land_parcels = 0.0
+        dec.equity_shares = 0.0
+        dec.is_landlord = False
         dec.dependents_qtrs.clear()
 
     def _graduate_child(self, parent: CitizenV5, school_quality: float) -> CitizenV5:
@@ -774,7 +1188,7 @@ class ClosedMacroEconomyV50:
         bank = self.banks[self.next_hid_seq % 2]
         lit = min(0.99, 0.35 + 0.45 * school_quality + 0.20 * parent.literacy)
         child = CitizenV5(
-            hid=hid, bank=bank, age_qtrs=72, literacy=round(lit, 2),
+            hid=hid, bank=bank, age_qtrs=72, parent_id=parent.hid, literacy=round(lit, 2),
             housing_stock=0.45, last_net_cents=160_00,
         )
         self.citizens[hid] = child

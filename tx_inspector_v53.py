@@ -16,6 +16,12 @@ from manual_policy_sim_v53 import ControllableMacroEconomyV53
 def classify_posting_legs(legs: List[Tuple[str, str, int]]) -> str:
     accts = {a for _, a, d in legs if d != 0}
     ents = {e for e, _, d in legs if d != 0 and e != "Shareholders"}
+    if "corp_bonds" in accts or "corp_bond_liab" in accts:
+        if "corp_bond_liab" in accts and "deposit" not in accts:
+            return "CORP_BOND_DEFAULT_WRITEOFF"
+        if "corp_bond_liab" in accts:
+            return "CORP_BOND_ISSUE_OR_AMORT"
+        return "CORP_BOND_SECONDARY_OR_ESTATE"
     if "mortgages" in accts:
         if "bank_equity" in accts and any(d > 0 and a == "bank_equity" for _, a, d in legs):
             return "FORECLOSURE_WRITEOFF"

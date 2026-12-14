@@ -34,7 +34,11 @@ import webbrowser
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from clean_sfc_v5_0 import SECTORS, GUILDS, GUILD_HOME_SECTOR
+from clean_sfc_v5_0 import (
+    SECTORS, GUILDS, GUILD_SECTORS,
+    MORT_ACCIDENT_Q, MORT_K_ILL, MORT_P_ILL, MORT_K_NUT,
+    illness_age_params, med_cure_fraction,
+)
 from manual_policy_sim_v53 import ControllableMacroEconomyV53, parse_policy_schedule
 
 
@@ -55,26 +59,75 @@ def pctile(sorted_vals: List[float], p: float) -> float:
     return sorted_vals[idx]
 
 
-def compute_period_life_expectancy_yrs(alive_citizens: List[Any]) -> float:
+def compute_period_life_expectancy_yrs(
+    alive_citizens: List[Any],
+    med_frontier_tfp: float = 1.0,
+    med_coverage: float = 1.0,
+) -> float:
     """
-    Computes actuarial period life expectancy at age 18 (18 + e_18) in years
-    from the current cross-sectional health/nutrition state and unclamped constant-exponential Gompertz hazard.
+    Computes actuarial period life expectancy at age 18 (18 + e_18) in years by directly integrating
+    the exact age-specific illness-and-mortality Markov chain given current `med_frontier_tfp`,
+    realized `MEDICINE` prescription coverage, and cross-sectional acute malnutrition.
     """
     if not alive_citizens:
         return 75.0
-    mean_ill = sum(c.illness_severity ** 2 for c in alive_citizens) / len(alive_citizens)
     mean_mal = sum(max(0.0, 0.60 - c.nutrition) for c in alive_citizens) / len(alive_citizens)
-    surv = 1.0
+    cure_frac = med_cure_fraction(med_frontier_tfp, med_coverage)
+
+    # Discretize unbounded illness_severity onto a fine non-linear grid [0, 6.0]
+    n_grid = 56
+    s_grid = [6.0 * ((i / (n_grid - 1)) ** 1.8) for i in range(n_grid)]
+    s_max = s_grid[-1]
+
+    def _add_mass(dist_arr: List[float], val: float, mass: float) -> None:
+        if val <= 0.0:
+            dist_arr[0] += mass
+            return
+        if val >= s_max:
+            dist_arr[-1] += mass
+            return
+        lo, hi = 0, n_grid - 1
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if s_grid[mid] <= val:
+                lo = mid
+            else:
+                hi = mid
+        w = (val - s_grid[lo]) / (s_grid[hi] - s_grid[lo])
+        dist_arr[lo] += mass * (1.0 - w)
+        dist_arr[hi] += mass * w
+
+    dist = [0.0] * n_grid
+    dist[0] = 1.0
     exp_qtrs_above_18 = 0.0
-    for age_q in range(72, 501):
-        age_yrs = age_q / 4.0
-        gompertz_h = 0.000045 * math.exp(0.086 * (age_yrs - 18.0))
-        hazard_q = 0.00010 + gompertz_h + 0.05 * mean_ill + 0.12 * mean_mal
-        p_die_q = 1.0 - math.exp(-hazard_q)
-        exp_qtrs_above_18 += surv
-        surv *= (1.0 - p_die_q)
-        if surv < 1e-5:
+    mal_h = MORT_K_NUT * mean_mal
+
+    for age_q in range(72, 600):
+        surv_tot = sum(dist)
+        if surv_tot < 1e-5:
             break
+        exp_qtrs_above_18 += surv_tot
+        age_yrs = age_q / 4.0
+        imm_decay, imm_clear, age_ill_rate, shock_mean = illness_age_params(age_yrs)
+        p_ill = 1.0 - math.exp(-max(0.002, age_ill_rate))
+        nxt = [0.0] * n_grid
+        for i, prob in enumerate(dist):
+            if prob < 1e-12:
+                continue
+            s0 = max(0.0, s_grid[i] * imm_decay - imm_clear)
+            # Branch 1: no new illness shock this quarter
+            s_no = s0 * (1.0 - cure_frac) if s0 > 0.02 else s0
+            h_no = MORT_ACCIDENT_Q + MORT_K_ILL * (s_no ** MORT_P_ILL) + mal_h
+            _add_mass(nxt, s_no, prob * (1.0 - p_ill) * math.exp(-h_no))
+            # Branch 2: new illness shock ~ Uniform(0.65, 1.35) * shock_mean (3-point quadrature)
+            p_yes_each = prob * p_ill * (1.0 / 3.0)
+            for mult in (0.72, 1.0, 1.28):
+                s1 = s0 + mult * shock_mean
+                s_yes = s1 * (1.0 - cure_frac) if s1 > 0.02 else s1
+                h_yes = MORT_ACCIDENT_Q + MORT_K_ILL * (s_yes ** MORT_P_ILL) + mal_h
+                _add_mass(nxt, s_yes, p_yes_each * math.exp(-h_yes))
+        dist = nxt
+
     return round(18.0 + exp_qtrs_above_18 / 4.0, 1)
 
 
@@ -238,7 +291,11 @@ def collect_simulation_telemetry(
         adult_ages_yrs = sorted(c.age_qtrs / 4.0 for c in alive_c)
         recent_deaths = [a for sub in rolling_deaths_window for a in sub]
         recent_deaths_sorted = sorted(recent_deaths)
-        period_le = compute_period_life_expectancy_yrs(alive_c)
+        period_le = compute_period_life_expectancy_yrs(
+            alive_c,
+            med_frontier_tfp=float(state.get("med_frontier_tfp", 1.0)),
+            med_coverage=float(getattr(sim, "last_med_coverage", 1.0)),
+        )
 
         # Food, Marginal Land & Nutrition telemetry
         nutr_vals = [c.nutrition for c in alive_c]
@@ -270,15 +327,20 @@ def collect_simulation_telemetry(
         tot_extra_u = round(sum(sum(c.extra_whole_homes) for c in alive_c), 1)
         tot_rental_u = round(sum(c.rental_housing_stock for c in alive_c), 1)
 
-        # Wealth Distributions
+        # Wealth Distributions (including deposits, T-bills, corporate bonds, real estate & land)
         deposits_usd = sorted(
-            (sim.ledger.get(c.hid, "deposit") + sim.ledger.get(c.hid, "tbills")) / 100.0
+            (
+                sim.ledger.get(c.hid, "deposit")
+                + sim.ledger.get(c.hid, "tbills")
+                + sim.ledger.get(c.hid, "corp_bonds")
+            ) / 100.0
             for c in alive_c
         )
         net_worths_usd = sorted(
             (
                 sim.ledger.get(c.hid, "deposit")
                 + sim.ledger.get(c.hid, "tbills")
+                + sim.ledger.get(c.hid, "corp_bonds")
                 + sim.ledger.get(c.hid, "loan_liab")
                 + sim.ledger.get(c.hid, "mortgage_liab")
                 + int((c.housing_stock + sum(c.extra_whole_homes) + c.rental_housing_stock) * sim.house_price_cents)
@@ -286,6 +348,14 @@ def collect_simulation_telemetry(
             ) / 100.0
             for c in alive_c
         )
+        pos_nw = [max(0.0, w) for w in net_worths_usd]
+        tot_pos_nw = sum(pos_nw)
+        top1_wealth_share_pct = round(100.0 * pos_nw[-1] / max(1.0, tot_pos_nw), 2) if pos_nw else 0.0
+        n_top1pct = max(1, int(math.ceil(0.01 * len(pos_nw)))) if pos_nw else 1
+        top1pct_wealth_share_pct = round(100.0 * sum(pos_nw[-n_top1pct:]) / max(1.0, tot_pos_nw), 2) if pos_nw else 0.0
+        wealth_gini = compute_gini(net_worths_usd)
+        equity_holders_count = sum(1 for c in alive_c if getattr(c, "equity_shares", 0.0) > 1e-6)
+        corp_bond_holders_count = sum(1 for c in alive_c if sim.ledger.get(c.hid, "corp_bonds") > 0)
 
         # 9-Sector Cross-Section
         sector_rows: Dict[str, Dict[str, Any]] = {}
@@ -302,22 +372,14 @@ def collect_simulation_telemetry(
                 "mean_roi_pct": round(100.0 * sum(f.expected_roi for f in sf) / max(1, n_sf), 1) if n_sf else 0.0,
             }
 
-        # 5-Guild Labor Cross-Section
+        # 5-Guild Labor Cross-Section (multi-sector wages across ALL hiring sectors in GUILD_SECTORS)
         guild_rows: Dict[str, Dict[str, Any]] = {}
-        avg_unsk_w = round(
-            (sum(f.unskilled_wage_cents for f in sim.firms.values()) / max(1, len(sim.firms))) / 100.0, 2
-        )
         for g in GUILDS:
-            gc = [c for c in alive_c if not c.retired and not c.is_landlord and c.guild == g]
+            gc = [c for c in alive_c if not c.retired and c.guild == g]
             emp_gc = sum(1 for c in gc if c.employed_at is not None)
             app_gc = sum(1 for c in alive_c if c.apprentice_in == g)
             unemp_gc = sum(1 for c in gc if c.employed_at is None and c.apprentice_in is None and c.health >= 0.45)
-            if g == "UNSKILLED":
-                w_usd = avg_unsk_w
-            else:
-                hs = GUILD_HOME_SECTOR[g]
-                hf = [f for f in sim.firms.values() if f.sector == hs]
-                w_usd = round((sum(f.guild_wage_cents for f in hf) / max(1, len(hf))) / 100.0, 2) if hf else 0.0
+            w_usd = round(sim._guild_weighted_wage(g) / 100.0, 2)
             guild_rows[g] = {
                 "members": len(gc),
                 "employed": emp_gc,
@@ -399,7 +461,20 @@ def collect_simulation_telemetry(
                 "liquid_p90": round(pctile(deposits_usd, 0.90), 1),
                 "networth_p50": round(pctile(net_worths_usd, 0.50), 1),
                 "networth_p90": round(pctile(net_worths_usd, 0.90), 1),
-                "networth_gini": compute_gini(net_worths_usd),
+                "networth_gini": wealth_gini,
+                "wealth_gini": wealth_gini,
+                "top1_wealth_share_pct": top1_wealth_share_pct,
+                "top1pct_wealth_share_pct": top1pct_wealth_share_pct,
+                "equity_holders_count": equity_holders_count,
+                "corp_bond_holders_count": corp_bond_holders_count,
+            },
+            "bonds": {
+                "corp_bonds_k": diag.get("corp_bonds_k", 0.0),
+                "corp_bond_yield_pct": diag.get("corp_bond_yield_pct", 0.0),
+                "corp_bond_issued_k": diag.get("corp_bond_issued_k", 0.0),
+                "corp_bond_defaults_k": diag.get("corp_bond_defaults_k", 0.0),
+                "corp_bond_coupons_k": diag.get("corp_bond_coupons_k", 0.0),
+                "corp_bond_amort_k": diag.get("corp_bond_amort_k", 0.0),
             },
             "sectors": sector_rows,
             "guilds": guild_rows,
@@ -793,7 +868,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const fdicDef = d.diag.fdic_deficit_k || 0;
       const kpis = [
         { label: 'Total Population', val: `${d.pop.total_souls.toLocaleString()}`, sub: `${d.pop.adults} adults + ${d.pop.kids} kids` },
-        { label: 'Life Expectancy (e18)', val: `${fmtNum(d.pop.period_life_exp_yrs, 1)} yrs`, sub: `Unclamped Gompertz | Med death: ${d.pop.rolling_death_age_median ? fmtNum(d.pop.rolling_death_age_median, 1) + 'y' : '—'}` },
+        { label: 'Life Expectancy (e18)', val: `${fmtNum(d.pop.period_life_exp_yrs, 1)} yrs`, sub: `MedTFP ${fmtNum(d.state.med_frontier_tfp, 3)} | MedCov ${fmtNum(d.diag.med_coverage_pct || 100, 0)}%` },
         { label: 'Cultivated Land & Food', val: `${fmtNum(d.food.cultivated_land, 1)} p`, sub: `q_marg=${fmtNum(d.food.marginal_soil_q, 3)} | Food $${fmtNum(d.food.avg_price_usd, 2)}` },
         { label: 'House Price / Rent', val: `$${fmtNum(d.state.house_price_usd, 0)}`, sub: `Rent $${fmtNum(d.diag.market_rent_usd, 2)}/q | Own ${d.diag.homeownership_pct}%` },
         { label: 'MACHINERY ROI & TFP', val: `${fmtNum(d.sectors.MACHINERY.mean_roi_pct, 1)}%`, sub: `TFP ${fmtNum(d.state.economy_mean_tfp, 4)} (${d.diag.rd_active_firms} R&D firms)` },
@@ -889,7 +964,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               branchMetricFn: x => x.pop.total_souls,
               yFmt: v => fmtNum(v, 0)
             }), `Q${d.q}: ${d.pop.total_souls} total souls`)}
-            ${card('Constant-Exponential Gompertz Life Expectancy (Years)', makeSvgChart({
+            ${card('Illness-Driven Exponential Aging Life Expectancy (Years)', makeSvgChart({
               series: [
                 { label: 'Period Life Exp (18 + e18)', values: Q.map(x => x.pop.period_life_exp_yrs), color: c2 },
                 { label: 'Rolling 5yr Median Death Age', values: Q.map(x => x.pop.rolling_death_age_median), color: c3 },
@@ -898,7 +973,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               ],
               branchMetricFn: x => x.pop.period_life_exp_yrs,
               yFmt: v => fmtNum(v, 1) + 'y'
-            }), `Max age at death: ${activeB.summary.all_deaths_max_yrs}y (${activeB.summary.total_deaths} deaths)`)}
+            }), `MedTFP ${fmtNum(d.state.med_frontier_tfp, 3)} | MedCov ${fmtNum(d.diag.med_coverage_pct || 100, 1)}% | Max death: ${activeB.summary.all_deaths_max_yrs}y`)}
             ${card(`Age Distribution Pyramid at Q${d.q} (${bName(activeB, activeBranchIdx)})`, `<div class="space-y-2.5">${pyramid}</div>`, `Mean adult age: ${d.pop.mean_adult_age}y`)}
             ${card('Quarterly Births, Age-18 Graduations & Deaths', makeSvgChart({
               series: [
@@ -1063,8 +1138,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         el.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            ${card(`9-Sector Full-Revenue Accrual ROI & Pricing at Q${d.q}`, secTable, `${d.diag.active_firms} total firms`)}
-            ${card(`5-Guild Labor Market & Apprenticeships at Q${d.q}`, gTable, `Poaches: ${d.diag.poached_switches} | Edu quits: ${d.diag.edu_quits}`)}
+            ${card(`9-Sector Physical-Capacity ROI & Pricing at Q${d.q}`, secTable, `${d.diag.active_firms} active | ${d.diag.ghost_zombies_active || 0} ghost zombies`)}
+            ${card(`5-Guild Multi-Sector Labor & Apprenticeships at Q${d.q}`, gTable, `Poaches: ${d.diag.poached_switches} | Edu quits: ${d.diag.edu_quits}`)}
             ${card('MACHINERY vs. FOOD vs. FINANCE_BIZ Accrual ROI (%)', makeSvgChart({
               series: [
                 { label: 'MACHINERY ROI%', values: Q.map(x => x.sectors.MACHINERY.mean_roi_pct), color: c1 },
@@ -1073,16 +1148,16 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               ],
               branchMetricFn: x => x.sectors.MACHINERY.mean_roi_pct,
               yFmt: v => fmtNum(v, 0) + '%'
-            }), 'Step 8A CapEx + Decoupled R&D credited before ROI')}
-            ${card('CapEx + Decoupled R&D Investment ($k/qtr) & Bankruptcies', makeSvgChart({
+            }), 'Physical-capacity min(L,K) + working-capital ROI')}
+            ${card('CapEx + Direct Doctor/Engineer R&D ($k/qtr) & Firm Churn', makeSvgChart({
               series: [
                 { label: 'CapEx + R&D ($k)', values: Q.map(x => x.state.capex_rd_k), color: c2 },
-                { label: 'Firm Liquidations (x10)', values: Q.map(x => x.diag.firm_liquidations * 10), color: c4 },
+                { label: 'Firm Closures (x10)', values: Q.map(x => x.diag.firm_liquidations * 10), color: c4 },
                 { label: 'VC Entrants (x10)', values: Q.map(x => x.diag.firm_entrants * 10), color: c1 }
               ],
               branchMetricFn: x => x.state.capex_rd_k,
               yFmt: v => fmtNum(v, 1)
-            }), `Zombie credit refused on illiquid / <-10% ROI firms`)}
+            }), `Ghost closures Q${d.q}: ${d.diag.ghost_closures || 0}`)}
           </div>`;
       } else if (activeTab === 'sfc') {
         const bA = d.banks.BankA, bB = d.banks.BankB;
@@ -1117,7 +1192,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         el.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            ${card(`Profit-Seeking Commercial Banks & Receivership at Q${d.q}`, bankTable, `Global Ledger NetSum = ${d.sfc_net_cents} cents`)}
+            ${card(`Profit-Seeking Commercial Banks & 10-Pair SFC Ledger at Q${d.q}`, bankTable, `Global Ledger NetSum = ${d.sfc_net_cents} cents`)}
+            ${card('Corporate Bond Market: Stock ($k), Yield (%) & Defaults ($k)', makeSvgChart({
+              series: [
+                { label: 'Corp Bonds ($10k)', values: Q.map(x => (x.diag.corp_bonds_k || 0) / 10), color: c1 },
+                { label: 'Corp Bond Yield (%)', values: Q.map(x => x.diag.corp_bond_yield_pct || 0), color: c3 },
+                { label: 'Quarterly Issuance ($k)', values: Q.map(x => x.diag.corp_bond_issued_k || 0), color: c2 },
+                { label: 'Bond Defaults ($k)', values: Q.map(x => x.diag.corp_bond_defaults_k || 0), color: c4 }
+              ],
+              branchMetricFn: x => x.diag.corp_bonds_k || 0,
+              yFmt: v => fmtNum(v, 1)
+            }), `Q${d.q}: $${fmtNum(d.diag.corp_bonds_k || 0, 1)}k @ ${fmtNum(d.diag.corp_bond_yield_pct || 0, 2)}% | Iss $${fmtNum(d.diag.corp_bond_issued_k || 0, 1)}k`)}
             ${card('FDIC Insurance Fund, Emergency Deficit & Bail-In Costs ($k)', makeSvgChart({
               series: [
                 { label: 'FDIC Insurance Fund ($k)', values: Q.map(x => x.diag.fdic_fund_k || 0), color: c2 },
@@ -1127,6 +1212,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               branchMetricFn: x => (x.diag.fdic_fund_k || 0) - (x.diag.fdic_deficit_k || 0),
               yFmt: v => '$' + fmtNum(v, 1) + 'k'
             }), `Q${d.q} FDIC Assessments: $${fmtNum(d.diag.fdic_assessments_k || 0, 2)}k | Cum Fails: ${d.diag.bank_failures_cum || 0}`)}
+            ${card('Wealth Distribution, Multi-Heir Concentration & Equity Holders', makeSvgChart({
+              series: [
+                { label: 'Wealth Gini (x100)', values: Q.map(x => (x.wealth.wealth_gini !== undefined ? x.wealth.wealth_gini : x.wealth.networth_gini) * 100), color: c5 },
+                { label: 'Top-1 Richest Share (%)', values: Q.map(x => x.wealth.top1_wealth_share_pct || 0), color: c4 },
+                { label: 'Equity Holders (x0.1)', values: Q.map(x => (x.wealth.equity_holders_count || 0) / 10), color: c2 }
+              ],
+              branchMetricFn: x => x.wealth.top1_wealth_share_pct || 0,
+              yFmt: v => fmtNum(v, 1)
+            }), `Gini: ${fmtNum(d.wealth.networth_gini, 3)} | Top-1: ${fmtNum(d.wealth.top1_wealth_share_pct || 0, 2)}% | EqHolders: ${d.wealth.equity_holders_count || 0}`)}
             ${card('Bank Capital Adequacy Ratio (CAR %) & Sovereign T-Bills', makeSvgChart({
               series: [
                 { label: 'Mean Bank CAR (%)', values: Q.map(x => x.state.bank_car_pct), color: c1 },
@@ -1135,7 +1229,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               branchMetricFn: x => x.state.bank_car_pct,
               yFmt: v => fmtNum(v, 1)
             }), `Total Treasury T-Bills: $${fmtNum(d.diag.tbills_total_k, 0)}k`)}
-            ${card('Household Net Worth Inequality & Endogenous Crime', makeSvgChart({
+            ${card('Household Net Worth ($100) & Endogenous Crime', makeSvgChart({
               series: [
                 { label: 'p90 Net Worth ($100)', values: Q.map(x => x.wealth.networth_p90 / 100), color: c5 },
                 { label: 'Median Net Worth ($100)', values: Q.map(x => x.wealth.networth_p50 / 100), color: c2 },
@@ -1143,7 +1237,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               ],
               branchMetricFn: x => x.wealth.networth_p50,
               yFmt: v => fmtNum(v, 1)
-            }), `Gini: ${fmtNum(d.wealth.networth_gini, 3)} | Police: ${d.diag.gov_police}`)}
+            }), `Police: ${d.diag.gov_police} | CorpBond Holders: ${d.wealth.corp_bond_holders_count || 0}`)}
           </div>`;
       }
       bindChartClicks();
@@ -1222,7 +1316,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     });
 
     const maxQInit = Math.max(...BRANCHES.map(b => b.quarters[b.quarters.length - 1].q));
-    const jumps = [1, 20, 40, 60, 80, 100, 120].filter(q => q <= maxQInit);
+    const jumps = maxQInit > 120
+      ? [1, 40, 120, 240, 360, 480, maxQInit].filter((q, idx, arr) => q <= maxQInit && arr.indexOf(q) === idx)
+      : [1, 20, 40, 60, 80, 100, 120].filter(q => q <= maxQInit);
     document.getElementById('quickJumps').innerHTML = jumps.map(jq =>
       `<button data-jq="${jq}" class="jump-btn px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] font-mono">Q${jq}</button>`
     ).join('');
