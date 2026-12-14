@@ -310,7 +310,14 @@ def collect_simulation_telemetry(
             (sum(f.price_cents for f in food_firms) / max(1, len(food_firms))) / 100.0, 2
         )
         food_inv = round(sum(f.inventory for f in food_firms), 1)
+        farm_perish_inv = round(sum(getattr(f, "food_perish_inv", 0.0) for f in food_firms), 1)
+        farm_staple_inv = round(sum(getattr(f, "food_staple_inv", 0.0) for f in food_firms), 1)
         food_workers = sum(len(f.workers) for f in food_firms)
+        fin_firms_t = [f for f in sim.firms.values() if f.sector == "FINANCE_BIZ"]
+        merchant_grain_stock = round(sum(getattr(f, "grain_stock", 0.0) for f in fin_firms_t), 1)
+        hh_pantry_perish = round(sum(getattr(c, "pantry_perish", 0.0) for c in alive_c), 1)
+        hh_pantry_staple = round(sum(getattr(c, "pantry_staple", 0.0) for c in alive_c), 1)
+        hh_pantry_total = round(hh_pantry_perish + hh_pantry_staple, 1)
 
         # Housing & Luxury Estate Tiers
         owners = [c for c in alive_c if c.housing_stock >= 0.20]
@@ -437,6 +444,17 @@ def collect_simulation_telemetry(
                 "farmworkers": food_workers,
                 "avg_price_usd": p_food_avg,
                 "end_inventory_u": food_inv,
+                "farm_perish_inv": diag.get("farm_perish_inv", farm_perish_inv),
+                "farm_staple_inv": diag.get("farm_staple_inv", farm_staple_inv),
+                "merchant_grain_stock": diag.get("merchant_grain_stock", merchant_grain_stock),
+                "merchant_grain_bought": diag.get("merchant_grain_bought", 0.0),
+                "merchant_grain_sold": diag.get("merchant_grain_sold", 0.0),
+                "household_pantry_total": diag.get("household_pantry_total", hh_pantry_total),
+                "household_pantry_perish": diag.get("household_pantry_perish", hh_pantry_perish),
+                "household_pantry_staple": diag.get("household_pantry_staple", hh_pantry_staple),
+                "pantry_drawn_u": diag.get("pantry_drawn_u", 0.0),
+                "pantry_restocked_u": diag.get("pantry_restocked_u", 0.0),
+                "max_land_clear_q": diag.get("max_land_clear_q", round(math.sqrt(max(1.0, sim.cultivated_land)), 2)),
                 "mean_nutrition": round(sum(nutr_vals) / max(1, len(nutr_vals)), 3),
                 "cultivated_land": diag.get("cultivated_land_parcels", round(sim.cultivated_land, 2)),
                 "marginal_soil_q": diag.get("marginal_soil_quality", round(sim.marginal_soil_quality(), 4)),
@@ -527,6 +545,9 @@ def collect_simulation_telemetry(
         "all_deaths_max_yrs": round(all_d_sorted[-1], 1) if all_d_sorted else 0.0,
         "bank_failures_total": sum(sim.bank_failures_total.values()),
         "terminal_cultivated_land": round(sim.cultivated_land, 2),
+        "cum_merchant_grain_bought": round(sum(q_row["food"].get("merchant_grain_bought", 0.0) for q_row in quarters_data), 1),
+        "cum_merchant_grain_sold": round(sum(q_row["food"].get("merchant_grain_sold", 0.0) for q_row in quarters_data), 1),
+        "peak_merchant_grain_stock": round(max((q_row["food"].get("merchant_grain_stock", 0.0) for q_row in quarters_data), default=0.0), 1),
     }
     return {"branch_meta": branch_meta, "summary": summary, "quarters": quarters_data}
 
@@ -996,7 +1017,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         el.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            ${card('Cultivated Land Expansion onto Marginal Acreage (Parcels)', makeSvgChart({
+            ${card('Cultivated Land & Malthus sqrt(L) Frontier Expansion (Parcels)', makeSvgChart({
               series: [
                 { label: 'Total Cultivated Parcels', values: Q.map(x => x.food.cultivated_land), color: c2 },
                 { label: 'Marginal Soil Fertility (x1000)', values: Q.map(x => x.food.marginal_soil_q * 1000), color: c3 },
@@ -1004,7 +1025,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               ],
               branchMetricFn: x => x.food.cultivated_land,
               yFmt: v => fmtNum(v, 0)
-            }), `Farm-owned: ${fmtNum(d.food.farm_owned_land, 1)}p | q_marg=${fmtNum(d.food.marginal_soil_q, 3)}`)}
+            }), `Malthus cap: ${fmtNum(d.food.max_land_clear_q || Math.sqrt(d.food.cultivated_land), 1)}p/q | Farm-owned: ${fmtNum(d.food.farm_owned_land, 1)}p | q_marg=${fmtNum(d.food.marginal_soil_q, 3)}`)}
             ${card('Unclamped Food Price ($/unit) & Mean Nutrition Index', makeSvgChart({
               series: [
                 { label: 'Food Price ($)', values: Q.map(x => x.food.avg_price_usd), color: c3 },
@@ -1013,7 +1034,28 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               branchMetricFn: x => x.food.avg_price_usd,
               yFmt: v => fmtNum(v, 1)
             }), `FOOD ROI: ${fmtNum(d.sectors.FOOD.mean_roi_pct, 1)}% | TFP: ${fmtNum(d.sectors.FOOD.mean_tfp, 4)}`)}
-            ${card(`Nutrition Distribution at Q${d.q} (${d.pop.adults} Adults)`, `<div class="space-y-2.5">${nutrBars}</div>`, `${d.food.farms} active farms`)}
+            ${card('Grain Storage & Household Pantries (50/50 Perish 25% vs Staple 3%)', makeSvgChart({
+              series: [
+                { label: 'FINANCE_BIZ Merchant Grain (3%)', values: Q.map(x => x.food.merchant_grain_stock || 0), color: c5 },
+                { label: 'HH Pantry Staple (3%)', values: Q.map(x => x.food.household_pantry_staple || 0), color: c2 },
+                { label: 'HH Pantry Perish (25%)', values: Q.map(x => x.food.household_pantry_perish || 0), color: c3 },
+                { label: 'Farm Staple Inv (3%)', values: Q.map(x => x.food.farm_staple_inv || 0), color: c1 },
+                { label: 'Farm Perish Inv (25%)', values: Q.map(x => x.food.farm_perish_inv || 0), color: c6 }
+              ],
+              branchMetricFn: x => (x.food.merchant_grain_stock || 0) + (x.food.household_pantry_total || 0),
+              yFmt: v => fmtNum(v, 0)
+            }), `Q${d.q}: Merchant=${fmtNum(d.food.merchant_grain_stock || 0, 1)}u | Pantry=${fmtNum(d.food.household_pantry_total || 0, 1)}u (P:${fmtNum(d.food.household_pantry_perish || 0, 0)} / S:${fmtNum(d.food.household_pantry_staple || 0, 0)})`)}
+            ${card('Merchant Grain Arbitrage & Pantry Cushion Flows (u/qtr)', makeSvgChart({
+              series: [
+                { label: 'Merchant Bought (Staple)', values: Q.map(x => x.food.merchant_grain_bought || 0), color: c1 },
+                { label: 'Merchant Sold (Arbitrage)', values: Q.map(x => x.food.merchant_grain_sold || 0), color: c4 },
+                { label: 'HH Pantry Drawn', values: Q.map(x => x.food.pantry_drawn_u || 0), color: c3 },
+                { label: 'HH Pantry Restocked', values: Q.map(x => x.food.pantry_restocked_u || 0), color: c2 }
+              ],
+              branchMetricFn: x => x.food.merchant_grain_sold || 0,
+              yFmt: v => fmtNum(v, 0)
+            }), `Q${d.q}: Buy=${fmtNum(d.food.merchant_grain_bought || 0, 1)}u | Sell=${fmtNum(d.food.merchant_grain_sold || 0, 1)}u | FIN ROI=${fmtNum(d.sectors.FINANCE_BIZ.mean_roi_pct, 1)}%`)}
+            ${card(`Nutrition Distribution at Q${d.q} (${d.pop.adults} Adults)`, `<div class="space-y-2.5">${nutrBars}</div>`, `${d.food.farms} active farms | Farm Inv P:${fmtNum(d.food.farm_perish_inv || 0, 0)} / S:${fmtNum(d.food.farm_staple_inv || 0, 0)}`)}
             ${card('Farm Labor, Food Buffer Inventory & Farm Count', makeSvgChart({
               series: [
                 { label: 'Farmworkers Employed', values: Q.map(x => x.food.farmworkers), color: c1 },

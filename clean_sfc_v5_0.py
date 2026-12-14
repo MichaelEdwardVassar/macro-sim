@@ -115,6 +115,8 @@ DEPR_MACH = 0.0400
 DEPR_INFRA = 0.0200
 DEPR_WARDROBE = 0.0800
 DEPR_LUXURY = 0.0450
+SPOIL_FOOD_PERISH = 0.2500
+SPOIL_FOOD_STAPLE = 0.0300
 
 LAMBDA_INTRA = 0.100
 CROSS_SECTOR_CAP = 0.50
@@ -199,6 +201,8 @@ class CitizenV5:
     health: float = 1.0
     illness_severity: float = 0.0
     nutrition: float = 1.0
+    pantry_perish: float = 0.0
+    pantry_staple: float = 0.0
     alive: bool = True
     employed_at: str | None = None
     job_tenure_qtrs: int = 0
@@ -221,6 +225,10 @@ class FirmV5:
     machinery: float = 14.0
     land_owned: float = 0.0
     inventory: float = 5.0
+    food_perish_inv: float = 0.0
+    food_staple_inv: float = 0.0
+    grain_stock: float = 0.0
+    grain_avg_cost_cents: float = 0.0
     price_cents: int = 12_00
     unskilled_wage_cents: int = 190_00
     guild_wage_cents: int = 400_00
@@ -242,6 +250,62 @@ class FirmV5:
         s = sector or self.sector
         return 1.0 + self.intra_know[s] + self.cross_know[s]
 
+    def sync_food_inv(self) -> None:
+        if self.sector == "FOOD":
+            self.food_perish_inv = max(0.0, self.food_perish_inv)
+            self.food_staple_inv = max(0.0, self.food_staple_inv)
+            self.inventory = self.food_perish_inv + self.food_staple_inv
+
+    def add_food_production(self, out: float) -> None:
+        """Splits fresh FOOD harvest 50/50 into high-spoilage perishable & low-spoilage grain/staple."""
+        if out <= 0.0:
+            return
+        half = 0.50 * out
+        self.food_perish_inv += half
+        self.food_staple_inv += out - half
+        self.sync_food_inv()
+
+    def deduct_food(self, q: float, mode: str = "general") -> Tuple[float, float]:
+        """
+        Deducts up to `q` units from a FOOD firm while keeping `inventory == food_perish_inv + food_staple_inv`:
+          - mode='perish': strictly from `food_perish_inv`
+          - mode='staple': strictly from `food_staple_inv`
+          - mode='general': pro-rata across perishable and staple (preserving 50/50 market balance & never wasting remaining stock)
+        """
+        if q <= 0.0 or self.sector != "FOOD":
+            return 0.0, 0.0
+        dp, ds = 0.0, 0.0
+        if mode == "perish":
+            dp = min(q, self.food_perish_inv)
+            self.food_perish_inv = max(0.0, self.food_perish_inv - dp)
+        elif mode == "staple":
+            ds = min(q, self.food_staple_inv)
+            self.food_staple_inv = max(0.0, self.food_staple_inv - ds)
+        else:
+            tot_f = self.food_perish_inv + self.food_staple_inv
+            if tot_f > 1e-12:
+                take = min(q, tot_f)
+                share_p = self.food_perish_inv / tot_f
+                dp = min(self.food_perish_inv, take * share_p)
+                ds = min(self.food_staple_inv, take - dp)
+                rem = take - (dp + ds)
+                if rem > 1e-12:
+                    ex_p = min(rem, max(0.0, self.food_perish_inv - dp))
+                    dp += ex_p
+                    rem -= ex_p
+                    ex_s = min(rem, max(0.0, self.food_staple_inv - ds))
+                    ds += ex_s
+                self.food_perish_inv = max(0.0, self.food_perish_inv - dp)
+                self.food_staple_inv = max(0.0, self.food_staple_inv - ds)
+        self.sync_food_inv()
+        return dp, ds
+
+    def spoil_food(self) -> None:
+        if self.sector == "FOOD":
+            self.food_perish_inv *= (1.0 - SPOIL_FOOD_PERISH)
+            self.food_staple_inv *= (1.0 - SPOIL_FOOD_STAPLE)
+            self.sync_food_inv()
+
     def switch_sector(
         self,
         new_sec: str,
@@ -255,6 +319,11 @@ class FirmV5:
         self.price_cents = mkt_price_cents if mkt_price_cents is not None else SECTOR_INIT_PRICE_CENTS[new_sec]
         # Physical structures and unsold machinery are preserved/repurposed (excess machinery is sold before calling switch_sector)
         self.inventory = 0.0
+        self.food_perish_inv = 0.0
+        self.food_staple_inv = 0.0
+        if new_sec != "FINANCE_BIZ":
+            self.grain_stock = 0.0
+            self.grain_avg_cost_cents = 0.0
         eff_k = max(0.5, (max(0.1, self.structures) ** 0.40) * (max(0.1, self.machinery) ** 0.60))
         self.expected_demand = max(0.5, 0.85 * eff_k * SECTOR_CAPITAL_PROD[new_sec])
         self.demand_history.clear()
@@ -324,6 +393,16 @@ class ClosedMacroEconomyV50:
         self.last_med_coverage: float = 1.0
         self.last_ghost_closures: int = 0
 
+        # Commodity Storage, Real Food Price Benchmark, Pantry & Malthus Land-Clearing Telemetry State
+        self.real_food_price_hist: List[float] = []
+        self.last_merchant_grain_bought_u: float = 0.0
+        self.last_merchant_grain_sold_u: float = 0.0
+        self.last_merchant_grain_rev_cents: int = 0
+        self.last_merchant_grain_cost_cents: int = 0
+        self.last_pantry_drawn_u: float = 0.0
+        self.last_pantry_restocked_u: float = 0.0
+        self.last_max_land_clear_q: float = math.sqrt(max(1.0, self.cultivated_land))
+
         self.citizens: Dict[str, CitizenV5] = {}
         self.next_hid_seq = 0
         self.firms: Dict[str, FirmV5] = {}
@@ -378,10 +457,13 @@ class ClosedMacroEconomyV50:
                 2.10 if is_ll
                 else (0.95 if g != "UNSKILLED" else (0.45 if age_q >= 148 else 0.15))
             )
+            init_fam_eq = 1.0 + 0.45 * len(kids)
+            init_pantry_half = round(0.50 * 0.40 * 0.78 * init_fam_eq, 4)
             c = CitizenV5(
                 hid=hid, bank=bank, age_qtrs=age_q, is_landlord=is_ll,
                 land_parcels=parcels, housing_stock=init_house,
                 luxury_goods_stock=init_lux,
+                pantry_perish=init_pantry_half, pantry_staple=init_pantry_half,
                 literacy=self.rng.uniform(0.60, 0.95), guild=g, dependents_qtrs=kids,
                 last_net_cents=180_00,
             )
@@ -443,12 +525,16 @@ class ClosedMacroEconomyV50:
                 init_p = SECTOR_INIT_PRICE_CENTS[sec]
                 init_dem = init_dem_by_sec[sec]
                 init_inv = 0.0 if sec == "ENERGY" else round(init_dem * 0.35, 2)
+                init_fp = round(init_inv * 0.50, 4) if sec == "FOOD" else 0.0
+                init_fs = round(init_inv - init_fp, 4) if sec == "FOOD" else 0.0
                 self.firms[fid] = FirmV5(
                     fid=fid,
                     sector=sec,
                     bank=bank,
                     price_cents=init_p,
-                    inventory=init_inv,
+                    inventory=(init_fp + init_fs) if sec == "FOOD" else init_inv,
+                    food_perish_inv=init_fp,
+                    food_staple_inv=init_fs,
                     expected_demand=init_dem,
                 )
                 self._create_loan(bank, fid, 5_500_00)
@@ -1135,16 +1221,20 @@ class ClosedMacroEconomyV50:
                 low_h = min(heirs, key=lambda x: x.housing_stock)
                 low_h.housing_stock += dec.housing_stock
 
-            # Divide land parcels, rental housing, luxury goods, equity_shares & minor dependents evenly
+            # Divide land parcels, rental housing, luxury goods, equity_shares, food pantries & minor dependents evenly
             each_land = dec.land_parcels / n_heirs
             each_rental = getattr(dec, "rental_housing_stock", 0.0) / n_heirs
             each_lux = dec.luxury_goods_stock / n_heirs
             each_eq = dec.equity_shares / n_heirs
+            each_pp = getattr(dec, "pantry_perish", 0.0) / n_heirs
+            each_ps = getattr(dec, "pantry_staple", 0.0) / n_heirs
             for h in heirs:
                 h.land_parcels += each_land
                 h.rental_housing_stock = getattr(h, "rental_housing_stock", 0.0) + each_rental
                 h.luxury_goods_stock += each_lux
                 h.equity_shares += each_eq
+                h.pantry_perish = getattr(h, "pantry_perish", 0.0) + each_pp
+                h.pantry_staple = getattr(h, "pantry_staple", 0.0) + each_ps
                 h.is_landlord = (h.land_parcels > 0.01 or h.rental_housing_stock > 0.25)
             for idx_k, kid_age in enumerate(dec.dependents_qtrs):
                 heirs[idx_k % n_heirs].dependents_qtrs.append(kid_age)
@@ -1177,6 +1267,8 @@ class ClosedMacroEconomyV50:
         dec.listed_dom_qtrs = 0
         dec.listed_ask_unit_cents = 0
         dec.luxury_goods_stock = 0.0
+        dec.pantry_perish = 0.0
+        dec.pantry_staple = 0.0
         dec.land_parcels = 0.0
         dec.equity_shares = 0.0
         dec.is_landlord = False
