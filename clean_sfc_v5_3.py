@@ -267,6 +267,10 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
             assert a_sum == l_sum, f"SFC bilateral mismatch [{asset_k} vs {liab_k}]: {a_sum} != {l_sum}"
 
         for (ent, acct), val in bal.items():
+            if acct in ("deposit", "tbills"):
+                assert val >= 0, f"Entity {ent} holds negative {acct}={val}!"
+            elif acct in ("loan_liab", "mortgage_liab"):
+                assert val <= 0, f"Entity {ent} holds positive liability {acct}={val}!"
             if val != 0 and len(ent) > 1 and ent[0] == "F" and ent[1:].isdigit():
                 assert ent in self.firms, f"Liquidated firm {ent} still holds {acct}={val}!"
 
@@ -1932,34 +1936,37 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         rent_vs_buy_deferrals += 1
 
                 if approved:
+                    actual_mort_draw = 0
                     if mort_draw > 0:
-                        self._create_mortgage(c.bank, hid, mort_draw)
-                        new_mortgages += 1
-                    purchase_budget = cash_down + mort_draw
+                        actual_mort_draw = self._create_mortgage(c.bank, hid, mort_draw)
+                        if actual_mort_draw > 0:
+                            new_mortgages += 1
+                    purchase_budget = cash_down + actual_mort_draw
                     bought_u = 0.0
 
-                    if matching_resale is not None:
-                        bought_u = self._buy_whole_resale_listing(
-                            c, matching_resale, whole_home_listings, purchase_budget, p_con, buy_sec, cleared_housing_trades
-                        )
-                        if bought_u > 0.0:
-                            resale_units_traded += bought_u
-                            whole_homes_resold += 1
+                    if actual_mort_draw >= mort_draw:
+                        if matching_resale is not None:
+                            bought_u = self._buy_whole_resale_listing(
+                                c, matching_resale, whole_home_listings, purchase_budget, p_con, buy_sec, cleared_housing_trades
+                            )
+                            if bought_u > 0.0:
+                                resale_units_traded += bought_u
+                                whole_homes_resold += 1
 
-                    if bought_u == 0.0 and total_const_avail >= target_first_home and purchase_budget > 0:
-                        bought_u = buy_sec(c, "CONSTRUCTION", target_first_home, purchase_budget, include_tail=True)
-                        if bought_u > 0.0:
-                            cleared_housing_trades.append((bought_u, p_con))
+                        if bought_u == 0.0 and total_const_avail >= target_first_home and purchase_budget > 0:
+                            bought_u = buy_sec(c, "CONSTRUCTION", target_first_home, purchase_budget, include_tail=True)
+                            if bought_u > 0.0:
+                                cleared_housing_trades.append((bought_u, p_con))
 
                     if bought_u > 0.0:
                         c.housing_stock += bought_u
                         c.living_with_parent_id = None
                         effective_shelter = c.housing_stock
                         first_time_buyers += 1
-                    elif mort_draw > 0:
+                    elif actual_mort_draw > 0:
                         self.ledger.post([
-                            (c.hid, "deposit", -mort_draw), (c.bank, "deposit_liab", +mort_draw),
-                            (c.bank, "mortgages", -mort_draw), (c.hid, "mortgage_liab", +mort_draw),
+                            (c.hid, "deposit", -actual_mort_draw), (c.bank, "deposit_liab", +actual_mort_draw),
+                            (c.bank, "mortgages", -actual_mort_draw), (c.hid, "mortgage_liab", +actual_mort_draw),
                         ])
                         new_mortgages -= 1
                 if c.housing_stock < 0.20:
@@ -2029,11 +2036,17 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             m_draw_up = self._calc_mortgage_draw(hid, lux_listing["units"] - c.housing_stock, lux_unit_ask)
                         avail_up_cash = max(0, self.ledger.get(hid, "deposit") - natural_wage_cents)
                         if avail_up_cash + m_draw_up >= lux_cost:
+                            actual_m_draw_up = 0
                             if m_draw_up > 0:
-                                self._create_mortgage(c.bank, hid, m_draw_up)
-                                new_mortgages += 1
-                            got_lux_home = self._buy_whole_resale_listing(
-                                c, lux_listing, whole_home_listings, avail_up_cash + m_draw_up, p_con, buy_sec, cleared_housing_trades
+                                actual_m_draw_up = self._create_mortgage(c.bank, hid, m_draw_up)
+                                if actual_m_draw_up > 0:
+                                    new_mortgages += 1
+                            got_lux_home = (
+                                self._buy_whole_resale_listing(
+                                    c, lux_listing, whole_home_listings, avail_up_cash + actual_m_draw_up, p_con, buy_sec, cleared_housing_trades
+                                )
+                                if avail_up_cash + actual_m_draw_up >= lux_cost
+                                else 0.0
                             )
                             if got_lux_home > 0.0:
                                 old_whole_home = c.housing_stock
@@ -2054,18 +2067,17 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                 whole_homes_resold += 1
                                 luxury_home_upgrades += 1
                                 traded_up_whole = True
-                            elif m_draw_up > 0:
+                            elif actual_m_draw_up > 0:
                                 self.ledger.post([
-                                    (c.hid, "deposit", -m_draw_up), (c.bank, "deposit_liab", +m_draw_up),
-                                    (c.bank, "mortgages", -m_draw_up), (c.hid, "mortgage_liab", +m_draw_up),
+                                    (c.hid, "deposit", -actual_m_draw_up), (c.bank, "deposit_liab", +actual_m_draw_up),
+                                    (c.bank, "mortgages", -actual_m_draw_up), (c.hid, "mortgage_liab", +actual_m_draw_up),
                                 ])
                                 new_mortgages -= 1
 
                 if not traded_up_whole and house_gap > 0.01:
                     if house_gap >= 0.45 and c.employed_at is not None and self._bank_car(c.bank) > 0.082:
                         m_draw = self._calc_mortgage_draw(hid, house_gap, p_con)
-                        if m_draw > 0:
-                            self._create_mortgage(c.bank, hid, m_draw)
+                        if m_draw > 0 and self._create_mortgage(c.bank, hid, m_draw) > 0:
                             new_mortgages += 1
                     added_u = buy_sec(c, "CONSTRUCTION", house_gap, int(self.ledger.get(hid, "deposit") * 0.40), include_tail=(house_gap >= 0.5))
                     if added_u >= 0.90:
@@ -2310,12 +2322,18 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         max_icr_btl = max(0, int(exp_ann_rent / max(0.02, 1.25 * btl_rate)) - cur_m_ll)
                         btl_draw = min(int(0.70 * acq_cost), max_ltv_btl, max_icr_btl)
                     if ll_cash_eq + btl_draw >= acq_cost:
+                        actual_btl_draw = 0
                         if btl_draw > 50_00:
-                            self._create_mortgage(ll.bank, ll.hid, btl_draw)
-                            new_mortgages += 1
-                            btl_mortgages_new += 1
-                        got_w = self._buy_whole_resale_listing(
-                            ll, lst, whole_home_listings, ll_cash_eq + btl_draw, p_con, buy_sec, cleared_housing_trades
+                            actual_btl_draw = self._create_mortgage(ll.bank, ll.hid, btl_draw)
+                            if actual_btl_draw > 0:
+                                new_mortgages += 1
+                                btl_mortgages_new += 1
+                        got_w = (
+                            self._buy_whole_resale_listing(
+                                ll, lst, whole_home_listings, ll_cash_eq + actual_btl_draw, p_con, buy_sec, cleared_housing_trades
+                            )
+                            if ll_cash_eq + actual_btl_draw >= acq_cost
+                            else 0.0
                         )
                         if got_w > 0.0:
                             ll.rental_housing_stock += got_w
@@ -2323,10 +2341,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             whole_homes_resold += 1
                             bought_whole_ll = got_w
                             break
-                        elif btl_draw > 50_00:
+                        elif actual_btl_draw > 0:
                             self.ledger.post([
-                                (ll.hid, "deposit", -btl_draw), (ll.bank, "deposit_liab", +btl_draw),
-                                (ll.bank, "mortgages", -btl_draw), (ll.hid, "mortgage_liab", +btl_draw),
+                                (ll.hid, "deposit", -actual_btl_draw), (ll.bank, "deposit_liab", +actual_btl_draw),
+                                (ll.bank, "mortgages", -actual_btl_draw), (ll.hid, "mortgage_liab", +actual_btl_draw),
                             ])
                             new_mortgages -= 1
                             btl_mortgages_new -= 1
@@ -2341,18 +2359,24 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         max_icr_btl2 = max(0, int(exp_ann_rent2 / max(0.02, 1.25 * btl_rate)) - cur_m_ll2)
                         btl_draw_new = min(int(0.70 * p_con), max_ltv_btl2, max_icr_btl2)
                     if ll_cash_eq + btl_draw_new >= p_con and sum(f.inventory for f in sec_pool["CONSTRUCTION"]) >= 1.0:
+                        actual_btl_draw_new = 0
                         if btl_draw_new > 50_00:
-                            self._create_mortgage(ll.bank, ll.hid, btl_draw_new)
-                            new_mortgages += 1
-                            btl_mortgages_new += 1
-                        got_nb = buy_sec(ll, "CONSTRUCTION", 1.0, ll_cash_eq + btl_draw_new, include_tail=True)
+                            actual_btl_draw_new = self._create_mortgage(ll.bank, ll.hid, btl_draw_new)
+                            if actual_btl_draw_new > 0:
+                                new_mortgages += 1
+                                btl_mortgages_new += 1
+                        got_nb = (
+                            buy_sec(ll, "CONSTRUCTION", 1.0, ll_cash_eq + actual_btl_draw_new, include_tail=True)
+                            if ll_cash_eq + actual_btl_draw_new >= p_con
+                            else 0.0
+                        )
                         if got_nb > 0.0:
                             ll.rental_housing_stock += got_nb
                             cleared_housing_trades.append((got_nb, p_con))
-                        elif btl_draw_new > 50_00:
+                        elif actual_btl_draw_new > 0:
                             self.ledger.post([
-                                (ll.hid, "deposit", -btl_draw_new), (ll.bank, "deposit_liab", +btl_draw_new),
-                                (ll.bank, "mortgages", -btl_draw_new), (ll.hid, "mortgage_liab", +btl_draw_new),
+                                (ll.hid, "deposit", -actual_btl_draw_new), (ll.bank, "deposit_liab", +actual_btl_draw_new),
+                                (ll.bank, "mortgages", -actual_btl_draw_new), (ll.hid, "mortgage_liab", +actual_btl_draw_new),
                             ])
                             new_mortgages -= 1
                             btl_mortgages_new -= 1

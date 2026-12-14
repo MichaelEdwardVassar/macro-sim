@@ -356,21 +356,23 @@ class ClosedMacroEconomyV50:
     def _allow_self_capex(self) -> bool:
         return False
 
-    def _create_loan(self, bank: str, borrower: str, cents: int) -> None:
+    def _create_loan(self, bank: str, borrower: str, cents: int) -> int:
         if cents <= 0:
-            return
+            return 0
         self.ledger.post([
             (borrower, "deposit", +cents), (bank, "deposit_liab", -cents),
             (bank, "loans", +cents), (borrower, "loan_liab", -cents),
         ])
+        return cents
 
-    def _create_mortgage(self, bank: str, hid: str, cents: int) -> None:
+    def _create_mortgage(self, bank: str, hid: str, cents: int) -> int:
         if cents <= 0:
-            return
+            return 0
         self.ledger.post([
             (hid, "deposit", +cents), (bank, "deposit_liab", -cents),
             (bank, "mortgages", +cents), (hid, "mortgage_liab", -cents),
         ])
+        return cents
 
     def marginal_soil_quality(self, land_total: float | None = None) -> float:
         """Ricardian natural fertility of the marginal cultivated parcel beyond prime 1,000 valley parcels."""

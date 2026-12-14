@@ -140,13 +140,13 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         fallback = int((requested_cents - headroom) * 0.25) if self._bank_car(bank) > 0.095 else 0
         return headroom + fallback
 
-    def _create_loan(self, bank: str, borrower: str, cents: int) -> None:
+    def _create_loan(self, bank: str, borrower: str, cents: int) -> int:
         allowed = self._max_reserve_compliant_credit(bank, cents) if self.quarter > 0 else cents
-        super()._create_loan(bank, borrower, allowed)
+        return super()._create_loan(bank, borrower, allowed)
 
-    def _create_mortgage(self, bank: str, hid: str, cents: int) -> None:
+    def _create_mortgage(self, bank: str, hid: str, cents: int) -> int:
         allowed = self._max_reserve_compliant_credit(bank, cents) if self.quarter > 0 else cents
-        super()._create_mortgage(bank, hid, allowed)
+        return super()._create_mortgage(bank, hid, allowed)
 
     def announce_next_policy(self) -> Dict[str, float]:
         if self._pending_policy is not None:
