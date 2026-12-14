@@ -212,6 +212,7 @@ class ClosedMacroEconomyV50:
         self.nat_rng = random.Random(nat_seed)
         self.ledger = Ledger()
         self.quarter = 0
+        self.cultivated_land: float = self.TOTAL_LAND
 
         self.policy_rate = round(self.nat_rng.uniform(0.025, 0.075), 4)
         self.tax_mult = round(self.nat_rng.uniform(0.80, 1.25), 3)
@@ -235,6 +236,19 @@ class ClosedMacroEconomyV50:
         self.last_rd_velocity: Dict[str, float] = {s: 0.0 for s in SECTORS}
 
         self.banks = ["BankA", "BankB"]
+        init_tb_y = max(0.01, self.policy_rate * 0.90)
+        self.bank_bond_yield: Dict[str, float] = {b: init_tb_y for b in self.banks}
+        self.bank_mort_yield: Dict[str, float] = {b: self.policy_rate + 0.020 for b in self.banks}
+        self.bank_loss_ema: Dict[str, float] = {b: 0.0025 for b in self.banks}
+        self.bank_q_losses_cents: Dict[str, int] = {b: 0 for b in self.banks}
+        self.bank_failures_total: Dict[str, int] = {b: 0 for b in self.banks}
+        self.bank_receivership_qtrs: Dict[str, int] = {b: 0 for b in self.banks}
+        self.fdic_deficit_cents: int = 0
+        self.last_fdic_assessments_cents: int = 0
+        self.last_bail_in_cents: int = 0
+        self.last_shareholder_levy_cents: int = 0
+        self.last_bank_failures: int = 0
+        self._failed_banks_this_q: set[str] = set()
         self.citizens: Dict[str, CitizenV5] = {}
         self.next_hid_seq = 0
         self.firms: Dict[str, FirmV5] = {}
@@ -246,7 +260,7 @@ class ClosedMacroEconomyV50:
         self._bootstrap()
 
     def _bootstrap(self) -> None:
-        eq_buf = self.rng.randint(140_000_00, 210_000_00)
+        eq_buf = self.rng.randint(64_000_00, 82_000_00)
         for b in self.banks:
             self.ledger.post([
                 (b, "reserves", +700_000_00), ("Fed", "reserve_liab", -700_000_00),
@@ -335,7 +349,7 @@ class ClosedMacroEconomyV50:
         cur_m = -self.ledger.get(hid, "mortgage_liab")
         max_ltv_loan = int(0.80 * (c.housing_stock + house_gap) * self.house_price_cents) - cur_m
         spend_need = int(house_gap * p_con)
-        if max_ltv_loan > 50_00 and self._mortgage_rate(c.bank) < 0.115:
+        if max_ltv_loan > 50_00:
             return min(max_ltv_loan, int(spend_need * 0.80))
         return 0
 
@@ -358,24 +372,52 @@ class ClosedMacroEconomyV50:
             (bank, "mortgages", +cents), (hid, "mortgage_liab", -cents),
         ])
 
+    def marginal_soil_quality(self, land_total: float | None = None) -> float:
+        """Ricardian natural fertility of the marginal cultivated parcel beyond prime 1,000 valley parcels."""
+        L = self.cultivated_land if land_total is None else land_total
+        return 1.0 if L <= self.TOTAL_LAND else (self.TOTAL_LAND / L) ** 0.45
+
+    def average_soil_quality(self, land_total: float | None = None) -> float:
+        """Exact integral average soil fertility across all currently cultivated parcels [0, L]."""
+        L = self.cultivated_land if land_total is None else land_total
+        if L <= self.TOTAL_LAND:
+            return 1.0
+        base = self.TOTAL_LAND
+        return (base / L) + ((base ** 0.45) / (0.55 * L)) * ((L ** 0.55) - (base ** 0.55))
+
     def _bank_car(self, bank: str) -> float:
         risk_assets = max(
             1_00,
             self.ledger.get(bank, "loans") + int(0.50 * self.ledger.get(bank, "mortgages")),
         )
-        eq = max(0, -self.ledger.get(bank, "bank_equity"))
+        eq = -self.ledger.get(bank, "bank_equity")
         return eq / risk_assets
+
+    def _fdic_assessment_rate_q(self, bank: str) -> float:
+        car = max(0.0, self._bank_car(bank))
+        risk_surcharge = 0.015 * max(0.0, 0.10 - car)
+        deficit_surcharge = 0.0012 if self.fdic_deficit_cents > 0 else 0.0
+        return 0.00030 + risk_surcharge + deficit_surcharge
 
     def _loan_rate(self, bank: str) -> float:
         car = self._bank_car(bank)
-        spread = 0.018 + (0.055 * max(0.0, 0.095 - car) / 0.02 if car < 0.095 else 0.0)
-        return self.policy_rate + min(0.12, spread)
+        loss_markup = 4.0 * self.bank_loss_ema.get(bank, 0.0025) * 1.35
+        fdic_pass = 4.0 * self._fdic_assessment_rate_q(bank)
+        cap_scarcity = 0.045 * max(0.0, 0.105 - car) / 0.025
+        rec_pen = 0.015 if self.bank_receivership_qtrs.get(bank, 0) > 0 else 0.0
+        return self.policy_rate + 0.018 + loss_markup + fdic_pass + cap_scarcity + rec_pen
 
     def _mortgage_rate(self, bank: str) -> float:
-        return self._loan_rate(bank) - 0.004
+        return max(0.001, self._loan_rate(bank) - 0.004)
 
-    def _deposit_rate(self) -> float:
-        return max(0.0, self.policy_rate - 0.015)
+    def _deposit_rate(self, bank: str | None = None) -> float:
+        base = max(0.0, 0.58 * self.policy_rate - 0.005)
+        if bank is not None:
+            dep_l = max(1_00, -self.ledger.get(bank, "deposit_liab"))
+            res_r = self.ledger.get(bank, "reserves") / dep_l
+            if res_r < 0.16 and self._bank_car(bank) > 0.09:
+                return base + 0.0035
+        return base
 
     def set_forward_guidance(
         self,
@@ -401,14 +443,19 @@ class ClosedMacroEconomyV50:
         }
 
     def _choose_bank_logit(self, beta_rate: float = 45.0, use_mortgage: bool = False) -> str:
-        """Imperfect-information logit bank choice preferring lower interest spreads and stronger Basel CAR."""
+        """Shift-invariant softmax bank choice preferring lower rates, stronger CAR, and non-receivership banks."""
         r_a = self._mortgage_rate("BankA") if use_mortgage else self._loan_rate("BankA")
         r_b = self._mortgage_rate("BankB") if use_mortgage else self._loan_rate("BankB")
         car_a = self._bank_car("BankA")
         car_b = self._bank_car("BankB")
-        diff = max(-8.0, min(8.0, beta_rate * (r_a - r_b) - 4.0 * (car_a - car_b)))
-        p_a = 1.0 / (1.0 + math.exp(diff))
-        return "BankA" if self.rng.random() < p_a else "BankB"
+        rec_a = -0.90 if self.bank_receivership_qtrs.get("BankA", 0) > 0 else 0.0
+        rec_b = -0.90 if self.bank_receivership_qtrs.get("BankB", 0) > 0 else 0.0
+        u_a = -beta_rate * r_a + 4.0 * car_a + rec_a
+        u_b = -beta_rate * r_b + 4.0 * car_b + rec_b
+        m_u = max(u_a, u_b)
+        wa = math.exp(u_a - m_u)
+        wb = math.exp(u_b - m_u)
+        return "BankA" if (self.rng.random() * (wa + wb)) < wa else "BankB"
 
     def _switch_entity_bank(self, entity_id: str, cur_bank: str, new_bank: str) -> str:
         """Switches a debt-free citizen or firm between commercial banks with zero-sum reserve settlement."""
@@ -427,20 +474,40 @@ class ClosedMacroEconomyV50:
             ])
         return new_bank
 
+    def _liquidate_bank_tbills_mtm(self, needy: str, short: int) -> int:
+        """Liquidates bank sovereign bond holdings to raise `short` reserves, realizing duration MTM losses if spot yield > coupon."""
+        own_tb = self.ledger.get(needy, "tbills")
+        if own_tb <= 0 or short <= 0:
+            return 0
+        spot_y = max(0.01, self.policy_rate * 0.90)
+        coup_y = self.bank_bond_yield.get(needy, spot_y)
+        # ~3.5-year effective bond portfolio duration: selling low-coupon bonds in a high-rate regime realizes MTM discount loss
+        price_ratio = 1.0 / (1.0 + 3.5 * max(0.0, spot_y - coup_y))
+        need_face = min(own_tb, int(math.ceil(short / max(0.35, price_ratio))))
+        if need_face <= 0:
+            return 0
+        cash_proceeds = max(1, min(need_face, int(round(need_face * price_ratio))))
+        mtm_loss = need_face - cash_proceeds
+        self.ledger.post([
+            (needy, "tbills", -need_face), ("Fed", "tbills", +need_face),
+            (needy, "reserves", +need_face), ("Fed", "reserve_liab", -need_face),
+        ])
+        if mtm_loss > 0:
+            self.ledger.post([
+                (needy, "reserves", -mtm_loss), ("Fed", "reserve_liab", +mtm_loss),
+                ("Treasury", "tsa_fed", +mtm_loss), ("Fed", "tsa_liab", -mtm_loss),
+                (needy, "bank_equity", +mtm_loss), ("Shareholders", "bank_equity_asset", -mtm_loss),
+            ])
+            self.bank_q_losses_cents[needy] = self.bank_q_losses_cents.get(needy, 0) + mtm_loss
+        return cash_proceeds
+
     def _settle_reserves(self, needy: str, needed: int) -> None:
         have = self.ledger.get(needy, "reserves")
         if have >= needed:
             return
         short = needed - have
-        # 1. Liquidate / repo commercial bank T-bill holdings at the Fed before borrowing
-        own_tb = self.ledger.get(needy, "tbills")
-        if own_tb > 0:
-            sell_tb = min(short, own_tb)
-            self.ledger.post([
-                (needy, "tbills", -sell_tb), ("Fed", "tbills", +sell_tb),
-                (needy, "reserves", +sell_tb), ("Fed", "reserve_liab", -sell_tb),
-            ])
-            short -= sell_tb
+        # 1. Liquidate commercial bank bond holdings (at MTM secondary-market price!) before borrowing
+        short -= self._liquidate_bank_tbills_mtm(needy, short)
         if short <= 0:
             return
         # 2. Interbank market
@@ -473,18 +540,41 @@ class ClosedMacroEconomyV50:
         if cents <= 0:
             return 0
         c = self.citizens[hid]
-        fed_tb = self.ledger.get("Fed", "tbills")
         dep = self.ledger.get(hid, "deposit")
-        amt = min(cents, fed_tb, dep)
-        if amt <= 0:
+        spend = min(cents, dep)
+        if spend <= 0:
             return 0
-        self._settle_reserves(c.bank, amt)
-        self.ledger.post([
-            (hid, "deposit", -amt), (c.bank, "deposit_liab", +amt),
-            (c.bank, "reserves", -amt), ("Fed", "reserve_liab", +amt),
-            (hid, "tbills", +amt), ("Fed", "tbills", -amt),
-        ])
-        return amt
+        fed_tb = max(0, self.ledger.get("Fed", "tbills") - 20_000_00)
+        from_fed = min(spend, fed_tb)
+        bought_total = 0
+        if from_fed > 0:
+            self._settle_reserves(c.bank, from_fed)
+            self.ledger.post([
+                (hid, "deposit", -from_fed), (c.bank, "deposit_liab", +from_fed),
+                (c.bank, "reserves", -from_fed), ("Fed", "reserve_liab", +from_fed),
+                (hid, "tbills", +from_fed), ("Fed", "tbills", -from_fed),
+            ])
+            bought_total += from_fed
+            spend -= from_fed
+        # Secondary bond market: if Fed's open-market portfolio is tapped, savers buy bonds from commercial bank's book at MTM price!
+        bank_tb = self.ledger.get(c.bank, "tbills")
+        if spend > 0 and bank_tb > 0:
+            spot_y = max(0.01, self.policy_rate * 0.90)
+            coup_y = self.bank_bond_yield.get(c.bank, spot_y)
+            price_ratio = 1.0 / (1.0 + 3.5 * max(0.0, spot_y - coup_y))
+            face_amt = min(bank_tb, int(round(spend / max(0.35, price_ratio))))
+            cash_paid = max(1, min(spend, face_amt, int(round(face_amt * price_ratio))))
+            if face_amt >= cash_paid > 0:
+                mtm_loss = face_amt - cash_paid
+                self.ledger.post([
+                    (hid, "deposit", -cash_paid), (c.bank, "deposit_liab", +cash_paid),
+                    (c.bank, "tbills", -face_amt), (hid, "tbills", +face_amt),
+                    (c.bank, "bank_equity", +mtm_loss), ("Shareholders", "bank_equity_asset", -mtm_loss),
+                ])
+                if mtm_loss > 0:
+                    self.bank_q_losses_cents[c.bank] = self.bank_q_losses_cents.get(c.bank, 0) + mtm_loss
+                bought_total += cash_paid
+        return bought_total
 
     def _redeem_citizen_tbills(self, hid: str, cents: int) -> int:
         if cents <= 0:
@@ -552,11 +642,11 @@ class ClosedMacroEconomyV50:
             prev = cap
         return int(round(tax))
 
-    def _record_within_firm_rd(self, f: FirmV5, rd_spend_cents: int, mach_price_cents: int) -> None:
+    def _record_within_firm_rd(self, f: FirmV5, rd_spend_cents: int, rd_unit_cost_cents: int) -> None:
         if rd_spend_cents <= 0:
             f.last_rd_intensity = 0.0
             return
-        real_rd_units = rd_spend_cents / max(100, mach_price_cents)
+        real_rd_units = rd_spend_cents / max(1, rd_unit_cost_cents)
         scale_norm = max(8.0, f.structures + f.machinery)
         f.last_rd_intensity = real_rd_units / scale_norm
         delta_rd = 0.018 * f.last_rd_intensity
@@ -587,16 +677,16 @@ class ClosedMacroEconomyV50:
 
     def _update_asset_valuations(self, p_const_cents: int) -> None:
         avg_r_loan = 0.5 * (self._loan_rate("BankA") + self._loan_rate("BankB"))
-        cap_rate_land = max(0.025, avg_r_loan + 0.020 - min(0.035, max(-0.02, self.expected_infl * 0.5)))
-        target_land_p = int(round((4.0 * self.last_avg_rent_per_parcel_cents) / cap_rate_land))
-        self.land_price_cents = max(300_00, int(0.65 * self.land_price_cents + 0.35 * target_land_p))
+        cap_rate_land = max(0.015, avg_r_loan + 0.020 - 0.5 * self.expected_infl)
+        target_land_p = max(1, int(round((4.0 * self.last_avg_rent_per_parcel_cents) / cap_rate_land)))
+        self.land_price_cents = max(1, int(round(0.65 * self.land_price_cents + 0.35 * target_land_p)))
 
-        cap_rate_house = max(0.035, (avg_r_loan - 0.004) + 0.050 - min(0.03, max(-0.02, self.expected_infl * 0.5)))
-        imputed_q_rent = int(p_const_cents * 0.065)
-        fin_house_val = int(round((4.0 * imputed_q_rent) / cap_rate_house))
-        replacement_cost = int(p_const_cents * 1.15)
-        target_house_p = int(0.45 * replacement_cost + 0.55 * fin_house_val)
-        self.house_price_cents = max(250_00, int(0.70 * self.house_price_cents + 0.30 * target_house_p))
+        cap_rate_house = max(0.020, (avg_r_loan - 0.004) + 0.050 - 0.5 * self.expected_infl)
+        imputed_q_rent = max(1, int(round(p_const_cents * 0.065)))
+        fin_house_val = max(1, int(round((4.0 * imputed_q_rent) / cap_rate_house)))
+        replacement_cost = max(1, int(round(p_const_cents * 1.15)))
+        target_house_p = max(1, int(round(0.45 * replacement_cost + 0.55 * fin_house_val)))
+        self.house_price_cents = max(1, int(round(0.70 * self.house_price_cents + 0.30 * target_house_p)))
 
     def announce_next_policy(self) -> Dict[str, float]:
         if self._pending_policy is not None:

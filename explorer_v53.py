@@ -1,31 +1,40 @@
 """
 explorer_v53.py
-Deep Micro-Telemetry Collector & Self-Contained Interactive HTML Dashboard Generator for AB-SFC v5.3+.
+Multi-Branch Yearly-Checkpointing Telemetry Collector & Interactive HTML Explorer for AB-SFC v5.3+.
 
-Captures quarter-by-quarter cross-sectional distributions across:
-  1. Demographics, Age Pyramid, Health, Realized Death Ages & Actuarial Period Life Expectancy (e18 + 18)
-  2. Food Production, Farm Employment, Buffer Inventories, Land Rents & 4-Band Citizen Nutrition
-  3. Housing Tenure, Order-Book Listings/DOM, BTL Mortgages/Fire-Sales & Luxury Estate Size Tiers
-  4. All 9 Sectors (Firms, Prices, Workers, Vacancies, Inventory, TFP, ROI) & Mortal-Firm Flows
-  5. All 5 Skill Guilds + Public Civil Service (GOV_POLICE, GOV_EDU) & Wage/Leisure Distributions
-  6. 9-Pair Zero-Sum SFC Balance Sheets, Wealth Percentiles/Gini, Sovereign T-Bills & Crime
+Features:
+  - Automatic yearly state checkpoints (`results/checkpoints/<branch>/year_<Y>.pkl`) at the end of every year.
+  - Rewind to ANY past year of ANY branch and fork a new counterfactual branch with different policy variables
+    (`--fork-from <parent_branch>:<year> --branch <new_name> --fed ... --tax-top ... --reserve-req ... --gov-spend ...`).
+  - Persistent multi-branch registry (`results/branches/*.json`) bundled into a single self-contained HTML explorer
+    (`results/macro_explorer_v53.html`) with side-by-side branch comparison & overlaid counterfactual charts.
+  - Deep micro-telemetry across Population & Constant-Exponential Life Expectancy, Food & Marginal Land Expansion,
+    Housing & Luxury Estates, All 9 Sectors (Accrual ROI & Decoupled R&D), 5 Skill Guilds, and Bank Failures / FDIC Costs.
 
-Usage:
-  .venv/bin/python explorer_v53.py --years 30 --seed 42
-  .venv/bin/python explorer_v53.py --years 30 --seed 42 --schedule "41:fed=12.0,tax_top=45" --serve
+Usage Examples:
+  # 1. Run 30-year baseline (saves checkpoints year_1..year_30 under results/checkpoints/baseline/)
+  .venv/bin/python explorer_v53.py --branch baseline --years 30 --seed 42
+
+  # 2. Go back to Year 10 and fork a tight-money Volcker shock branch
+  .venv/bin/python explorer_v53.py --fork-from baseline:10 --branch volcker_y10 --years 30 --fed 16.5 --tax-top 46
+
+  # 3. Go back to Year 10 and fork a low-rate growth & marginal-land expansion branch
+  .venv/bin/python explorer_v53.py --fork-from baseline:10 --branch growth_boom_y10 --years 30 --fed 1.2 --tax-top 26 --gov-spend 1.25
 """
 from __future__ import annotations
 import argparse
 import http.server
 import json
 import math
+import pickle
+import shutil
 import socketserver
 import statistics
 import webbrowser
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
-from clean_sfc_v5_0 import SECTORS, GUILDS
+from clean_sfc_v5_0 import SECTORS, GUILDS, GUILD_HOME_SECTOR
 from manual_policy_sim_v53 import ControllableMacroEconomyV53, parse_policy_schedule
 
 
@@ -49,57 +58,145 @@ def pctile(sorted_vals: List[float], p: float) -> float:
 def compute_period_life_expectancy_yrs(alive_citizens: List[Any]) -> float:
     """
     Computes actuarial period life expectancy at age 18 (18 + e_18) in years
-    from the current cross-sectional health/nutrition state and Gompertz mortality hazard.
+    from the current cross-sectional health/nutrition state and unclamped constant-exponential Gompertz hazard.
     """
     if not alive_citizens:
         return 75.0
     mean_ill = sum(c.illness_severity ** 2 for c in alive_citizens) / len(alive_citizens)
-    mean_mal = sum(max(0.0, 0.55 - c.nutrition) for c in alive_citizens) / len(alive_citizens)
+    mean_mal = sum(max(0.0, 0.60 - c.nutrition) for c in alive_citizens) / len(alive_citizens)
     surv = 1.0
     exp_qtrs_above_18 = 0.0
-    # Integrate quarterly survival from age 18 (72q) up to age 125 (500q)
     for age_q in range(72, 501):
         age_yrs = age_q / 4.0
-        gompertz = 0.00006 * math.exp(0.068 * max(0.0, min(55.0, age_yrs - 44.0)))
-        p_die_q = min(0.85, 0.00015 + gompertz + 0.05 * mean_ill + 0.10 * mean_mal)
+        gompertz_h = 0.000045 * math.exp(0.086 * (age_yrs - 18.0))
+        hazard_q = 0.00010 + gompertz_h + 0.05 * mean_ill + 0.12 * mean_mal
+        p_die_q = 1.0 - math.exp(-hazard_q)
         exp_qtrs_above_18 += surv
         surv *= (1.0 - p_die_q)
-        if surv < 1e-4:
+        if surv < 1e-5:
             break
     return round(18.0 + exp_qtrs_above_18 / 4.0, 1)
 
 
+def _format_policy_desc(
+    parent_branch: Optional[str],
+    fork_year: int,
+    fed: Optional[float],
+    tax_top: Optional[float],
+    reserve_req: Optional[float],
+    gov_spend: Optional[float],
+    auto_policy: bool,
+    schedule_spec: str,
+) -> str:
+    parts: List[str] = []
+    if auto_policy:
+        parts.append("Stochastic Policy")
+    else:
+        if fed is not None:
+            parts.append(f"Fed={fed:.1f}%")
+        if tax_top is not None:
+            parts.append(f"Tax={tax_top:.1f}%")
+        if reserve_req is not None:
+            parts.append(f"RRR={reserve_req:.1f}%")
+        if gov_spend is not None:
+            parts.append(f"Gov={gov_spend:.2f}x")
+    if schedule_spec:
+        parts.append(f"Sched({schedule_spec})")
+    pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
+    if parent_branch is not None and fork_year > 0:
+        return f"Forked from {parent_branch} @ Yr {fork_year} ({pol_str})"
+    return pol_str
+
+
 def collect_simulation_telemetry(
+    branch_name: str = "baseline",
     years: int = 30,
     seed: int = 42,
-    fed: float | None = None,
-    tax_top: float | None = None,
-    reserve_req: float = 10.0,
-    gov_spend: float = 1.0,
+    fed: Optional[float] = None,
+    tax_top: Optional[float] = None,
+    reserve_req: Optional[float] = None,
+    gov_spend: Optional[float] = None,
+    auto_policy: bool = False,
     schedule_spec: str = "",
+    fork_from: Optional[Tuple[str, int]] = None,
+    checkpoints_root: Optional[Path] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
-    sim = ControllableMacroEconomyV53(
-        world_seed=seed,
-        nat_seed=seed + 90_000,
-        init_reserve_req_pct=reserve_req,
-        init_gov_spend_mult=gov_spend,
-    )
-    if fed is not None or tax_top is not None or gov_spend != 1.0:
-        sim.set_manual_policy(
-            fed_rate_pct=fed,
-            top_tax_pct=tax_top,
-            reserve_req_pct=reserve_req,
-            gov_spend_mult=gov_spend,
+    parent_branch: Optional[str] = None
+    fork_year: int = 0
+    start_q: int = 0
+
+    branch_ckpt_dir = (checkpoints_root / branch_name) if checkpoints_root is not None else None
+    if branch_ckpt_dir is not None:
+        branch_ckpt_dir.mkdir(parents=True, exist_ok=True)
+
+    if fork_from is not None:
+        parent_branch, fork_year = fork_from
+        if checkpoints_root is None:
+            raise ValueError("checkpoints_root is required when --fork-from is used.")
+        ckpt_path = checkpoints_root / parent_branch / f"year_{fork_year}.pkl"
+        if not ckpt_path.exists():
+            raise FileNotFoundError(
+                f"Checkpoint not found: {ckpt_path}. Run parent branch '{parent_branch}' up to Year {fork_year} first."
+            )
+        with ckpt_path.open("rb") as fh:
+            snap = pickle.load(fh)
+        sim: ControllableMacroEconomyV53 = snap["sim"]
+        seed = int(snap.get("seed", seed))
+        start_q = int(snap["quarter"])
+        known_alive = set(snap["known_alive"])
+        all_death_ages: List[float] = list(snap["all_death_ages"])
+        rolling_deaths_window: List[List[float]] = [list(w) for w in snap["rolling_deaths_window"]]
+        quarters_data: List[Dict[str, Any]] = list(snap["quarters_data"])
+
+        if total_quarters <= start_q:
+            raise ValueError(
+                f"Target --years {years} (Q{total_quarters}) must exceed fork checkpoint Year {fork_year} (Q{start_q})."
+            )
+
+        # Copy inherited checkpoints (year_1 .. year_fork) so child branches can also be forked at any year
+        if branch_ckpt_dir is not None and parent_branch != branch_name:
+            parent_dir = checkpoints_root / parent_branch
+            for y_prev in range(1, fork_year + 1):
+                src_p = parent_dir / f"year_{y_prev}.pkl"
+                if src_p.exists():
+                    shutil.copy2(src_p, branch_ckpt_dir / f"year_{y_prev}.pkl")
+
+        if auto_policy:
+            sim.clear_manual_policy()
+        elif any(v is not None for v in (fed, tax_top, reserve_req, gov_spend)):
+            sim.set_manual_policy(
+                fed_rate_pct=fed,
+                top_tax_pct=tax_top,
+                reserve_req_pct=reserve_req,
+                gov_spend_mult=gov_spend,
+            )
+    else:
+        init_rrr = 10.0 if reserve_req is None else reserve_req
+        init_gov = 1.0 if gov_spend is None else gov_spend
+        sim = ControllableMacroEconomyV53(
+            world_seed=seed,
+            nat_seed=seed + 90_000,
+            init_reserve_req_pct=init_rrr,
+            init_gov_spend_mult=init_gov,
         )
+        if auto_policy:
+            sim.clear_manual_policy()
+        elif any(v is not None for v in (fed, tax_top, reserve_req, gov_spend)):
+            sim.set_manual_policy(
+                fed_rate_pct=fed,
+                top_tax_pct=tax_top,
+                reserve_req_pct=reserve_req,
+                gov_spend_mult=gov_spend,
+            )
+        known_alive = {k for k, c in sim.citizens.items() if c.alive}
+        all_death_ages = []
+        rolling_deaths_window = []
+        quarters_data = []
 
     sched = parse_policy_schedule(schedule_spec)
-    known_alive = {k for k, c in sim.citizens.items() if c.alive}
-    all_death_ages: List[float] = []
-    rolling_deaths_window: List[List[float]] = []
-    quarters_data: List[Dict[str, Any]] = []
 
-    for q in range(1, total_quarters + 1):
+    for q in range(start_q + 1, total_quarters + 1):
         if q in sched:
             sim.set_manual_policy(**sched[q])
         if (q + 1) in sched:
@@ -109,7 +206,6 @@ def collect_simulation_telemetry(
                 top_tax_pct=nxt.get("top_tax_pct"),
             )
 
-        prev_pop = len(known_alive)
         prev_kids = sum(len(sim.citizens[k].dependents_qtrs) for k in known_alive)
         state, diag = sim.step_town()
 
@@ -131,7 +227,6 @@ def collect_simulation_telemetry(
         n_working_age = n_adults - n_retirees
         n_landlords = sum(1 for c in alive_c if c.is_landlord)
 
-        # Age brackets: Kids (<18), 18-29, 30-44, 45-64, 65-79, 80+
         age_bins = {
             "0_17": n_kids,
             "18_29": sum(1 for c in alive_c if 72 <= c.age_qtrs < 120),
@@ -145,7 +240,7 @@ def collect_simulation_telemetry(
         recent_deaths_sorted = sorted(recent_deaths)
         period_le = compute_period_life_expectancy_yrs(alive_c)
 
-        # Food & Nutrition telemetry
+        # Food, Marginal Land & Nutrition telemetry
         nutr_vals = [c.nutrition for c in alive_c]
         nutr_bands = {
             "severe_lt_70": sum(1 for x in nutr_vals if x < 0.70),
@@ -175,7 +270,7 @@ def collect_simulation_telemetry(
         tot_extra_u = round(sum(sum(c.extra_whole_homes) for c in alive_c), 1)
         tot_rental_u = round(sum(c.rental_housing_stock for c in alive_c), 1)
 
-        # Wealth & Durable Luxury Distributions
+        # Wealth Distributions
         deposits_usd = sorted(
             (sim.ledger.get(c.hid, "deposit") + sim.ledger.get(c.hid, "tbills")) / 100.0
             for c in alive_c
@@ -212,7 +307,6 @@ def collect_simulation_telemetry(
         avg_unsk_w = round(
             (sum(f.unskilled_wage_cents for f in sim.firms.values()) / max(1, len(sim.firms))) / 100.0, 2
         )
-        from clean_sfc_v5_0 import GUILD_HOME_SECTOR
         for g in GUILDS:
             gc = [c for c in alive_c if not c.retired and not c.is_landlord and c.guild == g]
             emp_gc = sum(1 for c in gc if c.employed_at is not None)
@@ -232,7 +326,7 @@ def collect_simulation_telemetry(
                 "wage_usd": w_usd,
             }
 
-        # SFC Bank & Macro Balance Sheet Snapshot ($k USD)
+        # SFC Bank & FDIC Resolution Snapshot ($k USD)
         bal = sim.ledger.balances
         sfc_net_cents = sum(bal.values())
         banks_snap = {}
@@ -246,6 +340,9 @@ def collect_simulation_telemetry(
                 "equity_k": round(-sim.ledger.get(b, "bank_equity") / 100_000.0, 1),
                 "car_pct": round(100.0 * sim._bank_car(b), 2),
                 "loan_rate_pct": round(100.0 * sim._loan_rate(b), 2),
+                "bond_yield_pct": round(100.0 * sim.bank_bond_yield.get(b, 0.04), 2),
+                "receivership_qtrs": sim.bank_receivership_qtrs.get(b, 0),
+                "failures_total": sim.bank_failures_total.get(b, 0),
             }
 
         quarters_data.append({
@@ -279,6 +376,9 @@ def collect_simulation_telemetry(
                 "avg_price_usd": p_food_avg,
                 "end_inventory_u": food_inv,
                 "mean_nutrition": round(sum(nutr_vals) / max(1, len(nutr_vals)), 3),
+                "cultivated_land": diag.get("cultivated_land_parcels", round(sim.cultivated_land, 2)),
+                "marginal_soil_q": diag.get("marginal_soil_quality", round(sim.marginal_soil_quality(), 4)),
+                "farm_owned_land": diag.get("farm_owned_land_parcels", 0.0),
                 "bands": nutr_bands,
             },
             "housing_detail": {
@@ -307,8 +407,40 @@ def collect_simulation_telemetry(
             "sfc_net_cents": sfc_net_cents,
         })
 
+        # Save exact yearly state checkpoint at the end of every simulated year
+        if branch_ckpt_dir is not None and (q % 4 == 0):
+            yr_num = q // 4
+            ckpt_file = branch_ckpt_dir / f"year_{yr_num}.pkl"
+            with ckpt_file.open("wb") as fh:
+                pickle.dump(
+                    {
+                        "branch": branch_name,
+                        "seed": seed,
+                        "year": yr_num,
+                        "quarter": q,
+                        "sim": sim,
+                        "known_alive": set(known_alive),
+                        "all_death_ages": list(all_death_ages),
+                        "rolling_deaths_window": [list(w) for w in rolling_deaths_window],
+                        "quarters_data": list(quarters_data),
+                    },
+                    fh,
+                    protocol=pickle.HIGHEST_PROTOCOL,
+                )
+
     all_d_sorted = sorted(all_death_ages)
+    policy_desc = _format_policy_desc(
+        parent_branch, fork_year, fed, tax_top, reserve_req, gov_spend, auto_policy, schedule_spec
+    )
+    branch_meta = {
+        "name": branch_name,
+        "parent_branch": parent_branch,
+        "fork_year": fork_year,
+        "fork_quarter": start_q,
+        "policy_desc": policy_desc,
+    }
     summary = {
+        "branch": branch_name,
         "seed": seed,
         "years": years,
         "total_quarters": total_quarters,
@@ -318,8 +450,10 @@ def collect_simulation_telemetry(
         "all_deaths_median_yrs": round(statistics.median(all_d_sorted), 1) if all_d_sorted else 0.0,
         "all_deaths_p90_yrs": round(pctile(all_d_sorted, 0.90), 1) if all_d_sorted else 0.0,
         "all_deaths_max_yrs": round(all_d_sorted[-1], 1) if all_d_sorted else 0.0,
+        "bank_failures_total": sum(sim.bank_failures_total.values()),
+        "terminal_cultivated_land": round(sim.cultivated_land, 2),
     }
-    return {"summary": summary, "quarters": quarters_data}
+    return {"branch_meta": branch_meta, "summary": summary, "quarters": quarters_data}
 
 
 HTML_TEMPLATE = """<!DOCTYPE html>
@@ -327,17 +461,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AB-SFC v5.3+ Macro & Micro Explorer</title>
+  <title>AB-SFC v5.3+ Multi-Branch Macro & Micro Explorer</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-3 sm:p-5 m-0">
-  <div class="max-w-7xl mx-auto space-y-4 min-w-0">
-    <!-- Header & Quarter Scrubber -->
+  <div class="max-w-7xl mx-auto space-y-3.5 min-w-0">
+    <!-- Header, Branch Switcher & Quarter Scrubber -->
     <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 sm:p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-base sm:text-lg font-semibold tracking-tight">AB-SFC v5.3+ Closed-Economy Explorer</h1>
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight">AB-SFC v5.3+ Multi-Branch Explorer</h1>
             <span id="sfcBadge" class="text-xs px-2 py-0.5 rounded-full font-mono bg-[var(--secondary)] text-[var(--success)]">SFC $0.00</span>
           </div>
           <p id="subHeader" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
@@ -345,24 +479,35 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div class="flex items-center gap-1.5 flex-wrap text-xs" id="quickJumps"></div>
       </div>
 
-      <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 pt-1 border-t border-[var(--border)]">
+      <!-- Branch Pills & Overlay Toggle -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)]">
+        <div class="flex items-center gap-1.5 flex-wrap" id="branchBar"></div>
+        <button id="overlayBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)]"></button>
+      </div>
+
+      <!-- Fork CLI Helper & Quarter Slider -->
+      <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 pt-2 border-t border-[var(--border)]">
         <button id="playBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0">Play</button>
         <input id="qSlider" type="range" min="1" max="120" value="120" class="w-full accent-[var(--primary)] cursor-pointer" />
         <span id="qReadout" class="font-mono text-xs sm:text-sm font-semibold tabular-nums shrink-0">Q120 (Yr 30.0)</span>
       </div>
+      <div id="forkHint" class="text-xs font-mono text-[var(--muted-foreground)] bg-[var(--secondary)]/60 rounded-lg px-2.5 py-1.5 overflow-x-auto whitespace-nowrap"></div>
     </div>
 
-    <!-- Top KPI Strip for Selected Quarter -->
+    <!-- Multi-Branch Comparison Table at Selected Quarter (shown when >=2 branches exist) -->
+    <div id="branchCompareBox"></div>
+
+    <!-- Top KPI Strip for Active Branch & Selected Quarter -->
     <div id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
 
     <!-- Navigation Tabs -->
     <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 border-b border-[var(--border)] text-xs font-medium" id="tabBar">
       <button data-tab="overview" class="tab-btn px-3 py-1.5 rounded-lg">1. Macro & Cycles</button>
       <button data-tab="pop" class="tab-btn px-3 py-1.5 rounded-lg">2. Population & Life Expectancy</button>
-      <button data-tab="food" class="tab-btn px-3 py-1.5 rounded-lg">3. Food, Land & Nutrition</button>
+      <button data-tab="food" class="tab-btn px-3 py-1.5 rounded-lg">3. Food & Marginal Land</button>
       <button data-tab="housing" class="tab-btn px-3 py-1.5 rounded-lg">4. Housing & Luxury Estates</button>
-      <button data-tab="firms" class="tab-btn px-3 py-1.5 rounded-lg">5. Sectors, Mortal Firms & Guilds</button>
-      <button data-tab="sfc" class="tab-btn px-3 py-1.5 rounded-lg">6. SFC Ledger, Wealth & Public</button>
+      <button data-tab="firms" class="tab-btn px-3 py-1.5 rounded-lg">5. Sectors, ROI & Guilds</button>
+      <button data-tab="sfc" class="tab-btn px-3 py-1.5 rounded-lg">6. Banks, FDIC & SFC Ledger</button>
     </div>
 
     <!-- Tab Panels -->
@@ -370,10 +515,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   </div>
 
   <script>
-    const DATA = __TELEMETRY_JSON__;
-    const Q = DATA.quarters;
-    const N = Q.length;
-    let curIdx = N - 1;
+    const RAW = __TELEMETRY_JSON__;
+    const BRANCHES = RAW.branches ? RAW.branches : [RAW];
+    let activeBranchIdx = Math.max(0, BRANCHES.findIndex(b => (b.branch_meta && b.branch_meta.name) === RAW.active_branch));
+    if (activeBranchIdx < 0) activeBranchIdx = 0;
+    let overlayBranches = BRANCHES.length > 1;
+    let curQ = BRANCHES[activeBranchIdx].quarters[BRANCHES[activeBranchIdx].quarters.length - 1].q;
     let activeTab = 'overview';
     let playTimer = null;
 
@@ -382,33 +529,92 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       return v || fallback;
     }
 
+    function palette() {
+      return [
+        cssVar('--chart-1', '#3b82f6'),
+        cssVar('--chart-2', '#10b981'),
+        cssVar('--chart-3', '#f59e0b'),
+        cssVar('--chart-4', '#ef4444'),
+        cssVar('--chart-5', '#8b5cf6'),
+        cssVar('--chart-6', '#06b6d4'),
+      ];
+    }
+
     function fmtNum(v, d = 1) {
       if (v === null || v === undefined || Number.isNaN(v)) return '—';
       return Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
     }
 
-    function makeSvgChart({ series, height = 185, yFmt = (v) => fmtNum(v, 1), stacked = false }) {
+    function bName(b, i) {
+      return (b.branch_meta && b.branch_meta.name) || (b.summary && b.summary.branch) || ('branch_' + (i + 1));
+    }
+
+    function findQ(branch, qNum) {
+      const qs = branch.quarters;
+      if (!qs.length) return null;
+      let best = qs[0], bestDist = Math.abs(qs[0].q - qNum);
+      for (let i = 1; i < qs.length; i++) {
+        const dist = Math.abs(qs[i].q - qNum);
+        if (dist < bestDist) { best = qs[i]; bestDist = dist; }
+      }
+      return best;
+    }
+
+    function allQuarterTicks() {
+      const set = new Set();
+      for (const b of BRANCHES) for (const x of b.quarters) set.add(x.q);
+      return Array.from(set).sort((a, b) => a - b);
+    }
+
+    function makeSvgChart({ series, branchMetricFn = null, height = 185, yFmt = (v) => fmtNum(v, 1), stacked = false }) {
       const W = 640, H = height;
-      const padL = 48, padR = 14, padT = 14, padB = 24;
+      const padL = 50, padR = 14, padT = 14, padB = 24;
       const plotW = W - padL - padR, plotH = H - padT - padB;
       const fg = cssVar('--muted-foreground', '#888');
       const gridC = cssVar('--border', '#333');
       const markerC = cssVar('--primary', '#3b82f6');
+      const pal = palette();
+
+      const useOverlay = overlayBranches && BRANCHES.length > 1 && branchMetricFn !== null;
+      const activeB = BRANCHES[activeBranchIdx];
+      const qTicks = useOverlay ? allQuarterTicks() : activeB.quarters.map(x => x.q);
+      const minQ = qTicks[0] || 1, maxQ = qTicks[qTicks.length - 1] || 120;
+      const spanQ = Math.max(1, maxQ - minQ);
+      const xAtQ = (qVal) => padL + ((qVal - minQ) / spanQ) * plotW;
+
+      let effSeries = series;
+      if (useOverlay) {
+        effSeries = BRANCHES.map((b, bi) => ({
+          label: bName(b, bi),
+          color: pal[bi % pal.length],
+          isActive: bi === activeBranchIdx,
+          forkQ: (b.branch_meta && b.branch_meta.fork_quarter) || 0,
+          pts: b.quarters.map(qd => ({ q: qd.q, v: branchMetricFn(qd) })),
+        }));
+      } else {
+        effSeries = series.map(sr => ({
+          label: sr.label,
+          color: sr.color,
+          isActive: true,
+          forkQ: 0,
+          pts: activeB.quarters.map((qd, idx) => ({ q: qd.q, v: sr.values[idx] })),
+        }));
+      }
 
       let minY = Infinity, maxY = -Infinity;
-      if (stacked) {
+      if (stacked && !useOverlay) {
         minY = 0;
-        for (let i = 0; i < N; i++) {
+        for (let i = 0; i < activeB.quarters.length; i++) {
           let s = 0;
-          for (const sr of series) s += (sr.values[i] || 0);
+          for (const sr of effSeries) s += (sr.pts[i].v || 0);
           if (s > maxY) maxY = s;
         }
       } else {
-        for (const sr of series) {
-          for (const v of sr.values) {
-            if (v !== null && v !== undefined) {
-              if (v < minY) minY = v;
-              if (v > maxY) maxY = v;
+        for (const sr of effSeries) {
+          for (const p of sr.pts) {
+            if (p.v !== null && p.v !== undefined && Number.isFinite(p.v)) {
+              if (p.v < minY) minY = p.v;
+              if (p.v > maxY) maxY = p.v;
             }
           }
         }
@@ -416,7 +622,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (!Number.isFinite(minY)) { minY = 0; maxY = 1; }
       if (Math.abs(maxY - minY) < 1e-6) { maxY = minY + 1; }
       const spanY = maxY - minY;
-      const xAt = (i) => padL + (i / Math.max(1, N - 1)) * plotW;
       const yAt = (v) => padT + plotH - ((v - minY) / spanY) * plotH;
 
       let gridHtml = '';
@@ -426,57 +631,73 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         gridHtml += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${gridC}" stroke-dasharray="3,3" stroke-width="0.8" />`;
         gridHtml += `<text x="${padL - 5}" y="${Number(y) + 3.5}" text-anchor="end" fill="${fg}" font-size="12">${yFmt(val)}</text>`;
       }
-      const xTicks = [0, Math.floor((N - 1) / 3), Math.floor((2 * (N - 1)) / 3), N - 1];
-      for (const ti of xTicks) {
-        const x = xAt(ti).toFixed(1);
-        gridHtml += `<text x="${x}" y="${H - 5}" text-anchor="middle" fill="${fg}" font-size="12">Q${Q[ti].q}</text>`;
+      const tickQs = [minQ, Math.round(minQ + spanQ / 3), Math.round(minQ + (2 * spanQ) / 3), maxQ];
+      for (const tq of tickQs) {
+        const x = xAtQ(tq).toFixed(1);
+        gridHtml += `<text x="${x}" y="${H - 5}" text-anchor="middle" fill="${fg}" font-size="12">Q${tq}</text>`;
       }
 
       let pathsHtml = '';
-      if (stacked) {
-        const cum = new Array(N).fill(0);
-        for (const sr of series) {
-          const topPts = [];
-          const botPts = [];
-          for (let i = 0; i < N; i++) {
+      if (stacked && !useOverlay) {
+        const nPts = activeB.quarters.length;
+        const cum = new Array(nPts).fill(0);
+        for (const sr of effSeries) {
+          const topPts = [], botPts = [];
+          for (let i = 0; i < nPts; i++) {
+            const qv = sr.pts[i].q;
             const y0 = cum[i];
-            const y1 = y0 + (sr.values[i] || 0);
+            const y1 = y0 + (sr.pts[i].v || 0);
             cum[i] = y1;
-            topPts.push(`${xAt(i).toFixed(1)},${yAt(y1).toFixed(1)}`);
-            botPts.unshift(`${xAt(i).toFixed(1)},${yAt(y0).toFixed(1)}`);
+            topPts.push(`${xAtQ(qv).toFixed(1)},${yAt(y1).toFixed(1)}`);
+            botPts.unshift(`${xAtQ(qv).toFixed(1)},${yAt(y0).toFixed(1)}`);
           }
-          const d = `M ${topPts.join(' L ')} L ${botPts.join(' L ')} Z`;
-          pathsHtml += `<path d="${d}" fill="${sr.color}" fill-opacity="0.55" stroke="${sr.color}" stroke-width="1.3" />`;
+          pathsHtml += `<path d="M ${topPts.join(' L ')} L ${botPts.join(' L ')} Z" fill="${sr.color}" fill-opacity="0.55" stroke="${sr.color}" stroke-width="1.3" />`;
         }
       } else {
-        for (const sr of series) {
-          const pts = [];
-          for (let i = 0; i < N; i++) {
-            const v = sr.values[i];
-            if (v !== null && v !== undefined) {
-              pts.push(`${pts.length === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yAt(v).toFixed(1)}`);
+        const drawnForks = new Set();
+        for (const sr of effSeries) {
+          if (useOverlay && sr.forkQ > minQ && !drawnForks.has(sr.forkQ)) {
+            drawnForks.add(sr.forkQ);
+            const fx = xAtQ(sr.forkQ).toFixed(1);
+            pathsHtml += `<line x1="${fx}" y1="${padT}" x2="${fx}" y2="${padT + plotH}" stroke="${fg}" stroke-width="1.1" stroke-dasharray="2,3" />`;
+            pathsHtml += `<text x="${Number(fx) + 3}" y="${padT + 11}" fill="${fg}" font-size="12">Fork Y${(sr.forkQ / 4).toFixed(0)}</text>`;
+          }
+          const dPts = [];
+          let curPt = null;
+          let bestDist = Infinity;
+          for (const p of sr.pts) {
+            if (p.v !== null && p.v !== undefined && Number.isFinite(p.v)) {
+              dPts.push(`${dPts.length === 0 ? 'M' : 'L'} ${xAtQ(p.q).toFixed(1)} ${yAt(p.v).toFixed(1)}`);
+              const dist = Math.abs(p.q - curQ);
+              if (dist < bestDist) { bestDist = dist; curPt = p; }
             }
           }
-          pathsHtml += `<path d="${pts.join(' ')}" fill="none" stroke="${sr.color}" stroke-width="2" />`;
-          const cv = sr.values[curIdx];
-          if (cv !== null && cv !== undefined) {
-            pathsHtml += `<circle cx="${xAt(curIdx).toFixed(1)}" cy="${yAt(cv).toFixed(1)}" r="3.8" fill="${sr.color}" />`;
+          const sw = sr.isActive ? '2.4' : '1.7';
+          const op = (!useOverlay || sr.isActive) ? '1.0' : '0.78';
+          pathsHtml += `<path d="${dPts.join(' ')}" fill="none" stroke="${sr.color}" stroke-width="${sw}" stroke-opacity="${op}" />`;
+          if (curPt) {
+            pathsHtml += `<circle cx="${xAtQ(curPt.q).toFixed(1)}" cy="${yAt(curPt.v).toFixed(1)}" r="${sr.isActive ? 4.0 : 3.0}" fill="${sr.color}" />`;
           }
         }
       }
 
-      const mx = xAt(curIdx).toFixed(1);
+      const mx = xAtQ(Math.max(minQ, Math.min(maxQ, curQ))).toFixed(1);
       const markerHtml = `<line x1="${mx}" y1="${padT}" x2="${mx}" y2="${padT + plotH}" stroke="${markerC}" stroke-width="1.4" stroke-dasharray="4,2" />`;
 
-      const legendHtml = series.map(sr => {
-        const cv = sr.values[curIdx];
+      const legendHtml = effSeries.map(sr => {
+        let bestP = null, bestD = Infinity;
+        for (const p of sr.pts) {
+          const d = Math.abs(p.q - curQ);
+          if (d < bestD) { bestD = d; bestP = p; }
+        }
+        const cv = bestP ? bestP.v : null;
         return `<span class="inline-flex items-center gap-1.5 text-xs"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:${sr.color}"></span><span class="text-[var(--muted-foreground)]">${sr.label}:</span><span class="font-mono font-medium">${cv !== null && cv !== undefined ? yFmt(cv) : '—'}</span></span>`;
       }).join('');
 
       return `
         <div class="space-y-1.5">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">${legendHtml}</div>
-          <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none cursor-crosshair chart-svg">
+          <svg viewBox="0 0 ${W} ${H}" data-minq="${minQ}" data-maxq="${maxQ}" class="w-full h-auto select-none cursor-crosshair chart-svg">
             ${gridHtml}
             ${pathsHtml}
             ${markerHtml}
@@ -512,14 +733,71 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         </div>`;
     }
 
+    function renderBranchCompare() {
+      const box = document.getElementById('branchCompareBox');
+      if (BRANCHES.length <= 1) {
+        box.innerHTML = '';
+        return;
+      }
+      const pal = palette();
+      const rows = BRANCHES.map((b, bi) => {
+        const d = findQ(b, curQ);
+        const nm = bName(b, bi);
+        const pol = (b.branch_meta && b.branch_meta.policy_desc) || '—';
+        const isAct = bi === activeBranchIdx;
+        return `
+          <tr data-bidx="${bi}" class="branch-row cursor-pointer border-b border-[var(--border)]/50 ${isAct ? 'bg-[var(--secondary)]/70 font-semibold' : ''}">
+            <td class="py-1.5 pr-2 font-sans"><span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:${pal[bi % pal.length]}"></span>${nm}</td>
+            <td class="py-1.5 px-2 font-sans text-[var(--muted-foreground)] truncate max-w-[200px]">${pol}</td>
+            <td class="py-1.5 px-2 text-right">${d.pop.total_souls}</td>
+            <td class="py-1.5 px-2 text-right">${fmtNum(d.pop.period_life_exp_yrs, 1)}y</td>
+            <td class="py-1.5 px-2 text-right">${fmtNum(d.food.cultivated_land, 0)}p</td>
+            <td class="py-1.5 px-2 text-right">$${fmtNum(d.state.house_price_usd, 0)}</td>
+            <td class="py-1.5 px-2 text-right">${fmtNum(d.state.economy_mean_tfp, 4)}</td>
+            <td class="py-1.5 pl-2 text-right">${d.diag.bank_failures_cum || 0} / $${fmtNum(d.diag.fdic_deficit_k || 0, 1)}k</td>
+          </tr>`;
+      }).join('');
+
+      box.innerHTML = card(
+        `Multi-Branch Counterfactual Comparison at Q${curQ} (Year ${fmtNum(curQ / 4, 2)})`,
+        `<div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse font-mono tabular-nums">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)] font-sans">
+                <th class="py-1.5 pr-2">Branch</th>
+                <th class="py-1.5 px-2">Fork & Policy</th>
+                <th class="py-1.5 px-2 text-right">Souls</th>
+                <th class="py-1.5 px-2 text-right">LifeExp</th>
+                <th class="py-1.5 px-2 text-right">Land</th>
+                <th class="py-1.5 px-2 text-right">House$</th>
+                <th class="py-1.5 px-2 text-right">Mean TFP</th>
+                <th class="py-1.5 pl-2 text-right">BankFails / FDIC Def</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`,
+        'Click any row to inspect micro-tables'
+      );
+      document.querySelectorAll('.branch-row').forEach(tr => {
+        tr.addEventListener('click', () => {
+          activeBranchIdx = Number(tr.dataset.bidx);
+          renderAll();
+        });
+      });
+    }
+
     function renderKpis(d) {
+      const fails = d.diag.bank_failures_cum || 0;
+      const fdicFund = d.diag.fdic_fund_k !== undefined ? d.diag.fdic_fund_k : 0;
+      const fdicDef = d.diag.fdic_deficit_k || 0;
       const kpis = [
         { label: 'Total Population', val: `${d.pop.total_souls.toLocaleString()}`, sub: `${d.pop.adults} adults + ${d.pop.kids} kids` },
-        { label: 'Life Expectancy (e18)', val: `${fmtNum(d.pop.period_life_exp_yrs, 1)} yrs`, sub: `Med death: ${d.pop.rolling_death_age_median ? fmtNum(d.pop.rolling_death_age_median, 1) + 'y' : '—'}` },
-        { label: 'Food & Nutrition', val: `$${fmtNum(d.food.avg_price_usd, 2)}`, sub: `Mean nutr: ${fmtNum(d.food.mean_nutrition * 100, 1)}% (${d.food.farms} farms)` },
+        { label: 'Life Expectancy (e18)', val: `${fmtNum(d.pop.period_life_exp_yrs, 1)} yrs`, sub: `Unclamped Gompertz | Med death: ${d.pop.rolling_death_age_median ? fmtNum(d.pop.rolling_death_age_median, 1) + 'y' : '—'}` },
+        { label: 'Cultivated Land & Food', val: `${fmtNum(d.food.cultivated_land, 1)} p`, sub: `q_marg=${fmtNum(d.food.marginal_soil_q, 3)} | Food $${fmtNum(d.food.avg_price_usd, 2)}` },
         { label: 'House Price / Rent', val: `$${fmtNum(d.state.house_price_usd, 0)}`, sub: `Rent $${fmtNum(d.diag.market_rent_usd, 2)}/q | Own ${d.diag.homeownership_pct}%` },
-        { label: 'Luxury Estates (>=1.5u)', val: `${d.housing_detail.luxury_15_plus}`, sub: `${d.housing_detail.luxury_20_plus} estates >=2.0u (max ${fmtNum(d.housing_detail.max_owner_u, 2)}u)` },
-        { label: 'Labor, Firms & TFP', val: `${d.state.unemployed}U / ${d.state.unfilled_vacancies}V`, sub: `${d.diag.active_firms} firms | TFP ${fmtNum(d.state.economy_mean_tfp, 4)}` },
+        { label: 'MACHINERY ROI & TFP', val: `${fmtNum(d.sectors.MACHINERY.mean_roi_pct, 1)}%`, sub: `TFP ${fmtNum(d.state.economy_mean_tfp, 4)} (${d.diag.rd_active_firms} R&D firms)` },
+        { label: 'Banks & FDIC Fund', val: `${fails} fails`, sub: fdicDef > 0 ? `FDIC Deficit -$${fmtNum(fdicDef, 1)}k` : `FDIC Fund $${fmtNum(fdicFund, 1)}k | CAR ${fmtNum(d.state.bank_car_pct, 1)}%` },
       ];
       document.getElementById('kpiGrid').innerHTML = kpis.map(k => `
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 min-w-0">
@@ -533,40 +811,40 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.querySelectorAll('.chart-svg').forEach(svg => {
         svg.addEventListener('click', (ev) => {
           const rect = svg.getBoundingClientRect();
+          const minQ = Number(svg.dataset.minq || 1);
+          const maxQ = Number(svg.dataset.maxq || 120);
           const relX = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * 640;
-          const frac = Math.min(1, Math.max(0, (relX - 48) / (640 - 48 - 14)));
-          curIdx = Math.round(frac * (N - 1));
-          document.getElementById('qSlider').value = Q[curIdx].q;
+          const frac = Math.min(1, Math.max(0, (relX - 50) / (640 - 50 - 14)));
+          curQ = Math.max(minQ, Math.min(maxQ, Math.round(minQ + frac * (maxQ - minQ))));
+          document.getElementById('qSlider').value = curQ;
           renderAll();
         });
       });
     }
 
-    function renderTabContent(d) {
-      const c1 = cssVar('--chart-1', '#3b82f6');
-      const c2 = cssVar('--chart-2', '#10b981');
-      const c3 = cssVar('--chart-3', '#f59e0b');
-      const c4 = cssVar('--chart-4', '#ef4444');
-      const c5 = cssVar('--chart-5', '#8b5cf6');
-      const c6 = cssVar('--chart-6', '#06b6d4');
+    function renderTabContent(activeB, d) {
+      const Q = activeB.quarters;
+      const [c1, c2, c3, c4, c5, c6] = palette();
       const el = document.getElementById('tabContent');
 
       if (activeTab === 'overview') {
         el.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            ${card('Monetary & Fiscal Policy Path', makeSvgChart({
+            ${card('Monetary & Fiscal Policy Path (Fed Rate %)', makeSvgChart({
               series: [
                 { label: 'Fed Rate %', values: Q.map(x => x.state.fed_rate_pct), color: c1 },
                 { label: 'Top Tax %', values: Q.map(x => x.state.top_tax_pct), color: c3 },
                 { label: 'Annual CPI Infl %', values: Q.map(x => x.state.inflation_ann_pct), color: c4 }
               ],
+              branchMetricFn: x => x.state.fed_rate_pct,
               yFmt: v => fmtNum(v, 1) + '%'
             }), 'Click any chart to scrub quarter')}
-            ${card('Order-Book House Price vs. Agricultural Land ($ USD)', makeSvgChart({
+            ${card('Unclamped House Price vs. Agricultural Land ($ USD)', makeSvgChart({
               series: [
                 { label: 'House Price $', values: Q.map(x => x.state.house_price_usd), color: c2 },
                 { label: 'Land Parcel $', values: Q.map(x => x.state.land_price_usd), color: c5 }
               ],
+              branchMetricFn: x => x.state.house_price_usd,
               yFmt: v => '$' + fmtNum(v, 0)
             }), `Rent $${fmtNum(d.diag.market_rent_usd, 2)}/q`)}
             ${card('Beveridge Dynamics: Unemployed vs. Unfilled Vacancies', makeSvgChart({
@@ -575,13 +853,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 { label: 'Unfilled Vacancies', values: Q.map(x => x.state.unfilled_vacancies), color: c1 },
                 { label: 'Choosing Leisure', values: Q.map(x => x.diag.leisure_reducers), color: c2 }
               ],
+              branchMetricFn: x => x.state.unemployed,
               yFmt: v => fmtNum(v, 0)
             }), `Avg work hours: ${d.diag.avg_work_hours_pct}%`)}
-            ${card('Endogenous Absorptive R&D Productivity (TFP)', makeSvgChart({
+            ${card('Decoupled Absorptive R&D Productivity (Mean TFP)', makeSvgChart({
               series: [
                 { label: 'Economy Mean TFP', values: Q.map(x => x.state.economy_mean_tfp), color: c2 },
                 { label: 'Medicine Frontier TFP', values: Q.map(x => x.state.med_frontier_tfp), color: c5 }
               ],
+              branchMetricFn: x => x.state.economy_mean_tfp,
               yFmt: v => fmtNum(v, 4)
             }), `${d.diag.rd_active_firms} R&D-active firms`)}
           </div>`;
@@ -599,26 +879,28 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         el.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            ${card('Total Souls Stacked: Working-Age, Retirees & Children', makeSvgChart({
+            ${card('Total Population Trajectory (Souls)', makeSvgChart({
               stacked: true,
               series: [
                 { label: 'Working-Age (18–64)', values: Q.map(x => x.pop.working_age), color: c1 },
                 { label: 'Retirees (65+)', values: Q.map(x => x.pop.retirees), color: c5 },
                 { label: 'Dependent Kids (<18)', values: Q.map(x => x.pop.kids), color: c6 }
               ],
+              branchMetricFn: x => x.pop.total_souls,
               yFmt: v => fmtNum(v, 0)
             }), `Q${d.q}: ${d.pop.total_souls} total souls`)}
-            ${card('Life Expectancy & Realized Longevity (Years)', makeSvgChart({
+            ${card('Constant-Exponential Gompertz Life Expectancy (Years)', makeSvgChart({
               series: [
                 { label: 'Period Life Exp (18 + e18)', values: Q.map(x => x.pop.period_life_exp_yrs), color: c2 },
                 { label: 'Rolling 5yr Median Death Age', values: Q.map(x => x.pop.rolling_death_age_median), color: c3 },
                 { label: 'Rolling 5yr p90 Death Age', values: Q.map(x => x.pop.rolling_death_age_p90), color: c5 },
                 { label: 'Mean Living Adult Age', values: Q.map(x => x.pop.mean_adult_age), color: c1 }
               ],
+              branchMetricFn: x => x.pop.period_life_exp_yrs,
               yFmt: v => fmtNum(v, 1) + 'y'
-            }), `30yr max age at death: ${DATA.summary.all_deaths_max_yrs}y (${DATA.summary.total_deaths} deaths)`)}
-            ${card(`Age Distribution Pyramid at Q${d.q} (Year ${d.year})`, `<div class="space-y-2.5">${pyramid}</div>`, `Mean adult age: ${d.pop.mean_adult_age}y`)}
-            ${card('Quarterly Births, Age-18 Graduations, Deaths & Mean Health', makeSvgChart({
+            }), `Max age at death: ${activeB.summary.all_deaths_max_yrs}y (${activeB.summary.total_deaths} deaths)`)}
+            ${card(`Age Distribution Pyramid at Q${d.q} (${bName(activeB, activeBranchIdx)})`, `<div class="space-y-2.5">${pyramid}</div>`, `Mean adult age: ${d.pop.mean_adult_age}y`)}
+            ${card('Quarterly Births, Age-18 Graduations & Deaths', makeSvgChart({
               series: [
                 { label: 'Births / qtr', values: Q.map(x => x.pop.births), color: c2 },
                 { label: 'Turned 18 / qtr', values: Q.map(x => x.pop.graduated), color: c1 },
@@ -633,44 +915,44 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const nutrBars = hBarList([
           { label: 'Full Gourmet Nutrition (>= 0.98)', value: nb.gourmet_ge_98, sub: `${fmtNum(100 * nb.gourmet_ge_98 / totA, 1)}%`, color: c2 },
           { label: 'Healthy Comfort Nutrition (0.85 – 0.98)', value: nb.healthy_85_98, sub: `${fmtNum(100 * nb.healthy_85_98 / totA, 1)}%`, color: c1 },
-          { label: 'CES Subsistence Economizing (0.70 – 0.85, zero mortality penalty)', value: nb.econ_70_85, sub: `${fmtNum(100 * nb.econ_70_85 / totA, 1)}%`, color: c3 },
-          { label: 'Acute Malnutrition (< 0.70, elevated illness/mortality risk)', value: nb.severe_lt_70, sub: `${fmtNum(100 * nb.severe_lt_70 / totA, 1)}%`, color: c4 },
+          { label: 'CES Subsistence Economizing (0.70 – 0.85)', value: nb.econ_70_85, sub: `${fmtNum(100 * nb.econ_70_85 / totA, 1)}%`, color: c3 },
+          { label: 'Acute Malnutrition (< 0.70, elevated hazard)', value: nb.severe_lt_70, sub: `${fmtNum(100 * nb.severe_lt_70 / totA, 1)}%`, color: c4 },
         ], totA);
 
         el.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            ${card('Food Price ($/unit) & Mean Citizen Nutrition Index', makeSvgChart({
+            ${card('Cultivated Land Expansion onto Marginal Acreage (Parcels)', makeSvgChart({
+              series: [
+                { label: 'Total Cultivated Parcels', values: Q.map(x => x.food.cultivated_land), color: c2 },
+                { label: 'Marginal Soil Fertility (x1000)', values: Q.map(x => x.food.marginal_soil_q * 1000), color: c3 },
+                { label: 'Prime Valley Base (1,000)', values: Q.map(() => 1000), color: c5 }
+              ],
+              branchMetricFn: x => x.food.cultivated_land,
+              yFmt: v => fmtNum(v, 0)
+            }), `Farm-owned: ${fmtNum(d.food.farm_owned_land, 1)}p | q_marg=${fmtNum(d.food.marginal_soil_q, 3)}`)}
+            ${card('Unclamped Food Price ($/unit) & Mean Nutrition Index', makeSvgChart({
               series: [
                 { label: 'Food Price ($)', values: Q.map(x => x.food.avg_price_usd), color: c3 },
                 { label: 'Mean Nutrition (x100)', values: Q.map(x => x.food.mean_nutrition * 100), color: c2 }
               ],
+              branchMetricFn: x => x.food.avg_price_usd,
               yFmt: v => fmtNum(v, 1)
-            }), `Fixed Ricardian Land = 1,000 parcels`)}
-            ${card('Citizen Nutrition Tiers Over Time (Stacked Adults)', makeSvgChart({
-              stacked: true,
-              series: [
-                { label: 'Full (>=0.98)', values: Q.map(x => x.food.bands.gourmet_ge_98), color: c2 },
-                { label: 'Healthy (0.85–0.98)', values: Q.map(x => x.food.bands.healthy_85_98), color: c1 },
-                { label: 'Subsistence Econ (0.70–0.85)', values: Q.map(x => x.food.bands.econ_70_85), color: c3 },
-                { label: 'Malnourished (<0.70)', values: Q.map(x => x.food.bands.severe_lt_70), color: c4 }
-              ],
-              yFmt: v => fmtNum(v, 0)
-            }), `Q${d.q} Mean nutrition: ${fmtNum(d.food.mean_nutrition, 3)}`)}
+            }), `FOOD ROI: ${fmtNum(d.sectors.FOOD.mean_roi_pct, 1)}% | TFP: ${fmtNum(d.sectors.FOOD.mean_tfp, 4)}`)}
             ${card(`Nutrition Distribution at Q${d.q} (${d.pop.adults} Adults)`, `<div class="space-y-2.5">${nutrBars}</div>`, `${d.food.farms} active farms`)}
-            ${card('Agricultural Labor & Ending Food Buffer Inventory', makeSvgChart({
+            ${card('Farm Labor, Food Buffer Inventory & Farm Count', makeSvgChart({
               series: [
                 { label: 'Farmworkers Employed', values: Q.map(x => x.food.farmworkers), color: c1 },
                 { label: 'Ending Food Buffer (units)', values: Q.map(x => x.food.end_inventory_u), color: c6 },
                 { label: 'Active FOOD Firms', values: Q.map(x => x.food.farms), color: c5 }
               ],
               yFmt: v => fmtNum(v, 0)
-            }), `FOOD TFP: ${fmtNum(d.sectors.FOOD.mean_tfp, 4)}`)}
+            }), `Farm CapEx: Tractors + Irrigation/Barns + R&D`)}
           </div>`;
       } else if (activeTab === 'housing') {
         const ht = d.housing_detail.tiers;
         const totA = Math.max(1, d.pop.adults);
         const hBars = hBarList([
-          { label: 'Non-Owners (Tenants: ' + d.diag.active_tenants + ', Co-Residing w/ Parents: ' + d.diag.co_residing_young_adults + ')', value: ht.non_owners, sub: `${fmtNum(100 * ht.non_owners / totA, 1)}%`, color: c4 },
+          { label: 'Non-Owners (Tenants: ' + d.diag.active_tenants + ', Co-Residing: ' + d.diag.co_residing_young_adults + ')', value: ht.non_owners, sub: `${fmtNum(100 * ht.non_owners / totA, 1)}%`, color: c4 },
           { label: 'Starter Homes (< 1.25u)', value: ht.starter_lt_1_25, sub: `${fmtNum(100 * ht.starter_lt_1_25 / totA, 1)}%`, color: c1 },
           { label: 'Comfort Family Homes (1.25u – 1.50u)', value: ht.comfort_1_25_1_5, sub: `${fmtNum(100 * ht.comfort_1_25_1_5 / totA, 1)}%`, color: c6 },
           { label: 'Spacious Homes (1.50u – 2.00u)', value: ht.spacious_1_5_2_0, sub: `${fmtNum(100 * ht.spacious_1_5_2_0 / totA, 1)}%`, color: c2 },
@@ -687,14 +969,16 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 { label: 'Landlord BTL Rental Stock (u)', values: Q.map(x => x.housing_detail.tot_rental_u), color: c1 },
                 { label: 'Listed Extra Whole Homes (u)', values: Q.map(x => x.housing_detail.tot_extra_u), color: c3 }
               ],
+              branchMetricFn: x => x.housing_detail.tot_owner_u + x.housing_detail.tot_rental_u,
               yFmt: v => fmtNum(v, 0) + 'u'
             }), `Median owner: ${d.housing_detail.median_owner_u}u | p90: ${d.housing_detail.p90_owner_u}u`)}
-            ${card('Accumulation of Luxury Housing (Owners by Estate Size)', makeSvgChart({
+            ${card('Accumulation of Luxury Housing (Owners >= 1.5u)', makeSvgChart({
               series: [
                 { label: 'Spacious+ (>= 1.5u)', values: Q.map(x => x.housing_detail.luxury_15_plus), color: c2 },
                 { label: 'Luxury Estates (>= 2.0u)', values: Q.map(x => x.housing_detail.luxury_20_plus), color: c5 },
                 { label: 'Mega-Estates (>= 3.0u)', values: Q.map(x => x.housing_detail.tiers.mega_ge_3_0), color: c3 }
               ],
+              branchMetricFn: x => x.housing_detail.luxury_15_plus,
               yFmt: v => fmtNum(v, 0)
             }), `Mean durable luxury goods: ${d.diag.mean_luxury_goods_stock}u`)}
             ${card(`Housing & Luxury Estate Ladder at Q${d.q}`, `<div class="space-y-2.5">${hBars}</div>`, `Unsold: ${d.diag.unsold_home_listings} @ ${d.diag.avg_listing_dom_qtrs}q DOM`)}
@@ -706,7 +990,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 { label: 'BTL Fire-Sale Listings', values: Q.map(x => x.diag.btl_fire_sale_listings), color: c4 }
               ],
               yFmt: v => fmtNum(v, 0)
-            }), `Vacancy: ${d.diag.rental_vacancy_pct}% | Spare-room supply: ${d.diag.spare_room_rental_supply_u}u`)}
+            }), `Vacancy: ${d.diag.rental_vacancy_pct}% | Unclamped Rent: $${fmtNum(d.diag.market_rent_usd, 2)}`)}
           </div>`;
       } else if (activeTab === 'firms') {
         const secOrder = Object.keys(d.sectors);
@@ -719,10 +1003,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                   <th class="py-1.5 px-2 text-right">Firms</th>
                   <th class="py-1.5 px-2 text-right">Workers</th>
                   <th class="py-1.5 px-2 text-right">Vac</th>
-                  <th class="py-1.5 px-2 text-right">Avg Price</th>
+                  <th class="py-1.5 px-2 text-right">Unclamped $</th>
                   <th class="py-1.5 px-2 text-right">End Inv</th>
                   <th class="py-1.5 px-2 text-right">TFP</th>
-                  <th class="py-1.5 pl-2 text-right">ROI%</th>
+                  <th class="py-1.5 pl-2 text-right">Full ROI%</th>
                 </tr>
               </thead>
               <tbody class="font-mono tabular-nums">
@@ -779,24 +1063,26 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         el.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            ${card(`9-Sector Production & Pricing Snapshot at Q${d.q}`, secTable, `${d.diag.active_firms} total firms`)}
+            ${card(`9-Sector Full-Revenue Accrual ROI & Pricing at Q${d.q}`, secTable, `${d.diag.active_firms} total firms`)}
             ${card(`5-Guild Labor Market & Apprenticeships at Q${d.q}`, gTable, `Poaches: ${d.diag.poached_switches} | Edu quits: ${d.diag.edu_quits}`)}
-            ${card('Creative Destruction: Active Firms, Liquidations & VC Entrants', makeSvgChart({
+            ${card('MACHINERY vs. FOOD vs. FINANCE_BIZ Accrual ROI (%)', makeSvgChart({
               series: [
-                { label: 'Active Firms', values: Q.map(x => x.diag.active_firms), color: c1 },
-                { label: 'VC Entrants (x10)', values: Q.map(x => x.diag.firm_entrants * 10), color: c2 },
-                { label: 'Bankruptcies (x10)', values: Q.map(x => x.diag.firm_liquidations * 10), color: c4 }
+                { label: 'MACHINERY ROI%', values: Q.map(x => x.sectors.MACHINERY.mean_roi_pct), color: c1 },
+                { label: 'FOOD Farm ROI%', values: Q.map(x => x.sectors.FOOD.mean_roi_pct), color: c2 },
+                { label: 'FINANCE_BIZ ROI%', values: Q.map(x => x.sectors.FINANCE_BIZ.mean_roi_pct), color: c5 }
               ],
-              yFmt: v => fmtNum(v, 0)
-            }), `Bank switches this qtr: ${d.diag.bank_switches}`)}
-            ${card('CapEx + R&D Investment ($k/qtr) & Foreclosures', makeSvgChart({
+              branchMetricFn: x => x.sectors.MACHINERY.mean_roi_pct,
+              yFmt: v => fmtNum(v, 0) + '%'
+            }), 'Step 8A CapEx + Decoupled R&D credited before ROI')}
+            ${card('CapEx + Decoupled R&D Investment ($k/qtr) & Bankruptcies', makeSvgChart({
               series: [
                 { label: 'CapEx + R&D ($k)', values: Q.map(x => x.state.capex_rd_k), color: c2 },
-                { label: 'Total Mortgages ($100k)', values: Q.map(x => x.state.mortgages_total_k / 100), color: c5 },
-                { label: 'Foreclosures + Defaults', values: Q.map(x => x.state.foreclosures), color: c4 }
+                { label: 'Firm Liquidations (x10)', values: Q.map(x => x.diag.firm_liquidations * 10), color: c4 },
+                { label: 'VC Entrants (x10)', values: Q.map(x => x.diag.firm_entrants * 10), color: c1 }
               ],
+              branchMetricFn: x => x.state.capex_rd_k,
               yFmt: v => fmtNum(v, 1)
-            }), `CES Cons Share: ${d.diag.luxury_mpc_pct}%`)}
+            }), `Zombie credit refused on illiquid / <-10% ROI firms`)}
           </div>`;
       } else if (activeTab === 'sfc') {
         const bA = d.banks.BankA, bB = d.banks.BankB;
@@ -807,12 +1093,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
                   <th class="py-1.5 pr-2">Bank</th>
                   <th class="py-1.5 px-2 text-right">Deposits</th>
-                  <th class="py-1.5 px-2 text-right">Loans</th>
-                  <th class="py-1.5 px-2 text-right">Mortgages</th>
-                  <th class="py-1.5 px-2 text-right">Reserves</th>
-                  <th class="py-1.5 px-2 text-right">T-Bills</th>
+                  <th class="py-1.5 px-2 text-right">Loans+Mort</th>
+                  <th class="py-1.5 px-2 text-right">Bonds (Yield)</th>
                   <th class="py-1.5 px-2 text-right">Equity</th>
-                  <th class="py-1.5 pl-2 text-right">CAR / Rate</th>
+                  <th class="py-1.5 px-2 text-right">CAR / Loan%</th>
+                  <th class="py-1.5 pl-2 text-right">Fails / Status</th>
                 </tr>
               </thead>
               <tbody class="font-mono tabular-nums">
@@ -820,12 +1105,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                   <tr class="border-b border-[var(--border)]/50">
                     <td class="py-1.5 pr-2 font-sans font-medium">${nm}</td>
                     <td class="py-1.5 px-2 text-right">$${fmtNum(b.deposits_k, 1)}k</td>
-                    <td class="py-1.5 px-2 text-right">$${fmtNum(b.loans_k, 1)}k</td>
-                    <td class="py-1.5 px-2 text-right">$${fmtNum(b.mortgages_k, 1)}k</td>
-                    <td class="py-1.5 px-2 text-right">$${fmtNum(b.reserves_k, 1)}k</td>
-                    <td class="py-1.5 px-2 text-right">$${fmtNum(b.tbills_k, 1)}k</td>
+                    <td class="py-1.5 px-2 text-right">$${fmtNum(b.loans_k + b.mortgages_k, 1)}k</td>
+                    <td class="py-1.5 px-2 text-right">$${fmtNum(b.tbills_k, 1)}k (${fmtNum(b.bond_yield_pct || 4.0, 1)}%)</td>
                     <td class="py-1.5 px-2 text-right">$${fmtNum(b.equity_k, 1)}k</td>
-                    <td class="py-1.5 pl-2 text-right">${fmtNum(b.car_pct, 1)}% @ ${fmtNum(b.loan_rate_pct, 2)}%</td>
+                    <td class="py-1.5 px-2 text-right">${fmtNum(b.car_pct, 1)}% @ ${fmtNum(b.loan_rate_pct, 1)}%</td>
+                    <td class="py-1.5 pl-2 text-right">${b.failures_total || 0} (${(b.receivership_qtrs || 0) > 0 ? 'FDIC Rec ' + b.receivership_qtrs + 'q' : 'Healthy'})</td>
                   </tr>`).join('')}
               </tbody>
             </table>
@@ -833,41 +1117,85 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         el.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            ${card(`Commercial Bank Balance Sheets & Competition at Q${d.q}`, bankTable, `Global Ledger NetSum = ${d.sfc_net_cents} cents`)}
-            ${card('Household Net Worth & Liquid Wealth Inequality', makeSvgChart({
+            ${card(`Profit-Seeking Commercial Banks & Receivership at Q${d.q}`, bankTable, `Global Ledger NetSum = ${d.sfc_net_cents} cents`)}
+            ${card('FDIC Insurance Fund, Emergency Deficit & Bail-In Costs ($k)', makeSvgChart({
               series: [
-                { label: 'p90 Net Worth ($)', values: Q.map(x => x.wealth.networth_p90), color: c5 },
-                { label: 'Median Net Worth ($)', values: Q.map(x => x.wealth.networth_p50), color: c2 },
-                { label: 'Median Liquid Cash+TBills ($)', values: Q.map(x => x.wealth.liquid_p50), color: c1 }
+                { label: 'FDIC Insurance Fund ($k)', values: Q.map(x => x.diag.fdic_fund_k || 0), color: c2 },
+                { label: 'Unpaid FDIC Deficit ($k)', values: Q.map(x => x.diag.fdic_deficit_k || 0), color: c4 },
+                { label: 'Uninsured Bail-In + Levy ($k)', values: Q.map(x => (x.diag.bail_in_haircut_k || 0) + (x.diag.shareholder_levy_k || 0)), color: c3 }
               ],
-              yFmt: v => '$' + fmtNum(v, 0)
-            }), `Net-Worth Gini: ${fmtNum(d.wealth.networth_gini, 3)}`)}
-            ${card('Sovereign Debt (T-Bills $k) & Private Safe-Asset Crowding', makeSvgChart({
+              branchMetricFn: x => (x.diag.fdic_fund_k || 0) - (x.diag.fdic_deficit_k || 0),
+              yFmt: v => '$' + fmtNum(v, 1) + 'k'
+            }), `Q${d.q} FDIC Assessments: $${fmtNum(d.diag.fdic_assessments_k || 0, 2)}k | Cum Fails: ${d.diag.bank_failures_cum || 0}`)}
+            ${card('Bank Capital Adequacy Ratio (CAR %) & Sovereign T-Bills', makeSvgChart({
               series: [
-                { label: 'Total Treasury T-Bills ($k)', values: Q.map(x => x.diag.tbills_total_k), color: c3 },
-                { label: 'Private Bank+Household T-Bills ($k)', values: Q.map(x => x.diag.tbills_private_k), color: c1 }
+                { label: 'Mean Bank CAR (%)', values: Q.map(x => x.state.bank_car_pct), color: c1 },
+                { label: 'Private T-Bills ($100k)', values: Q.map(x => x.diag.tbills_private_k / 100), color: c5 }
               ],
-              yFmt: v => '$' + fmtNum(v, 0) + 'k'
-            }), `Quarterly T-bill coupons: $${fmtNum(d.diag.tbill_interest_k, 2)}k`)}
-            ${card('Public Infrastructure, Policing & Endogenous Crime', makeSvgChart({
+              branchMetricFn: x => x.state.bank_car_pct,
+              yFmt: v => fmtNum(v, 1)
+            }), `Total Treasury T-Bills: $${fmtNum(d.diag.tbills_total_k, 0)}k`)}
+            ${card('Household Net Worth Inequality & Endogenous Crime', makeSvgChart({
               series: [
-                { label: 'Public Infrastructure', values: Q.map(x => x.diag.public_infra), color: c2 },
-                { label: 'Crime Incidents (x20)', values: Q.map(x => x.diag.crime_incidents * 20), color: c4 },
-                { label: 'Police Headcount (x20)', values: Q.map(x => x.diag.gov_police * 20), color: c1 }
+                { label: 'p90 Net Worth ($100)', values: Q.map(x => x.wealth.networth_p90 / 100), color: c5 },
+                { label: 'Median Net Worth ($100)', values: Q.map(x => x.wealth.networth_p50 / 100), color: c2 },
+                { label: 'Crime Incidents', values: Q.map(x => x.diag.crime_incidents), color: c4 }
               ],
-              yFmt: v => fmtNum(v, 0)
-            }), `Q${d.q} Stolen: $${fmtNum(d.diag.crime_stolen_usd, 0)} | Destroyed: $${fmtNum(d.diag.crime_destroyed_usd, 0)}`)}
+              branchMetricFn: x => x.wealth.networth_p50,
+              yFmt: v => fmtNum(v, 1)
+            }), `Gini: ${fmtNum(d.wealth.networth_gini, 3)} | Police: ${d.diag.gov_police}`)}
           </div>`;
       }
       bindChartClicks();
     }
 
     function renderAll() {
-      const d = Q[curIdx];
+      const activeB = BRANCHES[activeBranchIdx];
+      const pal = palette();
+      const d = findQ(activeB, curQ);
+      curQ = d.q;
+
+      const allQs = allQuarterTicks();
+      const slider = document.getElementById('qSlider');
+      slider.min = allQs[0] || 1;
+      slider.max = allQs[allQs.length - 1] || 120;
+      slider.value = curQ;
+
       document.getElementById('qReadout').textContent = `Q${d.q} (Yr ${fmtNum(d.year, 2)})`;
       document.getElementById('sfcBadge').textContent = `SFC Net = $${fmtNum(d.sfc_net_cents / 100, 2)}`;
+      const actName = bName(activeB, activeBranchIdx);
+      const polDesc = (activeB.branch_meta && activeB.branch_meta.policy_desc) || 'Stochastic Baseline';
       document.getElementById('subHeader').textContent =
-        `Seed ${DATA.summary.seed} • ${DATA.summary.total_quarters} Quarters (${DATA.summary.years} Years) • ${DATA.summary.total_tx.toLocaleString()} Zero-Sum Double-Entry Transactions`;
+        `Active Branch: ${actName} (${polDesc}) • Seed ${activeB.summary.seed} • ${activeB.summary.total_tx.toLocaleString()} Zero-Sum Transactions`;
+
+      const selYear = Math.max(1, Math.floor(curQ / 4));
+      document.getElementById('forkHint').textContent =
+        `Fork from Year ${selYear} checkpoint:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch branch_y${selYear} --years ${activeB.summary.years} --fed 8.0 --tax-top 34`;
+
+      document.getElementById('branchBar').innerHTML = BRANCHES.map((b, bi) => {
+        const isAct = bi === activeBranchIdx;
+        const col = pal[bi % pal.length];
+        return `<button data-bidx="${bi}" class="b-pill px-2.5 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border ${isAct ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent' : 'bg-[var(--secondary)] text-[var(--foreground)] border-[var(--border)]'}"><span class="w-2 h-2 rounded-full" style="background:${col}"></span>${bName(b, bi)}</button>`;
+      }).join('');
+      document.querySelectorAll('.b-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeBranchIdx = Number(btn.dataset.bidx);
+          renderAll();
+        });
+      });
+
+      const ovBtn = document.getElementById('overlayBtn');
+      if (BRANCHES.length > 1) {
+        ovBtn.style.display = '';
+        ovBtn.textContent = overlayBranches ? 'Charts: Comparing All Branches' : 'Charts: Single-Branch Breakdown';
+        ovBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium border ' + (
+          overlayBranches
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
+            : 'bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)]'
+        );
+      } else {
+        ovBtn.style.display = 'none';
+      }
 
       document.querySelectorAll('.tab-btn').forEach(btn => {
         const active = btn.dataset.tab === activeTab;
@@ -878,30 +1206,29 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         );
       });
 
+      renderBranchCompare();
       renderKpis(d);
-      renderTabContent(d);
+      renderTabContent(activeB, d);
     }
 
-    // Init controls
-    const slider = document.getElementById('qSlider');
-    slider.min = Q[0].q;
-    slider.max = Q[N - 1].q;
-    slider.value = Q[curIdx].q;
-    slider.addEventListener('input', () => {
-      const qv = Number(slider.value);
-      curIdx = Math.max(0, Math.min(N - 1, qv - Q[0].q));
+    document.getElementById('qSlider').addEventListener('input', (ev) => {
+      curQ = Number(ev.target.value);
       renderAll();
     });
 
-    const jumps = [1, 40, 60, 65, 80, 95, 120].filter(q => q <= Q[N - 1].q);
+    document.getElementById('overlayBtn').addEventListener('click', () => {
+      overlayBranches = !overlayBranches;
+      renderAll();
+    });
+
+    const maxQInit = Math.max(...BRANCHES.map(b => b.quarters[b.quarters.length - 1].q));
+    const jumps = [1, 20, 40, 60, 80, 100, 120].filter(q => q <= maxQInit);
     document.getElementById('quickJumps').innerHTML = jumps.map(jq =>
       `<button data-jq="${jq}" class="jump-btn px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] font-mono">Q${jq}</button>`
     ).join('');
     document.querySelectorAll('.jump-btn').forEach(b => {
       b.addEventListener('click', () => {
-        const jq = Number(b.dataset.jq);
-        curIdx = Math.max(0, Math.min(N - 1, jq - Q[0].q));
-        slider.value = Q[curIdx].q;
+        curQ = Number(b.dataset.jq);
         renderAll();
       });
     });
@@ -920,17 +1247,19 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         playTimer = null;
         playBtn.textContent = 'Play';
       } else {
-        if (curIdx >= N - 1) curIdx = 0;
+        const ticks = allQuarterTicks();
+        let idx = Math.max(0, ticks.findIndex(q => q >= curQ));
+        if (idx >= ticks.length - 1) idx = 0;
         playBtn.textContent = 'Pause';
         playTimer = setInterval(() => {
-          curIdx++;
-          if (curIdx >= N) {
-            curIdx = N - 1;
+          idx++;
+          if (idx >= ticks.length) {
+            idx = ticks.length - 1;
             clearInterval(playTimer);
             playTimer = null;
             playBtn.textContent = 'Play';
           }
-          slider.value = Q[curIdx].q;
+          curQ = ticks[idx];
           renderAll();
         }, 140);
       }
@@ -944,52 +1273,154 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 """
 
 
-def build_explorer_html(telemetry: Dict[str, Any], out_html: Path) -> None:
+def load_all_saved_branches(branches_dir: Path) -> List[Dict[str, Any]]:
+    if not branches_dir.exists():
+        return []
+    loaded: List[Dict[str, Any]] = []
+    for jf in sorted(branches_dir.glob("*.json")):
+        try:
+            data = json.loads(jf.read_text(encoding="utf-8"))
+            if "quarters" in data and "summary" in data:
+                loaded.append(data)
+        except Exception:
+            continue
+    loaded.sort(
+        key=lambda b: (
+            0 if (b.get("branch_meta", {}).get("name") == "baseline") else 1,
+            b.get("branch_meta", {}).get("fork_year", 0),
+            b.get("branch_meta", {}).get("name", ""),
+        )
+    )
+    return loaded
+
+
+def build_explorer_html(bundle: Dict[str, Any], out_html: Path) -> None:
     out_html.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(telemetry, separators=(",", ":"))
+    payload = json.dumps(bundle, separators=(",", ":"))
     html = HTML_TEMPLATE.replace("__TELEMETRY_JSON__", payload)
     out_html.write_text(html, encoding="utf-8")
 
 
+def _parse_fork_spec(spec: str) -> Tuple[str, int]:
+    if ":" not in spec:
+        raise ValueError(f"--fork-from must have format '<parent_branch>:<year>' (e.g. 'baseline:10'), got '{spec}'")
+    b_str, y_str = spec.rsplit(":", 1)
+    return b_str.strip(), int(y_str.strip())
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Interactive Macro & Micro Explorer for AB-SFC v5.3+")
-    parser.add_argument("--years", type=int, default=30, help="Horizon in years (default: 30 = 120 quarters)")
+    parser = argparse.ArgumentParser(description="Multi-Branch Checkpointing Explorer for AB-SFC v5.3+")
+    parser.add_argument("--branch", type=str, default="baseline", help="Branch name (default: baseline)")
+    parser.add_argument(
+        "--fork-from",
+        type=str,
+        default=None,
+        help="Rewind to a saved year checkpoint and fork: '<parent_branch>:<year>' (e.g. 'baseline:10')",
+    )
+    parser.add_argument("--years", type=int, default=30, help="Total horizon in years (default: 30 = 120 quarters)")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--fed", type=float, default=None)
-    parser.add_argument("--tax-top", type=float, default=None)
-    parser.add_argument("--reserve-req", type=float, default=10.0)
-    parser.add_argument("--gov-spend", type=float, default=1.0)
+    parser.add_argument("--fed", type=float, default=None, help="Lock Fed interest rate %% on this branch")
+    parser.add_argument("--tax-top", type=float, default=None, help="Lock top income tax bracket %% on this branch")
+    parser.add_argument("--reserve-req", type=float, default=None, help="Lock Reserve Requirement %% on this branch")
+    parser.add_argument("--gov-spend", type=float, default=None, help="Lock Government spending multiplier on this branch")
+    parser.add_argument("--auto-policy", action="store_true", help="Release any inherited manual policy overrides")
     parser.add_argument("--schedule", type=str, default="")
+    parser.add_argument("--checkpoints-dir", type=str, default="results/checkpoints")
+    parser.add_argument("--branches-dir", type=str, default="results/branches")
+    parser.add_argument("--reset-branches", action="store_true", help="Clear previously saved branches & checkpoints first")
+    parser.add_argument("--delete-branch", type=str, default=None, help="Delete a specific saved branch and rebuild HTML")
+    parser.add_argument("--list-branches", action="store_true", help="List all saved branches and yearly checkpoints")
     parser.add_argument("--out-json", type=str, default="results/explorer_telemetry.json")
     parser.add_argument("--out-html", type=str, default="results/macro_explorer_v53.html")
     parser.add_argument("--serve", action="store_true", help="Serve dashboard locally over HTTP and open in browser")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
 
-    print(f"Simulating {args.years} years ({args.years * 4} quarters, seed={args.seed}) with full micro-telemetry...")
+    ckpt_root = Path(args.checkpoints_dir)
+    branches_dir = Path(args.branches_dir)
+
+    if args.list_branches:
+        saved = load_all_saved_branches(branches_dir)
+        if not saved:
+            print("No saved branches found.")
+            return
+        print(f"Saved branches in {branches_dir}:")
+        for b in saved:
+            bm = b.get("branch_meta", {})
+            sm = b.get("summary", {})
+            nm = bm.get("name", sm.get("branch", "?"))
+            ckpts = sorted((ckpt_root / nm).glob("year_*.pkl")) if (ckpt_root / nm).exists() else []
+            print(
+                f"  - {nm:<22} | {bm.get('policy_desc', ''):<48} | "
+                f"Yr 1..{sm.get('years')} ({len(ckpts)} yearly checkpoints)"
+            )
+        return
+
+    if args.reset_branches:
+        if branches_dir.exists():
+            shutil.rmtree(branches_dir)
+        if ckpt_root.exists():
+            shutil.rmtree(ckpt_root)
+
+    if args.delete_branch:
+        target_j = branches_dir / f"{args.delete_branch}.json"
+        if target_j.exists():
+            target_j.unlink()
+        if (ckpt_root / args.delete_branch).exists():
+            shutil.rmtree(ckpt_root / args.delete_branch)
+        remaining = load_all_saved_branches(branches_dir)
+        if remaining:
+            build_explorer_html(
+                {"active_branch": remaining[0]["branch_meta"]["name"], "branches": remaining},
+                Path(args.out_html),
+            )
+        print(f"Deleted branch '{args.delete_branch}'. Remaining branches: {len(remaining)}")
+        return
+
+    fork_spec = _parse_fork_spec(args.fork_from) if args.fork_from else None
+    if fork_spec:
+        print(
+            f"Forking branch '{args.branch}' from {fork_spec[0]} @ Year {fork_spec[1]} -> simulating through Year {args.years}..."
+        )
+    else:
+        print(
+            f"Simulating branch '{args.branch}' for {args.years} years ({args.years * 4} quarters, seed={args.seed}) with yearly checkpoints..."
+        )
+
     telemetry = collect_simulation_telemetry(
+        branch_name=args.branch,
         years=args.years,
         seed=args.seed,
         fed=args.fed,
         tax_top=args.tax_top,
         reserve_req=args.reserve_req,
         gov_spend=args.gov_spend,
+        auto_policy=args.auto_policy,
         schedule_spec=args.schedule,
+        fork_from=fork_spec,
+        checkpoints_root=ckpt_root,
     )
+
+    branches_dir.mkdir(parents=True, exist_ok=True)
+    branch_json_path = branches_dir / f"{args.branch}.json"
+    branch_json_path.write_text(json.dumps(telemetry, indent=2), encoding="utf-8")
 
     out_j = Path(args.out_json)
     out_j.parent.mkdir(parents=True, exist_ok=True)
     out_j.write_text(json.dumps(telemetry, indent=2), encoding="utf-8")
 
+    all_branches = load_all_saved_branches(branches_dir)
+    bundle = {"active_branch": args.branch, "branches": all_branches}
     out_h = Path(args.out_html)
-    build_explorer_html(telemetry, out_h)
+    build_explorer_html(bundle, out_h)
 
     q_last = telemetry["quarters"][-1]
     print(
-        f"Wrote telemetry JSON ({out_j}) & interactive HTML dashboard ({out_h}, {out_h.stat().st_size:,} bytes)\n"
+        f"Saved branch '{args.branch}' ({branch_json_path}) + checkpoints ({ckpt_root / args.branch})\n"
+        f"Bundled {len(all_branches)} branch(es) into interactive HTML explorer ({out_h}, {out_h.stat().st_size:,} bytes)\n"
         f"Terminal Q{q_last['q']}: Souls={q_last['pop']['total_souls']} ({q_last['pop']['adults']} adults + {q_last['pop']['kids']} kids) | "
-        f"Period LifeExp={q_last['pop']['period_life_exp_yrs']}y | Food=${q_last['food']['avg_price_usd']} (mean nutr={q_last['food']['mean_nutrition']}) | "
-        f"Luxury Homes >=1.5u={q_last['housing_detail']['luxury_15_plus']} (>=2.0u={q_last['housing_detail']['luxury_20_plus']})"
+        f"LifeExp={q_last['pop']['period_life_exp_yrs']}y | Land={q_last['food']['cultivated_land']}p (q_marg={q_last['food']['marginal_soil_q']}) | "
+        f"MACH ROI={q_last['sectors']['MACHINERY']['mean_roi_pct']}% | BankFails={q_last['diag'].get('bank_failures_cum', 0)}"
     )
 
     if args.serve:
@@ -1002,7 +1433,7 @@ def main() -> None:
 
         with socketserver.TCPServer(("127.0.0.1", args.port), Handler) as httpd:
             url = f"http://127.0.0.1:{args.port}/{filename}"
-            print(f"Serving interactive explorer at {url} (Ctrl+C to stop)...")
+            print(f"Serving interactive multi-branch explorer at {url} (Ctrl+C to stop)...")
             webbrowser.open(url)
             httpd.serve_forever()
 

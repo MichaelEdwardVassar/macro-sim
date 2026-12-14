@@ -88,19 +88,12 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         return int(round(self.reserve_req_rate * dep_liab))
 
     def _settle_reserves(self, needy: str, needed: int) -> None:
-        """Liquidates T-bills first, then protects statutory required reserves (`RRR * deposit_liab`) in interbank lending."""
+        """Liquidates bonds at MTM price first, then protects statutory required reserves (`RRR * deposit_liab`) in interbank lending."""
         have = self.ledger.get(needy, "reserves")
         if have >= needed:
             return
         short = needed - have
-        own_tb = self.ledger.get(needy, "tbills")
-        if own_tb > 0:
-            sell_tb = min(short, own_tb)
-            self.ledger.post([
-                (needy, "tbills", -sell_tb), ("Fed", "tbills", +sell_tb),
-                (needy, "reserves", +sell_tb), ("Fed", "reserve_liab", -sell_tb),
-            ])
-            short -= sell_tb
+        short -= self._liquidate_bank_tbills_mtm(needy, short)
         if short <= 0:
             return
         other = "BankB" if needy == "BankA" else "BankA"
