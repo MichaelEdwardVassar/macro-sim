@@ -139,17 +139,64 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
                 need_recap -= use_fund
                 fdic_and_bridge += use_fund
 
-        # Tier 4: Costly Treasury emergency bridge credit (recorded in fdic_deficit_cents & repaid via surcharge assessments)
+        # Tier 4: Costly Treasury emergency bridge credit (bounded by available TSA under hard budget constraint)
         if need_recap > 0:
+            self._ensure_treasury_tsa(need_recap, mandatory=True)
             bridge = need_recap
-            self._ensure_treasury_tsa(bridge)
-            self.ledger.post([
-                ("Treasury", "tsa_fed", -bridge), ("Fed", "tsa_liab", +bridge),
-                (bank, "reserves", +bridge), ("Fed", "reserve_liab", -bridge),
-                (bank, "bank_equity", -bridge), ("Shareholders", "bank_equity_asset", +bridge),
-            ])
-            self.fdic_deficit_cents += bridge
-            fdic_and_bridge += bridge
+            if self.market_clearing_treasury and (not self.fed_backstop):
+                bridge = min(need_recap, max(0, self.ledger.get("Treasury", "tsa_fed")))
+            if bridge > 0:
+                self.ledger.post([
+                    ("Treasury", "tsa_fed", -bridge), ("Fed", "tsa_liab", +bridge),
+                    (bank, "reserves", +bridge), ("Fed", "reserve_liab", -bridge),
+                    (bank, "bank_equity", -bridge), ("Shareholders", "bank_equity_asset", +bridge),
+                ])
+                self.fdic_deficit_cents += bridge
+                fdic_and_bridge += bridge
+                need_recap -= bridge
+
+        # Tier 4b: Extended Cyprus-style depositor bail-in if Treasury itself is cash-constrained (fed_backstop=False)
+        if need_recap > 0:
+            dep_holders: List[Tuple[str, int]] = []
+            for c in self.citizens.values():
+                if c.alive and c.bank == bank:
+                    avail_b = max(0, self.ledger.get(c.hid, "deposit") - 50_00)
+                    if avail_b > 0:
+                        dep_holders.append((c.hid, avail_b))
+            for f in self.firms.values():
+                if f.bank == bank:
+                    avail_f = max(0, self.ledger.get(f.fid, "deposit") - 50_00)
+                    if avail_f > 0:
+                        dep_holders.append((f.fid, avail_f))
+            tot_dh = sum(a for _, a in dep_holders)
+            take_dh = min(need_recap, tot_dh)
+            if take_dh > 0:
+                sh_dh = self._pro_rata_shares(
+                    take_dh, [(eid, float(a)) for eid, a in dep_holders], caps=dict(dep_holders)
+                )
+                for eid, hc in sh_dh:
+                    if hc > 0:
+                        self.ledger.post([
+                            (eid, "deposit", -hc),
+                            (bank, "deposit_liab", +hc),
+                            (bank, "bank_equity", -hc),
+                            ("Shareholders", "bank_equity_asset", +hc),
+                        ])
+                        self.last_bail_in_cents += hc
+                        need_recap -= hc
+
+        # Tier 4c: Extreme sovereign-crisis fallback — debt-to-equity recap from peer bank excess equity if still insolvent
+        if need_recap > 0:
+            other_b = "BankB" if bank == "BankA" else "BankA"
+            other_eq = max(0, -self.ledger.get(other_b, "bank_equity") - 30_000_00)
+            peer_aid = min(need_recap, other_eq // 2)
+            if peer_aid > 0:
+                self._settle_reserves(other_b, peer_aid)
+                self.ledger.post([
+                    (other_b, "reserves", -peer_aid), (bank, "reserves", +peer_aid),
+                    (other_b, "bank_equity", +peer_aid), (bank, "bank_equity", -peer_aid),
+                ])
+                need_recap -= peer_aid
 
         return fdic_and_bridge
 
@@ -216,7 +263,7 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
             assert a_sum == l_sum, f"SFC bilateral mismatch [{asset_k} vs {liab_k}]: {a_sum} != {l_sum}"
 
         for (ent, acct), val in bal.items():
-            if acct in ("deposit", "tbills", "corp_bonds"):
+            if acct in ("deposit", "tbills", "corp_bonds", "tsa_fed"):
                 assert val >= 0, f"Entity {ent} holds negative {acct}={val}!"
             elif acct in ("loan_liab", "mortgage_liab", "corp_bond_liab"):
                 assert val <= 0, f"Entity {ent} holds positive liability {acct}={val}!"
@@ -251,6 +298,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         nat_seed: int = 90042,
         market_clearing_treasury: bool = False,
         coupled_spending: bool = True,
+        fed_backstop: bool = False,
     ) -> None:
         self.rent_price_cents: int = 50_00
         super().__init__(
@@ -258,6 +306,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             nat_seed=nat_seed,
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
+            fed_backstop=fed_backstop,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -374,7 +423,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         return True, total_cost - needed_mortgage, needed_mortgage
 
     def _desired_home_units(self, c: CitizenV5, fam_eq: float, natural_wage_cents: int) -> float:
-        """Saturating target home size/quality including Luxury Housing demand (up to ~3.2u estates)."""
+        """Saturating target home size/quality including Luxury Housing demand & Option C real-asset flight."""
         fin_w = (
             self.ledger.get(c.hid, "deposit")
             + self.ledger.get(c.hid, "tbills")
@@ -383,7 +432,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         excess_wealth = max(0, fin_w - 2 * natural_wage_cents)
         wealth_mult = excess_wealth / max(100.0, float(self.house_price_cents))
         lux_house_bonus = 1.90 * (1.0 - math.exp(-0.65 * max(0.0, wealth_mult - 0.20)))
-        return round(max(1.0, fam_eq + lux_house_bonus), 2)
+        monet_house_bonus = 0.0
+        if self.market_clearing_treasury and self.fed_backstop and self._tbill_monet_ema > 0.01:
+            nw_r = max(0.0, self._citizen_net_worth_cents(c) / max(100.0, 4.0 * natural_wage_cents))
+            hi_w = 1.0 - (1.0 / (1.0 + 0.12 * nw_r))
+            monet_house_bonus = 0.55 * min(1.0, self._tbill_monet_ema * 2.5) * hi_w
+        return round(max(1.0, fam_eq + lux_house_bonus + monet_house_bonus), 2)
 
     def _logit_order_firms(
         self,
@@ -594,11 +648,79 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         """Returns (r_dep, r_tbill, r_corp_net, best_nom_return, best_real_return)."""
         r_dep = self._deposit_rate()
         r_tbill = self._spot_tbill_yield()
+        r_tbill_net = r_tbill - 4.0 * self.sovereign_loss_ema - self._sovereign_risk_haircut()
         r_corp_net = self.corp_bond_yield - 4.0 * self.corp_bond_loss_ema
         r_eq_adj = 0.75 * max(0.0, self.last_equity_div_yield)
-        best_nom = max(r_dep, r_tbill, r_corp_net - 0.005, r_eq_adj)
-        best_real = best_nom - self.expected_infl
+        best_nom = max(r_dep, r_tbill_net, r_corp_net - 0.005, r_eq_adj)
+        infl_eff = self.expected_infl + (
+            0.08 * self._tbill_monet_ema if (self.market_clearing_treasury and self.fed_backstop) else 0.0
+        )
+        best_real = best_nom - infl_eff
         return r_dep, r_tbill, r_corp_net, best_nom, best_real
+
+    def _execute_sovereign_default_haircut(self, haircut_frac: float, unpaid_coupons_cents: int = 0) -> int:
+        """
+        Executes an exact zero-sum pro-rata sovereign T-bill principal restructuring across all holders
+        (living citizens, commercial banks, and Fed if any) when Treasury cannot meet debt service under
+        market_clearing_treasury=True, fed_backstop=False. Commercial bank write-downs hit bank_equity cleanly.
+        """
+        tot_tb = -self.ledger.get("Treasury", "tbill_liab")
+        if tot_tb <= 0 or haircut_frac <= 0.0:
+            if unpaid_coupons_cents > 0:
+                self.last_sovereign_default_cents += unpaid_coupons_cents
+                self.cum_sovereign_default_cents += unpaid_coupons_cents
+                self.cum_sovereign_default_qtrs += 1
+            return 0
+        target_wo = min(tot_tb, max(1_00, int(round(tot_tb * min(0.60, haircut_frac)))))
+        holders: List[Tuple[Tuple[str, str], int]] = []
+        fed_tb = self.ledger.get("Fed", "tbills")
+        if fed_tb > 0:
+            holders.append((("F", "Fed"), fed_tb))
+        for b in self.banks:
+            btb = self.ledger.get(b, "tbills")
+            if btb > 0:
+                holders.append((("B", b), btb))
+        for c in self.citizens.values():
+            if c.alive:
+                htb = self.ledger.get(c.hid, "tbills")
+                if htb > 0:
+                    holders.append((("H", c.hid), htb))
+        tot_held = sum(a for _, a in holders)
+        actual_wo = min(target_wo, tot_held)
+        fdic_cost = 0
+        if actual_wo > 0:
+            sh_wo = self._pro_rata_shares(
+                actual_wo, [(k, float(a)) for k, a in holders], caps=dict(holders)
+            )
+            legs: List[Tuple[str, str, int]] = [("Treasury", "tbill_liab", +actual_wo)]
+            banks_hit: List[str] = []
+            for (kind, ent_id), amt in sh_wo:
+                if amt <= 0:
+                    continue
+                if kind == "B":
+                    legs.extend([
+                        (ent_id, "tbills", -amt),
+                        (ent_id, "bank_equity", +amt),
+                        ("Shareholders", "bank_equity_asset", -amt),
+                    ])
+                    self.bank_q_losses_cents[ent_id] = self.bank_q_losses_cents.get(ent_id, 0) + amt
+                    banks_hit.append(ent_id)
+                else:
+                    legs.append((ent_id, "tbills", -amt))
+            self.ledger.post(legs)
+            for b_hit in banks_hit:
+                fdic_cost += self._resolve_bank_if_failed(b_hit)
+
+        tot_def_event = actual_wo + max(0, unpaid_coupons_cents)
+        if tot_def_event > 0:
+            self.last_sovereign_default_cents += tot_def_event
+            self.cum_sovereign_default_cents += tot_def_event
+            self.cum_sovereign_default_qtrs += 1
+            self._treasury_austerity_state = max(0.35, self._treasury_austerity_state * 0.70)
+            # Restructuring resets coupon on restructured debt partway toward distressed market clearing (avoids 200%+ coupon lock-in)
+            floor_y = max(0.005, self.policy_rate * 0.85)
+            self.tbill_yield = max(floor_y, 0.55 * self.tbill_yield + 0.45 * (floor_y + 0.06))
+        return fdic_cost
 
     def _total_book_equity_cents(self, p_struct_u: int, p_mach: int, p_food: int = 48_00) -> int:
         firm_net = 0
@@ -949,7 +1071,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         n_food_now = max(1, sum(1 for x in self.firms.values() if x.sector == "FOOD") + (1 if entry_sec == "FOOD" else 0))
         tot_ll_land_now = sum(c.land_parcels for c in self.citizens.values() if c.alive and c.land_parcels > 0)
         eff_k_ent = self._effective_capital(entrant, tot_ll_land_now / n_food_now, self.average_soil_quality())
-        init_cap_k = eff_k_ent * SECTOR_CAPITAL_PROD[entry_sec] * self._firm_tfp_out(entrant, (self.public_infra / 500.0) ** 0.10)
+        init_cap_k = eff_k_ent * SECTOR_CAPITAL_PROD[entry_sec] * self._firm_tfp_out(entrant, (self.public_infra / 1250.0) ** 0.10)
         entrant.expected_demand = max(0.5, 0.85 * init_cap_k)
 
         self.firms[new_fid] = entrant
@@ -1033,8 +1155,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_fed_monetized_cents = 0
         self.last_tbill_retired_cents = 0
         self.last_tbill_secondary_dealer_cents = 0
+        self.last_sovereign_default_cents = 0
+        self.last_ubi_cents = 0
+        self.last_ubi_per_adult_cents = 0
+        self.last_hh_service_cents = 0
+        self.last_hh_service_providers = 0
         self._q_priv_auction_exhausted = False
         self._last_natural_wage_est = natural_wage_est
+        tot_tb_start_q = -self.ledger.get("Treasury", "tbill_liab")
         prev_rd_earnings_by_guild = dict(self.last_rd_earnings_by_guild)
         self.last_rd_earnings_by_guild = {g: 0 for g in GUILDS}
         for b in self.banks:
@@ -1067,15 +1195,84 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         if self.market_clearing_treasury and self.last_treasury_austerity_mult < 0.99:
             self.cum_austerity_qtrs += 1
 
+        # Pre-compute Step 1 T-bill coupons across banks & living citizens (supports hard-budget pro-rata default when fed_backstop=False)
+        bank_coups_due: Dict[str, int] = {}
         for b in self.banks:
             # Multi-year sovereign bond portfolio (~2.8yr duration: 9%/qtr rollover); mortgages reprice 10%/qtr
             self.bank_bond_yield[b] = 0.91 * self.bank_bond_yield.get(b, r_tbill_spot_ann) + 0.09 * r_tbill_spot_ann
             self.bank_mort_yield[b] = 0.90 * self.bank_mort_yield.get(b, self._mortgage_rate(b)) + 0.10 * self._mortgage_rate(b)
             b_tb = self.ledger.get(b, "tbills")
             if b_tb > 0:
-                coup_b = int(round(b_tb * (self.bank_bond_yield[b] / 4.0)))
-                if coup_b > 0:
-                    self._ensure_treasury_tsa(coup_b)
+                cb_due = int(round(b_tb * (self.bank_bond_yield[b] / 4.0)))
+                if cb_due > 0:
+                    bank_coups_due[b] = cb_due
+
+        hh_coups_due: List[Tuple[str, int]] = []
+        for c in self.citizens.values():
+            if c.alive:
+                c_tb = self.ledger.get(c.hid, "tbills")
+                if c_tb > 0:
+                    cc_due = int(round(c_tb * r_tbill_q))
+                    if cc_due > 0:
+                        hh_coups_due.append((c.hid, cc_due))
+
+        tot_coup_due = sum(bank_coups_due.values()) + sum(a for _, a in hh_coups_due)
+        if tot_coup_due > 0:
+            if self.market_clearing_treasury and (not self.fed_backstop):
+                self._ensure_treasury_tsa(tot_coup_due, mandatory=True)
+                tsa_avail_c = max(0, self.ledger.get("Treasury", "tsa_fed"))
+                if tsa_avail_c < tot_coup_due:
+                    # Hard budget constraint: pay available TSA pro-rata toward coupons, then restructure T-bill principal!
+                    all_c_items = [("B:" + b, float(a)) for b, a in bank_coups_due.items()] + [
+                        ("H:" + h, float(a)) for h, a in hh_coups_due
+                    ]
+                    all_c_caps = {("B:" + b): a for b, a in bank_coups_due.items()}
+                    all_c_caps.update({("H:" + h): a for h, a in hh_coups_due})
+                    sh_c = self._pro_rata_shares(tsa_avail_c, all_c_items, caps=all_c_caps) if tsa_avail_c > 0 else []
+                    paid_c_tot = 0
+                    for key_c, amt_c in sh_c:
+                        if amt_c <= 0:
+                            continue
+                        if key_c.startswith("B:"):
+                            bk = key_c[2:]
+                            self.ledger.post([
+                                ("Treasury", "tsa_fed", -amt_c), ("Fed", "tsa_liab", +amt_c),
+                                (bk, "reserves", +amt_c), ("Fed", "reserve_liab", -amt_c),
+                                (bk, "bank_equity", -amt_c), ("Shareholders", "bank_equity_asset", +amt_c),
+                            ])
+                            gov_outlays_cents += amt_c
+                            tbill_interest_cents += amt_c
+                            paid_c_tot += amt_c
+                        else:
+                            hid_c = key_c[2:]
+                            c_obj = self.citizens[hid_c]
+                            paid_h = self._gov_pay(c_obj.hid, c_obj.bank, amt_c)
+                            c_obj.last_gross_cents += paid_h
+                            gov_outlays_cents += paid_h
+                            tbill_interest_cents += paid_h
+                            paid_c_tot += paid_h
+                    unpaid_coup = max(0, tot_coup_due - paid_c_tot)
+                    miss_frac = unpaid_coup / max(1.0, float(tot_coup_due))
+                    haircut_frac = min(0.50, max(0.10, 0.12 + 0.35 * miss_frac))
+                    fdic_bailout_cents += self._execute_sovereign_default_haircut(haircut_frac, unpaid_coup)
+                else:
+                    for b, coup_b in bank_coups_due.items():
+                        self.ledger.post([
+                            ("Treasury", "tsa_fed", -coup_b), ("Fed", "tsa_liab", +coup_b),
+                            (b, "reserves", +coup_b), ("Fed", "reserve_liab", -coup_b),
+                            (b, "bank_equity", -coup_b), ("Shareholders", "bank_equity_asset", +coup_b),
+                        ])
+                        gov_outlays_cents += coup_b
+                        tbill_interest_cents += coup_b
+                    for hid_c, coup_c in hh_coups_due:
+                        c_obj = self.citizens[hid_c]
+                        paid_h = self._gov_pay(c_obj.hid, c_obj.bank, coup_c)
+                        c_obj.last_gross_cents += paid_h
+                        gov_outlays_cents += paid_h
+                        tbill_interest_cents += paid_h
+            else:
+                for b, coup_b in bank_coups_due.items():
+                    self._ensure_treasury_tsa(coup_b, mandatory=True)
                     self.ledger.post([
                         ("Treasury", "tsa_fed", -coup_b), ("Fed", "tsa_liab", +coup_b),
                         (b, "reserves", +coup_b), ("Fed", "reserve_liab", -coup_b),
@@ -1083,7 +1280,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     ])
                     gov_outlays_cents += coup_b
                     tbill_interest_cents += coup_b
+                for hid_c, coup_c in hh_coups_due:
+                    c_obj = self.citizens[hid_c]
+                    paid_h = self._gov_pay(c_obj.hid, c_obj.bank, coup_c)
+                    c_obj.last_gross_cents += paid_h
+                    gov_outlays_cents += paid_h
+                    tbill_interest_cents += paid_h
 
+        for b in self.banks:
             # Risk-based quarterly FDIC deposit-insurance assessment paid by each commercial bank into ("FDIC", "tsa_fed")
             dep_liab_assess = max(0, -self.ledger.get(b, "deposit_liab"))
             assess_q = int(round(dep_liab_assess * self._fdic_assessment_rate_q(b)))
@@ -1110,7 +1314,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         r_dep_by_bank = {b: self._deposit_rate(b) / 4.0 for b in self.banks}
         for c in self.citizens.values():
-            c.last_gross_cents = 0
+            # NOTE: Do NOT reset c.last_gross_cents here! Late-quarter Steps 7-8 income (housing rent,
+            # direct HH services, direct R&D pay, corporate bond coupons & corporate dividends) rolls cleanly
+            # into Step 6 taxation; c.last_gross_cents is reset immediately after Step 6 tax collection!
             c.renting_units = 0.0
             if c.alive:
                 r_dep_q = r_dep_by_bank.get(c.bank, 0.0)
@@ -1126,14 +1332,6 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                 (c.hid, "deposit", +int_pay),
                             ])
                             c.last_gross_cents += int_pay
-                c_tb = self.ledger.get(c.hid, "tbills")
-                if c_tb > 0:
-                    coup_c = int(round(c_tb * r_tbill_q))
-                    if coup_c > 0:
-                        self._gov_pay(c.hid, c.bank, coup_c)
-                        c.last_gross_cents += coup_c
-                        gov_outlays_cents += coup_c
-                        tbill_interest_cents += coup_c
 
         # Commercial corporate money-market deposit interest on firm cash balances
         for f_dep_ent in self.firms.values():
@@ -1314,7 +1512,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         alive_adults = [c for c in self.citizens.values() if c.alive and not c.retired]
         pop_scale = max(0.75, len(alive_adults) / 830.0)
-        base_fisc = (0.50 + 0.50 * self.tax_mult) if self.coupled_spending else 1.0
+        base_fisc = (0.72 + 0.28 * self.tax_mult) if self.coupled_spending else 1.0
         fisc_scale = max(0.35, min(1.85, base_fisc * getattr(self, "gov_spend_mult", 1.0)))
         fisc_scale_eff = (
             max(0.25, fisc_scale * self.last_treasury_austerity_mult)
@@ -1322,7 +1520,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             else fisc_scale
         )
         cur_edu_cnt = sum(1 for c in alive_adults if c.employed_at in ("GOV_EDU", "GOV"))
-        school_quality_pre = min(1.0, max(0.35, cur_edu_cnt / max(10.0, 20.0 * pop_scale)))
+        school_quality_pre = min(1.0, max(0.35, 0.85 * (cur_edu_cnt / max(10.0, 44.0 * pop_scale))))
 
         avg_unskilled_w = self._guild_weighted_wage("UNSKILLED")
         guild_prod_share: Dict[str, float] = {g: 1.0 for g in GUILDS}
@@ -1408,6 +1606,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         r_dep_now, r_tbill_now, r_corp_net_now, best_nom_return, best_real_return = self._best_financial_returns()
         leisure_return_mult = math.exp(max(-50.0, min(50.0, -2.5 * best_real_return)))
 
+        eng_tech_frontier_l = (
+            1.0
+            + 0.50 * (self.intra_frontier["MACHINERY"] + self.intra_frontier["LUXURY"])
+            + 0.25 * (self.pub_cross_base["MACHINERY"] + self.pub_cross_base["LUXURY"])
+        )
         for c in alive_adults:
             c.work_hours_frac = 1.0
             if c.apprentice_in is not None or c.housing_stock < 0.90:
@@ -1416,7 +1619,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             if cur_mort > int(0.35 * c.housing_stock * self.house_price_cents):
                 continue
             fam_eq_l = 1.0 + 0.45 * len(c.dependents_qtrs)
-            goods_sat = min(1.0, c.luxury_goods_stock / max(0.5, 3.4 * fam_eq_l))
+            goods_sat = min(1.0, c.luxury_goods_stock / max(0.5, 5.5 * fam_eq_l * (eng_tech_frontier_l ** 1.10)))
             house_sat = min(1.0, max(0.0, (c.housing_stock - fam_eq_l) / 1.5))
             fin_liq_l = (
                 self.ledger.get(c.hid, "deposit")
@@ -1431,8 +1634,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     else guild_mkt_wage.get(c.guild, avg_unskilled_w)
                 )
                 w_full = max(100_00, w_full)
-                net_full = w_full - self.progressive_tax(w_full, self.tax_mult)
-                net_half = (w_full // 2) - self.progressive_tax(w_full // 2, self.tax_mult)
+                net_full = w_full - self.progressive_tax(w_full, self.tax_mult, natural_wage_est)
+                net_half = (w_full // 2) - self.progressive_tax(w_full // 2, self.tax_mult, natural_wage_est)
                 marg_net_w = max(50_00, 2 * (net_full - net_half))
                 real_net_w_ratio = marg_net_w / max(100.0, float(natural_wage_est))
                 sat_idx = 0.65 * goods_sat + 0.35 * house_sat
@@ -1488,8 +1691,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         ]
         self.rng.shuffle(unemp_pool)
 
-        target_police = max(6, int(round(16 * pop_scale * fisc_scale_eff)))
-        target_edu = max(8, int(round(20 * pop_scale * fisc_scale_eff)))
+        target_police = max(8, int(round(30 * pop_scale * fisc_scale_eff)))
+        target_edu = max(10, int(round(44 * pop_scale * fisc_scale_eff)))
         while len(police_incumbents) > target_police:
             laid_off_p = police_incumbents.pop()
             laid_off_p.employed_at, laid_off_p.job_tenure_qtrs = None, 0
@@ -1508,21 +1711,26 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             hire.employed_at, hire.job_tenure_qtrs = "GOV_EDU", 0
             edu_incumbents.append(hire)
 
+        planned_gov_payroll: List[Tuple[CitizenV5, int]] = []
         for c in police_incumbents:
-            w_pol = max(1, int(round(avg_unskilled_w * 1.18 * c.work_hours_frac)))
-            self._gov_pay(c.hid, c.bank, w_pol)
-            c.last_gross_cents += w_pol
-            gov_outlays_cents += w_pol
-            gov_wages_q_cents += w_pol
-            c.job_tenure_qtrs += 1
+            planned_gov_payroll.append((c, max(1, int(round(avg_unskilled_w * 1.20 * c.work_hours_frac)))))
         for c in edu_incumbents:
-            w_edu = max(1, int(round(avg_unskilled_w * 1.15 * c.work_hours_frac)))
-            self._gov_pay(c.hid, c.bank, w_edu)
-            c.last_gross_cents += w_edu
-            gov_outlays_cents += w_edu
-            gov_wages_q_cents += w_edu
+            planned_gov_payroll.append((c, max(1, int(round(avg_unskilled_w * 1.18 * c.work_hours_frac)))))
+        tot_gov_pay_plan = sum(w for _, w in planned_gov_payroll)
+        pay_scale_gov = 1.0
+        if self.market_clearing_treasury and (not self.fed_backstop) and tot_gov_pay_plan > 0:
+            self._ensure_treasury_tsa(tot_gov_pay_plan, mandatory=True)
+            avail_gov_pay = max(0, self.ledger.get("Treasury", "tsa_fed"))
+            if avail_gov_pay < tot_gov_pay_plan:
+                pay_scale_gov = avail_gov_pay / float(tot_gov_pay_plan)
+        for c, w_plan in planned_gov_payroll:
+            w_eff = max(0, int(math.floor(w_plan * pay_scale_gov))) if pay_scale_gov < 1.0 else w_plan
+            paid_gw = self._gov_pay(c.hid, c.bank, w_eff)
+            c.last_gross_cents += paid_gw
+            gov_outlays_cents += paid_gw
+            gov_wages_q_cents += paid_gw
             c.job_tenure_qtrs += 1
-        school_quality_now = min(1.0, len(edu_incumbents) / max(10.0, 20.0 * pop_scale))
+        school_quality_now = min(1.0, 0.85 * (len(edu_incumbents) / max(10.0, 44.0 * pop_scale)))
 
         # Order-Driven Physical-Capacity Desired Labor (output = min(cap_l, cap_k); NO worker caps!)
         total_vacancies = 0
@@ -1534,7 +1742,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         tot_ll_land_est = sum(c.land_parcels for c in self.citizens.values() if c.alive and c.land_parcels > 0)
         leased_pf_est = tot_ll_land_est / n_food_firms
         avg_soil_est = self.average_soil_quality()
-        infra_est = (self.public_infra / 500.0) ** 0.10
+        infra_est = (self.public_infra / 1250.0) ** 0.10
         p_en_est = min((f.price_cents for f in self.firms.values() if f.sector == "ENERGY"), default=32_00)
         p_raw_est = min((f.price_cents for f in self.firms.values() if f.sector == "RAW_MAT"), default=85_00)
 
@@ -1790,7 +1998,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         energy_firms = [f for f in self.firms.values() if f.sector == "ENERGY"]
         raw_firms = [f for f in self.firms.values() if f.sector == "RAW_MAT"]
         fin_firms = [f for f in self.firms.values() if f.sector == "FINANCE_BIZ"]
-        infra_mult = (self.public_infra / 500.0) ** 0.10
+        infra_mult = (self.public_infra / 1250.0) ** 0.10
 
         for f in sorted(self.firms.values(), key=lambda x: {"RAW_MAT": 0, "ENERGY": 1, "FINANCE_BIZ": 2}.get(x.sector, 3)):
             if f.sector == "CONSTRUCTION":
@@ -1929,45 +2137,56 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         qg = avail_disc_tsa / max(1, gf.price_cents)
                         cg = min(avail_disc_tsa, int(round(qg * gf.price_cents)))
                 if cg > 0:
-                    self._gov_pay(gf.fid, gf.bank, cg)
+                    paid_cg = self._gov_pay(gf.fid, gf.bank, cg)
+                    if paid_cg <= 0:
+                        break
+                    if paid_cg < cg:
+                        qg = qg * (paid_cg / float(cg))
                     if gf.sector == "FOOD":
                         gf.deduct_food(qg, mode="general")
                     else:
                         gf.inventory -= qg
-                    firm_rev[gf.fid] += cg
+                    firm_rev[gf.fid] += paid_cg
                     units_sold[gf.fid] += qg
-                    gov_outlays_cents += cg
+                    gov_outlays_cents += paid_cg
                     got_g += qg
             return got_g
 
-        # Multi-firm Public Infrastructure maintenance & expansion (fixes single-firm procurement bottleneck!)
+        # Estonia/Switzerland-Scale B2G Procurement: Public Infrastructure, Public Health, Utilities, Civic Machinery & Digital Gov
         infra_decay_loss = self.public_infra * DEPR_INFRA
         self.public_infra *= (1.0 - DEPR_INFRA)
-        target_infra = 525.0 * pop_scale * fisc_scale_eff
+        target_infra = 1250.0 * pop_scale * fisc_scale_eff
         want_const_gov = max(
-            0.25 if not self.market_clearing_treasury else 0.0,
-            min(4.5 * fisc_scale_eff, (infra_decay_loss + 0.14 * max(-45.0, target_infra - self.public_infra)) / 7.5),
+            0.40 if not self.market_clearing_treasury else 0.0,
+            min(10.0 * fisc_scale_eff, (infra_decay_loss + 0.14 * max(-100.0, target_infra - self.public_infra)) / 7.5),
         )
-        got_const_gov = gov_buy_sector("CONSTRUCTION", want_const_gov, max_sec_share=0.35)
+        got_const_gov = gov_buy_sector("CONSTRUCTION", want_const_gov, max_sec_share=0.45)
         self.public_infra += got_const_gov * 7.5
 
-        # Broadened B2G Input-Output demand: Public-Health Medicine (dampens epidemics) & Municipal Energy
-        got_pub_med = gov_buy_sector("MEDICINE", 1.8 * pop_scale * fisc_scale_eff, max_sec_share=0.25)
-        gov_buy_sector("ENERGY", 3.2 * pop_scale * fisc_scale_eff, max_sec_share=0.20)
+        got_pub_med = gov_buy_sector("MEDICINE", 24.0 * pop_scale * fisc_scale_eff, max_sec_share=0.40)
+        gov_buy_sector("ENERGY", 40.0 * pop_scale * fisc_scale_eff, max_sec_share=0.30)
+        got_mach_gov = gov_buy_sector("MACHINERY", 26.0 * pop_scale * fisc_scale_eff, max_sec_share=0.30)
+        self.public_infra += got_mach_gov * 0.35
+        gov_buy_sector("FINANCE_BIZ", 20.0 * pop_scale * fisc_scale_eff, max_sec_share=0.30)
 
-        # 6. Pensions, Tax & Mortgage Servicing (Owner-Occupier & Leveraged BTL REO Foreclosures!)
+        # 6. Pensions, Child/Family Allowance, UI, Progressive Income Taxes (with Step 7-8 carry-over), Mortgages & Zero-Debt UBI
         tax_rev_cents, foreclosures, btl_foreclosures = 0, 0, 0
         pensions_ui_cents = 0
+        transfer_scale = (
+            fisc_scale_eff
+            if self.coupled_spending
+            else max(0.35, min(1.85, getattr(self, "gov_spend_mult", 1.0)))
+        )
 
+        # Pre-compute mandatory Step 6 transfers so fed_backstop=False can pro-rate cleanly if TSA is cash-constrained
+        planned_transfers: Dict[str, Tuple[int, int, int]] = {}
+        tot_tr_plan = 0
         for c in self.citizens.values():
             if not c.alive:
                 continue
+            p_plan, ch_plan, ui_plan = 0, 0, 0
             if c.retired:
-                pen = int(avg_unskilled_w * 0.48)
-                self._gov_pay(c.hid, c.bank, pen)
-                c.last_gross_cents += pen
-                gov_outlays_cents += pen
-                pensions_ui_cents += pen
+                p_plan = int(round(avg_unskilled_w * 0.95 * transfer_scale))
             elif (
                 c.employed_at is None
                 and c.apprentice_in is None
@@ -1975,14 +2194,50 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 and c.land_parcels < 5.0
                 and getattr(c, "rental_housing_stock", 0.0) < 1.0
             ):
-                ui_ben = int(avg_unskilled_w * 0.34)
-                self._gov_pay(c.hid, c.bank, ui_ben)
-                c.last_gross_cents += ui_ben
-                gov_outlays_cents += ui_ben
-                pensions_ui_cents += ui_ben
-            tax_paid = self._collect_tax(c.hid, self.progressive_tax(c.last_gross_cents, self.tax_mult))
+                ui_plan = int(round(avg_unskilled_w * 0.36 * transfer_scale))
+            if c.dependents_qtrs:
+                ch_plan = int(round(avg_unskilled_w * 0.24 * len(c.dependents_qtrs) * transfer_scale))
+            if p_plan or ch_plan or ui_plan:
+                planned_transfers[c.hid] = (p_plan, ch_plan, ui_plan)
+                tot_tr_plan += p_plan + ch_plan + ui_plan
+
+        tr_pay_scale = 1.0
+        if self.market_clearing_treasury and (not self.fed_backstop) and tot_tr_plan > 0:
+            self._ensure_treasury_tsa(tot_tr_plan, mandatory=True)
+            avail_tr_tsa = max(0, self.ledger.get("Treasury", "tsa_fed"))
+            if avail_tr_tsa < tot_tr_plan:
+                tr_pay_scale = avail_tr_tsa / float(tot_tr_plan)
+
+        for c in self.citizens.values():
+            if not c.alive:
+                continue
+            p_plan, ch_plan, ui_plan = planned_transfers.get(c.hid, (0, 0, 0))
+            paid_ch = 0
+            if p_plan > 0:
+                p_amt = int(math.floor(p_plan * tr_pay_scale)) if tr_pay_scale < 1.0 else p_plan
+                paid_p = self._gov_pay(c.hid, c.bank, p_amt)
+                c.last_gross_cents += paid_p
+                gov_outlays_cents += paid_p
+                pensions_ui_cents += paid_p
+            if ui_plan > 0:
+                u_amt = int(math.floor(ui_plan * tr_pay_scale)) if tr_pay_scale < 1.0 else ui_plan
+                paid_u = self._gov_pay(c.hid, c.bank, u_amt)
+                c.last_gross_cents += paid_u
+                gov_outlays_cents += paid_u
+                pensions_ui_cents += paid_u
+            if ch_plan > 0:
+                ch_amt = int(math.floor(ch_plan * tr_pay_scale)) if tr_pay_scale < 1.0 else ch_plan
+                paid_ch = self._gov_pay(c.hid, c.bank, ch_amt)
+                gov_outlays_cents += paid_ch
+                pensions_ui_cents += paid_ch
+
+            tax_paid = self._collect_tax(
+                c.hid, self.progressive_tax(c.last_gross_cents, self.tax_mult, natural_wage_est)
+            )
             tax_rev_cents += tax_paid
-            c.last_net_cents = c.last_gross_cents - tax_paid
+            c.last_net_cents = (c.last_gross_cents - tax_paid) + paid_ch
+            # Reset gross accumulator right AFTER Step 6 tax so Steps 7-8 capital/service/R&D income rolls into next quarter's Step 6!
+            c.last_gross_cents = 0
 
             mort_debt = -self.ledger.get(c.hid, "mortgage_liab")
             if mort_debt > 0:
@@ -2087,14 +2342,27 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             )
                         foreclosures += 1
 
-        # Record quarterly outlay estimates & retire Treasury surplus T-bills in market-clearing mode
+        # Record quarterly outlay estimates, retire surplus T-bills (BOTH Treasury modes!), and pay Zero-Debt UBI!
         self._last_q_non_interest_outlays_cents = max(50_000_00, gov_outlays_cents - tbill_interest_cents)
         self._last_q_mandatory_step6_cents = max(20_000_00, pensions_ui_cents)
         self._last_q_total_outlays_cents = max(50_000_00, gov_outlays_cents)
-        if self.market_clearing_treasury:
-            # Keep TGA lean (~150k or 1.25x non-interest outlays) so surplus cash returns reserves to the economy!
-            surplus_thresh = max(150_000_00, int(round(1.25 * self._last_q_non_interest_outlays_cents)))
-            self._retire_treasury_surplus(surplus_thresh)
+        surplus_thresh = max(60_000_00, int(round(0.75 * self._last_q_non_interest_outlays_cents)))
+        self._retire_treasury_surplus(surplus_thresh)
+
+        # Zero-Debt UBI Surplus Distribution: once Treasury debt == $0 and TSA exceeds lean working buffer,
+        # distribute excess surplus evenly across all living adult citizens as a tax-free UBI dividend!
+        if (-self.ledger.get("Treasury", "tbill_liab")) == 0:
+            target_tsa_ubi = max(75_000_00, int(round(0.85 * self._last_q_non_interest_outlays_cents)))
+            ubi_surplus = self.ledger.get("Treasury", "tsa_fed") - target_tsa_ubi
+            live_ubi = [c for c in self.citizens.values() if c.alive]
+            if live_ubi and ubi_surplus >= 1_00 * len(live_ubi):
+                per_adult_ubi = ubi_surplus // len(live_ubi)
+                for uc in live_ubi:
+                    paid_ubi = self._gov_pay(uc.hid, uc.bank, per_adult_ubi)
+                    uc.last_net_cents += paid_ubi
+                    self.last_ubi_cents += paid_ubi
+                    gov_outlays_cents += paid_ubi
+                self.last_ubi_per_adult_cents = per_adult_ubi
 
         # 7. Order-Book Housing Ask Prices & DOM Markdowns, Rent-vs.-Buy Check & Stone-Geary / CES Allocation
         sec_pool = {
@@ -2471,8 +2739,49 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         resale_units_traded = 0.0
         whole_homes_resold, luxury_home_upgrades = 0, 0
         used_lux_traded_u, total_lux_serv_u = 0.0, 0.0
-        pub_health_shield = math.exp(-0.38 * got_pub_med)
+        pub_health_shield = math.exp(-0.029 * got_pub_med)
         epidem = (0.035 * pub_health_shield) if self.rng.random() < 0.08 else 0.0
+
+        # Engineering frontier R&D (MACHINERY + LUXURY) continuously slows durable luxury-good saturation
+        eng_tech_frontier = (
+            1.0
+            + 0.50 * (self.intra_frontier["MACHINERY"] + self.intra_frontier["LUXURY"])
+            + 0.25 * (self.pub_cross_base["MACHINERY"] + self.pub_cross_base["LUXURY"])
+        )
+        # Option C (fed_backstop=True): sustained Fed monetization drives mass consumption inflation & rich real-asset flight
+        monet_flight = (
+            min(1.0, self._tbill_monet_ema * 2.5)
+            if (self.market_clearing_treasury and self.fed_backstop and self._tbill_monet_ema > 0.01)
+            else 0.0
+        )
+
+        # Direct Household-to-Household Part-Time Personal Service Market (tutors, advisors, artisans, caregiving)
+        hh_service_providers: List[List[Any]] = []
+        for p_c in self.citizens.values():
+            if not p_c.alive or p_c.retired or p_c.health < 0.45 or p_c.apprentice_in is not None:
+                continue
+            spare_cap = 1.0 if p_c.employed_at is None else max(0.0, 1.0 - 0.65 * p_c.work_hours_frac)
+            eff_cap = spare_cap * p_c.health
+            if eff_cap < 0.08:
+                continue
+            edu_score = p_c.literacy * (1.35 if p_c.guild != "UNSKILLED" else 1.0)
+            unit_p_hh = max(10_00, int(round(0.45 * natural_wage_cents * (0.75 + 0.65 * edu_score))))
+            hh_service_providers.append([p_c, eff_cap, edu_score, unit_p_hh])
+        self.rng.shuffle(hh_service_providers)
+        hh_serv_high_edu = [row for row in hh_service_providers if row[2] >= 0.90]
+        avg_prov_edu = (
+            sum(row[2] for row in hh_service_providers) / len(hh_service_providers)
+            if hh_service_providers
+            else 0.85
+        )
+        avg_hh_serv_price = (
+            sum(row[3] for row in hh_service_providers) / len(hh_service_providers)
+            if hh_service_providers
+            else max(10_00, int(round(0.55 * natural_wage_cents)))
+        )
+        hh_service_providers_used: set[str] = set()
+        hh_prov_cursor = 0
+        hh_hi_cursor = 0
 
         # Precompute normalized relative prices & best risk-adjusted real return for Stone-Geary / CES savings-consumption choice
         rp_food = max(1e-6, p_food / float(SECTOR_INIT_PRICE_CENTS["FOOD"]))
@@ -2481,6 +2790,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         rp_lux = max(1e-6, p_lux / float(SECTOR_INIT_PRICE_CENTS["LUXURY"]))
         rp_lux_used = max(1e-6, p_lux_used / float(SECTOR_INIT_PRICE_CENTS["LUXURY"]))
         rp_fin = max(1e-6, p_fin / float(SECTOR_INIT_PRICE_CENTS["FINANCE_BIZ"]))
+        rp_hh_serv = max(1e-6, avg_hh_serv_price / max(100.0, 0.55 * float(SECTOR_INIT_PRICE_CENTS["FINANCE_BIZ"])))
         eff_real_return = best_real_return + 0.35 * fwd_rate_delta
         rp_save = max(1e-12, math.exp(max(-50.0, min(50.0, -4.2 * eff_real_return))))
         med_cov_sum, med_sick_cnt = 0.0, 0
@@ -2503,38 +2813,55 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             sub_tex_u = max(0.0, 0.75 * fam_eq - c.wardrobe_stock)
             sub_goods_cost = int(round(sub_food_u * p_food + sub_en_u * p_energy + sub_tex_u * p_tex))
             est_shelter_sub = 0 if c.housing_stock >= 0.20 else int(round(0.80 * fam_eq * self.rent_price_cents))
-            min_prec_floor = int(0.70 * natural_wage_cents)
 
             cur_dep_init = self.ledger.get(hid, "deposit")
             cur_tb_init = self.ledger.get(hid, "tbills")
             cur_cb_init = self.ledger.get(hid, "corp_bonds")
             fin_wealth_init = cur_dep_init + cur_tb_init + cur_cb_init
-            # Supernumerary spendable flow = quarterly disposable income above subsistence + moderate wealth effect
+            nw_c = self._citizen_net_worth_cents(c)
+            nw_ratio = max(0.0, nw_c / max(100.0, 4.0 * natural_wage_cents))
+            mass_weight = 1.0 / (1.0 + 0.12 * nw_ratio)
+            hi_wealth_weight = 1.0 - mass_weight
+
+            # Wealth-tapering liquid MPC (mass/moderate-wealth households drive goods inflation; ultra-wealthy shift into real assets & skilled services)
+            prec_buf_mult = max(0.25, 0.70 - 0.42 * monet_flight * mass_weight)
+            min_prec_floor = int(prec_buf_mult * natural_wage_cents)
+            mpc_dep = (0.14 / (1.0 + 0.05 * nw_ratio)) + 0.24 * monet_flight * mass_weight
+            mpc_bond = 0.035 / (1.0 + 0.06 * nw_ratio)
             flow_super = max(0, c.last_net_cents - sub_goods_cost - est_shelter_sub)
             wealth_super = (
-                int(0.14 * max(0, cur_dep_init - sub_goods_cost - est_shelter_sub - int(1.65 * natural_wage_cents)))
-                + int(0.035 * (cur_tb_init + cur_cb_init))
+                int(mpc_dep * max(0, cur_dep_init - sub_goods_cost - est_shelter_sub - int((1.65 - 0.90 * monet_flight * mass_weight) * natural_wage_cents)))
+                + int(mpc_bond * (cur_tb_init + cur_cb_init))
             )
             max_liquid_avail = max(0, cur_dep_init - sub_goods_cost - est_shelter_sub - min_prec_floor)
             pre_super_cash = min(max_liquid_avail, flow_super + wealth_super)
             ces_extra_food_bgt, ces_extra_en_bgt, ces_extra_tex_bgt = 0, 0, 0
-            ces_lu_bgt, ces_ln_bgt, ces_sl_bgt, ces_sf_bgt = 0, 0, 0, 0
-            sat_goods_max = 4.20 * fam_eq
+            ces_lu_bgt, ces_ln_bgt, ces_sl_bgt, ces_sf_bgt, ces_shh_bgt = 0, 0, 0, 0, 0
+            dur_gap_frac = 1.0
+            disp_ratio = 0.0
 
             if pre_super_cash > 15_00:
-                disp_ratio = (pre_super_cash + max(0, fin_wealth_init - min_prec_floor) * 0.18) / max(100.0, 1.4 * natural_wage_cents)
-                # Durable luxury aspirations expand smoothly with rising real living standards (no hard century ceiling!)
-                sat_goods_max = 4.20 * fam_eq * max(1.0, 0.75 + 0.35 * disp_ratio)
-                dur_gap_frac = max(0.0, 1.0 - (c.luxury_goods_stock / sat_goods_max))
+                disp_ratio = (pre_super_cash + max(0, fin_wealth_init - min_prec_floor) * (0.18 / (1.0 + 0.03 * nw_ratio))) / max(100.0, 1.4 * natural_wage_cents)
+                # Slower concave luxury-good saturation expanded continuously by Engineering frontier R&D!
+                sat_goods_scale = 7.50 * fam_eq * max(1.0, 0.80 + 0.40 * disp_ratio) * (eng_tech_frontier ** 1.35)
+                dur_gap_frac = 1.0 / (1.0 + (c.luxury_goods_stock / max(1.0, sat_goods_scale)))
 
-                w_food_ex = 0.22
-                w_energy_ex = 0.10
-                w_tex_ex = 0.24 * max(0.0, 1.25 - ((c.wardrobe_stock + sub_tex_u) / fam_eq))
+                basic_ex_scale = 0.35 + 0.65 * mass_weight
+                w_food_ex = 0.22 * basic_ex_scale
+                w_energy_ex = 0.10 * basic_ex_scale
+                w_tex_ex = 0.24 * basic_ex_scale * max(0.0, 1.25 - ((c.wardrobe_stock + sub_tex_u) / fam_eq))
                 used_pref = max(0.12, 1.0 - 0.28 * min(2.5, disp_ratio))
                 w_lux_used = (0.48 * dur_gap_frac * used_pref) if used_lux_sellers else 0.0
-                w_lux_new = 0.72 * dur_gap_frac * (0.55 + 0.45 * min(1.5, disp_ratio))
-                w_serv_lux = 0.40 * (1.0 - math.exp(-0.85 * disp_ratio))
-                w_serv_fin = 0.33 * (1.0 - math.exp(-0.85 * disp_ratio))
+                w_lux_new = 0.78 * dur_gap_frac * (0.55 + 0.45 * min(2.0, disp_ratio))
+                # Slower logarithmic saturation on firm luxury services & high-education FINANCE_BIZ / direct HH personal services
+                rich_flight_svc = 1.0 + 0.65 * monet_flight * hi_wealth_weight
+                w_serv_lux = 0.42 * math.log1p(0.85 * disp_ratio) * rich_flight_svc
+                w_serv_fin = 0.38 * math.log1p(1.10 * disp_ratio) * rich_flight_svc
+                w_serv_hh = (
+                    0.36 * avg_prov_edu * math.log1p(1.25 * disp_ratio) * rich_flight_svc
+                    if hh_service_providers
+                    else 0.0
+                )
 
                 runway_now = fin_wealth_init / max(100.0, float(natural_wage_cents))
                 prec_motive = 0.75 / (1.0 + 0.40 * runway_now)
@@ -2553,7 +2880,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     + 1.2 * max(0.0, ann_tax_jump)
                     + 4.0 * max(0.0, fwd_rate_delta)
                 )
-                w_save = max(0.25, 0.35 + lifecycle_motive + prec_motive + dp_motive + hank_fwd_motive)
+                w_save_raw = max(0.25, 0.35 + lifecycle_motive + prec_motive + dp_motive + hank_fwd_motive)
+                # Under Option C monetization flight, moderate-wealth households spend down cash faster into real goods!
+                w_save = max(0.12, w_save_raw * max(0.25, 1.0 - 0.68 * monet_flight * mass_weight))
 
                 t_food = w_food_ex * (rp_food ** -0.55)
                 t_en = w_energy_ex * (rp_energy ** -0.55)
@@ -2562,8 +2891,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 t_ln = w_lux_new * (rp_lux ** -0.55)
                 t_sl = w_serv_lux * (rp_lux ** -0.55)
                 t_sf = w_serv_fin * (rp_fin ** -0.55)
+                t_shh = w_serv_hh * (rp_hh_serv ** -0.55)
                 t_sv = w_save * (rp_save ** -0.55)
-                tot_ces = max(1e-9, t_food + t_en + t_tex + t_lu + t_ln + t_sl + t_sf + t_sv)
+                tot_ces = max(1e-9, t_food + t_en + t_tex + t_lu + t_ln + t_sl + t_sf + t_shh + t_sv)
                 ces_cons_shares.append(1.0 - (t_sv / tot_ces))
 
                 ces_extra_food_bgt = int(pre_super_cash * (t_food / tot_ces))
@@ -2573,6 +2903,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 ces_ln_bgt = int(pre_super_cash * (t_ln / tot_ces))
                 ces_sl_bgt = int(pre_super_cash * (t_sl / tot_ces))
                 ces_sf_bgt = int(pre_super_cash * (t_sf / tot_ces))
+                ces_shh_bgt = int(pre_super_cash * (t_shh / tot_ces))
 
             # Execute unified (subsistence + CES above-subsistence) FOOD (with pantry buffering & merchant supply), ENERGY, TEXTILES
             want_food_tot = sub_food_u + min(0.26 * fam_eq, ces_extra_food_bgt / max(100, p_food))
@@ -2865,15 +3196,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             nat_heal = (0.08 + 0.03 * leisure_bonus) * (1.0 if c.nutrition >= 0.80 else 0.30) / (1.0 + 3.0 * c.illness_severity)
             c.health = max(0.05, min(1.0, c.health - 0.18 * c.illness_severity + nat_heal + 0.18 * cure_frac))
 
-            # Tier 2: Execute CES-Allocated Durable Luxury (Used vs. New) & Services vs. Savings
+            # Tier 2: Execute CES-Allocated Durable Luxury (Used vs. New), Firm Services & Direct Household Personal Services
             new_dur_lux_u = 0.0
             cur_dep_sup = self.ledger.get(hid, "deposit")
             rem_cap = max(0, cur_dep_sup - min_prec_floor)
-            if c.nutrition >= 0.80 and rem_cap > 0 and (ces_lu_bgt + ces_ln_bgt + ces_sl_bgt + ces_sf_bgt) > 0:
-                tot_lux_plan = max(1, ces_lu_bgt + ces_ln_bgt + ces_sl_bgt + ces_sf_bgt)
+            if c.nutrition >= 0.80 and rem_cap > 0 and (ces_lu_bgt + ces_ln_bgt + ces_sl_bgt + ces_sf_bgt + ces_shh_bgt) > 0:
+                tot_lux_plan = max(1, ces_lu_bgt + ces_ln_bgt + ces_sl_bgt + ces_sf_bgt + ces_shh_bgt)
                 scale_rem = min(1.0, rem_cap / float(tot_lux_plan))
                 b_lu = int(ces_lu_bgt * scale_rem)
-                max_dur_add = min(1.30, max(0.0, sat_goods_max - c.luxury_goods_stock))
+                max_dur_add = max(0.25, (2.20 * fam_eq * (eng_tech_frontier ** 0.85)) * dur_gap_frac)
                 got_used_u = 0.0
                 if b_lu > 0 and max_dur_add > 0.01 and used_lux_sellers:
                     while max_dur_add - got_used_u > 1e-3 and used_lux_sellers and b_lu > 0:
@@ -2906,10 +3237,41 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
                 b_sl = int(ces_sl_bgt * scale_rem)
                 b_sf = int(ces_sf_bgt * scale_rem)
-                # Non-satiated services (Engel's law: no arbitrary 0.72u/0.65u cap when real incomes rise with TFP!)
+                b_shh = int(ces_shh_bgt * scale_rem)
+                # Non-satiated firm services (Engel's law: no arbitrary cap when real incomes rise with TFP!)
                 s_hosp = buy_sec(c, "LUXURY", b_sl / max(100, p_lux), b_sl) if b_sl > 0 else 0.0
                 s_conc = buy_sec(c, "FINANCE_BIZ", b_sf / max(100, p_fin), b_sf) if b_sf > 0 else 0.0
-                c.last_luxury_service_u = s_hosp + s_conc
+                s_hh = 0.0
+                if b_shh >= 10_00 and hh_service_providers:
+                    # Wealthy households prefer high-education personal service providers first, then general pool
+                    use_hi = (disp_ratio >= 2.0 and len(hh_serv_high_edu) > 0)
+                    cand_pool = hh_serv_high_edu if use_hi else hh_service_providers
+                    n_pool = len(cand_pool)
+                    rem_shh = min(b_shh, max(0, self.ledger.get(hid, "deposit") - min_prec_floor))
+                    hired_cnt = 0
+                    tries = 0
+                    while rem_shh >= 10_00 and hired_cnt < 3 and tries < min(8, n_pool):
+                        idx_p = (hh_hi_cursor if use_hi else hh_prov_cursor) % n_pool
+                        if use_hi:
+                            hh_hi_cursor += 1
+                        else:
+                            hh_prov_cursor += 1
+                        tries += 1
+                        row_p = cand_pool[idx_p]
+                        prov_c, prov_cap, prov_edu, prov_p = row_p
+                        if (not prov_c.alive) or prov_c.hid == hid or prov_cap < 0.04:
+                            continue
+                        q_svc = min(prov_cap, rem_shh / max(100, prov_p))
+                        cost_svc = int(round(q_svc * prov_p))
+                        if cost_svc > 0 and self._transfer(hid, c.bank, prov_c.hid, prov_c.bank, cost_svc):
+                            prov_c.last_gross_cents += cost_svc
+                            row_p[1] = max(0.0, prov_cap - q_svc)
+                            rem_shh -= cost_svc
+                            s_hh += q_svc * (0.85 + 0.35 * prov_edu)
+                            self.last_hh_service_cents += cost_svc
+                            hh_service_providers_used.add(prov_c.hid)
+                            hired_cnt += 1
+                c.last_luxury_service_u = s_hosp + s_conc + s_hh
                 total_lux_serv_u += c.last_luxury_service_u
 
             # Mortality strictly from illness burden + acute malnutrition + tiny age-independent accident baseline
@@ -2947,6 +3309,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         births += 1
 
         self.last_med_coverage = round(med_cov_sum / med_sick_cnt, 4) if med_sick_cnt > 0 else 1.0
+        self.last_hh_service_providers = len(hh_service_providers_used)
         self._tb_sec_buyer_pool = None
 
         # 7.2 Household Pantry Restocking (50% High-Spoilage Perishable / 50% Low-Spoilage Staple)
@@ -3093,7 +3456,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             c.health * c.work_hours_frac for c in surviving_citizens if c.employed_at == "GOV_POLICE"
         )
         police_per_100 = (100.0 * police_eff) / max(50, len(surviving_citizens))
-        police_deterrence = math.exp(-0.75 * police_per_100)
+        police_deterrence = math.exp(-0.41 * police_per_100)
 
         affluent_victims = [
             c for c in surviving_citizens
@@ -3197,8 +3560,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     if maint_bgt > 0:
                         ll.rental_housing_stock += buy_sec(ll, "CONSTRUCTION", maint_need, maint_bgt)
 
-        if btl_investors and rental_vacancy_rate < 0.10 and net_rental_yield > 0.004 and (
-            expected_btl_return > self._deposit_rate() + 0.010
+        btl_spread_hurdle = max(-0.015, 0.010 - 0.035 * monet_flight)
+        if btl_investors and rental_vacancy_rate < (0.10 + 0.06 * monet_flight) and net_rental_yield > 0.004 and (
+            expected_btl_return > self._deposit_rate() + btl_spread_hurdle
             or (rental_vacancy_rate < 0.04 and net_rental_yield > 0.70 * self._deposit_rate())
         ):
             for ll in sorted(
@@ -3297,10 +3661,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             new_mortgages -= 1
                             btl_mortgages_new -= 1
 
-        # Smooth Household Financial Portfolio Allocation (Deposits vs Sovereign T-Bills vs Corporate Bonds)
+        # Smooth Household Financial Portfolio Allocation (Per-Household Net-Worth-Rising Default-Risk Aversion!)
         # In market-clearing mode, Treasury holds its Primary Sovereign Bond Auction right here out of post-tax, post-consumption private savings!
         r_dep_port, r_tbill_ann, r_corp_net_port, _, _ = self._best_financial_returns()
-        _, share_tb_p, share_cb_p = self._household_portfolio_shares()
 
         if self.market_clearing_treasury:
             # Lean working TSA cash target (~0.60x non-interest quarterly outlays, min $60k): finances the TRUE net deficit
@@ -3314,9 +3677,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             )
             short_q = max(0, auc_need_q - issued_q)
             self.last_tbill_auction_shortfall_cents += short_q
-            if short_q > 0 or self.last_fed_monetized_cents > 0:
-                short_tot_q = short_q + self.last_fed_monetized_cents
-                denom_a = max(1, target_tsa_nxt + self.last_fed_monetized_cents)
+            if short_q > 0 or self.last_fed_monetized_cents > 0 or self.last_sovereign_default_cents > 0:
+                short_tot_q = short_q + self.last_fed_monetized_cents + self.last_sovereign_default_cents
+                denom_a = max(1, target_tsa_nxt + self.last_fed_monetized_cents + self.last_sovereign_default_cents)
                 cover_frac = max(0.35, 1.0 - (short_tot_q / float(denom_a)))
                 self._treasury_austerity_state = max(0.35, 0.55 * self._treasury_austerity_state + 0.45 * cover_frac)
                 self.cum_tbill_shortfall_qtrs += 1
@@ -3333,14 +3696,17 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         if self.market_clearing_treasury:
             tb_buy_orders_raw: List[Tuple[str, str, int]] = []
             tb_sell_orders_raw: List[Tuple[str, str, int]] = []
+            share_cb_by_hid: Dict[str, float] = {}
             for c in self.citizens.values():
                 if not c.alive:
                     continue
+                _, share_tb_c, share_cb_c = self._household_portfolio_shares(c, natural_wage_cents)
+                share_cb_by_hid[c.hid] = share_cb_c
                 dep_c = self.ledger.get(c.hid, "deposit")
                 tb_c = self.ledger.get(c.hid, "tbills")
                 cb_c = self.ledger.get(c.hid, "corp_bonds")
                 investable = max(0, dep_c + tb_c + cb_c - liq_buf_p)
-                target_tb = int(round(investable * share_tb_p))
+                target_tb = int(round(investable * share_tb_c))
                 if tb_c > target_tb + 150_00:
                     s_tb = min(tb_c, int(0.35 * (tb_c - target_tb)))
                     if s_tb >= 100_00:
@@ -3380,7 +3746,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 rem_tb_buys = list(tb_buy_orders_raw)
                 rem_tb_sells = list(tb_sell_orders_raw)
 
-            # Residual net sellers sell to commercial banks with excess reserves -> Treasury surplus -> Fed dealer fallback
+            # Residual net sellers sell to commercial banks with excess reserves -> Treasury surplus -> Fed dealer fallback (if fed_backstop)
             for h_s, _, amt_s in rem_tb_sells:
                 self._redeem_citizen_tbills(h_s, amt_s)
             # Residual net buyers buy from commercial banks' primary-dealer books at MTM (unfilled demand pushes yield down!)
@@ -3394,7 +3760,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 tb_c_now = self.ledger.get(c.hid, "tbills")
                 cb_c = self.ledger.get(c.hid, "corp_bonds")
                 investable = max(0, dep_after_tb + tb_c_now + cb_c - liq_buf_p)
-                target_cb = int(round(investable * share_cb_p))
+                target_cb = int(round(investable * share_cb_by_hid.get(c.hid, 0.0)))
                 if cb_c < target_cb - 100_00 and dep_after_tb > liq_buf_p + 100_00:
                     b_ord = min(int(0.35 * (target_cb - cb_c)), dep_after_tb - liq_buf_p)
                     if b_ord >= 50_00:
@@ -3410,13 +3776,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             for c in self.citizens.values():
                 if not c.alive:
                     continue
+                _, share_tb_c, share_cb_c = self._household_portfolio_shares(c, natural_wage_cents)
                 dep_c = self.ledger.get(c.hid, "deposit")
                 tb_c = self.ledger.get(c.hid, "tbills")
                 cb_c = self.ledger.get(c.hid, "corp_bonds")
                 fin_w_c = dep_c + tb_c + cb_c
                 investable = max(0, fin_w_c - liq_buf_p)
-                target_tb = int(round(investable * share_tb_p))
-                target_cb = int(round(investable * share_cb_p))
+                target_tb = int(round(investable * share_tb_c))
+                target_cb = int(round(investable * share_cb_c))
 
                 # Smooth 35%/qtr rebalancing of T-bills (also creates natural deposit disintermediation when T-bill yields jump!)
                 if tb_c > target_tb + 150_00:
@@ -3562,7 +3929,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         tot_ll_land_8a = sum(c.land_parcels for c in self.citizens.values() if c.alive and c.land_parcels > 0)
         leased_pf_8a = tot_ll_land_8a / n_food_8a
         avg_soil_8a = self.average_soil_quality()
-        infra_8a = (self.public_infra / 500.0) ** 0.10
+        infra_8a = (self.public_infra / 1250.0) ** 0.10
 
         for f in list(self.firms.values()):
             f.last_rd_intensity = 0.0
@@ -3695,6 +4062,23 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 if self._bank_car(f_bk.bank) > min_c_bk:
                     self._create_loan(f_bk.bank, fid_bk, min(short_b, b_hr))
 
+        # Unconditional Value-Added Nominal GDP & Sovereign Loss EMA Update (for ALL Treasury modes!)
+        tot_tb_liab_now = -self.ledger.get("Treasury", "tbill_liab")
+        gross_out_q_cents = sum(int(round(firm_out_units.get(f.fid, 0.0) * f.price_cents)) for f in self.firms.values())
+        non_rent_b2b_cents = max(0, sum(firm_b2b_cost.values()) - total_land_rent_cents)
+        va_gdp_q_cents_exact = max(1_00, gross_out_q_cents - non_rent_b2b_cents + gov_wages_q_cents + self.last_hh_service_cents)
+        va_gdp_q_cents = max(100_000_00, va_gdp_q_cents_exact)
+        ann_gdp_cents = 4 * va_gdp_q_cents
+        ann_gdp_cents_exact = 4 * va_gdp_q_cents_exact
+        pub_debt_gdp = tot_tb_liab_now / float(ann_gdp_cents)
+        self._last_pub_debt_gdp = pub_debt_gdp
+
+        if tot_tb_start_q > 0:
+            q_sov_loss = min(0.50, self.last_sovereign_default_cents / float(tot_tb_start_q))
+            self.sovereign_loss_ema = 0.85 * self.sovereign_loss_ema + 0.15 * q_sov_loss
+        else:
+            self.sovereign_loss_ema *= 0.90
+
         # Endogenous Market-Clearing Sovereign Bond Yield Discovery (True Walrasian Tâtonnement; NO upper ceiling!)
         if self.market_clearing_treasury:
             tot_priv_tb_now = (
@@ -3702,14 +4086,6 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 + self.ledger.get("BankB", "tbills")
                 + sum(self.ledger.get(c.hid, "tbills") for c in self.citizens.values() if c.alive)
             )
-            tot_tb_liab_now = -self.ledger.get("Treasury", "tbill_liab")
-            gross_out_q_cents = sum(int(round(firm_out_units.get(f.fid, 0.0) * f.price_cents)) for f in self.firms.values())
-            non_rent_b2b_cents = max(0, sum(firm_b2b_cost.values()) - total_land_rent_cents)
-            va_gdp_q_cents = max(100_000_00, gross_out_q_cents - non_rent_b2b_cents + gov_wages_q_cents)
-            ann_gdp_cents = 4 * va_gdp_q_cents
-
-            pub_debt_gdp = tot_tb_liab_now / float(ann_gdp_cents)
-            self._last_pub_debt_gdp = pub_debt_gdp
             primary_def_gdp = max(0.0, ((gov_outlays_cents - tbill_interest_cents) - tax_rev_cents) * 4.0) / float(ann_gdp_cents)
 
             auc_need = self.last_tbill_auction_need_cents
@@ -3730,15 +4106,16 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             raw_imbal = max(0.0, excess_flow) + 1.2 * shortfall_frac + 2.0 * monet_frac + 0.8 * dealer_frac
             self._tbill_stress_ema = 0.82 * self._tbill_stress_ema + 0.18 * raw_imbal
 
-            # Money-market floor anchored by central bank policy rate; smooth 20Q trend inflation & unbounded fiscal risk anchor
+            # Money-market floor anchored by central bank policy rate; smooth 20Q trend inflation & unbounded fiscal/default risk anchor
             floor_y = max(0.005, self.policy_rate * 0.85)
             fisher_y = max(floor_y, self._tbill_infl_ema + 0.008)
             debt_over = max(0.0, pub_debt_gdp - 1.80)
             debt_prem = 0.014 * math.log1p(debt_over)
             prim_def_prem = 0.10 * math.log1p(max(0.0, primary_def_gdp - 0.015))
+            sov_def_prem = 0.18 * math.log1p((4.0 * self.sovereign_loss_ema) / 0.12)
 
             # Equilibrium market-clearing yield target (NO arbitrary upper ceiling, NO infinite backward-bending ratchet!)
-            if excess_flow > 0.0 or auc_short > 0 or fed_mon > 0:
+            if excess_flow > 0.0 or auc_short > 0 or fed_mon > 0 or self.last_sovereign_default_cents > 0:
                 mkt_spread = (
                     0.028 * max(0.0, excess_flow)
                     + 0.040 * shortfall_frac
@@ -3746,28 +4123,29 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     + 0.020 * dealer_frac
                     + 0.048 * self._tbill_stress_ema
                 )
-                target_tb_y = max(floor_y, fisher_y + debt_prem + prim_def_prem + mkt_spread)
+                target_tb_y = max(floor_y, fisher_y + debt_prem + prim_def_prem + sov_def_prem + mkt_spread)
             else:
                 compression = max(0.0, 1.0 + 0.80 * excess_flow)
-                base_risk = debt_prem + prim_def_prem + 0.048 * self._tbill_stress_ema
+                base_risk = debt_prem + prim_def_prem + sov_def_prem + 0.048 * self._tbill_stress_ema
                 target_tb_y = max(floor_y, fisher_y + base_risk * compression + 0.020 * dealer_frac)
 
-            alpha_tb = 0.25 if (auc_short > 0 or fed_mon > 0) else 0.20
+            alpha_tb = 0.25 if (auc_short > 0 or fed_mon > 0 or self.last_sovereign_default_cents > 0) else 0.20
             self.tbill_yield = max(floor_y, (1.0 - alpha_tb) * self.tbill_yield + alpha_tb * target_tb_y)
             r_tbill_ann = self.tbill_yield
 
-        # Free-floating endogenous corporate bond yield (default risk + market excess supply/demand; no-arbitrage over T-bills)
+        # Free-floating endogenous corporate bond yield (default risk + market excess supply/demand; risk-adjusted sovereign anchor)
+        r_tbill_net_anchor = max(max(0.005, self.policy_rate * 0.85), r_tbill_ann - 4.0 * self.sovereign_loss_ema)
         excess_borrow_ratio = (tot_issue_req + tot_bond_sell_init - tot_bond_buy_init) / max(
             10_000_00, float(tot_bond_buy_init + tot_issue_req + tot_bond_sell_init)
         )
         expected_loss_ann = 4.0 * self.corp_bond_loss_ema
-        risk_anchor = r_tbill_ann + 0.015 + 1.25 * expected_loss_ann
+        risk_anchor = r_tbill_net_anchor + 0.015 + 1.25 * expected_loss_ann
         # Asymmetric market-clearing pressure: widens freely on excess borrowing/defaults, compresses spread smoothly on bond gluts
         if excess_borrow_ratio >= 0.0:
             target_cb_yield = risk_anchor + 0.055 * excess_borrow_ratio
         else:
-            # Spread compresses toward minimal risk premium above T-bill + expected defaults without inverting below risk-free
-            min_clearing_y = r_tbill_ann + expected_loss_ann + 0.004
+            # Spread compresses toward minimal risk premium above risk-adjusted T-bill + expected defaults without inverting
+            min_clearing_y = r_tbill_net_anchor + expected_loss_ann + 0.004
             target_cb_yield = min_clearing_y + (risk_anchor - min_clearing_y) * max(0.0, 1.0 + 0.85 * excess_borrow_ratio)
         self.corp_bond_yield = max(0.001, 0.72 * self.corp_bond_yield + 0.28 * target_cb_yield)
 
@@ -4267,7 +4645,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             tot_inv_s = sum(ending_inv_map.get(f.fid, f.inventory) for f in sf_list)
             post_sec_inv_ratio[s] = (tot_inv_s / max(0.5, tot_dem_s)) if sf_list else 0.0
 
-        vc_hurdle = max(0.08, avg_r_loan + 0.05, r_tbill_ann + 0.05, self.corp_bond_yield + 0.03)
+        vc_hurdle = max(0.08, avg_r_loan + 0.05, r_tbill_net_anchor + 0.05, self.corp_bond_yield + 0.03)
         for s in sorted(SECTORS, key=lambda sec_k: post_sec_rois[sec_k], reverse=True):
             n_in_s = sum(1 for f in self.firms.values() if f.sector == s)
             if n_in_s < 4:
@@ -4387,6 +4765,32 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         fed_tbills_cents = self.ledger.get("Fed", "tbills")
         priv_tbills_cents = banks_tbills_cents + hh_tbills_cents
         total_corp_bonds_cents = sum(self.ledger.get(c.hid, "corp_bonds") for c in alive_all)
+        firm_bank_loans_cents = sum(-self.ledger.get(f.fid, "loan_liab") for f in self.firms.values())
+        mortgages_cents = self.ledger.get("BankA", "mortgages") + self.ledger.get("BankB", "mortgages")
+        private_debt_total_cents = firm_bank_loans_cents + mortgages_cents + total_corp_bonds_cents
+        pub_debt_gdp_pct = round(100.0 * total_tbills_cents / float(ann_gdp_cents_exact), 2)
+        priv_debt_gdp_pct = round(100.0 * private_debt_total_cents / float(ann_gdp_cents_exact), 2)
+        firm_bank_loans_gdp_pct = round(100.0 * firm_bank_loans_cents / float(ann_gdp_cents_exact), 2)
+        mortgages_gdp_pct = round(100.0 * mortgages_cents / float(ann_gdp_cents_exact), 2)
+        corp_bonds_gdp_pct = round(100.0 * total_corp_bonds_cents / float(ann_gdp_cents_exact), 2)
+        tax_rev_gdp_pct = round(100.0 * tax_rev_cents / float(va_gdp_q_cents_exact), 2)
+
+        # Moderate-wealth (bottom 80% by net worth) vs Top-10% share of corporate bond holdings
+        if total_corp_bonds_cents > 0 and alive_all:
+            nw_cb_pairs = sorted(
+                ((self._citizen_net_worth_cents(c), self.ledger.get(c.hid, "corp_bonds")) for c in alive_all),
+                key=lambda item: item[0],
+            )
+            cut80 = int(0.80 * len(nw_cb_pairs))
+            cut90 = int(0.90 * len(nw_cb_pairs))
+            mod_cb_cents = sum(cb for _, cb in nw_cb_pairs[:cut80])
+            top10_cb_cents = sum(cb for _, cb in nw_cb_pairs[cut90:])
+            corp_bonds_mod_wealth_share_pct = round(100.0 * mod_cb_cents / float(total_corp_bonds_cents), 2)
+            corp_bonds_top10_share_pct = round(100.0 * top10_cb_cents / float(total_corp_bonds_cents), 2)
+        else:
+            corp_bonds_mod_wealth_share_pct = 0.0
+            corp_bonds_top10_share_pct = 0.0
+
         equity_holders_count = sum(1 for c in alive_all if c.equity_shares > 1e-6)
         ghost_zombies_active = sum(1 for f in self.firms.values() if f.idle_streak >= 2)
         diag = {
@@ -4436,9 +4840,29 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "treasury_tsa_k": round(self.ledger.get("Treasury", "tsa_fed") / 100_000.0, 2),
             "gov_outlays_k": round(gov_outlays_cents / 100_000.0, 2),
             "tax_rev_k": round(tax_rev_cents / 100_000.0, 2),
+            "tax_rev_gdp_pct": tax_rev_gdp_pct,
+            "va_gdp_ann_k": round(ann_gdp_cents_exact / 100_000.0, 2),
+            "pub_debt_gdp_pct": pub_debt_gdp_pct,
+            "priv_debt_gdp_pct": priv_debt_gdp_pct,
+            "firm_bank_loans_k": round(firm_bank_loans_cents / 100_000.0, 2),
+            "mortgages_k": round(mortgages_cents / 100_000.0, 2),
+            "private_debt_total_k": round(private_debt_total_cents / 100_000.0, 2),
+            "firm_bank_loans_gdp_pct": firm_bank_loans_gdp_pct,
+            "mortgages_gdp_pct": mortgages_gdp_pct,
+            "corp_bonds_gdp_pct": corp_bonds_gdp_pct,
+            "ubi_k": round(self.last_ubi_cents / 100_000.0, 2),
+            "ubi_per_adult_usd": round(self.last_ubi_per_adult_cents / 100.0, 2),
+            "sovereign_defaults_k": round(self.last_sovereign_default_cents / 100_000.0, 2),
+            "sovereign_defaults_cum_k": round(self.cum_sovereign_default_cents / 100_000.0, 2),
+            "sovereign_loss_ann_pct": round(self.sovereign_loss_ema * 400.0, 2),
+            "hh_service_rev_k": round(self.last_hh_service_cents / 100_000.0, 2),
+            "hh_service_providers_cnt": int(self.last_hh_service_providers),
+            "corp_bonds_mod_wealth_share_pct": corp_bonds_mod_wealth_share_pct,
+            "corp_bonds_top10_share_pct": corp_bonds_top10_share_pct,
             "effective_fisc_scale": round(fisc_scale_eff, 3),
             "market_clearing_treasury": self.market_clearing_treasury,
             "coupled_spending": self.coupled_spending,
+            "fed_backstop": self.fed_backstop,
             "corp_bonds_k": round(total_corp_bonds_cents / 100_000.0, 2),
             "corp_bond_yield_pct": round(self.corp_bond_yield * 100.0, 2),
             "corp_bond_loss_ann_pct": round(self.corp_bond_loss_ema * 400.0, 2),

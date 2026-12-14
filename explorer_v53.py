@@ -142,6 +142,7 @@ def _format_policy_desc(
     schedule_spec: str,
     market_clearing_treasury: Optional[bool] = None,
     coupled_spending: Optional[bool] = None,
+    fed_backstop: Optional[bool] = None,
 ) -> str:
     parts: List[str] = []
     if auto_policy:
@@ -156,7 +157,7 @@ def _format_policy_desc(
         if gov_spend is not None:
             parts.append(f"Gov={gov_spend:.2f}x")
     if market_clearing_treasury is True:
-        parts.append("MktTreasury")
+        parts.append("MktTreasury(OptC)" if fed_backstop else "MktTreasury(NoBackstop)")
     elif market_clearing_treasury is False:
         parts.append("FedTreasury")
     if coupled_spending is False:
@@ -183,6 +184,7 @@ def collect_simulation_telemetry(
     checkpoints_root: Optional[Path] = None,
     market_clearing_treasury: Optional[bool] = None,
     coupled_spending: Optional[bool] = None,
+    fed_backstop: Optional[bool] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -231,7 +233,9 @@ def collect_simulation_telemetry(
                 sim.market_clearing_treasury = bool(market_clearing_treasury)
             if coupled_spending is not None:
                 sim.coupled_spending = bool(coupled_spending)
-        elif any(v is not None for v in (fed, tax_top, reserve_req, gov_spend, market_clearing_treasury, coupled_spending)):
+            if fed_backstop is not None:
+                sim.fed_backstop = bool(fed_backstop)
+        elif any(v is not None for v in (fed, tax_top, reserve_req, gov_spend, market_clearing_treasury, coupled_spending, fed_backstop)):
             sim.set_manual_policy(
                 fed_rate_pct=fed,
                 top_tax_pct=tax_top,
@@ -239,6 +243,7 @@ def collect_simulation_telemetry(
                 gov_spend_mult=gov_spend,
                 market_clearing_treasury=market_clearing_treasury,
                 coupled_spending=coupled_spending,
+                fed_backstop=fed_backstop,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -250,6 +255,7 @@ def collect_simulation_telemetry(
             init_gov_spend_mult=init_gov,
             market_clearing_treasury=bool(market_clearing_treasury) if market_clearing_treasury is not None else False,
             coupled_spending=bool(coupled_spending) if coupled_spending is not None else True,
+            fed_backstop=bool(fed_backstop) if fed_backstop is not None else False,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -511,6 +517,23 @@ def collect_simulation_telemetry(
                 "corp_bond_defaults_k": diag.get("corp_bond_defaults_k", 0.0),
                 "corp_bond_coupons_k": diag.get("corp_bond_coupons_k", 0.0),
                 "corp_bond_amort_k": diag.get("corp_bond_amort_k", 0.0),
+                "corp_bonds_mod_wealth_share_pct": diag.get("corp_bonds_mod_wealth_share_pct", 0.0),
+            },
+            "debt": {
+                "pub_debt_gdp_pct": diag.get("pub_debt_gdp_pct", 0.0),
+                "priv_debt_gdp_pct": diag.get("priv_debt_gdp_pct", 0.0),
+                "firm_bank_loans_gdp_pct": diag.get("firm_bank_loans_gdp_pct", 0.0),
+                "mortgages_gdp_pct": diag.get("mortgages_gdp_pct", 0.0),
+                "corp_bonds_gdp_pct": diag.get("corp_bonds_gdp_pct", 0.0),
+                "tbills_total_k": diag.get("tbills_total_k", 0.0),
+                "firm_bank_loans_k": diag.get("firm_bank_loans_k", 0.0),
+                "mortgages_k": diag.get("mortgages_k", 0.0),
+                "corp_bonds_k": diag.get("corp_bonds_k", 0.0),
+                "private_debt_total_k": diag.get("private_debt_total_k", 0.0),
+                "tax_rev_gdp_pct": diag.get("tax_rev_gdp_pct", 0.0),
+                "ubi_per_adult_usd": diag.get("ubi_per_adult_usd", 0.0),
+                "sovereign_defaults_k": diag.get("sovereign_defaults_k", 0.0),
+                "hh_service_rev_k": diag.get("hh_service_rev_k", 0.0),
             },
             "sectors": sector_rows,
             "guilds": guild_rows,
@@ -551,6 +574,7 @@ def collect_simulation_telemetry(
         schedule_spec,
         market_clearing_treasury=market_clearing_treasury,
         coupled_spending=coupled_spending,
+        fed_backstop=fed_backstop,
     )
     branch_meta = {
         "name": branch_name,
@@ -987,6 +1011,27 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               branchMetricFn: x => x.state.economy_mean_tfp,
               yFmt: v => fmtNum(v, 4)
             }), `${d.diag.rd_active_firms} R&D-active firms`)}
+            ${card('Government vs. Private Debt (% of GDP)', makeSvgChart({
+              series: [
+                { label: 'Public Debt / GDP %', values: Q.map(x => (x.debt ? x.debt.pub_debt_gdp_pct : (x.diag.pub_debt_gdp_pct || 0))), color: c4 },
+                { label: 'Total Private Debt / GDP %', values: Q.map(x => (x.debt ? x.debt.priv_debt_gdp_pct : (x.diag.priv_debt_gdp_pct || 0))), color: c1 },
+                { label: 'Firm Bank Loans / GDP %', values: Q.map(x => (x.debt ? x.debt.firm_bank_loans_gdp_pct : (x.diag.firm_bank_loans_gdp_pct || 0))), color: c2 },
+                { label: 'Mortgages / GDP %', values: Q.map(x => (x.debt ? x.debt.mortgages_gdp_pct : (x.diag.mortgages_gdp_pct || 0))), color: c3 },
+                { label: 'Corp Bonds / GDP %', values: Q.map(x => (x.debt ? x.debt.corp_bonds_gdp_pct : (x.diag.corp_bonds_gdp_pct || 0))), color: c5 }
+              ],
+              branchMetricFn: x => (x.debt ? x.debt.pub_debt_gdp_pct : (x.diag.pub_debt_gdp_pct || 0)),
+              yFmt: v => fmtNum(v, 1) + '%'
+            }), `Tax/GDP ${fmtNum(d.diag.tax_rev_gdp_pct || 0, 1)}% | UBI $${fmtNum(d.diag.ubi_per_adult_usd || 0, 1)}/ad | Pub $${fmtNum(d.diag.tbills_total_k || 0, 0)}k vs Priv $${fmtNum(d.diag.private_debt_total_k || 0, 0)}k`)}
+            ${card('Fiscal Flows, Zero-Debt UBI & Direct Household Personal Services ($k/qtr)', makeSvgChart({
+              series: [
+                { label: 'Tax Revenue ($k)', values: Q.map(x => x.diag.tax_rev_k || 0), color: c2 },
+                { label: 'Gov Outlays ($k)', values: Q.map(x => x.diag.gov_outlays_k || 0), color: c4 },
+                { label: 'Direct HH Services ($k)', values: Q.map(x => x.diag.hh_service_rev_k || 0), color: c5 },
+                { label: 'Zero-Debt UBI ($k)', values: Q.map(x => x.diag.ubi_k || 0), color: c6 }
+              ],
+              branchMetricFn: x => x.diag.tax_rev_k || 0,
+              yFmt: v => '$' + fmtNum(v, 0) + 'k'
+            }), `HH Svc Providers: ${d.diag.hh_service_providers_cnt || 0} | Mod-Wealth CB Share: ${fmtNum(d.diag.corp_bonds_mod_wealth_share_pct || 0, 1)}%`)}
           </div>`;
       } else if (activeTab === 'pop') {
         const ab = d.pop.age_bins;
@@ -1290,6 +1335,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               branchMetricFn: x => x.wealth.top1_wealth_share_pct || 0,
               yFmt: v => fmtNum(v, 1)
             }), `Gini: ${fmtNum(d.wealth.networth_gini, 3)} | Top-1: ${fmtNum(d.wealth.top1_wealth_share_pct || 0, 2)}% | EqHolders: ${d.wealth.equity_holders_count || 0}`)}
+            ${card('Government vs. Private Debt ($k Breakdown: T-Bills, Firm Loans, Mortgages, Corp Bonds)', makeSvgChart({
+              series: [
+                { label: 'Public T-Bills ($k)', values: Q.map(x => x.diag.tbills_total_k || 0), color: c4 },
+                { label: 'Total Private Debt ($k)', values: Q.map(x => x.diag.private_debt_total_k || 0), color: c1 },
+                { label: 'Firm Bank Loans ($k)', values: Q.map(x => x.diag.firm_bank_loans_k || 0), color: c2 },
+                { label: 'HH Mortgages ($k)', values: Q.map(x => x.diag.mortgages_k || 0), color: c3 },
+                { label: 'Corp Bonds ($k)', values: Q.map(x => x.diag.corp_bonds_k || 0), color: c5 }
+              ],
+              branchMetricFn: x => x.diag.private_debt_total_k || 0,
+              yFmt: v => '$' + fmtNum(v, 0) + 'k'
+            }), `Pub ${fmtNum(d.diag.pub_debt_gdp_pct || 0, 1)}% GDP | Priv ${fmtNum(d.diag.priv_debt_gdp_pct || 0, 1)}% GDP | SovDef $${fmtNum(d.diag.sovereign_defaults_cum_k || 0, 0)}k`)}
             ${card('Bank Capital Adequacy Ratio (CAR %) & Sovereign T-Bills', makeSvgChart({
               series: [
                 { label: 'Mean Bank CAR (%)', values: Q.map(x => x.state.bank_car_pct), color: c1 },
@@ -1495,6 +1551,12 @@ def main() -> None:
         help="Toggle market-clearing sovereign bond auctions & endogenous T-bill yields",
     )
     parser.add_argument(
+        "--fed-backstop",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Toggle Emergency Fed Monetization + Option C real-asset flight under market-clearing Treasury",
+    )
+    parser.add_argument(
         "--coupled-spending",
         action=argparse.BooleanOptionalAction,
         default=None,
@@ -1584,6 +1646,7 @@ def main() -> None:
         checkpoints_root=ckpt_root,
         market_clearing_treasury=args.market_clearing_treasury,
         coupled_spending=coupled_arg,
+        fed_backstop=args.fed_backstop,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)

@@ -342,6 +342,7 @@ class ClosedMacroEconomyV50:
         nat_seed: int = 90042,
         market_clearing_treasury: bool = False,
         coupled_spending: bool = True,
+        fed_backstop: bool = False,
     ) -> None:
         self.rng = random.Random(world_seed)
         self.nat_rng = random.Random(nat_seed)
@@ -350,11 +351,12 @@ class ClosedMacroEconomyV50:
         self.cultivated_land: float = self.TOTAL_LAND
         self.market_clearing_treasury: bool = bool(market_clearing_treasury)
         self.coupled_spending: bool = bool(coupled_spending)
+        self.fed_backstop: bool = bool(fed_backstop)
 
         self.policy_rate = round(self.nat_rng.uniform(0.025, 0.075), 4)
         self.tax_mult = round(self.nat_rng.uniform(0.80, 1.25), 3)
         self.gov_spend_mult: float = 1.0
-        self.public_infra = self.rng.uniform(480.0, 560.0)
+        self.public_infra = self.rng.uniform(1180.0, 1320.0)
         self.price_index = 100.0
         self.expected_infl = 0.02
         self.infl_history: List[float] = [0.02]
@@ -405,14 +407,22 @@ class ClosedMacroEconomyV50:
         self._tbill_stress_ema: float = 0.0
         self._tbill_monet_ema: float = 0.0
         self._tbill_infl_ema: float = 0.02
-        self._last_pub_debt_gdp: float = 1.8
+        self._last_pub_debt_gdp: float = 0.0
         self._last_q_non_interest_outlays_cents: int = 0
-        self._last_q_mandatory_step6_cents: int = 60_000_00
+        self._last_q_mandatory_step6_cents: int = 20_000_00
         self._last_q_total_outlays_cents: int = 0
         self._last_natural_wage_est: int = 190_00
         self._in_treasury_auction: bool = False
         self._q_priv_auction_exhausted: bool = False
         self._tb_sec_buyer_pool: List[str] | None = None
+        self.sovereign_loss_ema: float = 0.0
+        self.last_sovereign_default_cents: int = 0
+        self.cum_sovereign_default_cents: int = 0
+        self.cum_sovereign_default_qtrs: int = 0
+        self.last_ubi_cents: int = 0
+        self.last_ubi_per_adult_cents: int = 0
+        self.last_hh_service_cents: int = 0
+        self.last_hh_service_providers: int = 0
 
         # Corporate Bond Market State (10th exact bilateral SFC pair: corp_bonds / corp_bond_liab)
         self.corp_bond_yield: float = self.policy_rate + 0.025
@@ -451,24 +461,10 @@ class ClosedMacroEconomyV50:
     def _bootstrap(self) -> None:
         eq_buf = self.rng.randint(64_000_00, 82_000_00)
         for b in self.banks:
-            if self.market_clearing_treasury:
-                # Realistic initial split: $250k reserves backed by Fed SOMA + $450k sovereign T-bills per commercial bank
-                # plus $125k/bank ($250k total) initial Treasury working cash buffer in TSA so Q1 outlays pay cleanly before Step 7B primary auction.
-                self.ledger.post([
-                    (b, "reserves", +250_000_00), ("Fed", "reserve_liab", -250_000_00),
-                    ("Fed", "tbills", +250_000_00), ("Treasury", "tbill_liab", -250_000_00),
-                    (b, "tbills", +450_000_00), ("Treasury", "tbill_liab", -450_000_00),
-                    ("Treasury", "tsa_fed", +125_000_00 + eq_buf), ("Fed", "tsa_liab", -(125_000_00 + eq_buf)),
-                ])
-            else:
-                self.ledger.post([
-                    (b, "reserves", +700_000_00), ("Fed", "reserve_liab", -700_000_00),
-                    ("Fed", "tbills", +700_000_00), ("Treasury", "tbill_liab", -700_000_00),
-                    ("Treasury", "tsa_fed", +eq_buf), ("Fed", "tsa_liab", -eq_buf),
-                ])
+            # Zero initial government debt (tbill_liab = 0, tbills = 0, tsa_fed = 0, tsa_liab = 0) across all modes:
+            # commercial bank reserves and shareholder equity balance cleanly against Fed reserve_liab & Shareholders.
             self.ledger.post([
-                ("Treasury", "tsa_fed", -eq_buf), ("Fed", "tsa_liab", +eq_buf),
-                (b, "reserves", +eq_buf), ("Fed", "reserve_liab", -eq_buf),
+                (b, "reserves", +700_000_00 + eq_buf), ("Fed", "reserve_liab", -(700_000_00 + eq_buf)),
                 (b, "bank_equity", -eq_buf), ("Shareholders", "bank_equity_asset", +eq_buf),
             ])
 
@@ -656,7 +652,8 @@ class ClosedMacroEconomyV50:
         fdic_pass = 4.0 * self._fdic_assessment_rate_q(bank)
         cap_scarcity = 0.045 * max(0.0, 0.105 - car) / 0.025
         rec_pen = 0.015 if self.bank_receivership_qtrs.get(bank, 0) > 0 else 0.0
-        base_rate = max(self.policy_rate, self.tbill_yield) if self.market_clearing_treasury else self.policy_rate
+        r_tbill_risk_adj = max(0.0, self.tbill_yield - 4.0 * self.sovereign_loss_ema)
+        base_rate = max(self.policy_rate, r_tbill_risk_adj) if self.market_clearing_treasury else self.policy_rate
         return base_rate + 0.018 + loss_markup + fdic_pass + cap_scarcity + rec_pen
 
     def _mortgage_rate(self, bank: str) -> float:
@@ -691,7 +688,7 @@ class ClosedMacroEconomyV50:
         self._forward_guidance_policy = {
             "announced_fed_rate_pct": fg_fed,
             "announced_tax_mult": fg_mult,
-            "top_bracket_4_pct": round(min(65.0, 38.0 * fg_mult), 2),
+            "top_bracket_4_pct": round(min(90.0, 38.0 * fg_mult), 2),
         }
 
     def _choose_bank_logit(self, beta_rate: float = 45.0, use_mortgage: bool = False) -> str:
@@ -736,24 +733,66 @@ class ClosedMacroEconomyV50:
         if not self.market_clearing_treasury:
             return 0.0
         debt_over = max(0.0, self._last_pub_debt_gdp - 2.0)
-        return 0.009 * math.log1p(debt_over) + 0.045 * self._tbill_monet_ema
+        return 0.009 * math.log1p(debt_over) + 0.055 * self._tbill_monet_ema
 
-    def _household_portfolio_shares(self) -> Tuple[float, float, float]:
-        """Returns (share_dep, share_tb, share_cb) for investable household financial wealth."""
+    def _citizen_net_worth_cents(self, c: CitizenV5) -> int:
+        fin = (
+            self.ledger.get(c.hid, "deposit")
+            + self.ledger.get(c.hid, "tbills")
+            + self.ledger.get(c.hid, "corp_bonds")
+            + self.ledger.get(c.hid, "loan_liab")
+            + self.ledger.get(c.hid, "mortgage_liab")
+        )
+        real_est = int(
+            round(
+                (c.housing_stock + sum(c.extra_whole_homes) + getattr(c, "rental_housing_stock", 0.0))
+                * self.house_price_cents
+                + c.land_parcels * self.land_price_cents
+            )
+        )
+        return fin + real_est
+
+    def _household_default_aversion(self, c: CitizenV5, natural_wage_cents: int | None = None) -> float:
+        """Net-worth-rising default-risk aversion: moderate-wealth savers (~0.8-1.4x) vs ultra-wealthy (~2.5-4.0x)."""
+        nat_w = max(1_00, self._last_natural_wage_est if natural_wage_cents is None else natural_wage_cents)
+        nw_c = self._citizen_net_worth_cents(c)
+        nw_ratio = max(0.0, nw_c / float(4 * nat_w))
+        return 0.55 + 0.65 * math.log1p(nw_ratio)
+
+    def _household_portfolio_shares(
+        self,
+        c: CitizenV5 | None = None,
+        natural_wage_cents: int | None = None,
+    ) -> Tuple[float, float, float]:
+        """Returns (share_dep, share_tb, share_cb) with per-household net-worth-rising default-risk aversion."""
         r_dep = self._deposit_rate()
         r_tbill = self._spot_tbill_yield()
-        r_tbill_eff = r_tbill - self._sovereign_risk_haircut()
-        r_corp_net = self.corp_bond_yield - 4.0 * self.corp_bond_loss_ema
+        aversion = self._household_default_aversion(c, natural_wage_cents) if c is not None else 1.25
+
+        sov_loss_ann = 4.0 * self.sovereign_loss_ema
+        sov_risk = sov_loss_ann + self._sovereign_risk_haircut()
+        r_tbill_eff = r_tbill - aversion * sov_risk
+
+        # Option C (fed_backstop=True): monetization erodes confidence in both nominal deposits & sovereign T-bills
+        monet_drag = 0.0
+        if self.market_clearing_treasury and self.fed_backstop and self._tbill_monet_ema > 0.01:
+            monet_drag = 0.065 * min(1.0, self._tbill_monet_ema * 2.5)
+        r_dep_eff = r_dep - monet_drag
+        r_tbill_eff -= monet_drag
+
+        corp_credit_risk = 4.0 * self.corp_bond_loss_ema + 0.008
+        r_corp_eff = self.corp_bond_yield - aversion * corp_credit_risk
+
         beta_port = 45.0
-        u_dep = beta_port * (r_dep + 0.008)
+        u_dep = beta_port * (r_dep_eff + 0.008)
         u_tb = beta_port * (r_tbill_eff + 0.004)
-        cb_excess_spread = r_corp_net - r_tbill
-        if cb_excess_spread > 0.002:
-            u_cb = beta_port * (r_corp_net - 0.005)
+        cb_excess_spread = r_corp_eff - max(r_tbill_eff, r_dep_eff)
+        if cb_excess_spread > 0.001:
+            u_cb = beta_port * (r_corp_eff - 0.004)
             max_u_p = max(u_dep, u_tb, u_cb)
             w_dep_p = math.exp(u_dep - max_u_p)
             w_tb_p = math.exp(u_tb - max_u_p)
-            w_cb_p = math.exp(u_cb - max_u_p) * min(1.0, cb_excess_spread / 0.012)
+            w_cb_p = math.exp(u_cb - max_u_p) * min(1.0, cb_excess_spread / 0.010)
         else:
             max_u_p = max(u_dep, u_tb)
             w_dep_p = math.exp(u_dep - max_u_p)
@@ -803,6 +842,10 @@ class ClosedMacroEconomyV50:
                     need_face -= max_face_peer
                     cash_raised += cash_peer
         if need_face <= 0:
+            return cash_raised
+        if self.market_clearing_treasury and (not self.fed_backstop):
+            # Strict zero-Fed-monetization mode: never transfer sovereign bonds onto the Fed balance sheet;
+            # remaining bank reserve needs fall through to interbank lending or Fed discount-window loans.
             return cash_raised
         cash_proceeds = max(1, min(need_face, int(round(need_face * price_ratio))))
         mtm_loss = need_face - cash_proceeds
@@ -1003,10 +1046,10 @@ class ClosedMacroEconomyV50:
         self._in_treasury_auction = True
         try:
             nat_w = self._last_natural_wage_est if natural_wage_est is None else natural_wage_est
-            _, share_tb_p, _ = self._household_portfolio_shares()
             liq_buf = int(1.60 * nat_w)
             spot_y = self._spot_tbill_yield()
-            hh_spread = max(0.0, spot_y - self._deposit_rate())
+            sov_loss_ann = 4.0 * self.sovereign_loss_ema
+            hh_spread = max(0.0, (spot_y - sov_loss_ann) - self._deposit_rate())
             rebal_spd = min(0.90, 0.50 + 3.5 * hh_spread)
 
             hh_bids: List[Tuple[str, int]] = []
@@ -1018,9 +1061,10 @@ class ClosedMacroEconomyV50:
                 ex_dep = dep_c - liq_buf
                 if ex_dep < 50_00:
                     continue
+                _, share_tb_c, _ = self._household_portfolio_shares(c, nat_w)
                 tb_c = self.ledger.get(c.hid, "tbills")
                 cb_c = self.ledger.get(c.hid, "corp_bonds")
-                target_tb = int(round((dep_c + tb_c + cb_c - liq_buf) * share_tb_p))
+                target_tb = int(round((dep_c + tb_c + cb_c - liq_buf) * share_tb_c))
                 gap_tb = target_tb - tb_c
                 if gap_tb >= 50_00:
                     bid = min(ex_dep, int(round(rebal_spd * gap_tb)))
@@ -1035,8 +1079,11 @@ class ClosedMacroEconomyV50:
                 ex_res = max(0, self.ledger.get(b, "reserves") - res_floor_b)
                 if ex_res < 100_00:
                     continue
-                tb_spread_b = spot_y - self._deposit_rate(b)
-                bid_frac = min(0.85, 0.25 + 4.0 * tb_spread_b) if tb_spread_b >= 0.0 else 0.10
+                tb_spread_b = (spot_y - 1.5 * sov_loss_ann - self._sovereign_risk_haircut()) - self._deposit_rate(b)
+                if tb_spread_b < -0.015:
+                    # Banks refuse primary auctions on actively defaulting / deeply negative-expected-return sovereigns
+                    continue
+                bid_frac = min(0.85, 0.25 + 4.0 * tb_spread_b) if tb_spread_b >= 0.0 else max(0.0, 0.10 * (1.0 + tb_spread_b / 0.015))
                 if self.bank_receivership_qtrs.get(b, 0) > 0:
                     bid_frac *= 0.45
                 b_bid = int(round(ex_res * bid_frac))
@@ -1146,7 +1193,7 @@ class ClosedMacroEconomyV50:
         """Retires outstanding T-bills when TSA holds a fiscal surplus (Fed-held first, then pro-rata private)."""
         tsa = self.ledger.get("Treasury", "tsa_fed")
         excess = tsa - surplus_thresh_cents
-        if excess <= 10_000_00:
+        if excess <= 1_000_00:
             return 0
         retired_tot = 0
 
@@ -1228,10 +1275,11 @@ class ClosedMacroEconomyV50:
         if tsa_after >= needed_cents:
             return
 
-        # Only strictly mandatory obligations may invoke the explicit Emergency Fed Backstop (Fiscal Dominance telemetry!)
+        # Only strictly mandatory obligations WITH fed_backstop=True may invoke the Emergency Fed Backstop!
+        # When fed_backstop=False (default market-clearing mode), NEVER monetize via Fed (last_fed_monetized_cents == 0).
         short_fed = needed_cents - tsa_after
         self.last_tbill_auction_shortfall_cents += short_fed
-        if mandatory and short_fed > 0:
+        if mandatory and self.fed_backstop and short_fed > 0:
             self.ledger.post([
                 ("Treasury", "tbill_liab", -short_fed), ("Fed", "tbills", +short_fed),
                 ("Treasury", "tsa_fed", +short_fed), ("Fed", "tsa_liab", -short_fed),
@@ -1368,15 +1416,16 @@ class ClosedMacroEconomyV50:
                 rem -= tr_took
                 sold_tot += tr_took
 
-        # 4. Last-resort Fed dealer liquidity (records dealer absorption pressure -> drives sovereign yield UP!)
+        # 4. Last-resort Fed dealer liquidity (ONLY when fed_backstop=True; under fed_backstop=False the market is illiquid and yield rises!)
         if rem > 0:
-            self.ledger.post([
-                (hid, "tbills", -rem), ("Fed", "tbills", +rem),
-                (c.bank, "reserves", +rem), ("Fed", "reserve_liab", -rem),
-                (c.bank, "deposit_liab", -rem), (hid, "deposit", +rem),
-            ])
             self.last_tbill_secondary_dealer_cents += rem
-            sold_tot += rem
+            if self.fed_backstop:
+                self.ledger.post([
+                    (hid, "tbills", -rem), ("Fed", "tbills", +rem),
+                    (c.bank, "reserves", +rem), ("Fed", "reserve_liab", -rem),
+                    (c.bank, "deposit_liab", -rem), (hid, "deposit", +rem),
+                ])
+                sold_tot += rem
         return sold_tot
 
     @staticmethod
@@ -1602,15 +1651,21 @@ class ClosedMacroEconomyV50:
             ])
         return True
 
-    def _gov_pay(self, payee: str, r_bank: str, cents: int) -> None:
+    def _gov_pay(self, payee: str, r_bank: str, cents: int) -> int:
         if cents <= 0:
-            return
-        self._ensure_treasury_tsa(cents)
+            return 0
+        self._ensure_treasury_tsa(cents, mandatory=True)
+        pay_c = cents
+        if self.market_clearing_treasury and (not self.fed_backstop):
+            pay_c = min(cents, max(0, self.ledger.get("Treasury", "tsa_fed")))
+            if pay_c <= 0:
+                return 0
         self.ledger.post([
-            ("Treasury", "tsa_fed", -cents), ("Fed", "tsa_liab", +cents),
-            (r_bank, "reserves", +cents), ("Fed", "reserve_liab", -cents),
-            (r_bank, "deposit_liab", -cents), (payee, "deposit", +cents),
+            ("Treasury", "tsa_fed", -pay_c), ("Fed", "tsa_liab", +pay_c),
+            (r_bank, "reserves", +pay_c), ("Fed", "reserve_liab", -pay_c),
+            (r_bank, "deposit_liab", -pay_c), (payee, "deposit", +pay_c),
         ])
+        return pay_c
 
     def _collect_tax(self, hid: str, cents: int) -> int:
         avail = min(cents, max(0, self.ledger.get(hid, "deposit")))
@@ -1626,13 +1681,19 @@ class ClosedMacroEconomyV50:
         return avail
 
     @staticmethod
-    def progressive_tax(gross_cents: int, mult: float) -> int:
-        brackets = [(150_00, 0.0), (350_00, 0.12 * mult), (750_00, 0.24 * mult), (10**12, 0.38 * mult)]
+    def progressive_tax(gross_cents: int, mult: float, wage_ref_cents: int = 200_00) -> int:
+        w = max(1_00, int(wage_ref_cents))
+        brackets = [
+            (int(round(0.62 * w)), 0.165 * mult),
+            (int(round(1.70 * w)), 0.240 * mult),
+            (int(round(3.50 * w)), 0.315 * mult),
+            (10**12, 0.380 * mult),
+        ]
         tax, prev = 0.0, 0
         for cap, rate in brackets:
             if gross_cents <= prev:
                 break
-            tax += (min(gross_cents, cap) - prev) * min(0.65, rate)
+            tax += (min(gross_cents, cap) - prev) * min(0.90, max(0.0, rate))
             prev = cap
         return int(round(tax))
 
@@ -1698,7 +1759,7 @@ class ClosedMacroEconomyV50:
         self._pending_policy = {
             "announced_fed_rate_pct": round(next_fed * 100.0, 2),
             "announced_tax_mult": round(next_mult, 3),
-            "top_bracket_4_pct": round(min(65.0, 38.0 * next_mult), 2),
+            "top_bracket_4_pct": round(min(90.0, 38.0 * next_mult), 2),
         }
         return self._pending_policy
 
@@ -1827,7 +1888,10 @@ class ClosedMacroEconomyV50:
             # Extinction fallback: sweep remaining financial balances cleanly
             rem_tb = self.ledger.get(dec.hid, "tbills")
             if rem_tb > 0:
-                self._redeem_citizen_tbills(dec.hid, rem_tb)
+                if self.market_clearing_treasury and (not self.fed_backstop):
+                    self.ledger.post([(dec.hid, "tbills", -rem_tb), ("Treasury", "tbill_liab", +rem_tb)])
+                else:
+                    self._redeem_citizen_tbills(dec.hid, rem_tb)
             rem_cb = self.ledger.get(dec.hid, "corp_bonds")
             if rem_cb > 0:
                 firms_cb = [
@@ -1857,6 +1921,7 @@ class ClosedMacroEconomyV50:
         dec.land_parcels = 0.0
         dec.equity_shares = 0.0
         dec.is_landlord = False
+        dec.last_gross_cents = 0
         dec.dependents_qtrs.clear()
 
     def _graduate_child(self, parent: CitizenV5, school_quality: float) -> CitizenV5:

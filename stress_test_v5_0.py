@@ -30,12 +30,12 @@ def inject_adversarial_policy(sim: ClosedMacroEconomyV50, seed_idx: int, q: int)
     sim._pending_policy = {
         "announced_fed_rate_pct": fed,
         "announced_tax_mult": mult,
-        "top_bracket_4_pct": round(min(65.0, 38.0 * mult), 2),
+        "top_bracket_4_pct": round(min(90.0, 38.0 * mult), 2),
     }
 
 
-def _stress_seed_worker(args: Tuple[Any, int, int, bool, bool]) -> Dict[str, Any]:
-    cls, s, quarters, mkt_treasury, coupled_spend = args
+def _stress_seed_worker(args: Tuple[Any, int, int, bool, bool, bool]) -> Dict[str, Any]:
+    cls, s, quarters, mkt_treasury, coupled_spend, fed_backstop = args
     r_key = (
         "A_ZLB_0.5%" if s <= 15
         else "B_VOLCKER_16%" if s <= 30
@@ -47,6 +47,7 @@ def _stress_seed_worker(args: Tuple[Any, int, int, bool, bool]) -> Dict[str, Any
         nat_seed=s * 997,
         market_clearing_treasury=mkt_treasury,
         coupled_spending=coupled_spend,
+        fed_backstop=fed_backstop,
     )
     nan_flags, zombie_banks, ghost_zombies, max_drift = 0, 0, 0, 0
     try:
@@ -94,17 +95,18 @@ def run_50_seed_stress_suite(
     quarters: int = 120,
     market_clearing_treasury: bool = False,
     coupled_spending: bool = True,
+    fed_backstop: bool = False,
 ) -> Dict[str, Any]:
     t0 = time.perf_counter()
     crashes, zombie_banks, nan_flags, ghost_zombies, total_tx, max_drift = 0, 0, 0, 0, 0, 0
     regime_stats = {
-        "A_ZLB_0.5%": {"rent": [], "own_pct": [], "house_p": [], "tenants": [], "cores": [], "cb_k": [], "cb_y": [], "tb_y": [], "priv_sh": []},
-        "B_VOLCKER_16%": {"rent": [], "own_pct": [], "house_p": [], "tenants": [], "cores": [], "cb_k": [], "cb_y": [], "tb_y": [], "priv_sh": []},
-        "C_WHIPSAW_CRASH": {"rent": [], "own_pct": [], "house_p": [], "tenants": [], "cores": [], "cb_k": [], "cb_y": [], "tb_y": [], "priv_sh": []},
-        "D_RAPID_TOGGLE": {"rent": [], "own_pct": [], "house_p": [], "tenants": [], "cores": [], "cb_k": [], "cb_y": [], "tb_y": [], "priv_sh": []},
+        "A_ZLB_0.5%": {"rent": [], "own_pct": [], "house_p": [], "tenants": [], "cores": [], "cb_k": [], "cb_y": [], "tb_y": [], "priv_sh": [], "pub_d": [], "priv_d": [], "def_k": [], "ubi": []},
+        "B_VOLCKER_16%": {"rent": [], "own_pct": [], "house_p": [], "tenants": [], "cores": [], "cb_k": [], "cb_y": [], "tb_y": [], "priv_sh": [], "pub_d": [], "priv_d": [], "def_k": [], "ubi": []},
+        "C_WHIPSAW_CRASH": {"rent": [], "own_pct": [], "house_p": [], "tenants": [], "cores": [], "cb_k": [], "cb_y": [], "tb_y": [], "priv_sh": [], "pub_d": [], "priv_d": [], "def_k": [], "ubi": []},
+        "D_RAPID_TOGGLE": {"rent": [], "own_pct": [], "house_p": [], "tenants": [], "cores": [], "cb_k": [], "cb_y": [], "tb_y": [], "priv_sh": [], "pub_d": [], "priv_d": [], "def_k": [], "ubi": []},
     }
     workers = min(max(1, (os.cpu_count() or 4)), 10)
-    tasks = [(cls, s, quarters, market_clearing_treasury, coupled_spending) for s in range(1, 51)]
+    tasks = [(cls, s, quarters, market_clearing_treasury, coupled_spending, fed_backstop) for s in range(1, 51)]
 
     with ProcessPoolExecutor(max_workers=workers) as pool:
         for res in pool.map(_stress_seed_worker, tasks, chunksize=2):
@@ -129,9 +131,13 @@ def run_50_seed_stress_suite(
                 regime_stats[r_key]["cb_y"].append(last_diag.get("corp_bond_yield_pct", 0.0))
                 regime_stats[r_key]["tb_y"].append(last_diag.get("tbill_yield_pct", 0.0))
                 regime_stats[r_key]["priv_sh"].append(last_diag.get("priv_tbill_share_pct", 0.0))
+                regime_stats[r_key]["pub_d"].append(last_diag.get("pub_debt_gdp_pct", 0.0))
+                regime_stats[r_key]["priv_d"].append(last_diag.get("priv_debt_gdp_pct", 0.0))
+                regime_stats[r_key]["def_k"].append(last_diag.get("sovereign_defaults_cum_k", 0.0))
+                regime_stats[r_key]["ubi"].append(last_diag.get("ubi_per_adult_usd", 0.0))
 
     dt = time.perf_counter() - t0
-    mode_tag = f"mkt={market_clearing_treasury},coupled={coupled_spending}"
+    mode_tag = f"mkt={market_clearing_treasury},fed_backstop={fed_backstop},coupled={coupled_spending}"
     print(
         f"[{cls.__name__} | {mode_tag}] 50 extreme worlds x {quarters}q ({total_tx:,} tx, workers={workers}) in {dt:.2f}s | "
         f"Crashes: {crashes} | NaN/Inf: {nan_flags} | MaxDrift: ${max_drift / 100.0:.2f} | "
@@ -141,10 +147,10 @@ def run_50_seed_stress_suite(
         if st["rent"]:
             n = len(st["rent"])
             print(
-                f" -> {rk:<16} | House=${sum(st['house_p'])/n:6.1f} | "
-                f"Rent=${sum(st['rent'])/n:6.2f}/q | Own={sum(st['own_pct'])/n:4.1f}% | "
-                f"TBillY={sum(st['tb_y'])/n:5.2f}% (Priv={sum(st['priv_sh'])/n:4.1f}%) | "
-                f"CorpBonds=${sum(st['cb_k'])/n:6.1f}k @{sum(st['cb_y'])/n:4.1f}%"
+                f" -> {rk:<16} | House=${sum(st['house_p'])/n:6.1f} | Own={sum(st['own_pct'])/n:4.1f}% | "
+                f"PubD={sum(st['pub_d'])/n:5.1f}% PrivD={sum(st['priv_d'])/n:5.1f}% | "
+                f"TBillY={sum(st['tb_y'])/n:5.2f}% SovDef=${sum(st['def_k'])/n:6.0f}k UBI=${sum(st['ubi'])/n:4.1f} | "
+                f"CB=${sum(st['cb_k'])/n:5.0f}k@{sum(st['cb_y'])/n:4.1f}%"
             )
     if crashes > 0 or nan_flags > 0 or zombie_banks > 0 or ghost_zombies > 0 or max_drift != 0:
         raise SystemExit(1)
@@ -153,19 +159,26 @@ def run_50_seed_stress_suite(
 
 if __name__ == "__main__":
     import argparse
-    parser = argparse.ArgumentParser(description="50-Seed Extreme Policy Stress Gate for AB-SFC v5.3+")
+    parser = argparse.ArgumentParser(description="50-Seed Extreme Policy Stress Gate for AB-SFC v5.5")
     parser.add_argument("--quarters", type=int, default=120)
     parser.add_argument("--market-clearing-treasury", action=argparse.BooleanOptionalAction, default=False)
+    parser.add_argument("--fed-backstop", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--coupled-spending", action=argparse.BooleanOptionalAction, default=True)
-    parser.add_argument("--both-treasury-modes", action="store_true", help="Run 50-seed gate on BOTH Fed and Market-Clearing Treasury")
+    parser.add_argument("--both-treasury-modes", action="store_true", help="Run 50-seed gate on Fed + Market-Clearing (no backstop)")
+    parser.add_argument("--all-treasury-modes", action="store_true", help="Run 50-seed gate on ALL 3 Treasury modes (Fed, Mkt no-backstop, Mkt Option C)")
     args = parser.parse_args()
-    if args.both_treasury_modes:
-        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=False, coupled_spending=args.coupled_spending)
-        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=True, coupled_spending=args.coupled_spending)
+    if args.all_treasury_modes:
+        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=False, coupled_spending=args.coupled_spending, fed_backstop=False)
+        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=True, coupled_spending=args.coupled_spending, fed_backstop=False)
+        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=True, coupled_spending=args.coupled_spending, fed_backstop=True)
+    elif args.both_treasury_modes:
+        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=False, coupled_spending=args.coupled_spending, fed_backstop=False)
+        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=True, coupled_spending=args.coupled_spending, fed_backstop=bool(args.fed_backstop))
     else:
         run_50_seed_stress_suite(
             MacroEconomyV53,
             quarters=args.quarters,
             market_clearing_treasury=bool(args.market_clearing_treasury),
             coupled_spending=bool(args.coupled_spending),
+            fed_backstop=bool(args.fed_backstop),
         )

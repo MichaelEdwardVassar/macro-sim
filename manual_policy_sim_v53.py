@@ -34,6 +34,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         init_gov_spend_mult: float = 1.0,
         market_clearing_treasury: bool = False,
         coupled_spending: bool = True,
+        fed_backstop: bool = False,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(0.50, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -45,6 +46,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             nat_seed=nat_seed,
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
+            fed_backstop=fed_backstop,
         )
         self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
@@ -57,6 +59,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         gov_spend_mult: Optional[float] = None,
         market_clearing_treasury: Optional[bool] = None,
         coupled_spending: Optional[bool] = None,
+        fed_backstop: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -65,9 +68,9 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         if fed_rate_pct is not None:
             self._manual_fed_pct = round(max(0.0, min(25.0, float(fed_rate_pct))), 2)
         if top_tax_pct is not None:
-            self._manual_top_tax_pct = round(max(0.0, min(65.0, float(top_tax_pct))), 2)
+            self._manual_top_tax_pct = round(max(0.0, min(90.0, float(top_tax_pct))), 2)
         elif tax_mult is not None:
-            self._manual_top_tax_pct = round(max(0.0, min(65.0, 38.0 * float(tax_mult))), 2)
+            self._manual_top_tax_pct = round(max(0.0, min(90.0, 38.0 * float(tax_mult))), 2)
         if reserve_req_pct is not None:
             self._manual_rrr_pct = round(max(0.0, min(50.0, float(reserve_req_pct))), 2)
             self.reserve_req_rate = self._manual_rrr_pct / 100.0
@@ -78,6 +81,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.market_clearing_treasury = bool(market_clearing_treasury)
         if coupled_spending is not None:
             self.coupled_spending = bool(coupled_spending)
+        if fed_backstop is not None:
+            self.fed_backstop = bool(fed_backstop)
 
         self._pending_policy = None
         return self.announce_next_policy()
@@ -282,6 +287,8 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["market_clearing_treasury"] = bool(int(v))  # type: ignore[assignment]
                     elif k in ("coupled", "coupled_spending"):
                         updates["coupled_spending"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("backstop", "fed_backstop"):
+                        updates["fed_backstop"] = bool(int(v))  # type: ignore[assignment]
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -310,10 +317,16 @@ def main() -> None:
         help="Enable market-clearing sovereign bond auctions & endogenous T-bill yields (default: False)",
     )
     parser.add_argument(
+        "--fed-backstop",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Allow Emergency Fed Monetization + Option C real-asset flight under --market-clearing-treasury (default: False)",
+    )
+    parser.add_argument(
         "--coupled-spending",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Couple real government spending to tax_mult (0.5+0.5*tax_mult); use --no-coupled-spending for fixed base_fisc=1.0",
+        help="Couple real government spending to tax_mult (0.6+0.4*tax_mult); use --no-coupled-spending for fixed base_fisc=1.0",
     )
     parser.add_argument(
         "--decoupled-spending",
@@ -339,6 +352,7 @@ def main() -> None:
         init_gov_spend_mult=args.gov_spend,
         market_clearing_treasury=bool(args.market_clearing_treasury),
         coupled_spending=coupled_flag,
+        fed_backstop=bool(args.fed_backstop),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:
