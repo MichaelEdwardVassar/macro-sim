@@ -16,17 +16,19 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroecono
 - **Toggleable Market-Clearing Sovereign Bond Market (`market_clearing_treasury`) & `fed_backstop` (`False` Default vs. Option C):** Toggle `--decoupled-spending` (`coupled_spending=False`) to pin baseline real spending (`1.0`) vs. coupled (`0.72 + 0.28 * tax_mult`). Under `--market-clearing-treasury`:
   - **`--no-fed-backstop` (Default):** **Zero Fed monetization (`Fed.tbills == $0` always)**, hard budget constraint with pro-rata mandatory outlays when cash runs short, and exact zero-sum pro-rata **sovereign default/restructuring haircuts** across households and banks (updating `sovereign_loss_ema` while solvent private credit prices off risk-adjusted `max(policy_rate, tbill_yield - 4 * sovereign_loss_ema)`).
   - **`--fed-backstop` (Option C):** Emergency Fed monetization on mandatory shortfalls triggers **real-asset flight & CPI inflation** (moderate-wealth households spend down nominal cash into real goods, eroding real Debt/GDP, while high-wealth households shift into real estate, land, and skilled services).
-- **8-Quarter AR(1) Learning, HANK Forward Guidance & Multi-Branch Counterfactual Explorer:** Demand, inflation, and house-price expectations use 8Q Hommes–Zhu rolling AR(1) learning; agents front-run pre-announced policy shifts via `announce_next_policy()` / `set_forward_guidance()`; and `explorer_v53.py` records yearly checkpoints + a dedicated **Government vs. Private Debt (% of GDP & $k Breakdown)** panel (Public T-Bills vs. Firm Bank Loans, Household Mortgages, Corporate Bonds) in `results/macro_explorer_v53.html`.
+- **Toggleable Adult-Only Hazardous / Vice Luxury Markets (`enable_vice_markets`, `vice_legal`):** Models two adult-only (`age >= 18`, non-retired, `health >= 0.45`) Walrasian-clearing vice markets—**Intoxicants (`vice_goods`)** and **Hazardous Personal Services (`vice_services`)**—with **`2×` (legal) vs. `5×` (illegal)** provider aversion scaling sharply with net worth, literacy/guild, policing intensity, and Zero-Debt UBI security while acute financial distress lowers entry hurdles. Legal markets collect a `10%` excise tax plus progressive income taxes with zero seizures; illegal markets are untaxed informal transfers subject to `GOV_POLICE` seizures, fines, and enforcement crime (`~2.2×` illegal street-price premium). Intoxicants build sticky `vice_habit` treatable by advancing **`MEDICINE` (`med_frontier_tfp`)**, while both providers and consumers incur real productivity (`1 - 0.18 * vice_habit`), illness/mortality, and fertility penalties.
+- **8-Quarter AR(1) Learning, HANK Forward Guidance & Multi-Branch Counterfactual Explorer:** Demand, inflation, and house-price expectations use 8Q Hommes–Zhu rolling AR(1) learning; agents front-run pre-announced policy shifts via `announce_next_policy()` / `set_forward_guidance()`; and `explorer_v53.py` records yearly checkpoints + dedicated **Government vs. Private Debt (% of GDP & $k)** and **Vice Markets, Addiction & Demographics** panels in `results/macro_explorer_v53.html`.
 
 ## Quick Start
 
 ```bash
-# 1. Run 50-seed ZLB (0.5%) / Volcker (16%) stress gate across ALL 3 Treasury modes (Fed, Mkt No-Backstop, Mkt Option C)
+# 1. Run 50-seed ZLB (0.5%) / Volcker (16%) stress gate across ALL 3 Treasury modes or BOTH Legal/Illegal Vice modes
 .venv/bin/python stress_test_v5_0.py --all-treasury-modes
+.venv/bin/python stress_test_v5_0.py --market-clearing-treasury --no-fed-backstop --both-vice-modes
 
-# 2. Run 10-year manual policy simulation (default zero-monetization market-clearing or Option C --fed-backstop)
-.venv/bin/python manual_policy_sim_v53.py --years 10 --fed 4.5 --tax-top 35 --reserve-req 10 --gov-spend 1.0
-.venv/bin/python manual_policy_sim_v53.py --years 10 --fed 4.0 --tax-top 15 --market-clearing-treasury --decoupled-spending
+# 2. Run 10-year manual policy simulation (default illegal vice 5x, legal vice 2x, or --no-vice-markets)
+.venv/bin/python manual_policy_sim_v53.py --years 10 --fed 4.5 --tax-top 35 --reserve-req 10 --gov-spend 1.0 --vice-illegal
+.venv/bin/python manual_policy_sim_v53.py --years 10 --fed 4.0 --tax-top 35 --market-clearing-treasury --vice-legal
 .venv/bin/python manual_policy_sim_v53.py --years 10 --fed 4.0 --tax-top 15 --market-clearing-treasury --fed-backstop --decoupled-spending
 
 # 3. Run scheduled mid-decade policy shock (e.g. Volcker + Reserve hike + Fiscal austerity at Q21)
@@ -37,10 +39,11 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroecono
 .venv/bin/python explorer_v53.py --reset-branches --branch baseline --years 30 --seed 42
 .venv/bin/python explorer_v53.py --fork-from baseline:10 --branch volcker_y10 --years 30 --fed 16.5 --tax-top 46
 
-# 5. Run controlled comparative Sovereign Bond & Fiscal experiment (e.g. 60-year multi-mode sweep)
+# 5. Run controlled comparative Sovereign Bond & Fiscal experiment or 60-year Vice Legal vs. Illegal experiment
 .venv/bin/python run_sovereign_century.py --years 60 --workers 10 \
     --modes mkt_coupled,mkt_fixed,mkt_optc_cpl,mkt_optc_fix,fed_coupled \
     --out-json results/fiscal_v55_comparison.json
+.venv/bin/python run_vice_experiment.py --years 60 --workers 10 --out-json results/vice_legal_vs_illegal_60y.json
 
 # 6. Inspect individual double-entry transactions & entity T-accounts
 .venv/bin/python tx_inspector_v53.py --years 10 --inspect-quarter 20 --category CORP_BOND
@@ -59,7 +62,8 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroecono
 | `tx_inspector_v53.py` | Transaction-level double-entry journal & entity T-account auditor (all 10 bilateral pairs) |
 | `run_policy_grid.py` | Paired multi-seed Tax × Reserve Requirement policy grid runner (`--market-clearing-treasury`, `--decoupled-spending`) |
 | `run_sovereign_century.py` | 100-year (400-quarter) 2×2 comparative experiment (Fed vs. Market-Clearing Treasury × Coupled vs. Fixed Spending) |
-| `stress_test_v5_0.py` | 50-seed extreme ZLB (0.5%) / Volcker (16%) stress verification gate (`--both-treasury-modes`) |
+| `run_vice_experiment.py` | 60-year (240-quarter) controlled comparative experiment: Vice Off vs. Illegal (5×) vs. Legal (2×) × Tax 15%/35%/55% |
+| `stress_test_v5_0.py` | 50-seed extreme ZLB (0.5%) / Volcker (16%) stress verification gate (`--both-treasury-modes`, `--both-vice-modes`) |
 | `build_dataset_v51.py` | Multi-seed dataset builder with state jitter & 4Q chained episodes |
 | `train_24b_grpo.py` | Unsloth + colocated vLLM + TRL 3-stage 24B post-training script |
 | `eval_v51_benchmarks.py` | 1-step Normal & Extreme-Shock benchmark (Poledna MC-8 Ceiling, Persistence, Ridge, Minnesota BVAR-4, 24B) |

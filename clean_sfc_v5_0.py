@@ -210,6 +210,12 @@ class CitizenV5:
     last_net_cents: int = 0
     listed_dom_qtrs: int = 0
     listed_ask_unit_cents: int = 0
+    vice_habit: float = 0.0
+    vice_taste: float = 0.35
+    last_vice_goods_u: float = 0.0
+    last_vice_serv_buy_u: float = 0.0
+    last_vice_goods_prov_u: float = 0.0
+    last_vice_serv_prov_u: float = 0.0
 
     @property
     def retired(self) -> bool:
@@ -343,6 +349,8 @@ class ClosedMacroEconomyV50:
         market_clearing_treasury: bool = False,
         coupled_spending: bool = True,
         fed_backstop: bool = False,
+        enable_vice_markets: bool = True,
+        vice_legal: bool = False,
     ) -> None:
         self.rng = random.Random(world_seed)
         self.nat_rng = random.Random(nat_seed)
@@ -352,6 +360,8 @@ class ClosedMacroEconomyV50:
         self.market_clearing_treasury: bool = bool(market_clearing_treasury)
         self.coupled_spending: bool = bool(coupled_spending)
         self.fed_backstop: bool = bool(fed_backstop)
+        self.enable_vice_markets: bool = bool(enable_vice_markets)
+        self.vice_legal: bool = bool(vice_legal)
 
         self.policy_rate = round(self.nat_rng.uniform(0.025, 0.075), 4)
         self.tax_mult = round(self.nat_rng.uniform(0.80, 1.25), 3)
@@ -423,6 +433,25 @@ class ClosedMacroEconomyV50:
         self.last_ubi_per_adult_cents: int = 0
         self.last_hh_service_cents: int = 0
         self.last_hh_service_providers: int = 0
+
+        # Hazardous / Vice Luxury Markets State & Telemetry
+        self.vice_goods_price_cents: int = 45_00 if self.vice_legal else 125_00
+        self.vice_serv_price_cents: int = 90_00 if self.vice_legal else 250_00
+        self.last_vice_goods_rev_cents: int = 0
+        self.last_vice_serv_rev_cents: int = 0
+        self.last_vice_goods_price_cents: int = 0
+        self.last_vice_serv_price_cents: int = 0
+        self.last_vice_goods_providers: int = 0
+        self.last_vice_serv_providers: int = 0
+        self.last_vice_consumers_cnt: int = 0
+        self.last_vice_med_remissions_cnt: int = 0
+        self.last_vice_seizures_cnt: int = 0
+        self.last_vice_enforcement_incidents: int = 0
+        self.last_vice_excise_tax_cents: int = 0
+        self.last_vice_fines_cents: int = 0
+        self.last_vice_goods_u: float = 0.0
+        self.last_vice_serv_u: float = 0.0
+        self.last_mean_vice_ill_q: float = 0.0
 
         # Corporate Bond Market State (10th exact bilateral SFC pair: corp_bonds / corp_bond_liab)
         self.corp_bond_yield: float = self.policy_rate + 0.025
@@ -507,6 +536,8 @@ class ClosedMacroEconomyV50:
                 pantry_perish=init_pantry_half, pantry_staple=init_pantry_half,
                 literacy=self.rng.uniform(0.60, 0.95), guild=g, dependents_qtrs=kids,
                 last_net_cents=180_00,
+                vice_habit=0.0,
+                vice_taste=round(self.rng.betavariate(1.75, 3.25), 4),
             )
             self.citizens[hid] = c
             if 72 <= age_q <= 140 and not is_ll:
@@ -1922,6 +1953,11 @@ class ClosedMacroEconomyV50:
         dec.equity_shares = 0.0
         dec.is_landlord = False
         dec.last_gross_cents = 0
+        dec.vice_habit = 0.0
+        dec.last_vice_goods_u = 0.0
+        dec.last_vice_serv_buy_u = 0.0
+        dec.last_vice_goods_prov_u = 0.0
+        dec.last_vice_serv_prov_u = 0.0
         dec.dependents_qtrs.clear()
 
     def _graduate_child(self, parent: CitizenV5, school_quality: float) -> CitizenV5:
@@ -1932,6 +1968,8 @@ class ClosedMacroEconomyV50:
         child = CitizenV5(
             hid=hid, bank=bank, age_qtrs=72, parent_id=parent.hid, literacy=round(lit, 2),
             housing_stock=0.45, last_net_cents=160_00,
+            vice_habit=0.0,
+            vice_taste=round(self.rng.betavariate(1.75, 3.25), 4),
         )
         self.citizens[hid] = child
         gift = int(self.ledger.get(parent.hid, "deposit") * 0.14)

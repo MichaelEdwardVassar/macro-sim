@@ -35,6 +35,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         market_clearing_treasury: bool = False,
         coupled_spending: bool = True,
         fed_backstop: bool = False,
+        enable_vice_markets: bool = True,
+        vice_legal: bool = False,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(0.50, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -47,6 +49,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
             fed_backstop=fed_backstop,
+            enable_vice_markets=enable_vice_markets,
+            vice_legal=vice_legal,
         )
         self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
@@ -60,6 +64,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         market_clearing_treasury: Optional[bool] = None,
         coupled_spending: Optional[bool] = None,
         fed_backstop: Optional[bool] = None,
+        enable_vice_markets: Optional[bool] = None,
+        vice_legal: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -83,6 +89,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.coupled_spending = bool(coupled_spending)
         if fed_backstop is not None:
             self.fed_backstop = bool(fed_backstop)
+        if enable_vice_markets is not None:
+            self.enable_vice_markets = bool(enable_vice_markets)
+        if vice_legal is not None:
+            self.vice_legal = bool(vice_legal)
 
         self._pending_policy = None
         return self.announce_next_policy()
@@ -289,6 +299,10 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["coupled_spending"] = bool(int(v))  # type: ignore[assignment]
                     elif k in ("backstop", "fed_backstop"):
                         updates["fed_backstop"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("vice", "vice_markets", "enable_vice_markets"):
+                        updates["enable_vice_markets"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("legal", "vice_legal"):
+                        updates["vice_legal"] = bool(int(v))  # type: ignore[assignment]
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -334,6 +348,27 @@ def main() -> None:
         help="Alias for --no-coupled-spending (fixes base_fisc=1.0 independent of tax_mult)",
     )
     parser.add_argument(
+        "--vice-markets",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable adult-only Hazardous / Vice Luxury Markets (default: True)",
+    )
+    vice_leg_grp = parser.add_mutually_exclusive_group()
+    vice_leg_grp.add_argument(
+        "--vice-legal",
+        dest="vice_legal",
+        action="store_true",
+        default=False,
+        help="Legalize vice markets (2x provider aversion, taxable + 10%% excise, zero seizures)",
+    )
+    vice_leg_grp.add_argument(
+        "--vice-illegal",
+        "--no-vice-legal",
+        dest="vice_legal",
+        action="store_false",
+        help="Prohibit vice markets (5x provider aversion, untaxed, police seizures & fines; default)",
+    )
+    parser.add_argument(
         "--schedule",
         type=str,
         default="",
@@ -353,6 +388,8 @@ def main() -> None:
         market_clearing_treasury=bool(args.market_clearing_treasury),
         coupled_spending=coupled_flag,
         fed_backstop=bool(args.fed_backstop),
+        enable_vice_markets=bool(args.vice_markets),
+        vice_legal=bool(args.vice_legal),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:

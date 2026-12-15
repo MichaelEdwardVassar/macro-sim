@@ -67,6 +67,8 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         market_clearing_treasury: bool = False,
         coupled_spending: bool = True,
         fed_backstop: bool = False,
+        enable_vice_markets: bool = True,
+        vice_legal: bool = False,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -81,6 +83,8 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
             fed_backstop=fed_backstop,
+            enable_vice_markets=enable_vice_markets,
+            vice_legal=vice_legal,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -223,6 +227,8 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     market_clearing_treasury = bool(spec.get("market_clearing_treasury", False))
     coupled_spending = bool(spec.get("coupled_spending", regime_type != "fixed_spend"))
     fed_backstop = bool(spec.get("fed_backstop", False))
+    enable_vice_markets = bool(spec.get("enable_vice_markets", True))
+    vice_legal = bool(spec.get("vice_legal", False))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
     quarters = int(spec.get("quarters", HORIZON_QUARTERS))
@@ -237,6 +243,8 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
             fed_backstop=fed_backstop,
+            enable_vice_markets=enable_vice_markets,
+            vice_legal=vice_legal,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
@@ -246,6 +254,8 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
             fed_backstop=fed_backstop,
+            enable_vice_markets=enable_vice_markets,
+            vice_legal=vice_legal,
         )
 
         # Initial population baseline before Q1
@@ -401,9 +411,14 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             real_out_per_adult_q.append(q_real_out_usd / n_adults)
             q_real_cons_usd = sim._q_hh_cons_real_base_cents / 100.0
             q_nom_gross_out_usd = max(1.0, sim._q_nom_out_cents / 100.0)
+            legal_vice_c = (
+                (sim.last_vice_goods_rev_cents + sim.last_vice_serv_rev_cents)
+                if (sim.enable_vice_markets and sim.vice_legal)
+                else 0
+            )
             q_nom_gdp_usd = max(
                 1.0,
-                (sim._q_nom_out_cents - sim._q_b2b_cents + sim._q_gov_wages_cents + sim.last_hh_service_cents) / 100.0,
+                (sim._q_nom_out_cents - sim._q_b2b_cents + sim._q_gov_wages_cents + sim.last_hh_service_cents + legal_vice_c) / 100.0,
             )
             q_tax_usd = sim._q_tax_total_cents / 100.0
 
@@ -694,6 +709,8 @@ def build_smoke_specs(
     market_clearing_treasury: bool = False,
     coupled_spending: bool = True,
     fed_backstop: bool = False,
+    enable_vice_markets: bool = True,
+    vice_legal: bool = False,
 ) -> List[Dict[str, Any]]:
     corners = [
         ("coupled", 10.0, 0.0, 1.0, coupled_spending),
@@ -712,6 +729,8 @@ def build_smoke_specs(
             "market_clearing_treasury": market_clearing_treasury,
             "coupled_spending": c_flag,
             "fed_backstop": fed_backstop,
+            "enable_vice_markets": enable_vice_markets,
+            "vice_legal": vice_legal,
             "world_seed": 42,
             "nat_seed": 90_042,
             "quarters": HORIZON_QUARTERS,
@@ -724,6 +743,8 @@ def build_full_specs(
     market_clearing_treasury: bool = False,
     coupled_spending: bool = True,
     fed_backstop: bool = False,
+    enable_vice_markets: bool = True,
+    vice_legal: bool = False,
 ) -> List[Dict[str, Any]]:
     specs: List[Dict[str, Any]] = []
     # 1. Primary 5 x 5 Coupled Factorial Grid (125 runs)
@@ -739,6 +760,8 @@ def build_full_specs(
                     "market_clearing_treasury": market_clearing_treasury,
                     "coupled_spending": coupled_spending,
                     "fed_backstop": fed_backstop,
+                    "enable_vice_markets": enable_vice_markets,
+                    "vice_legal": vice_legal,
                     "world_seed": seed,
                     "nat_seed": 90_000 + seed,
                     "quarters": HORIZON_QUARTERS,
@@ -755,6 +778,8 @@ def build_full_specs(
                 "market_clearing_treasury": market_clearing_treasury,
                 "coupled_spending": False,
                 "fed_backstop": fed_backstop,
+                "enable_vice_markets": enable_vice_markets,
+                "vice_legal": vice_legal,
                 "world_seed": seed,
                 "nat_seed": 90_000 + seed,
                 "quarters": HORIZON_QUARTERS,
@@ -1122,6 +1147,27 @@ def main() -> None:
         action="store_true",
         help="Alias for --no-coupled-spending",
     )
+    parser.add_argument(
+        "--vice-markets",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable adult-only Hazardous / Vice Luxury Markets (default: True)",
+    )
+    vice_leg_grp = parser.add_mutually_exclusive_group()
+    vice_leg_grp.add_argument(
+        "--vice-legal",
+        dest="vice_legal",
+        action="store_true",
+        default=False,
+        help="Legalize vice markets (2x aversion, taxed, zero seizures)",
+    )
+    vice_leg_grp.add_argument(
+        "--vice-illegal",
+        "--no-vice-legal",
+        dest="vice_legal",
+        action="store_false",
+        help="Prohibit vice markets (5x aversion, untaxed, police seizures; default)",
+    )
     parser.add_argument("--out-json", type=str, default="results/policy_grid_tax_rrr.json")
     parser.add_argument("--out-html", type=str, default="results/policy_grid_tax_rrr.html")
     args = parser.parse_args()
@@ -1130,10 +1176,24 @@ def main() -> None:
     coupled_flag = False if args.decoupled_spending else bool(args.coupled_spending)
     mkt_flag = bool(args.market_clearing_treasury)
     bs_flag = bool(args.fed_backstop)
+    vm_flag = bool(args.vice_markets)
+    vl_flag = bool(args.vice_legal)
     specs = (
-        build_smoke_specs(market_clearing_treasury=mkt_flag, coupled_spending=coupled_flag, fed_backstop=bs_flag)
+        build_smoke_specs(
+            market_clearing_treasury=mkt_flag,
+            coupled_spending=coupled_flag,
+            fed_backstop=bs_flag,
+            enable_vice_markets=vm_flag,
+            vice_legal=vl_flag,
+        )
         if args.smoke
-        else build_full_specs(market_clearing_treasury=mkt_flag, coupled_spending=coupled_flag, fed_backstop=bs_flag)
+        else build_full_specs(
+            market_clearing_treasury=mkt_flag,
+            coupled_spending=coupled_flag,
+            fed_backstop=bs_flag,
+            enable_vice_markets=vm_flag,
+            vice_legal=vl_flag,
+        )
     )
     mode_lbl = "SMOKE TEST (5 extreme corners, seed=42)" if args.smoke else f"FULL GRID ({len(specs)} paired worlds)"
     print(f"Starting {mode_lbl} | horizon={HORIZON_YEARS}y ({HORIZON_QUARTERS}q) | fed={FED_RATE_PCT}% | workers={max_workers}")

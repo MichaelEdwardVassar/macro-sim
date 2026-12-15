@@ -63,11 +63,12 @@ def compute_period_life_expectancy_yrs(
     alive_citizens: List[Any],
     med_frontier_tfp: float = 1.0,
     med_coverage: float = 1.0,
+    mean_vice_ill_q: float = 0.0,
 ) -> float:
     """
     Computes actuarial period life expectancy at age 18 (18 + e_18) in years by directly integrating
     the exact age-specific illness-and-mortality Markov chain given current `med_frontier_tfp`,
-    realized `MEDICINE` prescription coverage, and cross-sectional acute malnutrition.
+    realized `MEDICINE` prescription coverage, cross-sectional acute malnutrition, and working-age vice hazard.
     """
     if not alive_citizens:
         return 75.0
@@ -110,11 +111,12 @@ def compute_period_life_expectancy_yrs(
         age_yrs = age_q / 4.0
         imm_decay, imm_clear, age_ill_rate, shock_mean = illness_age_params(age_yrs)
         p_ill = 1.0 - math.exp(-max(0.002, age_ill_rate))
+        vice_q_add = max(0.0, float(mean_vice_ill_q)) if age_q < 260 else 0.0
         nxt = [0.0] * n_grid
         for i, prob in enumerate(dist):
             if prob < 1e-12:
                 continue
-            s0 = max(0.0, s_grid[i] * imm_decay - imm_clear)
+            s0 = max(0.0, s_grid[i] * imm_decay - imm_clear) + vice_q_add
             # Branch 1: no new illness shock this quarter
             s_no = s0 * (1.0 - cure_frac) if s0 > 0.02 else s0
             h_no = MORT_ACCIDENT_Q + MORT_K_ILL * (s_no ** MORT_P_ILL) + mal_h
@@ -143,6 +145,8 @@ def _format_policy_desc(
     market_clearing_treasury: Optional[bool] = None,
     coupled_spending: Optional[bool] = None,
     fed_backstop: Optional[bool] = None,
+    enable_vice_markets: Optional[bool] = None,
+    vice_legal: Optional[bool] = None,
 ) -> str:
     parts: List[str] = []
     if auto_policy:
@@ -162,6 +166,12 @@ def _format_policy_desc(
         parts.append("FedTreasury")
     if coupled_spending is False:
         parts.append("DecoupledSpend")
+    if enable_vice_markets is False:
+        parts.append("Vice(Off)")
+    elif vice_legal is True:
+        parts.append("Vice(Legal 2x)")
+    elif vice_legal is False:
+        parts.append("Vice(Illegal 5x)")
     if schedule_spec:
         parts.append(f"Sched({schedule_spec})")
     pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
@@ -185,6 +195,8 @@ def collect_simulation_telemetry(
     market_clearing_treasury: Optional[bool] = None,
     coupled_spending: Optional[bool] = None,
     fed_backstop: Optional[bool] = None,
+    enable_vice_markets: Optional[bool] = None,
+    vice_legal: Optional[bool] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -235,7 +247,14 @@ def collect_simulation_telemetry(
                 sim.coupled_spending = bool(coupled_spending)
             if fed_backstop is not None:
                 sim.fed_backstop = bool(fed_backstop)
-        elif any(v is not None for v in (fed, tax_top, reserve_req, gov_spend, market_clearing_treasury, coupled_spending, fed_backstop)):
+            if enable_vice_markets is not None:
+                sim.enable_vice_markets = bool(enable_vice_markets)
+            if vice_legal is not None:
+                sim.vice_legal = bool(vice_legal)
+        elif any(
+            v is not None
+            for v in (fed, tax_top, reserve_req, gov_spend, market_clearing_treasury, coupled_spending, fed_backstop, enable_vice_markets, vice_legal)
+        ):
             sim.set_manual_policy(
                 fed_rate_pct=fed,
                 top_tax_pct=tax_top,
@@ -244,6 +263,8 @@ def collect_simulation_telemetry(
                 market_clearing_treasury=market_clearing_treasury,
                 coupled_spending=coupled_spending,
                 fed_backstop=fed_backstop,
+                enable_vice_markets=enable_vice_markets,
+                vice_legal=vice_legal,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -256,6 +277,8 @@ def collect_simulation_telemetry(
             market_clearing_treasury=bool(market_clearing_treasury) if market_clearing_treasury is not None else False,
             coupled_spending=bool(coupled_spending) if coupled_spending is not None else True,
             fed_backstop=bool(fed_backstop) if fed_backstop is not None else False,
+            enable_vice_markets=bool(enable_vice_markets) if enable_vice_markets is not None else True,
+            vice_legal=bool(vice_legal) if vice_legal is not None else False,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -319,6 +342,7 @@ def collect_simulation_telemetry(
             alive_c,
             med_frontier_tfp=float(state.get("med_frontier_tfp", 1.0)),
             med_coverage=float(getattr(sim, "last_med_coverage", 1.0)),
+            mean_vice_ill_q=float(diag.get("mean_vice_ill_q", 0.0)),
         )
 
         # Food, Marginal Land & Nutrition telemetry
@@ -535,6 +559,25 @@ def collect_simulation_telemetry(
                 "sovereign_defaults_k": diag.get("sovereign_defaults_k", 0.0),
                 "hh_service_rev_k": diag.get("hh_service_rev_k", 0.0),
             },
+            "vice": {
+                "enable_vice_markets": diag.get("enable_vice_markets", True),
+                "vice_legal": diag.get("vice_legal", False),
+                "goods_rev_k": diag.get("vice_goods_rev_k", 0.0),
+                "serv_rev_k": diag.get("vice_serv_rev_k", 0.0),
+                "goods_price_usd": diag.get("vice_goods_price_usd", 0.0),
+                "serv_price_usd": diag.get("vice_serv_price_usd", 0.0),
+                "goods_u": diag.get("vice_goods_u", 0.0),
+                "serv_u": diag.get("vice_serv_u", 0.0),
+                "goods_providers": diag.get("vice_goods_providers", 0),
+                "serv_providers": diag.get("vice_serv_providers", 0),
+                "consumers_cnt": diag.get("vice_consumers_cnt", 0),
+                "mean_vice_habit": diag.get("mean_vice_habit", 0.0),
+                "addicted_adults_pct": diag.get("addicted_adults_pct", 0.0),
+                "med_remissions_cnt": diag.get("vice_med_remissions_cnt", 0),
+                "seizures_cnt": diag.get("vice_seizures_cnt", 0),
+                "excise_tax_k": diag.get("vice_excise_tax_k", 0.0),
+                "fines_k": diag.get("vice_fines_k", 0.0),
+            },
             "sectors": sector_rows,
             "guilds": guild_rows,
             "banks": banks_snap,
@@ -575,6 +618,8 @@ def collect_simulation_telemetry(
         market_clearing_treasury=market_clearing_treasury,
         coupled_spending=coupled_spending,
         fed_backstop=fed_backstop,
+        enable_vice_markets=enable_vice_markets,
+        vice_legal=vice_legal,
     )
     branch_meta = {
         "name": branch_name,
@@ -650,7 +695,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <!-- Navigation Tabs -->
     <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 border-b border-[var(--border)] text-xs font-medium" id="tabBar">
       <button data-tab="overview" class="tab-btn px-3 py-1.5 rounded-lg">1. Macro & Cycles</button>
-      <button data-tab="pop" class="tab-btn px-3 py-1.5 rounded-lg">2. Population & Life Expectancy</button>
+      <button data-tab="pop" class="tab-btn px-3 py-1.5 rounded-lg">2. Population, Life Exp &amp; Vice</button>
       <button data-tab="food" class="tab-btn px-3 py-1.5 rounded-lg">3. Food & Marginal Land</button>
       <button data-tab="housing" class="tab-btn px-3 py-1.5 rounded-lg">4. Housing & Luxury Estates</button>
       <button data-tab="firms" class="tab-btn px-3 py-1.5 rounded-lg">5. Sectors, ROI & Guilds</button>
@@ -1076,6 +1121,26 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               ],
               yFmt: v => fmtNum(v, 0)
             }), `Mean health: ${fmtNum(d.pop.mean_health * 100, 1)}% | Sick (>5%): ${d.pop.sick_share_pct}%`)}
+            ${card('Vice Markets: Street Prices ($), Revenue ($k) & Providers', makeSvgChart({
+              series: [
+                { label: 'Intoxicants Price ($)', values: Q.map(x => (x.vice ? x.vice.goods_price_usd : (x.diag.vice_goods_price_usd || 0))), color: c3 },
+                { label: 'Hazardous Svc Price ($)', values: Q.map(x => (x.vice ? x.vice.serv_price_usd : (x.diag.vice_serv_price_usd || 0))), color: c4 },
+                { label: 'Total Vice Rev ($100/q)', values: Q.map(x => ((x.diag.vice_goods_rev_k || 0) + (x.diag.vice_serv_rev_k || 0)) * 10), color: c5 },
+                { label: 'Active Providers (G+S)', values: Q.map(x => (x.diag.vice_goods_providers || 0) + (x.diag.vice_serv_providers || 0)), color: c1 }
+              ],
+              branchMetricFn: x => (x.diag.vice_goods_rev_k || 0) + (x.diag.vice_serv_rev_k || 0),
+              yFmt: v => fmtNum(v, 1)
+            }), `${d.diag.enable_vice_markets === false ? 'OFF' : (d.diag.vice_legal ? 'LEGAL 2x' : 'ILLEGAL 5x')} | Prov G/S: ${d.diag.vice_goods_providers || 0}/${d.diag.vice_serv_providers || 0} | Cons: ${d.diag.vice_consumers_cnt || 0} | Excise $${fmtNum(d.diag.vice_excise_tax_k || 0, 2)}k`)}
+            ${card('Vice Addiction, Medical Remissions (MedTFP) & Enforcement', makeSvgChart({
+              series: [
+                { label: 'Addicted Adults (%)', values: Q.map(x => x.diag.addicted_adults_pct || 0), color: c4 },
+                { label: 'Mean Habit (x100)', values: Q.map(x => (x.diag.mean_vice_habit || 0) * 100), color: c3 },
+                { label: 'Med Remissions / qtr', values: Q.map(x => x.diag.vice_med_remissions_cnt || 0), color: c2 },
+                { label: 'Police Seizures / qtr', values: Q.map(x => x.diag.vice_seizures_cnt || 0), color: c5 }
+              ],
+              branchMetricFn: x => x.diag.addicted_adults_pct || 0,
+              yFmt: v => fmtNum(v, 1)
+            }), `Addicted: ${fmtNum(d.diag.addicted_adults_pct || 0, 1)}% | MedTFP: ${fmtNum(d.state.med_frontier_tfp, 3)} | Seizures: ${d.diag.vice_seizures_cnt || 0} | Fines $${fmtNum(d.diag.vice_fines_k || 0, 2)}k`)}
           </div>`;
       } else if (activeTab === 'food') {
         const nb = d.food.bands;
@@ -1567,6 +1632,27 @@ def main() -> None:
         action="store_true",
         help="Alias for --no-coupled-spending (fixes base_fisc=1.0 independent of tax_mult)",
     )
+    parser.add_argument(
+        "--vice-markets",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Toggle adult-only Hazardous / Vice Luxury Markets",
+    )
+    vice_leg_grp = parser.add_mutually_exclusive_group()
+    vice_leg_grp.add_argument(
+        "--vice-legal",
+        dest="vice_legal",
+        action="store_true",
+        default=None,
+        help="Legalize vice markets (2x aversion, taxed, zero seizures)",
+    )
+    vice_leg_grp.add_argument(
+        "--vice-illegal",
+        "--no-vice-legal",
+        dest="vice_legal",
+        action="store_false",
+        help="Prohibit vice markets (5x aversion, untaxed, police seizures)",
+    )
     parser.add_argument("--auto-policy", action="store_true", help="Release any inherited manual policy overrides")
     parser.add_argument("--schedule", type=str, default="")
     parser.add_argument("--checkpoints-dir", type=str, default="results/checkpoints")
@@ -1647,6 +1733,8 @@ def main() -> None:
         market_clearing_treasury=args.market_clearing_treasury,
         coupled_spending=coupled_arg,
         fed_backstop=args.fed_backstop,
+        enable_vice_markets=args.vice_markets,
+        vice_legal=args.vice_legal,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)

@@ -56,6 +56,8 @@ def run_century_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     mkt_treasury = bool(spec["market_clearing_treasury"])
     coupled_spend = bool(spec["coupled_spending"])
     fed_backstop = bool(spec.get("fed_backstop", False))
+    enable_vice_markets = bool(spec.get("enable_vice_markets", True))
+    vice_legal = bool(spec.get("vice_legal", False))
     top_tax_pct = float(spec["top_tax_pct"])
     fed_rate_pct = float(spec.get("fed_rate_pct", FED_RATE_PCT))
     reserve_req_pct = float(spec.get("reserve_req_pct", RESERVE_REQ_PCT))
@@ -74,6 +76,8 @@ def run_century_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             market_clearing_treasury=mkt_treasury,
             coupled_spending=coupled_spend,
             fed_backstop=fed_backstop,
+            enable_vice_markets=enable_vice_markets,
+            vice_legal=vice_legal,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
@@ -83,6 +87,8 @@ def run_century_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             market_clearing_treasury=mkt_treasury,
             coupled_spending=coupled_spend,
             fed_backstop=fed_backstop,
+            enable_vice_markets=enable_vice_markets,
+            vice_legal=vice_legal,
         )
 
         cpi_start = float(sim.price_index)
@@ -183,9 +189,14 @@ def run_century_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             real_out_pa = q_real_out_usd / n_adults
             real_out_per_adult_q.append(real_out_pa)
 
+            legal_vice_c = (
+                (sim.last_vice_goods_rev_cents + sim.last_vice_serv_rev_cents)
+                if (sim.enable_vice_markets and sim.vice_legal)
+                else 0
+            )
             q_nom_gdp_usd = max(
                 1.0,
-                (sim._q_nom_out_cents - sim._q_b2b_cents + sim._q_gov_wages_cents + sim.last_hh_service_cents) / 100.0,
+                (sim._q_nom_out_cents - sim._q_b2b_cents + sim._q_gov_wages_cents + sim.last_hh_service_cents + legal_vice_c) / 100.0,
             )
             q_tax_usd = sim._q_tax_total_cents / 100.0
             real_tax_pa = (q_tax_usd / cpi_fac) / n_adults
@@ -564,6 +575,27 @@ def main() -> None:
         default="",
         help="Optional comma-separated subset of modes (e.g. 'mkt_coupled,mkt_fixed,mkt_optc_cpl,mkt_optc_fix,fed_coupled')",
     )
+    parser.add_argument(
+        "--vice-markets",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable adult-only Hazardous / Vice Luxury Markets (default: True)",
+    )
+    vice_leg_grp = parser.add_mutually_exclusive_group()
+    vice_leg_grp.add_argument(
+        "--vice-legal",
+        dest="vice_legal",
+        action="store_true",
+        default=False,
+        help="Legalize vice markets (2x aversion, taxed, zero seizures)",
+    )
+    vice_leg_grp.add_argument(
+        "--vice-illegal",
+        "--no-vice-legal",
+        dest="vice_legal",
+        action="store_false",
+        help="Prohibit vice markets (5x aversion, untaxed, police seizures; default)",
+    )
     parser.add_argument("--out-json", type=str, default="results/sovereign_century_2x2.json")
     args = parser.parse_args()
 
@@ -585,6 +617,8 @@ def main() -> None:
                     "market_clearing_treasury": mkt_flag,
                     "coupled_spending": cpl_flag,
                     "fed_backstop": bs_flag,
+                    "enable_vice_markets": bool(args.vice_markets),
+                    "vice_legal": bool(args.vice_legal),
                     "top_tax_pct": tax,
                     "fed_rate_pct": FED_RATE_PCT,
                     "reserve_req_pct": RESERVE_REQ_PCT,

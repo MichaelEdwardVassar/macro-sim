@@ -277,6 +277,7 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
                     assert self.ledger.get(c.hid, acct) == 0, f"Dead citizen {c.hid} holds {acct}!"
                 assert c.land_parcels == 0.0, f"Dead citizen {c.hid} holds land parcels={c.land_parcels}!"
                 assert c.equity_shares == 0.0, f"Dead citizen {c.hid} holds equity_shares={c.equity_shares}!"
+                assert getattr(c, "vice_habit", 0.0) == 0.0, f"Dead citizen {c.hid} holds vice_habit={c.vice_habit}!"
             elif c.employed_at is not None and not str(c.employed_at).startswith("GOV"):
                 assert c.employed_at in self.firms, f"Citizen {c.hid} employed at liquidated firm {c.employed_at}!"
         if alive:
@@ -299,6 +300,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         market_clearing_treasury: bool = False,
         coupled_spending: bool = True,
         fed_backstop: bool = False,
+        enable_vice_markets: bool = True,
+        vice_legal: bool = False,
     ) -> None:
         self.rent_price_cents: int = 50_00
         super().__init__(
@@ -307,6 +310,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
             fed_backstop=fed_backstop,
+            enable_vice_markets=enable_vice_markets,
+            vice_legal=vice_legal,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -381,6 +386,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             pantry_perish=gp,
             pantry_staple=gs,
             last_net_cents=0,
+            vice_habit=0.0,
+            vice_taste=round(self.rng.betavariate(1.75, 3.25), 4),
         )
         self.citizens[hid] = child
 
@@ -1077,6 +1084,340 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.firms[new_fid] = entrant
         return entrant, startup_capex
 
+    def _clear_single_vice_market(
+        self,
+        sup_list: List[Tuple[CitizenV5, float, int]],
+        dem_list: List[Tuple[CitizenV5, int, float, float, int, float]],
+        fallback_price_cents: int,
+        is_goods: bool,
+        p_seize: float,
+        deliv_mult: float,
+        natural_wage_cents: int,
+        hh_prov_row_map: Dict[str, List[Any]],
+        vice_consumers_set: set[str],
+    ) -> Tuple[int, int, float, int, int, int]:
+        """
+        O(N log N) Walrasian bisection clearing for one hazardous/vice market (`vice_goods` or `vice_services`)
+        with exact zero-sum bank transfers, legal excise + taxable income vs. illegal untaxed + police seizures/fines.
+        Returns (clearing_price_cents, cleared_cents, cleared_units, providers_cnt, tax_and_fines_cents, crime_inc).
+        """
+        min_res_p = min((r for _, _, r in sup_list), default=fallback_price_cents)
+        max_wtp_p = max((w for _, w, _, _, _, _ in dem_list), default=0)
+        if not sup_list or not dem_list or max_wtp_p <= min_res_p:
+            return min_res_p, 0, 0.0, 0, 0, 0
+
+        lo = float(min_res_p)
+        hi = float(max_wtp_p)
+        for _ in range(14):
+            mid = 0.5 * (lo + hi)
+            s_mid = 0.0
+            for _, q_s, r_s in sup_list:
+                if r_s <= mid:
+                    s_mid += q_s
+            d_mid = 0.0
+            for _, wtp, mq, exp_e, bgt, qcap in dem_list:
+                if wtp > mid:
+                    rel = (wtp - mid) / float(wtp)
+                    qd = mq * (rel ** exp_e)
+                    q_aff = bgt / mid
+                    if q_aff < qd:
+                        qd = q_aff
+                    if qcap < qd:
+                        qd = qcap
+                    d_mid += qd
+            if d_mid > s_mid:
+                lo = mid
+            else:
+                hi = mid
+
+        p_clear = max(1_00, int(round(0.5 * (lo + hi))))
+
+        active_sups: List[Tuple[CitizenV5, int]] = []
+        active_sup_ids: set[str] = set()
+        for c_s, q_s, r_s in sup_list:
+            if r_s <= p_clear and q_s > 1e-4:
+                cap_c = int(round(q_s * p_clear))
+                if cap_c >= 1_00:
+                    active_sups.append((c_s, cap_c))
+                    active_sup_ids.add(c_s.hid)
+
+        active_buys: List[Tuple[CitizenV5, int]] = []
+        for c_b, wtp, mq, exp_e, bgt, qcap in dem_list:
+            if c_b.hid in active_sup_ids or wtp <= p_clear:
+                continue
+            rel = (wtp - p_clear) / float(wtp)
+            qd = min(qcap, mq * (rel ** exp_e), bgt / float(p_clear))
+            if qd <= 1e-4:
+                continue
+            dep_now = self.ledger.get(c_b.hid, "deposit")
+            spend_c = min(bgt, dep_now, int(round(qd * p_clear)))
+            if spend_c >= 1_00:
+                active_buys.append((c_b, spend_c))
+
+        tot_sup_c = sum(a for _, a in active_sups)
+        tot_buy_c = sum(a for _, a in active_buys)
+        cleared_c = min(tot_sup_c, tot_buy_c)
+        if cleared_c < 1_00:
+            return p_clear, 0, 0.0, 0, 0, 0
+
+        buy_caps = {c_b.hid: a for c_b, a in active_buys}
+        sup_caps = {c_s.hid: a for c_s, a in active_sups}
+        buy_sh = self._pro_rata_shares(cleared_c, [(c_b.hid, float(a)) for c_b, a in active_buys], caps=buy_caps)
+        sup_sh = self._pro_rata_shares(cleared_c, [(c_s.hid, float(a)) for c_s, a in active_sups], caps=sup_caps)
+        payers = [(hid_b, self.citizens[hid_b].bank, amt) for hid_b, amt in buy_sh]
+        payees = [(hid_s, self.citizens[hid_s].bank, amt) for hid_s, amt in sup_sh]
+
+        sent_c = self._match_two_pointer_transfers(payers, payees, credit_citizen_gross=False)
+        if sent_c <= 0:
+            return p_clear, 0, 0.0, 0, 0, 0
+
+        ratio_sent = sent_c / float(cleared_c)
+        cleared_u = sent_c / float(p_clear)
+        tax_and_fines = 0
+        crime_inc = 0
+        prov_cnt = 0
+
+        for hid_b, _, amt_b in payers:
+            if amt_b <= 0:
+                continue
+            cb = self.citizens[hid_b]
+            qu_b = (amt_b * ratio_sent) / float(p_clear)
+            if is_goods:
+                cb.last_vice_goods_u += qu_b
+            else:
+                cb.last_vice_serv_buy_u += qu_b
+            vice_consumers_set.add(hid_b)
+
+        unit_effort_div = 11.5 if is_goods else 5.5
+        for hid_s, _, amt_s in payees:
+            if amt_s <= 0:
+                continue
+            cs = self.citizens[hid_s]
+            pay_s = int(round(amt_s * ratio_sent))
+            if pay_s <= 0:
+                continue
+            prov_cnt += 1
+            qu_deliv = pay_s / float(p_clear)
+            qu_gross = qu_deliv / max(0.55, deliv_mult)
+            if is_goods:
+                cs.last_vice_goods_prov_u += qu_gross
+            else:
+                cs.last_vice_serv_prov_u += qu_gross
+
+            row_hh = hh_prov_row_map.get(hid_s)
+            if row_hh is not None:
+                row_hh[1] = max(0.0, row_hh[1] - (qu_gross / unit_effort_div))
+
+            if self.vice_legal:
+                exc_target = int(round(pay_s * 0.10))
+                exc_paid = self._collect_tax(hid_s, exc_target)
+                self.last_vice_excise_tax_cents += exc_paid
+                tax_and_fines += exc_paid
+                cs.last_gross_cents += max(0, pay_s - exc_paid)
+            else:
+                # Untaxed informal income; gov_police enforcement carries seizure & fine risk
+                if p_seize > 0.0 and self.rng.random() < p_seize:
+                    fine_tgt = min(int(round(pay_s * 0.45)), int(round(0.60 * natural_wage_cents)))
+                    fine_paid = self._collect_tax(hid_s, fine_tgt)
+                    self.last_vice_fines_cents += fine_paid
+                    tax_and_fines += fine_paid
+                    self.last_vice_seizures_cnt += 1
+                    self.last_vice_enforcement_incidents += 1
+                    crime_inc += 1
+
+        return p_clear, sent_c, cleared_u, prov_cnt, tax_and_fines, crime_inc
+
+    def _clear_vice_markets(
+        self,
+        natural_wage_cents: int,
+        avg_unskilled_w: float,
+        police_ratio: float,
+        hh_prov_row_map: Dict[str, List[Any]],
+    ) -> Tuple[int, int]:
+        """
+        Clears toggleable adult-only Hazardous / Vice Luxury Markets (`vice_goods` intoxicants & `vice_services`
+        hazardous personal services) with 2x (legal) vs. 5x (illegal) provider aversion, policing seizures,
+        and `vice_habit` persistence. Returns (vice_tax_and_fines_cents, vice_crime_incidents).
+        """
+        for c in self.citizens.values():
+            if c.alive:
+                c.last_vice_goods_u = 0.0
+                c.last_vice_serv_buy_u = 0.0
+                c.last_vice_goods_prov_u = 0.0
+                c.last_vice_serv_prov_u = 0.0
+
+        if not self.enable_vice_markets:
+            return 0, 0
+
+        base_aversion = 2.0 if self.vice_legal else 5.0
+        excise_rate = 0.10 if self.vice_legal else 0.0
+        p_seize = 0.0 if self.vice_legal else min(0.30, 0.14 * police_ratio)
+        deliv_mult = 1.0 - p_seize
+        police_factor = 1.0 if self.vice_legal else (1.0 + 0.45 * police_ratio)
+        marg_tax_est = min(0.65, 0.24 * self.tax_mult)
+        cost_wedge = (
+            ((1.0 + excise_rate) / max(0.45, 1.0 - 0.55 * marg_tax_est))
+            if self.vice_legal
+            else (1.0 / max(0.55, deliv_mult))
+        )
+
+        base_ref_w = max(50_00.0, float(avg_unskilled_w))
+        unit_base_goods = base_ref_w / 11.5
+        unit_base_serv = base_ref_w / 5.5
+        ubi_q_ratio = self.last_ubi_per_adult_cents / max(100.0, float(natural_wage_cents))
+        ubi_sec_mult = 1.0 + 0.25 * min(1.5, ubi_q_ratio)
+
+        prev_pg = max(1_00, self.vice_goods_price_cents)
+        prev_ps = max(1_00, self.vice_serv_price_cents)
+
+        sup_goods: List[Tuple[CitizenV5, float, int]] = []
+        sup_serv: List[Tuple[CitizenV5, float, int]] = []
+        dem_goods: List[Tuple[CitizenV5, int, float, float, int, float]] = []
+
+        eligible_adults = [
+            c for c in self.citizens.values()
+            if c.alive and c.age_qtrs >= 72 and (not c.retired) and c.health >= 0.45
+        ]
+
+        # 1. Supply reservation hurdles & capacity allocation + intoxicants demand
+        for c in eligible_adults:
+            cur_dep = self.ledger.get(c.hid, "deposit")
+            fin_liq = cur_dep + self.ledger.get(c.hid, "tbills") + self.ledger.get(c.hid, "corp_bonds")
+            runway_sub = fin_liq / max(100.0, float(natural_wage_cents))
+
+            # Supply eligibility: non-apprentices (and non-police in illegal mode) with spare capacity
+            if c.apprentice_in is None and (self.vice_legal or c.employed_at != "GOV_POLICE"):
+                spare_cap = 1.0 if c.employed_at is None else max(0.0, 1.0 - 0.65 * c.work_hours_frac)
+                eff_cap = spare_cap * c.health
+                if eff_cap >= 0.08:
+                    nw_c = self._citizen_net_worth_cents(c)
+                    nw_ratio = max(0.0, nw_c / max(100.0, 4.0 * natural_wage_cents))
+                    nw_factor = 1.0 + 0.55 * math.log1p(nw_ratio)
+                    edu_factor = 0.85 + 0.70 * c.literacy + (0.45 if c.guild != "UNSKILLED" else 0.0)
+
+                    eff_runway = runway_sub + 2.2 * ubi_q_ratio
+                    low_runway_stress = max(0.0, (1.2 - eff_runway) / 1.2)
+                    unemp_stress = max(0.0, 1.0 - 1.5 * ubi_q_ratio) if (c.employed_at is None and eff_runway < 2.2) else 0.0
+                    distress_idx = min(1.0, 0.60 * low_runway_stress + 0.40 * unemp_stress + 0.15 * c.vice_habit)
+                    distress_mult = max(0.32, 1.0 - 0.68 * distress_idx)
+                    taste_prov_mult = 1.25 - 0.60 * c.vice_taste
+                    emp_mult = 0.85 if c.employed_at is None else 1.25
+
+                    pers_mult = (
+                        base_aversion
+                        * nw_factor
+                        * edu_factor
+                        * police_factor
+                        * distress_mult
+                        * ubi_sec_mult
+                        * taste_prov_mult
+                        * emp_mult
+                    )
+                    res_p_g = max(1_00, int(round(unit_base_goods * pers_mult * cost_wedge * self.rng.uniform(0.97, 1.03))))
+                    res_p_s = max(1_00, int(round(unit_base_serv * 1.12 * pers_mult * cost_wedge * self.rng.uniform(0.97, 1.03))))
+
+                    margin_g = (prev_pg - res_p_g) / max(100.0, float(res_p_g))
+                    margin_s = (prev_ps - res_p_s) / max(100.0, float(res_p_s))
+                    diff_ms = max(-2.2, min(2.2, 1.6 * (margin_g - margin_s)))
+                    share_g = 1.0 / (1.0 + math.exp(-diff_ms))
+
+                    q_deliv_g = 11.5 * (eff_cap * share_g) * deliv_mult
+                    q_deliv_s = 5.5 * (eff_cap * (1.0 - share_g)) * deliv_mult
+                    if q_deliv_g > 1e-4:
+                        sup_goods.append((c, q_deliv_g, res_p_g))
+                    if q_deliv_s > 1e-4:
+                        sup_serv.append((c, q_deliv_s, res_p_s))
+
+            # Intoxicants demand: discretionary cash + convex vice_taste susceptibility + economic stress + sticky vice_habit
+            vice_floor = int(round(max(0.05, 0.55 * (1.0 - 0.85 * c.vice_habit)) * natural_wage_cents))
+            avail_vg = max(0, cur_dep - vice_floor)
+            taste_g = max(0.0, c.vice_taste - 0.20)
+            if avail_vg >= 5_00 and (taste_g > 0.0 or c.vice_habit > 0.02):
+                disc_idx = avail_vg / max(100.0, 1.2 * natural_wage_cents)
+                stress_boost = (
+                    (0.35 if c.employed_at is None else 0.0)
+                    + 0.50 * max(0.0, 0.90 - c.nutrition)
+                    + 0.35 * max(0.0, 0.85 - c.health)
+                )
+                urge_g = (taste_g ** 1.15) * (1.15 + 0.55 * math.log1p(disc_idx) + 0.70 * stress_boost) + 1.45 * c.vice_habit
+                base_sh_g = min(0.18, 0.03 + 0.22 * taste_g + 0.05 * stress_boost)
+                bgt_sh_g = min(0.45, base_sh_g + 0.32 * c.vice_habit)
+                bgt_g = int(round(avail_vg * bgt_sh_g))
+                if bgt_g >= 5_00 and urge_g > 0.02:
+                    wtp_g = max(
+                        1_00,
+                        int(round(
+                            base_ref_w
+                            * (0.04 + 0.85 * urge_g + 0.95 * c.vice_habit)
+                            * (1.0 + 0.20 * math.log1p(disc_idx))
+                        )),
+                    )
+                    mq_g = 0.25 + 0.85 * urge_g + 0.80 * c.vice_habit
+                    exp_g = max(0.28, 1.05 - 0.72 * c.vice_habit)
+                    dem_goods.append((c, wtp_g, mq_g, exp_g, bgt_g, 2.0))
+
+        vice_consumers_set: set[str] = set()
+        pg_clear, rev_g, u_g, prov_g, tf_g, crime_g = self._clear_single_vice_market(
+            sup_goods, dem_goods, prev_pg, True, p_seize, deliv_mult, natural_wage_cents, hh_prov_row_map, vice_consumers_set
+        )
+
+        # 2. Hazardous personal services demand (using post-intoxicant deposits; slow luxury-service saturation)
+        dem_serv: List[Tuple[CitizenV5, int, float, float, int, float]] = []
+        prec_floor_s = int(0.80 * natural_wage_cents)
+        for c in eligible_adults:
+            if c.nutrition < 0.80:
+                continue
+            taste_s = max(0.0, c.vice_taste - 0.22)
+            if taste_s <= 0.0 and c.vice_habit < 0.15:
+                continue
+            avail_vs = max(0, self.ledger.get(c.hid, "deposit") - prec_floor_s)
+            if avail_vs < 15_00:
+                continue
+            super_idx = avail_vs / max(100.0, 1.5 * natural_wage_cents)
+            urge_s = ((taste_s ** 1.15) * 1.45 + 0.20 * c.vice_habit) * math.log1p(1.10 * super_idx)
+            bgt_sh_s = min(0.24, 0.03 + 0.28 * taste_s)
+            bgt_s = int(round(avail_vs * bgt_sh_s))
+            if bgt_s >= 10_00 and urge_s > 0.02:
+                wtp_s = max(
+                    1_00,
+                    int(round(
+                        base_ref_w
+                        * (0.08 + 1.35 * urge_s)
+                        * (1.0 + 0.28 * math.log1p(super_idx))
+                    )),
+                )
+                mq_s = 0.20 + 0.75 * urge_s
+                dem_serv.append((c, wtp_s, mq_s, 0.95, bgt_s, 1.8))
+
+        ps_clear, rev_s, u_s, prov_s, tf_s, crime_s = self._clear_single_vice_market(
+            sup_serv, dem_serv, prev_ps, False, p_seize, deliv_mult, natural_wage_cents, hh_prov_row_map, vice_consumers_set
+        )
+
+        self.vice_goods_price_cents = pg_clear
+        self.vice_serv_price_cents = ps_clear
+        self.last_vice_goods_price_cents = pg_clear
+        self.last_vice_serv_price_cents = ps_clear
+        self.last_vice_goods_rev_cents = rev_g
+        self.last_vice_serv_rev_cents = rev_s
+        self.last_vice_goods_u = u_g
+        self.last_vice_serv_u = u_s
+        self.last_vice_goods_providers = prov_g
+        self.last_vice_serv_providers = prov_s
+        self.last_vice_consumers_cnt = len(vice_consumers_set)
+
+        # 3. Update vice_habit persistence (intoxicants build habit; unaided abstinence decays slowly *= 0.94)
+        for c in self.citizens.values():
+            if not c.alive:
+                continue
+            if c.last_vice_goods_u > 0.05:
+                c.vice_habit = min(1.0, c.vice_habit + 0.10 * min(2.0, c.last_vice_goods_u))
+            elif c.vice_habit > 0.0:
+                c.vice_habit *= 0.94
+                if c.vice_habit < 0.005:
+                    c.vice_habit = 0.0
+
+        return (tf_g + tf_s), (crime_g + crime_s)
+
     def step_town(self) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         prev_policy_rate = self.policy_rate
         prev_tax_mult = self.tax_mult
@@ -1160,6 +1501,21 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_ubi_per_adult_cents = 0
         self.last_hh_service_cents = 0
         self.last_hh_service_providers = 0
+        self.last_vice_goods_rev_cents = 0
+        self.last_vice_serv_rev_cents = 0
+        self.last_vice_goods_price_cents = 0
+        self.last_vice_serv_price_cents = 0
+        self.last_vice_goods_providers = 0
+        self.last_vice_serv_providers = 0
+        self.last_vice_consumers_cnt = 0
+        self.last_vice_med_remissions_cnt = 0
+        self.last_vice_seizures_cnt = 0
+        self.last_vice_enforcement_incidents = 0
+        self.last_vice_excise_tax_cents = 0
+        self.last_vice_fines_cents = 0
+        self.last_vice_goods_u = 0.0
+        self.last_vice_serv_u = 0.0
+        self.last_mean_vice_ill_q = 0.0
         self._q_priv_auction_exhausted = False
         self._last_natural_wage_est = natural_wage_est
         tot_tb_start_q = -self.ledger.get("Treasury", "tbill_liab")
@@ -1731,6 +2087,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             gov_wages_q_cents += paid_gw
             c.job_tenure_qtrs += 1
         school_quality_now = min(1.0, 0.85 * (len(edu_incumbents) / max(10.0, 44.0 * pop_scale)))
+        police_ratio_now = min(1.8, len(police_incumbents) / max(8.0, 30.0 * pop_scale))
 
         # Order-Driven Physical-Capacity Desired Labor (output = min(cap_l, cap_k); NO worker caps!)
         total_vacancies = 0
@@ -2005,7 +2362,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 eff_tr, eff_un = 0.0, 0.0
                 for hid in f.workers:
                     w = self.citizens[hid]
-                    ten = (0.85 if w.job_tenure_qtrs == 0 else 1.0) * w.work_hours_frac
+                    ten = (0.85 if w.job_tenure_qtrs == 0 else 1.0) * w.work_hours_frac * (1.0 - 0.18 * w.vice_habit)
                     if w.guild == "TRADES":
                         eff_tr += w.health * w.guild_proficiency * guild_prod_share["TRADES"] * ten
                     else:
@@ -2017,6 +2374,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 eff_l = sum(
                     self.citizens[hid].health
                     * self.citizens[hid].work_hours_frac
+                    * (1.0 - 0.18 * self.citizens[hid].vice_habit)
                     * (0.85 if self.citizens[hid].job_tenure_qtrs == 0 else 1.0)
                     * (
                         self.citizens[hid].guild_proficiency * teach_scale
@@ -2780,6 +3138,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             else max(10_00, int(round(0.55 * natural_wage_cents)))
         )
         hh_service_providers_used: set[str] = set()
+        hh_prov_row_map: Dict[str, List[Any]] = {row[0].hid: row for row in hh_service_providers}
         hh_prov_cursor = 0
         hh_hi_cursor = 0
 
@@ -2797,6 +3156,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         live_hids = [k for k, v in self.citizens.items() if v.alive]
         self.rng.shuffle(live_hids)
+        step7_ctx: Dict[str, Tuple[float, float, int, float, float, int, int, int, int, int]] = {}
         for hid in live_hids:
             c = self.citizens[hid]
             if not c.alive:
@@ -3168,6 +3528,31 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     c.housing_stock += added_u
                 effective_shelter = c.housing_stock
 
+            step7_ctx[hid] = (
+                fam_eq, effective_shelter, min_prec_floor, dur_gap_frac, disp_ratio,
+                ces_lu_bgt, ces_ln_bgt, ces_sl_bgt, ces_sf_bgt, ces_shh_bgt,
+            )
+
+        # Pass 7B: Toggleable Adult-Only Hazardous / Vice Luxury Markets (2x Legal vs. 5x Illegal Aversion)
+        vice_tax_fines_c, vice_crime_inc = self._clear_vice_markets(
+            natural_wage_cents, avg_unskilled_w, police_ratio_now, hh_prov_row_map
+        )
+        tax_rev_cents += vice_tax_fines_c
+
+        # Pass 7C: Illness + Vice Health Drag -> MEDICINE (Acute + Addiction Treatment) -> Luxury -> Mortality & Fertility
+        vice_ill_total_sum, vice_ill_n = 0.0, 0
+        pub_med_access = min(0.55, 0.45 * (got_pub_med / max(1.0, 24.0 * pop_scale)))
+        p_med_now = _sec_mkt_price("MEDICINE")
+        for hid in live_hids:
+            c = self.citizens[hid]
+            if not c.alive or hid not in step7_ctx:
+                continue
+            (
+                fam_eq, effective_shelter, min_prec_floor, dur_gap_frac, disp_ratio,
+                ces_lu_bgt, ces_ln_bgt, ces_sl_bgt, ces_sf_bgt, ces_shh_bgt,
+            ) = step7_ctx[hid]
+            age_yrs = c.age_qtrs / 4.0
+
             # Illness-Driven Exponential Aging & Medical Treatment (People die of illness/malnutrition, NOT raw age!)
             shelter_gap = max(0.0, 0.65 - (effective_shelter / fam_eq))
             leisure_bonus = max(0.0, 1.0 - c.work_hours_frac)
@@ -3177,24 +3562,75 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             if self.rng.random() < (1.0 - math.exp(-ill_rate)):
                 c.illness_severity += self.rng.uniform(0.65, 1.35) * shock_mean
 
+            vice_ill_add = 0.0
+            vice_health_drag = 0.0
+            if self.enable_vice_markets:
+                illeg_haz = 1.25 if (not self.vice_legal) else 1.0
+                vg_u = min(2.0, c.last_vice_goods_u)
+                vs_prov_u = min(2.0, c.last_vice_serv_prov_u)
+                vs_buy_u = min(2.0, c.last_vice_serv_buy_u)
+                if vg_u > 0.0 or c.vice_habit > 0.0:
+                    vice_ill_add += (0.018 * vg_u * illeg_haz) + (0.048 * c.vice_habit)
+                    vice_health_drag += 0.028 * c.vice_habit + 0.010 * vg_u
+                if vs_prov_u > 0.05:
+                    vice_ill_add += 0.032 * vs_prov_u * illeg_haz
+                    if self.rng.random() < min(0.30, 0.12 * vs_prov_u * illeg_haz):
+                        vice_ill_add += self.rng.uniform(0.05, 0.14) * illeg_haz
+                    vice_health_drag += 0.025 * vs_prov_u
+                if vs_buy_u > 0.05:
+                    vice_ill_add += 0.014 * vs_buy_u * illeg_haz
+                    if self.rng.random() < min(0.18, 0.06 * vs_buy_u * illeg_haz):
+                        vice_ill_add += self.rng.uniform(0.03, 0.09) * illeg_haz
+                    vice_health_drag += 0.012 * vs_buy_u
+                if vice_ill_add > 0.0:
+                    c.illness_severity += vice_ill_add
+                if not c.retired:
+                    vice_ill_total_sum += vice_ill_add
+                    vice_ill_n += 1
+
             cure_frac = 0.0
-            if c.illness_severity > 0.02:
-                want_med = 0.15 + 0.70 * c.illness_severity
-                # Redeem T-bills (or sell corporate bonds) if needed to afford life-saving MEDICINE
-                est_med_cost = int(round(want_med * _sec_mkt_price("MEDICINE")))
-                if self.ledger.get(hid, "deposit") < est_med_cost and self.ledger.get(hid, "tbills") > 0:
-                    self._redeem_citizen_tbills(hid, min(self.ledger.get(hid, "tbills"), est_med_cost))
-                if self.ledger.get(hid, "deposit") < est_med_cost and self.ledger.get(hid, "corp_bonds") > 0:
-                    self._liquidate_citizen_corp_bonds(hid, min(self.ledger.get(hid, "corp_bonds"), est_med_cost))
-                med_got = buy_sec(c, "MEDICINE", want_med, int(self.ledger.get(hid, "deposit") * 0.90))
-                cov = min(1.0, med_got / max(0.05, want_med))
-                med_cov_sum += cov
-                med_sick_cnt += 1
-                cure_frac = med_cure_fraction(med_frontier_tfp, cov)
-                c.illness_severity = max(0.0, c.illness_severity * (1.0 - cure_frac))
+            need_ill_med = (0.15 + 0.70 * c.illness_severity) if c.illness_severity > 0.02 else 0.0
+            need_vice_med = (0.04 + 0.16 * c.vice_habit) if (self.enable_vice_markets and c.vice_habit > 0.05) else 0.0
+            want_med = need_ill_med + need_vice_med
+            if want_med > 0.0:
+                # Redeem T-bills (or sell corporate bonds) if needed to afford life-saving MEDICINE or severe addiction care
+                est_med_cost = int(round(want_med * p_med_now))
+                if need_ill_med > 0.0 or (self.enable_vice_markets and c.vice_habit >= 0.40):
+                    if self.ledger.get(hid, "deposit") < est_med_cost and self.ledger.get(hid, "tbills") > 0:
+                        self._redeem_citizen_tbills(hid, min(self.ledger.get(hid, "tbills"), est_med_cost))
+                    if need_ill_med > 0.0 and self.ledger.get(hid, "deposit") < est_med_cost and self.ledger.get(hid, "corp_bonds") > 0:
+                        self._liquidate_citizen_corp_bonds(hid, min(self.ledger.get(hid, "corp_bonds"), est_med_cost))
+                cur_dep_med = self.ledger.get(hid, "deposit")
+                med_bgt = (
+                    int(cur_dep_med * 0.90)
+                    if need_ill_med > 0.0
+                    else int(max(0, cur_dep_med - int(0.15 * natural_wage_cents)) * 0.70)
+                )
+                med_got = buy_sec(c, "MEDICINE", want_med, med_bgt)
+                # Allocate purchased MEDICINE to acute life-saving illness first, then addiction treatment
+                if need_ill_med > 0.0:
+                    med_for_ill = min(med_got, need_ill_med)
+                    cov_ill = min(1.0, med_for_ill / max(0.05, need_ill_med))
+                    med_cov_sum += cov_ill
+                    med_sick_cnt += 1
+                    cure_frac = med_cure_fraction(med_frontier_tfp, cov_ill)
+                    c.illness_severity = max(0.0, c.illness_severity * (1.0 - cure_frac))
+                    med_rem_for_vice = max(0.0, med_got - med_for_ill)
+                else:
+                    med_rem_for_vice = med_got
+                if need_vice_med > 0.0:
+                    cov_v = min(1.0, med_rem_for_vice / max(0.02, need_vice_med))
+                    med_access = min(1.0, max(cov_v, pub_med_access) + 0.25 * min(cov_v, pub_med_access))
+                    prev_h = c.vice_habit
+                    cure_rate_v = min(0.65, 0.18 * (med_frontier_tfp ** 0.90) * med_access)
+                    c.vice_habit = max(0.0, c.vice_habit * (1.0 - cure_rate_v))
+                    if c.vice_habit < 0.005:
+                        c.vice_habit = 0.0
+                    if prev_h >= 0.25 and c.vice_habit < 0.25:
+                        self.last_vice_med_remissions_cnt += 1
 
             nat_heal = (0.08 + 0.03 * leisure_bonus) * (1.0 if c.nutrition >= 0.80 else 0.30) / (1.0 + 3.0 * c.illness_severity)
-            c.health = max(0.05, min(1.0, c.health - 0.18 * c.illness_severity + nat_heal + 0.18 * cure_frac))
+            c.health = max(0.05, min(1.0, c.health - 0.18 * c.illness_severity - vice_health_drag + nat_heal + 0.18 * cure_frac))
 
             # Tier 2: Execute CES-Allocated Durable Luxury (Used vs. New), Firm Services & Direct Household Personal Services
             new_dur_lux_u = 0.0
@@ -3303,12 +3739,18 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     lux_per_eq = (lux_goods_flow + lux_serv_flow + lux_house_flow) / fam_eq
                     lux_fert_mult = 0.20 + 1.95 * (1.0 - math.exp(-1.55 * lux_per_eq))
                     p_birth = 0.0175 * lux_fert_mult * c.health
+                    if self.enable_vice_markets:
+                        vice_fert_goods = max(0.30, 1.0 - 0.45 * c.vice_habit - 0.12 * min(2.0, c.last_vice_goods_u))
+                        vice_fert_prov = max(0.35, 1.0 - 0.40 * min(1.5, c.last_vice_serv_prov_u))
+                        vice_fert_buy = max(0.55, 1.0 - 0.25 * min(1.5, c.last_vice_serv_buy_u))
+                        p_birth *= (vice_fert_goods * vice_fert_prov * vice_fert_buy)
                     if self.rng.random() < p_birth:
                         buy_sec(c, "MEDICINE", 0.35, self.ledger.get(hid, "deposit") // 3)
                         c.dependents_qtrs.append(0)
                         births += 1
 
         self.last_med_coverage = round(med_cov_sum / med_sick_cnt, 4) if med_sick_cnt > 0 else 1.0
+        self.last_mean_vice_ill_q = round(vice_ill_total_sum / vice_ill_n, 5) if vice_ill_n > 0 else 0.0
         self.last_hh_service_providers = len(hh_service_providers_used)
         self._tb_sec_buyer_pool = None
 
@@ -3463,7 +3905,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             if self.ledger.get(c.hid, "deposit") > int(1.25 * natural_wage_cents) or c.luxury_goods_stock > 0.65
         ]
         firm_list_crime = list(self.firms.values())
-        crime_incidents = 0
+        crime_incidents = vice_crime_inc
         crime_stolen_cents = 0
         crime_destroyed_cents = 0
 
@@ -3478,6 +3920,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 offender.employed_at is None
                 or offender.nutrition < 0.85
                 or off_dep < int(0.35 * natural_wage_cents)
+                or (self.enable_vice_markets and offender.vice_habit >= 0.35 and off_dep < int(0.75 * natural_wage_cents))
             )
             if not is_deprived:
                 continue
@@ -3485,6 +3928,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 (0.45 if offender.employed_at is None else 0.06)
                 + 0.70 * max(0.0, 0.90 - offender.nutrition)
                 + (0.35 if off_dep < int(0.35 * natural_wage_cents) else 0.0)
+                + (0.25 * offender.vice_habit if (self.enable_vice_markets and off_dep < int(0.75 * natural_wage_cents)) else 0.0)
             )
             p_crime = min(0.42, 0.115 * depriv_score * police_deterrence)
             if self.rng.random() >= p_crime:
@@ -4066,7 +4510,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         tot_tb_liab_now = -self.ledger.get("Treasury", "tbill_liab")
         gross_out_q_cents = sum(int(round(firm_out_units.get(f.fid, 0.0) * f.price_cents)) for f in self.firms.values())
         non_rent_b2b_cents = max(0, sum(firm_b2b_cost.values()) - total_land_rent_cents)
-        va_gdp_q_cents_exact = max(1_00, gross_out_q_cents - non_rent_b2b_cents + gov_wages_q_cents + self.last_hh_service_cents)
+        legal_vice_rev_cents = (
+            (self.last_vice_goods_rev_cents + self.last_vice_serv_rev_cents)
+            if (self.enable_vice_markets and self.vice_legal)
+            else 0
+        )
+        va_gdp_q_cents_exact = max(
+            1_00,
+            gross_out_q_cents - non_rent_b2b_cents + gov_wages_q_cents + self.last_hh_service_cents + legal_vice_rev_cents,
+        )
         va_gdp_q_cents = max(100_000_00, va_gdp_q_cents_exact)
         ann_gdp_cents = 4 * va_gdp_q_cents
         ann_gdp_cents_exact = 4 * va_gdp_q_cents_exact
@@ -4793,6 +5245,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         equity_holders_count = sum(1 for c in alive_all if c.equity_shares > 1e-6)
         ghost_zombies_active = sum(1 for f in self.firms.values() if f.idle_streak >= 2)
+        mean_vice_habit = round(
+            sum(c.vice_habit for c in alive_all) / max(1, len(alive_all)), 4
+        )
+        addicted_adults_pct = round(
+            100.0 * sum(1 for c in alive_all if c.vice_habit >= 0.25) / max(1, len(alive_all)), 2
+        )
         diag = {
             "homeownership_pct": homeownership_pct,
             "active_tenants": active_tenants,
@@ -4857,6 +5315,25 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "sovereign_loss_ann_pct": round(self.sovereign_loss_ema * 400.0, 2),
             "hh_service_rev_k": round(self.last_hh_service_cents / 100_000.0, 2),
             "hh_service_providers_cnt": int(self.last_hh_service_providers),
+            "enable_vice_markets": self.enable_vice_markets,
+            "vice_legal": self.vice_legal,
+            "vice_goods_rev_k": round(self.last_vice_goods_rev_cents / 100_000.0, 2),
+            "vice_serv_rev_k": round(self.last_vice_serv_rev_cents / 100_000.0, 2),
+            "vice_goods_price_usd": round(self.last_vice_goods_price_cents / 100.0, 2),
+            "vice_serv_price_usd": round(self.last_vice_serv_price_cents / 100.0, 2),
+            "vice_goods_u": round(self.last_vice_goods_u, 2),
+            "vice_serv_u": round(self.last_vice_serv_u, 2),
+            "vice_goods_providers": int(self.last_vice_goods_providers),
+            "vice_serv_providers": int(self.last_vice_serv_providers),
+            "vice_consumers_cnt": int(self.last_vice_consumers_cnt),
+            "mean_vice_habit": mean_vice_habit,
+            "addicted_adults_pct": addicted_adults_pct,
+            "vice_med_remissions_cnt": int(self.last_vice_med_remissions_cnt),
+            "vice_seizures_cnt": int(self.last_vice_seizures_cnt),
+            "vice_enforcement_incidents": int(self.last_vice_enforcement_incidents),
+            "vice_excise_tax_k": round(self.last_vice_excise_tax_cents / 100_000.0, 2),
+            "vice_fines_k": round(self.last_vice_fines_cents / 100_000.0, 2),
+            "mean_vice_ill_q": round(self.last_mean_vice_ill_q, 5),
             "corp_bonds_mod_wealth_share_pct": corp_bonds_mod_wealth_share_pct,
             "corp_bonds_top10_share_pct": corp_bonds_top10_share_pct,
             "effective_fisc_scale": round(fisc_scale_eff, 3),
@@ -4924,7 +5401,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 assert getattr(c, "luxury_goods_stock", 0.0) == 0.0, f"Dead citizen {c.hid} holds luxury goods stock!"
                 assert getattr(c, "pantry_perish", 0.0) == 0.0, f"Dead citizen {c.hid} holds perishable pantry!"
                 assert getattr(c, "pantry_staple", 0.0) == 0.0, f"Dead citizen {c.hid} holds staple pantry!"
+                assert getattr(c, "vice_habit", 0.0) == 0.0, f"Dead citizen {c.hid} holds vice_habit={c.vice_habit}!"
             else:
+                assert 0.0 <= getattr(c, "vice_habit", 0.0) <= 1.0 + 1e-9, f"Invalid vice_habit on {c.hid}: {c.vice_habit}!"
                 assert getattr(c, "pantry_perish", 0.0) >= -1e-9, f"Negative pantry_perish on {c.hid}!"
                 assert getattr(c, "pantry_staple", 0.0) >= -1e-9, f"Negative pantry_staple on {c.hid}!"
                 pid = getattr(c, "living_with_parent_id", None)
