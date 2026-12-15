@@ -351,6 +351,7 @@ class ClosedMacroEconomyV50:
         fed_backstop: bool = False,
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
+        pay_ior: bool = False,
     ) -> None:
         self.rng = random.Random(world_seed)
         self.nat_rng = random.Random(nat_seed)
@@ -362,6 +363,8 @@ class ClosedMacroEconomyV50:
         self.fed_backstop: bool = bool(fed_backstop)
         self.enable_vice_markets: bool = bool(enable_vice_markets)
         self.vice_legal: bool = bool(vice_legal)
+        self.pay_ior: bool = bool(pay_ior)
+        self.last_ior_paid_cents: int = 0
 
         self.policy_rate = round(self.nat_rng.uniform(0.025, 0.075), 4)
         self.tax_mult = round(self.nat_rng.uniform(0.80, 1.25), 3)
@@ -677,6 +680,10 @@ class ClosedMacroEconomyV50:
     def _spot_tbill_yield(self) -> float:
         return self.tbill_yield if self.market_clearing_treasury else max(0.01, self.policy_rate * 0.90)
 
+    def _ior_rate(self) -> float:
+        """Annualized Interest on Reserves (IORB) floor right below policy rate when pay_ior is enabled."""
+        return max(0.0, self.policy_rate * 0.90) if self.pay_ior else 0.0
+
     def _loan_rate(self, bank: str) -> float:
         car = self._bank_car(bank)
         loss_markup = 4.0 * self.bank_loss_ema.get(bank, 0.0025) * 1.35
@@ -757,7 +764,8 @@ class ClosedMacroEconomyV50:
     def _bank_reserve_floor_cents(self, bank: str) -> int:
         dep_liab = max(0, -self.ledger.get(bank, "deposit_liab"))
         rrr = getattr(self, "reserve_req_rate", 0.10)
-        return max(100_000_00, int(round(dep_liab * max(0.12, rrr * 1.15))))
+        floor_ratio = max(0.12, max(rrr, min(0.98, rrr * 1.15)))
+        return max(100_000_00, int(round(dep_liab * floor_ratio)))
 
     def _sovereign_risk_haircut(self) -> float:
         """Perceived annual fiscal/monetization risk drag on sovereign bonds when Debt/GDP > 200% or Fed monetizes."""
@@ -846,7 +854,8 @@ class ClosedMacroEconomyV50:
             return 0
         cash_raised = 0
         # In market-clearing mode, try selling to the peer commercial bank with excess reserves before Fed repo/dealer!
-        if self.market_clearing_treasury:
+        # When pay_ior=True, peer bank only buys T-bills if spot yield strictly exceeds IOR + 20bp duration hurdle.
+        if self.market_clearing_treasury and ((not self.pay_ior) or (spot_y > self._ior_rate() + 0.002)):
             other = "BankB" if needy == "BankA" else "BankA"
             other_ex = max(0, self.ledger.get(other, "reserves") - self._bank_reserve_floor_cents(other))
             if other_ex > 0 and self.ledger.get(other, "fed_borrowing") == 0:
@@ -989,6 +998,8 @@ class ClosedMacroEconomyV50:
         bought = 0
         other_b = "BankB" if c.bank == "BankA" else "BankA"
         spot_y = self._spot_tbill_yield()
+        if self.pay_ior and spot_y <= self._ior_rate() + 0.002:
+            return 0
         for b in (c.bank, other_b):
             if rem <= 0:
                 break
@@ -1028,6 +1039,8 @@ class ClosedMacroEconomyV50:
         bought_cash = 0
         other_b = "BankB" if c.bank == "BankA" else "BankA"
         spot_y = self._spot_tbill_yield()
+        if self.pay_ior and spot_y <= self._ior_rate() + 0.002:
+            return 0
         for b in (c.bank, other_b):
             if spend <= 0:
                 break
@@ -1105,12 +1118,19 @@ class ClosedMacroEconomyV50:
 
             bank_bids: Dict[str, int] = {}
             tot_bank_bid = 0
+            r_ior_now = self._ior_rate()
             for b in self.banks:
+                if self.pay_ior and spot_y <= r_ior_now + 0.002:
+                    # Earning r_ior on zero-duration, zero-MTM-risk reserves dominates T-bills without a >20bp spread
+                    continue
                 res_floor_b = self._bank_reserve_floor_cents(b)
                 ex_res = max(0, self.ledger.get(b, "reserves") - res_floor_b)
                 if ex_res < 100_00:
                     continue
-                tb_spread_b = (spot_y - 1.5 * sov_loss_ann - self._sovereign_risk_haircut()) - self._deposit_rate(b)
+                fund_bench_b = max(self._deposit_rate(b), r_ior_now) if self.pay_ior else self._deposit_rate(b)
+                tb_spread_b = (spot_y - 1.5 * sov_loss_ann - self._sovereign_risk_haircut()) - fund_bench_b
+                if self.pay_ior and tb_spread_b <= 0.002:
+                    continue
                 if tb_spread_b < -0.015:
                     # Banks refuse primary auctions on actively defaulting / deeply negative-expected-return sovereigns
                     continue

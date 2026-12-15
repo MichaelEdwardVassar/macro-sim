@@ -11,7 +11,7 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroecono
 - **Order-Driven Physical-Capacity Production (`output = min(cap_l, cap_k)`) & Uncapped Competition:** Replaces Cobb-Douglas's fixed 30% capital share with transparent physical-capacity production (`FOOD` blends cultivated soil quality + farm structures/machinery). Idle physical capital produces `$0` output while still depreciating, naturally driving ROI saturation and boom/bust investment waves. Hardcoded per-firm worker caps, firm-count caps, CapEx speed caps, and fixed wage-step clamps are removed; Bertrand–Edgeworth pricing erodes high markups; tight-pool vacancy bidding raises wages faster when guild labor is scarce; debt-free ghost zombies (`idle_streak >= 2`) are cleanly liquidated; sector switchers sell excess machinery to peer buyers instead of destroying it; **100% of R&D pays `MEDICAL` doctors and `ENG` engineers directly**; and multi-sector guild apprenticeships (`GUILD_SECTORS`) account for wages and R&D earnings across all hiring sectors.
 - **50/50 Food Spoilage Split, `FINANCE_BIZ` Commodity-Merchant Grain Arbitrage & 50/50 Household Pantries:** Every `FOOD` harvest splits 50/50 between high-spoilage perishables (`25%/qtr` spoilage) and low-spoilage grain/staples (`3%/qtr` spoilage). Households maintain 50/50 home pantries (`~1.0–1.5 × sub_food_u`) that cushion nutrition through brief harvest dips and price spikes (eating perishables FIFO before staples, inherited evenly across heirs). `FINANCE_BIZ` firms act as commodity merchants buying strictly unsold low-spoilage `food_staple_inv` when real food prices sit cheaply below their 20-quarter trailing benchmark (or during staple gluts) and releasing stored grain during real price spikes or farm shortages, with full inventory-basis accrual accounting (`grain_stock` valued on balance sheet, COGS & 3% storage spoilage recognized cleanly, zero orphaned grain on closure/sector switch).
 - **Order-Book Housing, Rent-vs.-Buy Arbitrage, Leveraged BTL & Classic Malthus `sqrt(cultivated_land)` Land Expansion:** Young adults climb a 3-stage tenure ladder (parental co-residence -> rental -> 20%-down/40%-DTI indivisible homebuying with rent-vs.-buy user-cost checks). Individual seller ask prices with persistent `DOM` markdowns drive emergent `VWAP` house-price discovery with zero artificial dollar floors/ceilings. Profitable farms and liquid citizens clear progressively more marginal land beyond the `1,000` prime valley parcels ($q_{\text{marg}}(L) = (1000/L)^{0.45}$) up to the classic Malthus geometric frontier rate of `sqrt(cultivated_land)` parcels/quarter, constrained organically by surplus cash, profitability, and real B2B `CONSTRUCTION` + `MACHINERY` capacity.
-- **Profit-Seeking Banks, True Bank Failures (`CAR < 3.0%`) & 4-Tier Costly FDIC Resolution:** Banks price credit for profit (default-loss EMA + risk-based FDIC assessments + CAR scarcity) and carry maturity-transformed bond and mortgage portfolios. Breaching `3.0%` CAR triggers 8-quarter FDIC receivership, equity wipeout + shareholder clawback, uninsured-depositor bail-in (`> $12,000`), `"FDIC"` insurance fund drawdown, and costly Treasury bridge credit repaid via industry assessments.
+- **Profit-Seeking Banks, Toggleable Interest on Reserves (`pay_ior`), Narrow Banking (`0%..100%` RRR) & Costly FDIC Resolution:** Banks price credit for profit (default-loss EMA + risk-based FDIC assessments + CAR scarcity) and carry maturity-transformed bond and mortgage portfolios. Breaching `3.0%` CAR triggers 8-quarter FDIC receivership, equity wipeout + shareholder clawback, uninsured-depositor bail-in (`> $12,000`), `"FDIC"` insurance fund drawdown, and costly Treasury bridge credit repaid via industry assessments. Enabling `--pay-ior` (`pay_ior=True`, default `False`) pays quarterly Central Bank Interest on Reserves (`r_ior = 0.90 * policy_rate`) on net unborrowed bank reserves via exact zero-sum SFC accounting (`ior_paid_k`), restricts bank T-bill purchases to spreads `> r_ior + 20bp`, and pairs cleanly with full **`0%..100%` statutory reserve requirements** (capped reserve buffers `<= 100%`, unborrowed-reserve credit gating, and tapered narrow-banking discount fallback).
 - **Zero Initial Government Debt (`$0` at `t=0`), Estonia/Switzerland-Scale Government (`~24%–26%` GDP), Wage-Indexed `10%–35%` Tax Schedule & Zero-Debt UBI:** All Treasury modes start at `$0` sovereign debt (`tbill_liab = 0`, `tsa_fed = 0`). Step 7–8 capital, rent, R&D, and personal service income rolls cleanly into Step 6 progressive income taxation (~85%–95% of VA-GDP taxable), using broadened wage-indexed brackets (`0.62w / 1.70w / 3.50w / ∞`, `16.5% / 24.0% / 31.5% / 38.0% × tax_mult`) calibrated to **`~10%` of GDP** (`top_tax=15%`), **`~23%`** (`35%`), and **`~35%`** (`55%`). Baseline non-interest outlays (`~24%–26%` of GDP) balance near Mid Tax; surpluses first retire T-bills to `$0`, then pay excess cash evenly to all living adult citizens as a **tax-free Zero-Debt UBI dividend**.
 - **Toggleable Market-Clearing Sovereign Bond Market (`market_clearing_treasury`) & `fed_backstop` (`False` Default vs. Option C):** Toggle `--decoupled-spending` (`coupled_spending=False`) to pin baseline real spending (`1.0`) vs. coupled (`0.72 + 0.28 * tax_mult`). Under `--market-clearing-treasury`:
   - **`--no-fed-backstop` (Default):** **Zero Fed monetization (`Fed.tbills == $0` always)**, hard budget constraint with pro-rata mandatory outlays when cash runs short, and exact zero-sum pro-rata **sovereign default/restructuring haircuts** across households and banks (updating `sovereign_loss_ema` while solvent private credit prices off risk-adjusted `max(policy_rate, tbill_yield - 4 * sovereign_loss_ema)`).
@@ -22,13 +22,14 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroecono
 ## Quick Start
 
 ```bash
-# 1. Run 50-seed ZLB (0.5%) / Volcker (16%) stress gate across ALL 3 Treasury modes or BOTH Legal/Illegal Vice modes
+# 1. Run 50-seed ZLB (0.5%) / Volcker (16%) stress gate across ALL 3 Treasury modes (with or without --pay-ior) or BOTH Vice modes
 .venv/bin/python stress_test_v5_0.py --all-treasury-modes
+.venv/bin/python stress_test_v5_0.py --all-treasury-modes --pay-ior
 .venv/bin/python stress_test_v5_0.py --market-clearing-treasury --no-fed-backstop --both-vice-modes
 
-# 2. Run 10-year manual policy simulation (default illegal vice 5x, legal vice 2x, or --no-vice-markets)
+# 2. Run 10-year manual policy simulation (default illegal vice 5x, legal vice 2x, --pay-ior, or near-narrow banking --reserve-req 80)
 .venv/bin/python manual_policy_sim_v53.py --years 10 --fed 4.5 --tax-top 35 --reserve-req 10 --gov-spend 1.0 --vice-illegal
-.venv/bin/python manual_policy_sim_v53.py --years 10 --fed 4.0 --tax-top 35 --market-clearing-treasury --vice-legal
+.venv/bin/python manual_policy_sim_v53.py --years 10 --fed 4.0 --tax-top 35 --reserve-req 80 --market-clearing-treasury --fed-backstop --pay-ior
 .venv/bin/python manual_policy_sim_v53.py --years 10 --fed 4.0 --tax-top 15 --market-clearing-treasury --fed-backstop --decoupled-spending
 
 # 3. Run scheduled mid-decade policy shock (e.g. Volcker + Reserve hike + Fiscal austerity at Q21)
@@ -39,11 +40,12 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroecono
 .venv/bin/python explorer_v53.py --reset-branches --branch baseline --years 30 --seed 42
 .venv/bin/python explorer_v53.py --fork-from baseline:10 --branch volcker_y10 --years 30 --fed 16.5 --tax-top 46
 
-# 5. Run controlled comparative Sovereign Bond & Fiscal experiment or 60-year Vice Legal vs. Illegal experiment
+# 5. Run controlled comparative Sovereign Bond, Vice Legal vs. Illegal, or IOR x Reserve Requirement experiments
 .venv/bin/python run_sovereign_century.py --years 60 --workers 10 \
     --modes mkt_coupled,mkt_fixed,mkt_optc_cpl,mkt_optc_fix,fed_coupled \
     --out-json results/fiscal_v55_comparison.json
 .venv/bin/python run_vice_experiment.py --years 60 --workers 10 --out-json results/vice_legal_vs_illegal_60y.json
+.venv/bin/python run_ior_rrr_experiment.py --workers 10 --out-json results/exp1_ior_rrr.json
 
 # 6. Inspect individual double-entry transactions & entity T-accounts
 .venv/bin/python tx_inspector_v53.py --years 10 --inspect-quarter 20 --category CORP_BOND
@@ -60,7 +62,8 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroecono
 | `manual_policy_sim_v53.py` | Manual / scheduled / REPL policy desk for Fed interest, progressive tax, reserve ratio & gov spending |
 | `explorer_v53.py` | Multi-branch yearly-checkpointing counterfactual simulator, Markov life expectancy & HTML explorer |
 | `tx_inspector_v53.py` | Transaction-level double-entry journal & entity T-account auditor (all 10 bilateral pairs) |
-| `run_policy_grid.py` | Paired multi-seed Tax × Reserve Requirement policy grid runner (`--market-clearing-treasury`, `--decoupled-spending`) |
+| `run_policy_grid.py` | Paired multi-seed Tax × Reserve Requirement policy grid runner (`--market-clearing-treasury`, `--decoupled-spending`, `--pay-ior`) |
+| `run_ior_rrr_experiment.py` | Paired 40-year IOR (Off vs. On) × Reserve Requirement (`0%..80%`) experiment across Option C & No-Backstop modes |
 | `run_sovereign_century.py` | 100-year (400-quarter) 2×2 comparative experiment (Fed vs. Market-Clearing Treasury × Coupled vs. Fixed Spending) |
 | `run_vice_experiment.py` | 60-year (240-quarter) controlled comparative experiment: Vice Off vs. Illegal (5×) vs. Legal (2×) × Tax 15%/35%/55% |
 | `stress_test_v5_0.py` | 50-seed extreme ZLB (0.5%) / Volcker (16%) stress verification gate (`--both-treasury-modes`, `--both-vice-modes`) |

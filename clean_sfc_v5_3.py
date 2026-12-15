@@ -302,6 +302,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         fed_backstop: bool = False,
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
+        pay_ior: bool = False,
     ) -> None:
         self.rent_price_cents: int = 50_00
         super().__init__(
@@ -312,6 +313,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
+            pay_ior=pay_ior,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -1478,6 +1480,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_bail_in_cents = 0
         self.last_shareholder_levy_cents = 0
         self.last_fdic_assessments_cents = 0
+        self.last_ior_paid_cents = 0
         self.last_corp_bond_issued_cents = 0
         self.last_corp_bond_default_cents = 0
         self.last_corp_bond_coupon_cents = 0
@@ -1541,12 +1544,24 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         cleared_housing_trades: List[Tuple[float, int]] = []
         bank_switches = 0
 
-        # 1. Quarterly Deposit Interest, Maturity-Transformed Bank Bond Coupons & Risk-Based FDIC Assessments
+        # 1. Quarterly Interest on Reserves (if enabled), T-Bill Coupons, Deposit Interest & Risk-Based FDIC Assessments
         gov_outlays_cents, fdic_bailout_cents = 0, 0
         gov_wages_q_cents = 0
         tbill_interest_cents = 0
         r_tbill_spot_ann = self._spot_tbill_yield()
         r_tbill_q = r_tbill_spot_ann / 4.0
+        r_ior_ann = self._ior_rate()
+        if self.pay_ior and r_ior_ann > 0.0:
+            for b in self.banks:
+                # Pay quarterly IOR on net unborrowed reserves (equals reserves whenever discount borrowing == 0)
+                res_b = max(0, self.ledger.get(b, "reserves") + self.ledger.get(b, "fed_borrowing"))
+                ior_c = int(round(res_b * (r_ior_ann / 4.0)))
+                if ior_c > 0:
+                    self.ledger.post([
+                        (b, "reserves", +ior_c), ("Fed", "reserve_liab", -ior_c),
+                        (b, "bank_equity", -ior_c), ("Shareholders", "bank_equity_asset", +ior_c),
+                    ])
+                    self.last_ior_paid_cents += ior_c
         self.last_treasury_austerity_mult = self._treasury_austerity_state if self.market_clearing_treasury else 1.0
         if self.market_clearing_treasury and self.last_treasury_austerity_mult < 0.99:
             self.cum_austerity_qtrs += 1
@@ -1707,38 +1722,46 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         for b in self.banks:
             fdic_bailout_cents += self._resolve_bank_if_failed(b)
 
-        # Commercial banks allocate excess reserves above statutory/liquidity buffers
-        if self.market_clearing_treasury:
-            # Repay any Fed discount-window borrowing first from excess reserves; new T-bills are bought via primary auctions & secondary markets
-            for b in self.banks:
-                fed_owe_b = -self.ledger.get(b, "fed_borrowing")
-                if fed_owe_b > 0:
-                    ex_res_b = max(0, self.ledger.get(b, "reserves") - self._bank_reserve_floor_cents(b))
-                    repay_dw = min(fed_owe_b, ex_res_b)
-                    if repay_dw > 0:
-                        self.ledger.post([
-                            (b, "reserves", -repay_dw), ("Fed", "reserve_liab", +repay_dw),
-                            ("Fed", "discount_loans", -repay_dw), (b, "fed_borrowing", +repay_dw),
-                        ])
-        else:
-            for b in self.banks:
-                dep_liab_b = max(0, -self.ledger.get(b, "deposit_liab"))
-                rrr_b = getattr(self, "reserve_req_rate", 0.10)
-                res_floor_b = max(120_000_00, int(dep_liab_b * max(0.14, rrr_b * 1.30)))
-                have_res_b = self.ledger.get(b, "reserves")
-                fed_tb_avail = self.ledger.get("Fed", "tbills")
-                if have_res_b > res_floor_b and fed_tb_avail > 50_000_00:
-                    buy_b_tb = min(fed_tb_avail // 5, (have_res_b - res_floor_b) // 4)
-                    if buy_b_tb > 100_00:
-                        old_tb = max(0, self.ledger.get(b, "tbills"))
-                        self.ledger.post([
-                            (b, "reserves", -buy_b_tb), ("Fed", "reserve_liab", +buy_b_tb),
-                            (b, "tbills", +buy_b_tb), ("Fed", "tbills", -buy_b_tb),
-                        ])
-                        new_tot_tb = old_tb + buy_b_tb
-                        self.bank_bond_yield[b] = (
-                            (old_tb * self.bank_bond_yield[b] + buy_b_tb * r_tbill_spot_ann) / max(1, new_tot_tb)
-                        )
+        # Commercial banks repay Fed discount-window borrowing first, then allocate excess reserves
+        for b in self.banks:
+            fed_owe_b = -self.ledger.get(b, "fed_borrowing")
+            if fed_owe_b > 0:
+                dep_liab_dw = max(0, -self.ledger.get(b, "deposit_liab"))
+                rrr_dw = getattr(self, "reserve_req_rate", 0.10)
+                dw_floor_ratio = max(0.12, min(1.0, rrr_dw + 0.02))
+                dw_floor_b = max(100_000_00, int(round(dep_liab_dw * dw_floor_ratio)))
+                ex_res_b = max(0, self.ledger.get(b, "reserves") - dw_floor_b)
+                repay_dw = min(fed_owe_b, ex_res_b)
+                if repay_dw > 0:
+                    self.ledger.post([
+                        (b, "reserves", -repay_dw), ("Fed", "reserve_liab", +repay_dw),
+                        ("Fed", "discount_loans", -repay_dw), (b, "fed_borrowing", +repay_dw),
+                    ])
+
+        if not self.market_clearing_treasury:
+            # When pay_ior=True, only deploy excess reserves into Fed T-bills if spot yield > r_ior + 20bp
+            if (not self.pay_ior) or (r_tbill_spot_ann > r_ior_ann + 0.002):
+                for b in self.banks:
+                    if self.ledger.get(b, "fed_borrowing") != 0:
+                        continue
+                    dep_liab_b = max(0, -self.ledger.get(b, "deposit_liab"))
+                    rrr_b = getattr(self, "reserve_req_rate", 0.10)
+                    floor_ratio_b = max(0.14, max(rrr_b, min(0.98, 1.15 * rrr_b)))
+                    res_floor_b = max(120_000_00, int(round(dep_liab_b * floor_ratio_b)))
+                    have_res_b = self.ledger.get(b, "reserves")
+                    fed_tb_avail = self.ledger.get("Fed", "tbills")
+                    if have_res_b > res_floor_b and fed_tb_avail > 50_000_00:
+                        buy_b_tb = min(fed_tb_avail // 5, (have_res_b - res_floor_b) // 4)
+                        if buy_b_tb > 100_00:
+                            old_tb = max(0, self.ledger.get(b, "tbills"))
+                            self.ledger.post([
+                                (b, "reserves", -buy_b_tb), ("Fed", "reserve_liab", +buy_b_tb),
+                                (b, "tbills", +buy_b_tb), ("Fed", "tbills", -buy_b_tb),
+                            ])
+                            new_tot_tb = old_tb + buy_b_tb
+                            self.bank_bond_yield[b] = (
+                                (old_tb * self.bank_bond_yield[b] + buy_b_tb * r_tbill_spot_ann) / max(1, new_tot_tb)
+                            )
 
         # Commercial banks distribute excess equity above target Basel CAR pro-rata by equity_shares
         # (strictly banned while in FDIC receivership or while system-wide FDIC deficit remains unpaid!)
@@ -5340,6 +5363,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "market_clearing_treasury": self.market_clearing_treasury,
             "coupled_spending": self.coupled_spending,
             "fed_backstop": self.fed_backstop,
+            "pay_ior": self.pay_ior,
+            "ior_paid_k": round(self.last_ior_paid_cents / 100_000.0, 2),
+            "fed_discount_borrow_k": round(self.ledger.get("Fed", "discount_loans") / 100_000.0, 2),
             "corp_bonds_k": round(total_corp_bonds_cents / 100_000.0, 2),
             "corp_bond_yield_pct": round(self.corp_bond_yield * 100.0, 2),
             "corp_bond_loss_ann_pct": round(self.corp_bond_loss_ema * 400.0, 2),

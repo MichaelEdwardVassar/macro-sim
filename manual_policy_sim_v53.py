@@ -3,7 +3,8 @@ manual_policy_sim_v53.py
 Runs MacroEconomyV53 from scratch (default: 10 years / 40 quarters) with manual control over:
   1. Federal Reserve Policy Interest Rate (`fed_rate_pct`: 0.0% .. 25.0%)
   2. Progressive Income Tax Schedule (`top_tax_pct`: scales all 4 brackets via `tax_mult = top_tax / 38.0`)
-  3. Statutory Commercial Bank Reserve Requirement Ratio (`reserve_req_pct`: 0.0% .. 40.0%)
+  3. Statutory Commercial Bank Reserve Requirement Ratio (`reserve_req_pct`: 0.0% .. 100.0%)
+  4. Toggleable Central Bank Interest on Reserves (`pay_ior`: False vs. True @ `0.90 * policy_rate`)
 
 Supports batch runs, scheduled mid-decade regime changes (`--schedule`), JSON export,
 and a live turn-by-turn interactive REPL (`--interactive`).
@@ -37,8 +38,9 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         fed_backstop: bool = False,
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
+        pay_ior: bool = False,
     ) -> None:
-        self.reserve_req_rate: float = max(0.0, min(0.50, init_reserve_req_pct / 100.0))
+        self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
         self._manual_top_tax_pct: Optional[float] = None
         self._manual_rrr_pct: Optional[float] = None
@@ -51,6 +53,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
+            pay_ior=pay_ior,
         )
         self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
@@ -66,6 +69,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         fed_backstop: Optional[bool] = None,
         enable_vice_markets: Optional[bool] = None,
         vice_legal: Optional[bool] = None,
+        pay_ior: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -78,7 +82,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         elif tax_mult is not None:
             self._manual_top_tax_pct = round(max(0.0, min(90.0, 38.0 * float(tax_mult))), 2)
         if reserve_req_pct is not None:
-            self._manual_rrr_pct = round(max(0.0, min(50.0, float(reserve_req_pct))), 2)
+            self._manual_rrr_pct = round(max(0.0, min(100.0, float(reserve_req_pct))), 2)
             self.reserve_req_rate = self._manual_rrr_pct / 100.0
         if gov_spend_mult is not None:
             self._manual_gov_spend_mult = round(max(0.35, min(2.00, float(gov_spend_mult))), 2)
@@ -93,6 +97,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.enable_vice_markets = bool(enable_vice_markets)
         if vice_legal is not None:
             self.vice_legal = bool(vice_legal)
+        if pay_ior is not None:
+            self.pay_ior = bool(pay_ior)
 
         self._pending_policy = None
         return self.announce_next_policy()
@@ -146,7 +152,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         if self.reserve_req_rate <= 0.0:
             return base_rate
         res_ratio = self._bank_reserve_ratio(bank)
-        buffer_target = self.reserve_req_rate * 1.15
+        buffer_target = min(1.0, self.reserve_req_rate * 1.15)
         if res_ratio >= buffer_target:
             return base_rate
         liq_shortfall = (buffer_target - res_ratio) / max(0.02, buffer_target)
@@ -155,17 +161,22 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
     def _max_reserve_compliant_credit(self, bank: str, requested_cents: int) -> int:
         """
         Caps new endogenous deposit creation when a bank sits below its statutory reserve ratio,
-        allowing partial discount-window expansion only if Basel CAR is strong (> 9.5%).
+        allowing partial discount-window expansion only if Basel CAR is strong (> 9.5%), the bank
+        is not already indebted to the Fed discount window, and RRR < 100% (tapering smoothly to 0
+        under narrow banking).
         """
         if requested_cents <= 0 or self.reserve_req_rate <= 0.001:
             return max(0, requested_cents)
-        reserves = max(0, self.ledger.get(bank, "reserves"))
+        unborrowed_res = max(0, self.ledger.get(bank, "reserves") + self.ledger.get(bank, "fed_borrowing"))
         cur_dep = max(0, -self.ledger.get(bank, "deposit_liab"))
-        max_total_dep = int(reserves / self.reserve_req_rate)
+        max_total_dep = int(unborrowed_res / self.reserve_req_rate)
         headroom = max(0, max_total_dep - cur_dep)
         if headroom >= requested_cents:
             return requested_cents
-        fallback = int((requested_cents - headroom) * 0.25) if self._bank_car(bank) > 0.095 else 0
+        if self.reserve_req_rate >= 0.999 or self.ledger.get(bank, "fed_borrowing") < 0:
+            return headroom
+        fb_frac = 0.25 * min(1.0, max(0.0, (1.0 - self.reserve_req_rate) / 0.50))
+        fallback = int((requested_cents - headroom) * fb_frac) if self._bank_car(bank) > 0.095 else 0
         return headroom + fallback
 
     def _create_loan(self, bank: str, borrower: str, cents: int) -> int:
@@ -303,6 +314,8 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["enable_vice_markets"] = bool(int(v))  # type: ignore[assignment]
                     elif k in ("legal", "vice_legal"):
                         updates["vice_legal"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("ior", "pay_ior"):
+                        updates["pay_ior"] = bool(int(v))  # type: ignore[assignment]
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -369,6 +382,12 @@ def main() -> None:
         help="Prohibit vice markets (5x provider aversion, untaxed, police seizures & fines; default)",
     )
     parser.add_argument(
+        "--pay-ior",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Pay Central Bank Interest on Reserves (IORB = 0.90 * policy_rate) to commercial banks (default: False)",
+    )
+    parser.add_argument(
         "--schedule",
         type=str,
         default="",
@@ -390,6 +409,7 @@ def main() -> None:
         fed_backstop=bool(args.fed_backstop),
         enable_vice_markets=bool(args.vice_markets),
         vice_legal=bool(args.vice_legal),
+        pay_ior=bool(args.pay_ior),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:

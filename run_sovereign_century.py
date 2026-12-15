@@ -58,6 +58,7 @@ def run_century_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     fed_backstop = bool(spec.get("fed_backstop", False))
     enable_vice_markets = bool(spec.get("enable_vice_markets", True))
     vice_legal = bool(spec.get("vice_legal", False))
+    pay_ior = bool(spec.get("pay_ior", False))
     top_tax_pct = float(spec["top_tax_pct"])
     fed_rate_pct = float(spec.get("fed_rate_pct", FED_RATE_PCT))
     reserve_req_pct = float(spec.get("reserve_req_pct", RESERVE_REQ_PCT))
@@ -78,6 +79,7 @@ def run_century_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
+            pay_ior=pay_ior,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
@@ -89,6 +91,7 @@ def run_century_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
+            pay_ior=pay_ior,
         )
 
         cpi_start = float(sim.price_index)
@@ -596,6 +599,12 @@ def main() -> None:
         action="store_false",
         help="Prohibit vice markets (5x aversion, untaxed, police seizures; default)",
     )
+    parser.add_argument(
+        "--pay-ior",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Pay Central Bank Interest on Reserves (IORB = 0.90 * policy_rate) to commercial banks (default: False)",
+    )
     parser.add_argument("--out-json", type=str, default="results/sovereign_century_2x2.json")
     args = parser.parse_args()
 
@@ -619,6 +628,7 @@ def main() -> None:
                     "fed_backstop": bs_flag,
                     "enable_vice_markets": bool(args.vice_markets),
                     "vice_legal": bool(args.vice_legal),
+                    "pay_ior": bool(args.pay_ior),
                     "top_tax_pct": tax,
                     "fed_rate_pct": FED_RATE_PCT,
                     "reserve_req_pct": RESERVE_REQ_PCT,

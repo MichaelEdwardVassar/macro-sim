@@ -69,6 +69,7 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         fed_backstop: bool = False,
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
+        pay_ior: bool = False,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -85,6 +86,7 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
+            pay_ior=pay_ior,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -229,6 +231,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     fed_backstop = bool(spec.get("fed_backstop", False))
     enable_vice_markets = bool(spec.get("enable_vice_markets", True))
     vice_legal = bool(spec.get("vice_legal", False))
+    pay_ior = bool(spec.get("pay_ior", False))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
     quarters = int(spec.get("quarters", HORIZON_QUARTERS))
@@ -245,6 +248,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
+            pay_ior=pay_ior,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
@@ -256,6 +260,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
+            pay_ior=pay_ior,
         )
 
         # Initial population baseline before Q1
@@ -711,6 +716,7 @@ def build_smoke_specs(
     fed_backstop: bool = False,
     enable_vice_markets: bool = True,
     vice_legal: bool = False,
+    pay_ior: bool = False,
 ) -> List[Dict[str, Any]]:
     corners = [
         ("coupled", 10.0, 0.0, 1.0, coupled_spending),
@@ -731,6 +737,7 @@ def build_smoke_specs(
             "fed_backstop": fed_backstop,
             "enable_vice_markets": enable_vice_markets,
             "vice_legal": vice_legal,
+            "pay_ior": pay_ior,
             "world_seed": 42,
             "nat_seed": 90_042,
             "quarters": HORIZON_QUARTERS,
@@ -745,6 +752,7 @@ def build_full_specs(
     fed_backstop: bool = False,
     enable_vice_markets: bool = True,
     vice_legal: bool = False,
+    pay_ior: bool = False,
 ) -> List[Dict[str, Any]]:
     specs: List[Dict[str, Any]] = []
     # 1. Primary 5 x 5 Coupled Factorial Grid (125 runs)
@@ -762,6 +770,7 @@ def build_full_specs(
                     "fed_backstop": fed_backstop,
                     "enable_vice_markets": enable_vice_markets,
                     "vice_legal": vice_legal,
+                    "pay_ior": pay_ior,
                     "world_seed": seed,
                     "nat_seed": 90_000 + seed,
                     "quarters": HORIZON_QUARTERS,
@@ -780,6 +789,7 @@ def build_full_specs(
                 "fed_backstop": fed_backstop,
                 "enable_vice_markets": enable_vice_markets,
                 "vice_legal": vice_legal,
+                "pay_ior": pay_ior,
                 "world_seed": seed,
                 "nat_seed": 90_000 + seed,
                 "quarters": HORIZON_QUARTERS,
@@ -1168,6 +1178,12 @@ def main() -> None:
         action="store_false",
         help="Prohibit vice markets (5x aversion, untaxed, police seizures; default)",
     )
+    parser.add_argument(
+        "--pay-ior",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Pay Central Bank Interest on Reserves (IORB = 0.90 * policy_rate) to commercial banks (default: False)",
+    )
     parser.add_argument("--out-json", type=str, default="results/policy_grid_tax_rrr.json")
     parser.add_argument("--out-html", type=str, default="results/policy_grid_tax_rrr.html")
     args = parser.parse_args()
@@ -1178,6 +1194,7 @@ def main() -> None:
     bs_flag = bool(args.fed_backstop)
     vm_flag = bool(args.vice_markets)
     vl_flag = bool(args.vice_legal)
+    ior_flag = bool(args.pay_ior)
     specs = (
         build_smoke_specs(
             market_clearing_treasury=mkt_flag,
@@ -1185,6 +1202,7 @@ def main() -> None:
             fed_backstop=bs_flag,
             enable_vice_markets=vm_flag,
             vice_legal=vl_flag,
+            pay_ior=ior_flag,
         )
         if args.smoke
         else build_full_specs(
@@ -1193,6 +1211,7 @@ def main() -> None:
             fed_backstop=bs_flag,
             enable_vice_markets=vm_flag,
             vice_legal=vl_flag,
+            pay_ior=ior_flag,
         )
     )
     mode_lbl = "SMOKE TEST (5 extreme corners, seed=42)" if args.smoke else f"FULL GRID ({len(specs)} paired worlds)"

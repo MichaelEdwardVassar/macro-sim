@@ -147,6 +147,7 @@ def _format_policy_desc(
     fed_backstop: Optional[bool] = None,
     enable_vice_markets: Optional[bool] = None,
     vice_legal: Optional[bool] = None,
+    pay_ior: Optional[bool] = None,
 ) -> str:
     parts: List[str] = []
     if auto_policy:
@@ -172,6 +173,10 @@ def _format_policy_desc(
         parts.append("Vice(Legal 2x)")
     elif vice_legal is False:
         parts.append("Vice(Illegal 5x)")
+    if pay_ior is True:
+        parts.append("IOR(On)")
+    elif pay_ior is False:
+        parts.append("IOR(Off)")
     if schedule_spec:
         parts.append(f"Sched({schedule_spec})")
     pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
@@ -197,6 +202,7 @@ def collect_simulation_telemetry(
     fed_backstop: Optional[bool] = None,
     enable_vice_markets: Optional[bool] = None,
     vice_legal: Optional[bool] = None,
+    pay_ior: Optional[bool] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -251,9 +257,11 @@ def collect_simulation_telemetry(
                 sim.enable_vice_markets = bool(enable_vice_markets)
             if vice_legal is not None:
                 sim.vice_legal = bool(vice_legal)
+            if pay_ior is not None:
+                sim.pay_ior = bool(pay_ior)
         elif any(
             v is not None
-            for v in (fed, tax_top, reserve_req, gov_spend, market_clearing_treasury, coupled_spending, fed_backstop, enable_vice_markets, vice_legal)
+            for v in (fed, tax_top, reserve_req, gov_spend, market_clearing_treasury, coupled_spending, fed_backstop, enable_vice_markets, vice_legal, pay_ior)
         ):
             sim.set_manual_policy(
                 fed_rate_pct=fed,
@@ -265,6 +273,7 @@ def collect_simulation_telemetry(
                 fed_backstop=fed_backstop,
                 enable_vice_markets=enable_vice_markets,
                 vice_legal=vice_legal,
+                pay_ior=pay_ior,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -279,6 +288,7 @@ def collect_simulation_telemetry(
             fed_backstop=bool(fed_backstop) if fed_backstop is not None else False,
             enable_vice_markets=bool(enable_vice_markets) if enable_vice_markets is not None else True,
             vice_legal=bool(vice_legal) if vice_legal is not None else False,
+            pay_ior=bool(pay_ior) if pay_ior is not None else False,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -620,6 +630,7 @@ def collect_simulation_telemetry(
         fed_backstop=fed_backstop,
         enable_vice_markets=enable_vice_markets,
         vice_legal=vice_legal,
+        pay_ior=pay_ior,
     )
     branch_meta = {
         "name": branch_name,
@@ -1653,6 +1664,12 @@ def main() -> None:
         action="store_false",
         help="Prohibit vice markets (5x aversion, untaxed, police seizures)",
     )
+    parser.add_argument(
+        "--pay-ior",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Toggle Central Bank Interest on Reserves (IORB = 0.90 * policy_rate) on this branch",
+    )
     parser.add_argument("--auto-policy", action="store_true", help="Release any inherited manual policy overrides")
     parser.add_argument("--schedule", type=str, default="")
     parser.add_argument("--checkpoints-dir", type=str, default="results/checkpoints")
@@ -1735,6 +1752,7 @@ def main() -> None:
         fed_backstop=args.fed_backstop,
         enable_vice_markets=args.vice_markets,
         vice_legal=args.vice_legal,
+        pay_ior=args.pay_ior,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)

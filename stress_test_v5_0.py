@@ -34,8 +34,8 @@ def inject_adversarial_policy(sim: ClosedMacroEconomyV50, seed_idx: int, q: int)
     }
 
 
-def _stress_seed_worker(args: Tuple[Any, int, int, bool, bool, bool, bool, bool]) -> Dict[str, Any]:
-    cls, s, quarters, mkt_treasury, coupled_spend, fed_backstop, enable_vice_markets, vice_legal = args
+def _stress_seed_worker(args: Tuple[Any, int, int, bool, bool, bool, bool, bool, bool]) -> Dict[str, Any]:
+    cls, s, quarters, mkt_treasury, coupled_spend, fed_backstop, enable_vice_markets, vice_legal, pay_ior = args
     r_key = (
         "A_ZLB_0.5%" if s <= 15
         else "B_VOLCKER_16%" if s <= 30
@@ -50,6 +50,7 @@ def _stress_seed_worker(args: Tuple[Any, int, int, bool, bool, bool, bool, bool]
         fed_backstop=fed_backstop,
         enable_vice_markets=enable_vice_markets,
         vice_legal=vice_legal,
+        pay_ior=pay_ior,
     )
     nan_flags, zombie_banks, ghost_zombies, dead_vice_habits, max_drift = 0, 0, 0, 0, 0
     try:
@@ -102,6 +103,7 @@ def run_50_seed_stress_suite(
     fed_backstop: bool = False,
     enable_vice_markets: bool = True,
     vice_legal: bool = False,
+    pay_ior: bool = False,
 ) -> Dict[str, Any]:
     t0 = time.perf_counter()
     crashes, zombie_banks, nan_flags, ghost_zombies, dead_vice_habits, total_tx, max_drift = 0, 0, 0, 0, 0, 0, 0
@@ -113,7 +115,7 @@ def run_50_seed_stress_suite(
     }
     workers = min(max(1, (os.cpu_count() or 4)), 10)
     tasks = [
-        (cls, s, quarters, market_clearing_treasury, coupled_spending, fed_backstop, enable_vice_markets, vice_legal)
+        (cls, s, quarters, market_clearing_treasury, coupled_spending, fed_backstop, enable_vice_markets, vice_legal, pay_ior)
         for s in range(1, 51)
     ]
 
@@ -151,7 +153,7 @@ def run_50_seed_stress_suite(
 
     dt = time.perf_counter() - t0
     vice_tag = "off" if (not enable_vice_markets) else ("legal" if vice_legal else "illegal")
-    mode_tag = f"mkt={market_clearing_treasury},fed_backstop={fed_backstop},coupled={coupled_spending},vice={vice_tag}"
+    mode_tag = f"mkt={market_clearing_treasury},fed_backstop={fed_backstop},coupled={coupled_spending},vice={vice_tag},ior={pay_ior}"
     print(
         f"[{cls.__name__} | {mode_tag}] 50 extreme worlds x {quarters}q ({total_tx:,} tx, workers={workers}) in {dt:.2f}s | "
         f"Crashes: {crashes} | NaN/Inf: {nan_flags} | MaxDrift: ${max_drift / 100.0:.2f} | "
@@ -182,6 +184,7 @@ if __name__ == "__main__":
     vice_leg_grp = parser.add_mutually_exclusive_group()
     vice_leg_grp.add_argument("--vice-legal", dest="vice_legal", action="store_true", default=False)
     vice_leg_grp.add_argument("--vice-illegal", "--no-vice-legal", dest="vice_legal", action="store_false")
+    parser.add_argument("--pay-ior", action=argparse.BooleanOptionalAction, default=False)
     parser.add_argument("--both-vice-modes", action="store_true", help="Run 50-seed gate on BOTH vice_legal=False and vice_legal=True")
     parser.add_argument("--both-treasury-modes", action="store_true", help="Run 50-seed gate on Fed + Market-Clearing (no backstop)")
     parser.add_argument("--all-treasury-modes", action="store_true", help="Run 50-seed gate on ALL 3 Treasury modes (Fed, Mkt no-backstop, Mkt Option C)")
@@ -196,14 +199,15 @@ if __name__ == "__main__":
                 fed_backstop=bool(args.fed_backstop),
                 enable_vice_markets=True,
                 vice_legal=vl,
+                pay_ior=bool(args.pay_ior),
             )
     elif args.all_treasury_modes:
-        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=False, coupled_spending=args.coupled_spending, fed_backstop=False, enable_vice_markets=bool(args.vice_markets), vice_legal=bool(args.vice_legal))
-        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=True, coupled_spending=args.coupled_spending, fed_backstop=False, enable_vice_markets=bool(args.vice_markets), vice_legal=bool(args.vice_legal))
-        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=True, coupled_spending=args.coupled_spending, fed_backstop=True, enable_vice_markets=bool(args.vice_markets), vice_legal=bool(args.vice_legal))
+        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=False, coupled_spending=args.coupled_spending, fed_backstop=False, enable_vice_markets=bool(args.vice_markets), vice_legal=bool(args.vice_legal), pay_ior=bool(args.pay_ior))
+        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=True, coupled_spending=args.coupled_spending, fed_backstop=False, enable_vice_markets=bool(args.vice_markets), vice_legal=bool(args.vice_legal), pay_ior=bool(args.pay_ior))
+        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=True, coupled_spending=args.coupled_spending, fed_backstop=True, enable_vice_markets=bool(args.vice_markets), vice_legal=bool(args.vice_legal), pay_ior=bool(args.pay_ior))
     elif args.both_treasury_modes:
-        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=False, coupled_spending=args.coupled_spending, fed_backstop=False, enable_vice_markets=bool(args.vice_markets), vice_legal=bool(args.vice_legal))
-        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=True, coupled_spending=args.coupled_spending, fed_backstop=bool(args.fed_backstop), enable_vice_markets=bool(args.vice_markets), vice_legal=bool(args.vice_legal))
+        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=False, coupled_spending=args.coupled_spending, fed_backstop=False, enable_vice_markets=bool(args.vice_markets), vice_legal=bool(args.vice_legal), pay_ior=bool(args.pay_ior))
+        run_50_seed_stress_suite(MacroEconomyV53, quarters=args.quarters, market_clearing_treasury=True, coupled_spending=args.coupled_spending, fed_backstop=bool(args.fed_backstop), enable_vice_markets=bool(args.vice_markets), vice_legal=bool(args.vice_legal), pay_ior=bool(args.pay_ior))
     else:
         run_50_seed_stress_suite(
             MacroEconomyV53,
@@ -213,4 +217,5 @@ if __name__ == "__main__":
             fed_backstop=bool(args.fed_backstop),
             enable_vice_markets=bool(args.vice_markets),
             vice_legal=bool(args.vice_legal),
+            pay_ior=bool(args.pay_ior),
         )
