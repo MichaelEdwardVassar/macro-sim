@@ -31,7 +31,7 @@
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 9 Interactive Reports</a>
+      <a href="index.html#experiments">→ 10 Interactive Reports</a>
     </div>
   </aside>
 
@@ -39,15 +39,16 @@
     <div class="doc-section">
       <h1>Macro-Sim Hyperlinked Instruction System</h1>
       <p>Everything you need to install <strong>Macro-Sim (AB-SFC v5.6+)</strong> locally, explore
-      counterfactual policy worlds interactively in your browser, configure all 5 Monetary Policy
-      Regimes and Fiscal/Vice toggles, audit exact double-entry ledgers, and run multi-seed century
-      experiments.</p>
+      counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
+      Regimes (including the first-principles Gold Standard) and Fiscal/Vice toggles, audit exact
+      double-entry ledgers, and run multi-seed century experiments.</p>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L1906" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L357" target="_blank" rel="noopener noreferrer">⌥ manual_policy_sim_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2053" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L418" target="_blank" rel="noopener noreferrer">⌥ manual_policy_sim_v53.py</a>
         <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/stress_test_v5_0.py#L98" target="_blank" rel="noopener noreferrer">⌥ stress_test_v5_0.py</a>
-        <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Latest: Exp 4 Century Study</a>
-        <a class="pill chat" href="conversation.html#ch10-ngdp-gold-hub">💬 Unified Menu Design</a>
+        <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Latest: Exp 5 Gold Standard Study</a>
+        <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4 NGDP Century Study</a>
+        <a class="pill chat" href="conversation.html#ch10-ngdp-gold-hub">💬 Unified Menu &amp; Gold Design</a>
       </div>
     </div>
 
@@ -97,8 +98,8 @@ python stress_test_v5_0.py --market-clearing-treasury --no-fed-backstop --both-v
     <section class="doc-section" id="explorer">
       <h2>2. Using the Interactive Browser Explorer (<code>explorer_v53.py</code>)</h2>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L1906" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2130" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2053" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2307" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
         <a class="pill exp" href="reports/macro_explorer_v53.html">📊 Example Explorer Output</a>
         <a class="pill chat" href="conversation.html#ch03-explorer-banks">💬 Explorer Architecture Discussion</a>
       </div>
@@ -145,9 +146,10 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
     <section class="doc-section" id="monetary-menu">
       <h2>3. Unified Monetary Policy Regime Menu</h2>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L1877" target="_blank" rel="noopener noreferrer">⌥ set_monetary_regime()</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L1950" target="_blank" rel="noopener noreferrer">⌥ _fed_omo_buy_tbills()</a>
-        <a class="pill src" href="rules.html#sec-monetary-regimes">📐 Monetary Rules</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2086" target="_blank" rel="noopener noreferrer">⌥ set_monetary_regime()</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2190" target="_blank" rel="noopener noreferrer">⌥ _fed_omo_buy_tbills()</a>
+        <a class="pill src" href="rules.html#sec-monetary-regimes">📐 Monetary &amp; Gold Rules</a>
+        <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Exp 5: Gold Standard vs. History</a>
         <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4: 5-Way Century Horse Race</a>
         <a class="pill exp" href="reports/exp3_fed_dominance.html">📊 Exp 3: IOR &amp; Volcker Dominance</a>
       </div>
@@ -194,7 +196,13 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><strong>Friedman Base Growth</strong></td>
               <td><code>--monetary-regime base_money_growth</code><br/><code>--monetary-target-pct 4.0</code></td>
               <td>Grows unborrowed bank reserves \(R^*_t = R_0 (1+k)^{(t-t_0)/4}\) via exact zero-sum SFC OMOs while <code>policy_rate</code> floats endogenously to clear reserve demand.</td>
-              <td><a href="reports/exp4_ngdp_century.html">Exp 4 (Horse Race)</a></td>
+              <td><a href="reports/exp4_ngdp_century.html">Exp 4</a> · <a href="reports/exp5_gold_standard.html">Exp 5</a></td>
+            </tr>
+            <tr>
+              <td><strong>Gold Standard (Convertible Bullion)</strong></td>
+              <td><code>--monetary-regime gold_standard</code><br/><code>--gold-cover-pct 40</code> (or <code>100</code>)<br/><code>--gold-mining-mode elastic|fixed</code><br/><code>--gold-hoarding-runs</code><br/><code>--gold-shock-mode none|drain_1929|discovery_boom</code></td>
+              <td>Hard physical bullion reserve ceiling (\(40\%\) 1913 Fed vs. \(100\%\) Peel's Act), strictly \(\$0.00\) Fed monetization, price-elastic endogenous gold mining (~3-yr lag &amp; Friedman real labor cost), household physical coin hoarding runs with Bagehot redeposits, floating Bank-of-England gold-defense rate, and optional historical bullion shocks.</td>
+              <td><a href="reports/exp5_gold_standard.html">Exp 5 (Gold vs. History)</a></td>
             </tr>
             <tr>
               <td><strong>Pay Interest on Reserves</strong></td>
@@ -254,7 +262,7 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
               <td><code>--tax-top 35 --reserve-req 10 --gov-spend 1.0</code><br/><code>--schedule "21:fed=14.0,tax_top=24,rrr=20,gov=0.55"</code></td>
               <td>Pin top tax bracket (~10%/23%/35% Tax/GDP at 15/35/55), statutory RRR (<code>0%–100%</code> narrow banking), government scale, or schedule mid-run regime shifts. Use <code>--interactive</code> in <code>manual_policy_sim_v53.py</code> for a live quarter-by-quarter REPL.</td>
-              <td><a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L357" target="_blank" rel="noopener noreferrer">manual_policy_sim_v53.py</a></td>
+              <td><a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L418" target="_blank" rel="noopener noreferrer">manual_policy_sim_v53.py</a></td>
             </tr>
           </tbody>
         </table>
@@ -263,13 +271,17 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">9-Report Atlas</a> has a standalone
-      multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–4 for a
+      <p>Every experiment in our <a href="index.html#experiments">10-Report Atlas</a> has a standalone
+      multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–5 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 4: 60-world 100-year NGDP Targeting, 5-way Regime Horse Race &amp; Sterilized IOR
+<pre><code># Experiment 5: 42-world 100-year Gold Standard vs. Fiat &amp; Historical Shocks Study
+python run_gold_standard_experiment.py --smoke
+python run_gold_standard_experiment.py --workers 12 --out-json results/exp5_gold_standard.json
+
+# Experiment 4: 60-world 100-year NGDP Targeting, 5-way Regime Horse Race &amp; Sterilized IOR
 python run_ngdp_century_experiment.py --smoke
 python run_ngdp_century_experiment.py --workers 12 --out-json results/exp4_ngdp_century.json
 
@@ -327,8 +339,7 @@ python tx_inspector_v53.py --years 10 --inspect-quarter 12 --entity BankA --expo
       <h2>7. Adding New Experiments &amp; Rebuilding This Docs Hub</h2>
       <p>This entire GitHub Pages site is generated reproducibly by
       <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/scripts/build_docs.py" target="_blank" rel="noopener noreferrer">scripts/build_docs.py</a>
-      (100% Python standard library, zero extra dependencies). To add a new interactive report (such as the
-      upcoming <strong>Experiment 5: Gold Standard</strong>):</p>
+      (100% Python standard library, zero extra dependencies). To add a new interactive report (e.g., Experiment 6):</p>
       <ol>
         <li>Drop the new self-contained HTML report into <code>docs/reports/</code> (or pass <code>--reports-dir</code>).</li>
         <li>Add a <code>ReportMeta(...)</code> entry at the top of <code>scripts/build_docs.py</code>.</li>

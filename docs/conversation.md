@@ -4,7 +4,7 @@
 
 > **Privacy & Sanitization Note:** Six brief opening messages troubleshooting a Google Drive export before loading the simulation PDF have been omitted to avoid publishing private Google Drive metadata or unrelated third-party documents. All raw tool-call traces, internal scratchpad thoughts, personal emails, and local `/Users/...` filesystem paths have been stripped or rewritten into live GitHub and interactive report links.
 
-**Archive Stats:** 134 visible turns (43 User · 91 Assistant) across **10 chapters**.
+**Archive Stats:** 136 visible turns (43 User · 93 Assistant) across **10 chapters**.
 
 ## Chapters
 
@@ -17,7 +17,7 @@
 - [7. Fiscal Calibration, Zero Initial Debt, UBI & Option C vs. Sovereign Default](#ch07-fiscal-ubi-optionc) *(10 turns)*
 - [8. Hazardous / Vice Markets, Addiction (vice_habit) & Improving Medicine](#ch08-vice-markets) *(3 turns)*
 - [9. Experiments 1–3: IOR × Narrow Banking, v5.6 5×5 Map & Fed Dominance](#ch09-exp1-3-ior-fed) *(7 turns)*
-- [10. Experiment 4: 100-Year NGDP Targeting, Unified Monetary Menu, Gold Standard & Docs Hub](#ch10-ngdp-gold-hub) *(9 turns)*
+- [10. Experiments 4 & 5: 100-Year NGDP Targeting, Gold Standard, Unified Monetary Menu & Docs Hub](#ch10-ngdp-gold-hub) *(11 turns)*
 
 ---
 
@@ -1707,11 +1707,11 @@ That unsterilized-IOR reversal is a genuine accounting discovery—in real centr
 ---
 
 <a id="ch10-ngdp-gold-hub"></a>
-## Chapter 10: Experiment 4: 100-Year NGDP Targeting, Unified Monetary Menu, Gold Standard & Docs Hub
+## Chapter 10: Experiments 4 & 5: 100-Year NGDP Targeting, Gold Standard, Unified Monetary Menu & Docs Hub
 
-*Building the unified 5-regime Monetary Policy Menu (fixed_rate, ngdp_level, ngdp_growth, taylor_rule, base_money_growth) plus Treasury-sterilized IOR, running the 60-world 100-year NGDP Century Study, scoping the Gold Standard experiment, and publishing this GitHub Pages Hub.*
+*Building the unified 6-regime Monetary Policy Menu (fixed_rate, ngdp_level, ngdp_growth, taylor_rule, base_money_growth, gold_standard) plus Treasury-sterilized IOR, running the 60-world 100-year NGDP Century Study (Exp 4) and 42-world Gold Standard vs. History Century Study (Exp 5), and publishing this 10-report GitHub Pages Hub.*
 
-**Cross-links:** [Interactive Report: `exp4_ngdp_century.html`](reports/exp4_ngdp_century.html) · [Commit `9e8b03b`](https://github.com/MichaelEdwardVassar/macro-sim/commit/9e8b03b) · [Decision Rules: Unified Monetary Regimes](rules.html#sec-monetary-regimes)
+**Cross-links:** [Interactive Report: `exp5_gold_standard.html`](reports/exp5_gold_standard.html) · [Interactive Report: `exp4_ngdp_century.html`](reports/exp4_ngdp_century.html) · [Commit `9e8b03b`](https://github.com/MichaelEdwardVassar/macro-sim/commit/9e8b03b) · [Commit `d5cc5e0`](https://github.com/MichaelEdwardVassar/macro-sim/commit/d5cc5e0) · [Commit `a1cfa12`](https://github.com/MichaelEdwardVassar/macro-sim/commit/a1cfa12) · [Decision Rules: Unified Monetary Regimes & Gold Standard](rules.html#sec-monetary-regimes)
 
 ### User · `t126` · 2026-12-17 00:04 UTC
 
@@ -1848,5 +1848,35 @@ Publishing a self-contained `docs/` site on `main` and enabling **GitHub Pages**
 - **Stage 2B (~8–10 min, once Stage 2A verifies):** Running the 100-year Gold Standard vs. `NGDP Level (4%)` & `Friedman Base (4%)` comparison, comparing our simulated failure modes directly against historical Gold Standard crises (1873–96 deflation, 1893/1907 panics, 1929–33 Fisher debt-deflation & hoarding runs, 1931 external drain), and auto-updating the live GitHub Pages site with Experiment 5.
 
 I'll ping you as soon as the GitHub Pages site goes live!
+
+### Assistant (Progress Update) · `t135` · 2026-12-17 01:25 UTC
+
+**Track 1 is live!** Your shareable GitHub Pages hub, hyperlinked instruction system, 9 interactive experiment reports, and sanitized conversation archive are built, verified, and deployed (`d5cc5e0`):
+
+- **Start Here (Single Link to Share):** https://michaeledwardvassar.github.io/macro-sim/
+- **Hyperlinked Instruction Guide:** https://michaeledwardvassar.github.io/macro-sim/guide.html *(install, running `explorer_v53.py`, branching timelines, Monetary Policy Regime menu reference, batch sweeps)*
+- **Hyperlinked Decision Rules & Source Map:** https://michaeledwardvassar.github.io/macro-sim/rules.html *(every rule cross-linked to exact `#L...` lines on GitHub, conversation chapters, and experiment reports)*
+- **Annotated Conversation Archive:** https://michaeledwardvassar.github.io/macro-sim/conversation.html *(134 turns across 10 searchable chapters, plus Markdown at `docs/conversation.md` — 6 opening Drive-troubleshooting turns omitted so zero personal paths, emails, or Drive IDs leaked; 0/650 broken HTML links and 0/51 stale source anchors)*
+- **All 9 Interactive Reports Live in Browser:** linked right from the home page (`exp4_ngdp_century` back through `macro_explorer_v53`), with a top nav bar & report switcher. The top of your GitHub `README.md` now links straight to the hub too.
+
+**Next up:** Track 2 (Stage 2A — implementing and stress-testing the first-principles **Gold Standard** regime on the unified Monetary Policy Regime menu) is still finishing up in the background. I'll check in as soon as it passes verification and before kicking off the 100-year Gold Standard century sweep.
+
+### Assistant · `t136` · 2026-12-17 01:42 UTC
+
+**Stage 2A Checkpoint — Gold Standard Implemented & Verified!**
+
+The first-principles **Gold Standard** regime is now built onto the unified Monetary Policy Regime menu (default still `Fixed Rate (Off)` — verified **100% bit-for-bit identical** to prior `HEAD`) and just passed **18 century pilots & stress worlds** (`7,200` quarters, `109.06M` transactions, `0` crashes, `0` zombie quarters, `$0.00` SFC drift, `$0.00` Fed monetization).
+
+### Sneak Peek: What Already Went Wrong in the 100-Year Pilots
+Even before the full paired sweep, several classic historical Gold Standard pathologies emerged straight from balance-sheet physics:
+1. **Violent Bank-Rate Whipsaws (`0.01%` ZLB → `35%–43%` spikes):** Rigid bullion caps force huge interest-rate jolts whenever credit demand or a bullion drain hits the statutory gold wall.
+2. **Friedman's Real Resource Cost of Commodity Money:** Under `40%` classical cover, gold mining absorbs **`1.33%` of GDP**; under `100%` full gold backing (Peel's Act), mining waste jumps **`2.4×` to `3.21%` of GDP** (and up to **`4.09%`** in deflationary high-tax worlds—right around Friedman's famous `~2.5%` historical estimate!).
+3. **Pro-Cyclical Coin Hoarding Waves:** Depositors pulled up to **`24,839 oz`** of physical gold coin out of banks during scares and deflations, draining bank reserves 1-for-1.
+4. **1929 External Bullion Drain (`-30%` over Q160–167):** Breached the `40%` statutory cover floor (`48.4% → 33.5%`, down to `29.2%`), forcing an immediate Bank-of-England defense rate spike and depressing terminal TFP (`1.307` vs. `1.432`).
+5. **Klondike Discovery Boom (`3×` Q160–175):** Pinned Bank Rate at `0.01%` during the rush and triggered a **7× higher terminal price level** (`CPI 2,404` vs. `338`)—classic commodity-money inflation volatility.
+6. **Fiscal Extremes:** At `Tax = 15%` (no seigniorage allowed), sovereign-bank doom loops caused **`36–60` bank failures** and up to `$25.6M` defaults; at `Tax = 55%`, the economy fell into **secular NGDP contraction (`-0.39%` to `-1.42%/yr`)**.
+
+### Now Running: Stage 2B — 42-World Century Comparison & GitHub Pages Update
+A background engineer is now running `run_gold_standard_experiment.py` (**14 cells × 3 paired seeds × 400 quarters**) to decompose each failure mechanism causally (`40% vs. 100%` cover, `Hoarding On vs. Off`, `Elastic vs. Fixed 1.5%` mining, `1929 Drain`, `Klondike Boom`, `Tax = 15% / 35% / 55%`) head-to-head against **`NGDP Level 4%`**, **`NGDP Level 4% + Sterilized IOR`**, **`Friedman Base 4%`**, **`Taylor 2%`**, and **`Fixed 4.5%`**, build the **Simulated vs. Historical Gold Standard Scorecard** report ([exp5_gold_standard.html](reports/exp5_gold_standard.html)), and push the updated code + report straight to https://michaeledwardvassar.github.io/macro-sim/.
 
 ---

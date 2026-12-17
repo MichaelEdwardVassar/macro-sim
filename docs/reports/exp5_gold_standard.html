@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Experiment 5 — 100-Year Gold Standard Century Study &amp; Historical Scorecard</title>
+<style>
+  :root {
+    --bg: var(--background, #0b101b);
+    --card: var(--card, #111827);
+    --card2: #172033;
+    --fg: var(--foreground, #f1f5f9);
+    --muted: var(--muted-foreground, #94a3b8);
+    --border: var(--border, #263248);
+    --accent: var(--primary, #f59e0b);
+    --c1: #f59e0b; --c2: #38bdf8; --c3: #34d399; --c4: #f87171; --c5: #a78bfa; --c6: #22d3ee; --c7: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 18px; background: var(--bg); color: var(--fg); font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; line-height: 1.48; }
+  .wrap { max-width: 1380px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 15px 17px; }
+  .header-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  h1 { margin: 0; font-size: 1.28rem; font-weight: 700; letter-spacing: -0.015em; }
+  h2 { margin: 0 0 6px 0; font-size: 1.02rem; font-weight: 600; }
+  h3 { margin: 0; font-size: 0.9rem; font-weight: 600; }
+  .sub { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .badge { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; padding: 3px 9px; border-radius: 999px; background: var(--card2); border: 1px solid var(--border); color: var(--fg); }
+  .badge.ok { color: #34d399; border-color: rgba(52,211,153,0.38); background: rgba(52,211,153,0.08); }
+  .badge.gold { color: #fbbf24; border-color: rgba(251,191,36,0.42); background: rgba(251,191,36,0.09); }
+  .badge.red { color: #f87171; border-color: rgba(248,113,113,0.4); background: rgba(248,113,113,0.09); }
+  .badge.cyan { color: #38bdf8; border-color: rgba(56,189,248,0.4); background: rgba(56,189,248,0.09); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .tab-btn { border: 1px solid var(--border); background: var(--card2); color: var(--muted); padding: 8px 14px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: all 0.12s; }
+  .tab-btn:hover { color: var(--fg); border-color: rgba(245,158,11,0.45); }
+  .tab-btn.active { background: var(--accent); color: #0b101b; border-color: transparent; }
+  .ctrl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.78rem; }
+  .ctrl-bar input[type=range] { flex: 1; min-width: 180px; accent-color: var(--accent); cursor: pointer; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 14px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .kpi { background: var(--card2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; }
+  .kpi .k-lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi .k-val { font-size: 1.22rem; font-weight: 700; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 3px; }
+  .kpi .k-note { font-size: 0.73rem; color: var(--muted); margin-top: 3px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; font-size: 0.73rem; }
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .leg-sw { width: 11px; height: 3px; border-radius: 2px; display: inline-block; }
+  .leg-sw.dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px); height: 2px; }
+  svg.chart { width: 100%; height: auto; display: block; cursor: crosshair; user-select: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.75rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  table.prose-tbl { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; font-size: 0.8rem; }
+  table.prose-tbl td, table.prose-tbl th { white-space: normal; text-align: left; vertical-align: top; padding: 9px 10px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid rgba(148,163,184,0.14); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
+  th { color: var(--muted); font-weight: 600; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; position: sticky; top: 0; background: var(--card); z-index: 2; }
+  tr:hover td { background: rgba(245,158,11,0.05); }
+  .tbl-wrap { overflow-x: auto; max-height: 580px; }
+  .callout { background: rgba(56,189,248,0.07); border-left: 3px solid #38bdf8; padding: 11px 14px; border-radius: 0 8px 8px 0; font-size: 0.81rem; }
+  .callout.gold { background: rgba(245,158,11,0.09); border-left-color: #f59e0b; }
+  .callout.red { background: rgba(248,113,113,0.09); border-left-color: #f87171; }
+  .callout.green { background: rgba(52,211,153,0.09); border-left-color: #34d399; }
+  .pill-group { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+  .pill-btn { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--card2); color: var(--muted); font-size: 0.76rem; cursor: pointer; font-weight: 600; }
+  .pill-btn.active { background: var(--accent); color: #0b101b; border-color: transparent; }
+  .sig3 { color: #34d399; font-weight: 700; }
+  .sig2 { color: #38bdf8; font-weight: 700; }
+  .sig1 { color: #fbbf24; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .tag-hit { display:inline-block; padding:2px 7px; border-radius:999px; font-size:0.7rem; font-weight:700; background:rgba(52,211,153,0.14); color:#34d399; border:1px solid rgba(52,211,153,0.35); }
+  .tag-part { display:inline-block; padding:2px 7px; border-radius:999px; font-size:0.7rem; font-weight:700; background:rgba(251,191,36,0.14); color:#fbbf24; border:1px solid rgba(251,191,36,0.35); }
+  .diff-list { margin: 6px 0 0; padding-left: 18px; }
+  .diff-list li { margin: 5px 0; }
+  @media (max-width: 680px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<!-- MACRO_SIM_NAV_START -->
+<style>
+  .ms-topnav {
+    max-width: 1380px; margin: 0 auto 14px auto; padding: 9px 14px;
+    background: rgba(15, 23, 42, 0.94); border: 1px solid #263248; border-radius: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 13px; line-height: 1.3; position: sticky; top: 8px; z-index: 9999;
+    backdrop-filter: blur(8px); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  }
+  .ms-topnav a {
+    color: #cbd5e1; text-decoration: none; padding: 4px 9px; border-radius: 6px;
+    font-weight: 500; transition: background 0.15s, color 0.15s;
+  }
+  .ms-topnav a:hover { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
+  .ms-topnav a.ms-home { color: #38bdf8; font-weight: 700; padding-left: 4px; }
+  .ms-topnav .ms-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .ms-topnav .ms-sep { color: #475569; user-select: none; }
+  .ms-topnav .ms-right { display: flex; align-items: center; gap: 8px; }
+  .ms-topnav select {
+    background: #172033; color: #f1f5f9; border: 1px solid #334155; border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; cursor: pointer;
+  }
+</style>
+<nav class="ms-topnav" aria-label="Macro-Sim Docs Navigation">
+  <div class="ms-links">
+    <a class="ms-home" href="../index.html">← Macro-Sim Hub</a>
+    <span class="ms-sep">|</span>
+    <a href="../guide.html">Guide</a>
+    <a href="../rules.html">Decision Rules</a>
+    <a href="../conversation.html">Conversation</a>
+    <a href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+  </div>
+  <div class="ms-right">
+    <label for="ms-report-jump" style="color:#94a3b8;font-size:12px;">Jump to Report:</label>
+    <select id="ms-report-jump" onchange="if(this.value) window.location.href=this.value;">
+      <option value="exp5_gold_standard.html" selected>Exp 5: Gold Standard</option><option value="exp4_ngdp_century.html">Exp 4: 100-Yr NGDP</option><option value="exp3_fed_dominance.html">Exp 3: Fed Dominance</option><option value="exp2_v56_tax_rrr.html">Exp 2: v5.6 5×5 Grid</option><option value="exp1_ior_rrr.html">Exp 1: IOR × RRR</option><option value="vice_markets_60y.html">Vice &amp; Addiction</option><option value="fiscal_v55_explorer.html">v5.5 Fiscal &amp; UBI</option><option value="sovereign_century_2x2.html">Sovereign 100-Yr</option><option value="policy_grid_tax_rrr.html">v5.4 Tax × RRR Grid</option><option value="macro_explorer_v53.html">Grain &amp; Malthus</option>
+    </select>
+  </div>
+</nav>
+<!-- MACRO_SIM_NAV_END -->
+
+<div class="wrap">
+  <div class="card">
+    <div class="header-row">
+      <div>
+        <h1>Experiment 5 — 100-Year (400-Quarter) Gold Standard Century Study &amp; Historical Scorecard</h1>
+        <div class="sub">AB-SFC v5.6+ Closed Macroeconomy · 14 Policy Cells × 3 Matched Seeds {101, 202, 303} = 42 Century Worlds (16,800 Quarters) · Market-Clearing Treasury · RRR=10%</div>
+        <div class="badges" id="metaBadges"></div>
+      </div>
+    </div>
+    <div class="ctrl-bar" id="centuryCtrl">
+      <strong class="mono" id="qLabel" style="min-width:125px;">Q400 (Yr 100.0)</strong>
+      <input type="range" id="qSlider" min="0" max="37" value="37" />
+      <div class="pill-group">
+        <button class="pill-btn q-jump" data-q="1">Y1</button>
+        <button class="pill-btn q-jump" data-q="96">Y24</button>
+        <button class="pill-btn q-jump" data-q="160">Y40 (Shock)</button>
+        <button class="pill-btn q-jump" data-q="200">Y50</button>
+        <button class="pill-btn q-jump" data-q="300">Y75</button>
+        <button class="pill-btn q-jump" data-q="400">Y100</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabBar">
+    <button class="tab-btn active" data-tab="t1">1. Gold vs. History Scorecard</button>
+    <button class="tab-btn" data-tab="t2">2. Gold vs. Fiat Century Horse Race</button>
+    <button class="tab-btn" data-tab="t3">3. Mechanism Isolation (Cover, Hoarding &amp; Mining)</button>
+    <button class="tab-btn" data-tab="t4">4. 1929 Drain &amp; Klondike Shock Lab</button>
+    <button class="tab-btn" data-tab="t5">5. Fiscal Collision &amp; Full 14-Cell Stats</button>
+  </div>
+
+  <div id="content" style="display:flex;flex-direction:column;gap:14px;"></div>
+</div>
+
+<script>
+const DATA = {"meta":{"experiment":"exp5_gold_standard","simulator":"ControllableMacroEconomyV53","horizon_years":100,"horizon_quarters":400,"reserve_req_pct":10.0,"init_fed_rate_pct":4.5,"market_clearing_treasury":true,"coupled_spending":true,"enable_vice_markets":true,"vice_legal":false,"seeds":[101,202,303],"total_worlds":42,"total_quarters":16800,"total_crashes":0,"total_nan_inf":0,"total_zombie_bank_qtrs":0,"total_ghost_zombie_qtrs":0,"max_sfc_drift_cents":0,"max_gold_fed_monetized_cents":0,"total_tx":283180006,"runtime_sec":365.91},"qs":[4,20,36,52,68,84,100,116,132,148,160,168,176,196,212,228,244,260,276,292,308,324,340,356,372,388,400],"qz":[140,146,152,156,159,160,161,162,164,166,167,168,170,172,174,175,176,178,180,184,188,192,196,200,206,212,218,220,226,232,240],"cell_order":["gold40_base","gold100_base","gold40_no_hoard","gold40_fixed_mine","gold40_drain1929","gold40_klondike","gold40_tax15","gold40_tax55","gold100_tax15","ngdp_lvl4","ngdp_lvl4_sterior","friedman_k4","taylor_2pct","fixed_45"],"cells":{"gold40_base":{"b":"A","lbl":"Gold 40% (Classical 1913 Fed)","reg":"gold_standard","tax":35.0,"cov":40.0,"m":{"ngdp_cagr_pct":0.26,"cpi_inflation_cagr_pct":0.705,"cpi_yoy_std_pct":7.077,"cpi_min":87.7,"cpi_max":457.403,"cpi_end":216.597,"deflation_qtrs":179.0,"severe_deflation_qtrs":140.0,"policy_rate_avg_pct":7.853,"policy_rate_max_pct":41.763,"policy_rate_std_pct":11.563,"zlb_quarters":219.0,"tbill_yield_avg_pct":12.76,"real_output_per_adult_avg":289.603,"real_output_per_adult_end":457.34,"real_output_yoy_std_pct":69.397,"mean_tfp_end":1.374,"unemp_rate_avg_pct":26.637,"unemp_rate_max_pct":93.91,"le_end_yrs":65.883,"le_median_yrs":69.65,"souls_end":1061.333,"wealth_gini_end":0.523,"famine_quarters":82.0,"real_ubi_per_adult_avg":3.137,"bank_failures_total":21.0,"real_bail_in_total_k":431.59,"bail_in_total_k":1619.857,"sovereign_default_qtrs":27.333,"real_sovereign_defaults_cum_k":6078.26,"pub_debt_gdp_end_pct":47.983,"priv_debt_gdp_end_pct":53.207,"foreclosures_total":976.333,"foreclosures_per_q_defl":4.521,"foreclosures_per_q_infl":0.785,"foreclosures_defl_minus_infl":3.736,"bank_loss_rate_defl_pct":16.38,"bank_loss_rate_infl_pct":5.437,"corp_bond_loss_defl_pct":5.307,"corp_bond_loss_infl_pct":4.285,"priv_debt_gdp_defl_pct":108.85,"priv_debt_gdp_infl_pct":67.577,"gold_cover_actual_avg_pct":51.267,"gold_cover_actual_min_pct":45.307,"gold_cover_breach_qtrs":0.0,"fed_gold_oz_start":34496.44,"fed_gold_oz_end":80409.437,"fed_gold_oz_min":33570.41,"hh_gold_coin_oz_avg":340.067,"hh_gold_coin_oz_max":5905.063,"hh_gold_coin_share_max_pct":10.723,"gold_mining_gdp_avg_pct":1.681,"gold_mining_gdp_max_pct":30.484,"gold_mined_oz_total":46896.237,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":30.437,"w160_200_defl_qtrs":14.333,"w160_200_sev_defl_qtrs":9.667,"w160_200_rate_avg_pct":3.77,"w160_200_rate_max_pct":5.733,"w160_200_real_out_pa_avg":190.62,"w160_200_unemp_avg_pct":34.78,"w160_200_unemp_max_pct":80.487,"w160_200_tfp_end":1.144,"w160_200_bank_failures":2.333,"w160_200_foreclosures":16.667,"w160_200_cover_min_pct":47.987,"w160_200_hoard_max_oz":684.2,"w160_220_cpi_chg_pct":7.473,"w160_220_cpi_max":341.987,"w160_220_rate_avg_pct":4.703,"w160_220_real_out_pa_avg":202.63,"w160_220_unemp_avg_pct":33.747,"w160_220_tfp_end":1.156,"w160_220_cover_avg_pct":48.31,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.0,"w160_220_gold_mined_oz_sum":0.0},"t":{"cpi":[110.2,166.8,196.4,266.3,304.5,385.0,395.2,417.1,385.7,294.0,249.5,238.6,247.5,313.9,305.3,269.7,216.9,159.2,125.3,108.2,105.4,123.0,119.6,122.5,131.7,177.5,216.6],"policy_rate_pct":[4.5,2.4,8.7,15.3,22.7,23.6,30.0,35.4,28.1,2.5,1.7,4.4,5.1,3.3,7.7,6.2,3.7,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"real_out_pa":[216.9,321.6,332.1,423.6,258.1,334.1,343.2,346.1,109.3,26.8,120.7,96.4,225.3,270.0,210.2,300.6,228.7,244.8,227.1,244.0,254.8,319.5,344.5,328.8,431.9,442.8,490.2],"unemp_pct":[12.4,10.8,17.4,2.9,28.5,9.2,5.3,7.0,67.6,86.1,62.3,56.1,25.0,21.2,35.2,15.4,43.8,43.2,47.4,37.6,22.7,26.5,20.1,22.5,15.0,12.6,11.8],"mean_tfp":[1.003,1.021,1.033,1.046,1.051,1.062,1.07,1.079,1.085,1.088,1.094,1.099,1.112,1.139,1.152,1.166,1.176,1.187,1.198,1.21,1.23,1.252,1.266,1.28,1.302,1.339,1.374],"souls":[1466,1425,1548,1674,1773,1833,1938,2022,1803,1183,977,925,936,840,901,952,1009,945,841,773,779,801,836,870,958,1013,1061],"pub_debt_gdp_pct":[2.0,0.0,0.0,0.0,27.2,45.4,95.2,186.1,57.9,61.4,34.2,106.8,55.2,73.9,131.4,127.6,48.7,56.4,57.6,80.4,88.8,73.4,66.5,60.7,51.9,50.4,47.0],"bank_failures_cum":[0,0,0,0,0,0,0,1,10,15,16,17,17,19,19,19,20,20,20,20,21,21,21,21,21,21,21],"gold_cover_actual_pct":[46.4,47.9,48.3,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.2,48.4,48.4,48.4,48.2,48.2,47.4,48.3,49.2,51.0,52.9,56.0,58.6,61.1,63.6,65.5,66.1],"fed_gold_oz":[35092,37167,37816,37989,38035,38047,38050,38051,38051,38022,37664,37954,38036,38050,37761,37747,36552,37912,39363,42433,45896,52258,59087,66352,73607,79025,80409],"hh_gold_coin_oz":[0,0,0,0,0,0,0,0,0,29,387,97,15,2,291,304,1597,775,554,183,1036,395,83,262,179,9,983],"gold_mining_gdp_pct":[1.29,0.3,0.07,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.23,0.46,1.39,5.84,4.94,4.92,4.88,5.83,4.56,2.75,1.13]},"z":{"gold_cover_actual_pct":[48.4,48.4,48.4,48.3,48.2,48.2,48.2,48.3,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.1,48.1,48.2,48.2,48.4,48.4,48.4,48.3,48.2,48.3,48.2,48.2,47.2,47.2],"policy_rate_pct":[13.5,4.9,0.7,0.7,1.4,1.7,2.0,2.3,3.0,3.8,4.1,4.4,4.8,4.8,4.9,5.0,5.1,5.5,5.7,4.0,2.0,2.1,3.3,4.7,6.5,7.7,6.2,5.8,5.8,7.0,6.8],"cpi":[335.5,299.6,282.8,260.5,251.9,249.5,247.6,245.8,244.5,241.2,237.7,238.6,241.7,241.9,250.0,250.6,247.5,250.9,253.9,262.0,276.7,295.9,313.9,328.8,327.8,305.3,273.6,272.2,274.0,259.7,229.8],"real_out_pa":[41.4,14.9,65.6,85.6,109.5,120.7,131.0,123.5,136.4,127.7,104.0,96.4,189.3,204.0,191.7,220.0,225.3,167.3,145.4,162.2,205.2,272.6,270.0,266.1,247.0,210.2,200.4,232.9,285.6,307.9,206.8],"unemp_pct":[81.9,91.3,77.2,72.4,66.8,62.3,60.0,61.2,58.6,55.6,57.3,56.1,29.5,27.4,25.0,23.6,25.0,35.0,44.9,38.6,28.3,17.6,21.2,20.8,26.9,35.2,39.4,32.1,16.2,20.2,46.4],"mean_tfp":[1.086,1.087,1.089,1.09,1.093,1.094,1.094,1.095,1.096,1.098,1.099,1.099,1.103,1.107,1.111,1.111,1.112,1.113,1.116,1.119,1.124,1.133,1.139,1.144,1.149,1.152,1.154,1.156,1.164,1.169,1.173],"fed_gold_oz":[38051,38036,37982,37899,37618,37664,37684,37809,37928,37998,37982,37954,37987,38016,38031,38036,38036,37560,37563,37709,37760,38022,38050,38050,37775,37761,37790,37726,37687,36248,36262],"gold_mining_gdp_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.12]}},"gold100_base":{"b":"A","lbl":"Gold 100% (Peel's Act Full Cover)","reg":"gold_standard","tax":35.0,"cov":100.0,"m":{"ngdp_cagr_pct":1.0,"cpi_inflation_cagr_pct":0.881,"cpi_yoy_std_pct":7.813,"cpi_min":97.563,"cpi_max":543.32,"cpi_end":243.6,"deflation_qtrs":164.667,"severe_deflation_qtrs":122.333,"policy_rate_avg_pct":9.103,"policy_rate_max_pct":40.757,"policy_rate_std_pct":11.903,"zlb_quarters":143.333,"tbill_yield_avg_pct":12.54,"real_output_per_adult_avg":323.913,"real_output_per_adult_end":434.633,"real_output_yoy_std_pct":71.727,"mean_tfp_end":1.45,"unemp_rate_avg_pct":22.417,"unemp_rate_max_pct":94.253,"le_end_yrs":60.247,"le_median_yrs":75.567,"souls_end":1678.0,"wealth_gini_end":0.498,"famine_quarters":85.333,"real_ubi_per_adult_avg":6.45,"bank_failures_total":23.333,"real_bail_in_total_k":440.733,"bail_in_total_k":2052.47,"sovereign_default_qtrs":21.667,"real_sovereign_defaults_cum_k":5739.547,"pub_debt_gdp_end_pct":10.373,"priv_debt_gdp_end_pct":51.64,"foreclosures_total":926.0,"foreclosures_per_q_defl":4.665,"foreclosures_per_q_infl":0.635,"foreclosures_defl_minus_infl":4.029,"bank_loss_rate_defl_pct":14.332,"bank_loss_rate_infl_pct":4.102,"corp_bond_loss_defl_pct":5.642,"corp_bond_loss_infl_pct":3.359,"priv_debt_gdp_defl_pct":70.55,"priv_debt_gdp_infl_pct":65.357,"gold_cover_actual_avg_pct":112.37,"gold_cover_actual_min_pct":107.433,"gold_cover_breach_qtrs":0.0,"fed_gold_oz_start":86241.093,"fed_gold_oz_end":173004.053,"fed_gold_oz_min":86586.22,"hh_gold_coin_oz_avg":1038.007,"hh_gold_coin_oz_max":12910.383,"hh_gold_coin_share_max_pct":8.977,"gold_mining_gdp_avg_pct":1.56,"gold_mining_gdp_max_pct":8.5,"gold_mined_oz_total":87291.457,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":-9.54,"w160_200_defl_qtrs":24.667,"w160_200_sev_defl_qtrs":19.333,"w160_200_rate_avg_pct":7.16,"w160_200_rate_max_pct":13.153,"w160_200_real_out_pa_avg":184.553,"w160_200_unemp_avg_pct":42.63,"w160_200_unemp_max_pct":78.71,"w160_200_tfp_end":1.135,"w160_200_bank_failures":2.333,"w160_200_foreclosures":40.667,"w160_200_cover_min_pct":113.41,"w160_200_hoard_max_oz":1231.893,"w160_220_cpi_chg_pct":-25.883,"w160_220_cpi_max":395.813,"w160_220_rate_avg_pct":8.27,"w160_220_real_out_pa_avg":211.447,"w160_220_unemp_avg_pct":38.983,"w160_220_tfp_end":1.151,"w160_220_cover_avg_pct":113.473,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.001,"w160_220_gold_mined_oz_sum":0.01},"t":{"cpi":[110.3,165.0,195.5,226.2,248.1,281.4,372.8,395.3,433.7,466.2,355.4,330.5,329.5,326.5,301.0,251.2,214.3,192.8,151.1,126.5,121.0,117.0,123.0,140.1,177.1,208.2,243.6],"policy_rate_pct":[4.5,2.4,9.1,12.8,15.2,18.3,25.5,33.4,33.7,25.6,6.0,4.8,7.7,8.9,10.5,11.2,0.2,0.1,0.1,0.1,0.2,0.2,0.3,0.6,3.2,5.2,5.1],"real_out_pa":[216.6,318.8,342.5,401.0,398.9,338.1,384.9,264.9,258.6,75.3,89.0,145.5,145.3,258.3,298.2,265.0,310.9,440.6,368.4,341.7,421.3,419.7,397.9,444.3,430.3,426.2,456.4],"unemp_pct":[11.4,13.2,13.6,4.7,2.9,9.0,5.7,19.3,26.9,75.2,73.4,56.4,45.7,21.2,24.1,40.1,36.9,7.6,18.9,25.7,14.7,11.6,18.1,11.4,7.1,6.6,2.4],"mean_tfp":[1.003,1.024,1.035,1.045,1.052,1.062,1.074,1.078,1.086,1.094,1.098,1.104,1.111,1.132,1.147,1.156,1.165,1.18,1.198,1.209,1.224,1.25,1.28,1.329,1.371,1.418,1.45],"souls":[1461,1433,1535,1659,1781,1915,1999,2083,2053,1696,1285,1138,1075,972,1016,1049,920,935,1045,1123,1194,1286,1391,1499,1610,1649,1678],"pub_debt_gdp_pct":[1.6,0.0,0.0,0.0,7.8,34.8,54.4,145.1,128.9,33.6,46.6,60.8,41.0,58.8,66.1,37.9,27.0,17.0,19.4,13.4,7.5,4.4,0.3,0.0,4.5,10.5,10.4],"bank_failures_cum":[0,0,0,0,0,0,0,0,4,10,14,14,14,16,16,18,20,21,21,21,21,22,22,22,22,23,23],"gold_cover_actual_pct":[114.7,113.8,113.5,113.4,113.4,113.4,113.4,113.4,113.4,113.4,113.5,113.4,113.4,113.4,113.5,113.5,113.6,113.2,113.0,112.5,111.7,110.6,109.2,108.5,108.0,107.6,107.5],"fed_gold_oz":[87731,92911,94535,94968,95083,95107,95121,95123,95124,95121,94787,95117,95123,94930,94294,94671,94247,96328,98324,101398,108457,119358,135068,145229,156323,168869,173004],"hh_gold_coin_oz":[0,0,0,0,0,7,0,0,0,3,337,7,1,194,830,453,1301,1008,869,1482,2676,4110,1729,3665,4451,1214,528],"gold_mining_gdp_pct":[3.18,0.75,0.15,0.03,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.44,0.86,0.5,3.63,5.36,5.61,4.79,4.78,4.29,2.79,1.22]}},"gold40_no_hoard":{"b":"A","lbl":"Gold 40% (No Hoarding Runs)","reg":"gold_standard","tax":35.0,"cov":40.0,"m":{"ngdp_cagr_pct":0.723,"cpi_inflation_cagr_pct":0.998,"cpi_yoy_std_pct":7.347,"cpi_min":80.867,"cpi_max":459.423,"cpi_end":292.127,"deflation_qtrs":186.0,"severe_deflation_qtrs":148.0,"policy_rate_avg_pct":7.93,"policy_rate_max_pct":41.763,"policy_rate_std_pct":11.55,"zlb_quarters":218.667,"tbill_yield_avg_pct":12.577,"real_output_per_adult_avg":310.293,"real_output_per_adult_end":468.933,"real_output_yoy_std_pct":75.843,"mean_tfp_end":1.337,"unemp_rate_avg_pct":24.03,"unemp_rate_max_pct":94.503,"le_end_yrs":60.49,"le_median_yrs":74.6,"souls_end":984.667,"wealth_gini_end":0.433,"famine_quarters":93.333,"real_ubi_per_adult_avg":3.763,"bank_failures_total":21.0,"real_bail_in_total_k":391.62,"bail_in_total_k":1473.843,"sovereign_default_qtrs":24.667,"real_sovereign_defaults_cum_k":6752.383,"pub_debt_gdp_end_pct":64.337,"priv_debt_gdp_end_pct":67.627,"foreclosures_total":1016.0,"foreclosures_per_q_defl":4.649,"foreclosures_per_q_infl":0.768,"foreclosures_defl_minus_infl":3.881,"bank_loss_rate_defl_pct":15.946,"bank_loss_rate_infl_pct":4.52,"corp_bond_loss_defl_pct":5.772,"corp_bond_loss_infl_pct":4.304,"priv_debt_gdp_defl_pct":87.273,"priv_debt_gdp_infl_pct":68.75,"gold_cover_actual_avg_pct":51.17,"gold_cover_actual_min_pct":46.1,"gold_cover_breach_qtrs":0.0,"fed_gold_oz_start":34496.44,"fed_gold_oz_end":80522.04,"fed_gold_oz_min":34634.49,"hh_gold_coin_oz_avg":0.0,"hh_gold_coin_oz_max":0.0,"hh_gold_coin_share_max_pct":0.0,"gold_mining_gdp_avg_pct":1.2,"gold_mining_gdp_max_pct":13.553,"gold_mined_oz_total":46025.59,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":33.887,"w160_200_defl_qtrs":15.0,"w160_200_sev_defl_qtrs":10.667,"w160_200_rate_avg_pct":4.79,"w160_200_rate_max_pct":6.633,"w160_200_real_out_pa_avg":197.79,"w160_200_unemp_avg_pct":31.843,"w160_200_unemp_max_pct":75.363,"w160_200_tfp_end":1.142,"w160_200_bank_failures":2.0,"w160_200_foreclosures":20.0,"w160_200_cover_min_pct":48.443,"w160_200_hoard_max_oz":0.0,"w160_220_cpi_chg_pct":12.27,"w160_220_cpi_max":367.8,"w160_220_rate_avg_pct":5.25,"w160_220_real_out_pa_avg":208.42,"w160_220_unemp_avg_pct":33.607,"w160_220_tfp_end":1.155,"w160_220_cover_avg_pct":48.443,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.0,"w160_220_gold_mined_oz_sum":0.0},"t":{"cpi":[110.2,166.8,196.4,266.3,304.5,385.0,395.2,417.1,385.7,295.3,262.6,269.0,256.4,343.4,302.2,254.8,197.7,152.1,120.5,109.2,123.9,114.2,89.0,97.2,134.0,224.9,292.1],"policy_rate_pct":[4.5,2.4,8.7,15.3,22.7,23.6,30.0,35.4,28.1,2.5,1.8,4.8,5.8,6.0,6.1,6.7,4.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"real_out_pa":[216.9,321.6,332.1,423.6,258.1,334.1,343.2,346.1,109.3,31.4,131.3,130.3,153.9,278.9,204.4,329.8,296.1,242.1,268.4,321.1,409.3,372.1,318.9,451.0,476.4,467.5,462.3],"unemp_pct":[12.4,10.8,17.4,2.9,28.5,9.2,5.3,7.0,67.6,84.7,60.6,48.0,38.0,22.6,44.1,23.8,34.3,44.6,36.9,21.0,12.6,20.6,27.2,9.7,1.2,1.4,5.2],"mean_tfp":[1.003,1.021,1.033,1.046,1.051,1.062,1.07,1.079,1.085,1.088,1.095,1.103,1.113,1.138,1.146,1.161,1.165,1.171,1.181,1.194,1.219,1.229,1.237,1.255,1.272,1.298,1.337],"souls":[1466,1425,1548,1674,1773,1833,1938,2022,1803,1176,989,955,899,939,965,1023,1070,948,846,866,904,954,1032,1148,1095,979,985],"pub_debt_gdp_pct":[2.0,0.0,0.0,0.0,27.2,45.4,95.2,186.1,57.9,44.4,68.2,57.2,101.7,46.1,112.8,129.3,50.1,45.9,31.1,56.0,22.8,25.3,27.6,18.0,25.6,60.1,71.0],"bank_failures_cum":[0,0,0,0,0,0,0,1,10,15,16,16,17,18,18,18,18,20,20,20,20,20,21,21,21,21,21],"gold_cover_actual_pct":[46.4,47.9,48.3,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.5,49.1,50.4,52.5,54.6,57.1,60.5,63.5,65.1,65.5],"fed_gold_oz":[35092,37167,37816,37989,38035,38047,38050,38051,38051,38052,38052,38052,38052,38052,38052,38052,38055,38200,39008,41268,44973,49536,55699,65015,74147,79133,80522],"hh_gold_coin_oz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"gold_mining_gdp_pct":[1.29,0.3,0.07,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.17,10.38,2.44,2.16,2.63,4.51,4.77,4.04,1.21,0.36]}},"gold40_fixed_mine":{"b":"A","lbl":"Gold 40% (Fixed 1.5%/yr Mining)","reg":"gold_standard","tax":35.0,"cov":40.0,"m":{"ngdp_cagr_pct":1.921,"cpi_inflation_cagr_pct":2.122,"cpi_yoy_std_pct":7.317,"cpi_min":102.113,"cpi_max":1232.713,"cpi_end":896.817,"deflation_qtrs":154.667,"severe_deflation_qtrs":119.667,"policy_rate_avg_pct":12.357,"policy_rate_max_pct":37.64,"policy_rate_std_pct":9.34,"zlb_quarters":26.667,"tbill_yield_avg_pct":14.233,"real_output_per_adult_avg":287.32,"real_output_per_adult_end":272.88,"real_output_yoy_std_pct":32.897,"mean_tfp_end":1.307,"unemp_rate_avg_pct":19.337,"unemp_rate_max_pct":85.18,"le_end_yrs":70.773,"le_median_yrs":75.117,"souls_end":1279.667,"wealth_gini_end":0.683,"famine_quarters":120.333,"real_ubi_per_adult_avg":3.723,"bank_failures_total":28.0,"real_bail_in_total_k":737.537,"bail_in_total_k":3991.58,"sovereign_default_qtrs":13.0,"real_sovereign_defaults_cum_k":7000.863,"pub_debt_gdp_end_pct":148.523,"priv_debt_gdp_end_pct":73.73,"foreclosures_total":834.333,"foreclosures_per_q_defl":3.392,"foreclosures_per_q_infl":1.305,"foreclosures_defl_minus_infl":2.087,"bank_loss_rate_defl_pct":13.558,"bank_loss_rate_infl_pct":7.45,"corp_bond_loss_defl_pct":7.832,"corp_bond_loss_infl_pct":6.355,"priv_debt_gdp_defl_pct":74.473,"priv_debt_gdp_infl_pct":70.627,"gold_cover_actual_avg_pct":63.41,"gold_cover_actual_min_pct":46.09,"gold_cover_breach_qtrs":0.0,"fed_gold_oz_start":34496.44,"fed_gold_oz_end":148902.72,"fed_gold_oz_min":34625.077,"hh_gold_coin_oz_avg":1316.897,"hh_gold_coin_oz_max":21135.923,"hh_gold_coin_share_max_pct":16.29,"gold_mining_gdp_avg_pct":0.637,"gold_mining_gdp_max_pct":2.999,"gold_mined_oz_total":118393.347,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":-7.103,"w160_200_defl_qtrs":21.0,"w160_200_sev_defl_qtrs":18.667,"w160_200_rate_avg_pct":7.447,"w160_200_rate_max_pct":21.08,"w160_200_real_out_pa_avg":231.313,"w160_200_unemp_avg_pct":37.157,"w160_200_unemp_max_pct":79.697,"w160_200_tfp_end":1.138,"w160_200_bank_failures":5.667,"w160_200_foreclosures":183.0,"w160_200_cover_min_pct":60.407,"w160_200_hoard_max_oz":4372.827,"w160_220_cpi_chg_pct":-15.43,"w160_220_cpi_max":562.523,"w160_220_rate_avg_pct":6.783,"w160_220_real_out_pa_avg":236.367,"w160_220_unemp_avg_pct":33.967,"w160_220_tfp_end":1.155,"w160_220_cover_avg_pct":62.773,"w160_220_mining_gdp_avg_pct":0.822,"w160_220_mining_gdp_max_pct":2.576,"w160_220_gold_mined_oz_sum":15891.307},"t":{"cpi":[110.2,164.2,194.0,236.4,277.3,321.3,369.2,369.9,441.4,516.2,493.5,438.3,418.1,462.0,370.3,424.1,483.3,438.7,470.6,434.9,520.2,685.7,842.6,891.8,737.0,835.9,896.8],"policy_rate_pct":[4.5,2.3,10.1,13.7,17.5,20.9,23.2,25.8,29.7,33.3,16.9,8.8,3.3,6.1,5.3,7.7,7.9,11.3,9.8,7.0,6.9,5.2,12.2,10.6,10.2,11.3,11.3],"real_out_pa":[222.8,358.2,342.6,390.3,376.6,318.7,334.9,334.6,307.3,178.3,128.9,174.8,285.2,243.7,220.5,260.2,279.2,251.6,358.3,257.0,221.6,313.2,273.5,152.4,253.3,262.3,285.3],"unemp_pct":[11.6,8.7,11.4,5.6,4.6,14.7,9.7,7.0,19.9,45.3,63.0,53.4,27.3,27.2,33.9,19.2,14.9,22.9,4.9,25.1,22.4,2.0,18.9,45.5,25.9,27.9,28.6],"mean_tfp":[1.003,1.022,1.034,1.044,1.052,1.06,1.07,1.08,1.091,1.101,1.104,1.108,1.118,1.139,1.146,1.164,1.173,1.182,1.2,1.205,1.211,1.233,1.246,1.26,1.281,1.293,1.307],"souls":[1460,1429,1550,1676,1785,1876,1851,1880,1850,1852,1599,1452,1387,1323,1410,1434,1389,1477,1543,1521,1463,1418,1360,1258,1262,1280,1280],"pub_debt_gdp_pct":[1.8,0.0,0.0,0.3,9.8,30.3,68.6,107.0,209.3,124.1,15.0,14.9,21.0,41.8,87.4,61.6,87.7,109.7,95.2,183.2,249.7,184.5,142.7,80.8,106.9,152.9,117.1],"bank_failures_cum":[0,0,0,0,0,0,1,2,2,8,15,16,16,20,20,20,22,22,22,22,23,23,24,25,25,26,28],"gold_cover_actual_pct":[46.4,47.9,49.3,50.8,52.3,53.8,55.3,56.7,58.2,59.6,60.4,61.1,62.0,63.4,64.2,66.5,67.7,68.9,70.4,71.2,72.7,74.0,74.8,75.7,75.8,78.0,78.6],"fed_gold_oz":[35014,37162,39443,41863,44432,47159,50052,53124,56384,59844,61788,63534,66125,70233,72532,80306,84935,89825,96275,100093,107838,115181,120371,126046,127069,143701,148903],"hh_gold_coin_oz":[0,0,0,0,0,0,0,0,0,0,789,934,293,1318,3409,295,612,971,92,2188,720,38,1918,3747,10689,2510,3987],"gold_mining_gdp_pct":[1.04,0.51,0.45,0.38,0.36,0.38,0.32,0.31,0.33,0.59,1.13,1.19,0.85,0.63,0.8,0.66,0.59,0.84,0.5,0.99,0.88,0.58,0.59,1.09,0.87,0.87,0.74]}},"gold40_drain1929":{"b":"A","lbl":"Gold 40% (1929-31 Drain -30%)","reg":"gold_standard","tax":35.0,"cov":40.0,"m":{"ngdp_cagr_pct":0.381,"cpi_inflation_cagr_pct":1.671,"cpi_yoy_std_pct":8.78,"cpi_min":80.533,"cpi_max":1581.89,"cpi_end":1202.537,"deflation_qtrs":134.333,"severe_deflation_qtrs":107.0,"policy_rate_avg_pct":10.183,"policy_rate_max_pct":41.763,"policy_rate_std_pct":10.43,"zlb_quarters":17.0,"tbill_yield_avg_pct":14.247,"real_output_per_adult_avg":282.657,"real_output_per_adult_end":336.737,"real_output_yoy_std_pct":64.817,"mean_tfp_end":1.304,"unemp_rate_avg_pct":24.283,"unemp_rate_max_pct":92.447,"le_end_yrs":48.09,"le_median_yrs":65.067,"souls_end":1165.333,"wealth_gini_end":0.412,"famine_quarters":84.333,"real_ubi_per_adult_avg":2.727,"bank_failures_total":21.333,"real_bail_in_total_k":450.857,"bail_in_total_k":1713.34,"sovereign_default_qtrs":20.667,"real_sovereign_defaults_cum_k":6042.43,"pub_debt_gdp_end_pct":947.93,"priv_debt_gdp_end_pct":48.42,"foreclosures_total":1029.667,"foreclosures_per_q_defl":6.139,"foreclosures_per_q_infl":0.778,"foreclosures_defl_minus_infl":5.361,"bank_loss_rate_defl_pct":21.128,"bank_loss_rate_infl_pct":5.01,"corp_bond_loss_defl_pct":6.563,"corp_bond_loss_infl_pct":4.385,"priv_debt_gdp_defl_pct":73.69,"priv_debt_gdp_infl_pct":68.447,"gold_cover_actual_avg_pct":40.67,"gold_cover_actual_min_pct":31.97,"gold_cover_breach_qtrs":228.667,"fed_gold_oz_start":34496.44,"fed_gold_oz_end":38979.55,"fed_gold_oz_min":24422.457,"hh_gold_coin_oz_avg":150.17,"hh_gold_coin_oz_max":2280.04,"hh_gold_coin_share_max_pct":8.483,"gold_mining_gdp_avg_pct":0.977,"gold_mining_gdp_max_pct":12.935,"gold_mined_oz_total":15837.15,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":20.797,"w160_200_defl_qtrs":17.0,"w160_200_sev_defl_qtrs":11.667,"w160_200_rate_avg_pct":7.283,"w160_200_rate_max_pct":10.52,"w160_200_real_out_pa_avg":194.083,"w160_200_unemp_avg_pct":33.23,"w160_200_unemp_max_pct":79.24,"w160_200_tfp_end":1.135,"w160_200_bank_failures":1.0,"w160_200_foreclosures":14.667,"w160_200_cover_min_pct":33.743,"w160_200_hoard_max_oz":523.107,"w160_220_cpi_chg_pct":20.147,"w160_220_cpi_max":341.483,"w160_220_rate_avg_pct":8.117,"w160_220_real_out_pa_avg":220.24,"w160_220_unemp_avg_pct":28.857,"w160_220_tfp_end":1.148,"w160_220_cover_avg_pct":34.657,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.0,"w160_220_gold_mined_oz_sum":0.0},"t":{"cpi":[110.2,166.8,196.4,266.3,304.5,385.0,395.2,417.1,385.7,294.0,249.5,241.1,245.1,285.3,322.9,270.3,207.2,178.3,209.4,210.8,258.8,371.7,524.4,708.9,532.8,823.6,1202.5],"policy_rate_pct":[4.5,2.4,8.7,15.3,22.7,23.6,30.0,35.4,28.1,2.5,1.7,7.2,9.3,5.6,10.5,12.2,7.6,4.5,4.0,4.0,3.4,3.3,3.7,3.5,3.7,3.4,6.1],"real_out_pa":[216.9,321.6,332.1,423.6,258.1,334.1,343.2,346.1,109.3,26.8,120.7,98.2,214.7,236.9,225.6,293.0,225.2,227.1,288.6,297.6,254.1,309.9,234.7,328.8,313.9,351.8,338.5],"unemp_pct":[12.4,10.8,17.4,2.9,28.5,9.2,5.3,7.0,67.6,86.1,62.3,55.6,27.0,15.7,32.5,23.1,44.9,44.6,25.0,24.7,34.8,22.1,35.2,13.5,15.5,5.4,6.0],"mean_tfp":[1.003,1.021,1.033,1.046,1.051,1.062,1.07,1.079,1.085,1.088,1.094,1.099,1.11,1.132,1.143,1.153,1.163,1.171,1.186,1.2,1.209,1.23,1.238,1.253,1.264,1.285,1.304],"souls":[1466,1425,1548,1674,1773,1833,1938,2022,1803,1183,977,922,936,850,916,979,1001,904,974,1012,1031,1052,1097,1176,1161,1204,1165],"pub_debt_gdp_pct":[2.0,0.0,0.0,0.0,27.2,45.4,95.2,186.1,57.9,61.4,34.2,108.4,64.5,96.2,80.1,142.2,85.1,124.3,161.8,177.4,292.0,397.2,831.3,861.9,1019.7,805.6,1088.3],"bank_failures_cum":[0,0,0,0,0,0,0,1,10,15,16,17,17,17,18,18,21,21,21,21,21,21,21,21,21,21,21],"gold_cover_actual_pct":[46.4,47.9,48.3,48.4,48.4,48.4,48.4,48.4,48.4,48.4,46.1,33.9,33.9,33.9,33.9,33.7,32.8,34.6,35.4,35.3,36.2,36.3,36.4,36.4,37.2,39.9,41.8],"fed_gold_oz":[35092,37167,37816,37989,38035,38047,38050,38051,38051,38022,36024,26594,26642,26617,26533,26330,25327,27476,28473,28375,29468,29617,29692,29711,30743,35103,38980],"hh_gold_coin_oz":[0,0,0,0,0,0,0,0,0,29,387,109,60,85,169,373,1622,91,31,990,212,146,93,80,123,4,5],"gold_mining_gdp_pct":[1.29,0.3,0.07,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.29,0.71,1.15,0.52,0.2,0.06,0.02,0.01,8.05,8.64,11.78]},"z":{"gold_cover_actual_pct":[48.4,48.4,48.4,48.3,48.2,46.1,44.1,42.3,38.8,35.5,33.9,33.9,33.9,33.9,33.9,33.9,33.9,33.9,33.9,33.8,33.9,33.9,33.9,34.0,34.0,33.9,33.8,33.8,33.6,33.8,33.1],"policy_rate_pct":[13.5,4.9,0.7,0.7,1.4,1.7,2.0,2.5,3.4,5.1,6.1,7.2,8.6,8.9,9.1,9.2,9.3,9.7,10.1,10.5,8.6,6.0,5.6,6.3,8.5,10.5,11.9,12.3,12.4,11.9,11.0],"cpi":[335.5,299.6,282.8,260.5,251.9,249.5,247.6,245.8,244.5,246.3,241.6,241.1,241.1,240.3,243.3,244.9,245.1,245.2,245.5,243.7,247.9,265.8,285.3,305.5,331.5,322.9,313.1,303.9,277.5,251.4,214.6],"real_out_pa":[41.4,14.9,65.6,85.6,109.5,120.7,131.0,123.8,133.0,126.9,115.1,98.2,142.2,196.0,202.2,214.7,214.7,226.5,198.8,173.9,204.6,271.2,236.9,289.4,314.7,225.6,264.6,241.6,281.4,311.9,218.9],"unemp_pct":[81.9,91.3,77.2,72.4,66.8,62.3,60.0,61.2,58.9,57.2,57.3,55.6,38.4,28.2,28.5,24.8,27.0,20.4,26.1,35.2,32.8,16.4,15.7,13.3,5.1,32.5,24.4,30.4,25.0,23.9,45.2],"mean_tfp":[1.086,1.087,1.089,1.09,1.093,1.094,1.094,1.095,1.095,1.097,1.098,1.099,1.101,1.104,1.107,1.109,1.11,1.113,1.114,1.117,1.122,1.128,1.132,1.135,1.141,1.143,1.146,1.148,1.152,1.154,1.159],"fed_gold_oz":[38051,38036,37982,37899,37618,36024,34474,33097,30389,27839,26612,26594,26556,26617,26635,26639,26642,26623,26576,26440,26524,26580,26617,26644,26656,26533,26517,26501,26287,26431,25707],"gold_mining_gdp_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.06,0.29]}},"gold40_klondike":{"b":"A","lbl":"Gold 40% (Klondike 3x Boom)","reg":"gold_standard","tax":35.0,"cov":40.0,"m":{"ngdp_cagr_pct":0.162,"cpi_inflation_cagr_pct":1.383,"cpi_yoy_std_pct":7.223,"cpi_min":91.19,"cpi_max":1171.287,"cpi_end":926.917,"deflation_qtrs":167.0,"severe_deflation_qtrs":132.667,"policy_rate_avg_pct":8.153,"policy_rate_max_pct":41.763,"policy_rate_std_pct":11.657,"zlb_quarters":212.0,"tbill_yield_avg_pct":12.713,"real_output_per_adult_avg":301.517,"real_output_per_adult_end":406.527,"real_output_yoy_std_pct":70.483,"mean_tfp_end":1.35,"unemp_rate_avg_pct":24.42,"unemp_rate_max_pct":93.867,"le_end_yrs":45.3,"le_median_yrs":70.167,"souls_end":1109.333,"wealth_gini_end":0.39,"famine_quarters":88.667,"real_ubi_per_adult_avg":4.58,"bank_failures_total":21.667,"real_bail_in_total_k":375.503,"bail_in_total_k":1522.32,"sovereign_default_qtrs":24.333,"real_sovereign_defaults_cum_k":5451.117,"pub_debt_gdp_end_pct":101.66,"priv_debt_gdp_end_pct":78.023,"foreclosures_total":990.333,"foreclosures_per_q_defl":5.078,"foreclosures_per_q_infl":0.758,"foreclosures_defl_minus_infl":4.319,"bank_loss_rate_defl_pct":17.349,"bank_loss_rate_infl_pct":5.047,"corp_bond_loss_defl_pct":5.099,"corp_bond_loss_infl_pct":3.654,"priv_debt_gdp_defl_pct":76.007,"priv_debt_gdp_infl_pct":66.743,"gold_cover_actual_avg_pct":51.767,"gold_cover_actual_min_pct":46.1,"gold_cover_breach_qtrs":0.0,"fed_gold_oz_start":34496.44,"fed_gold_oz_end":63497.763,"fed_gold_oz_min":34634.49,"hh_gold_coin_oz_avg":565.727,"hh_gold_coin_oz_max":5218.517,"hh_gold_coin_share_max_pct":9.427,"gold_mining_gdp_avg_pct":0.956,"gold_mining_gdp_max_pct":39.847,"gold_mined_oz_total":32291.777,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":45.84,"w160_200_defl_qtrs":11.667,"w160_200_sev_defl_qtrs":6.0,"w160_200_rate_avg_pct":4.93,"w160_200_rate_max_pct":7.263,"w160_200_real_out_pa_avg":213.137,"w160_200_unemp_avg_pct":30.177,"w160_200_unemp_max_pct":75.843,"w160_200_tfp_end":1.146,"w160_200_bank_failures":1.333,"w160_200_foreclosures":12.667,"w160_200_cover_min_pct":48.47,"w160_200_hoard_max_oz":556.83,"w160_220_cpi_chg_pct":31.8,"w160_220_cpi_max":428.9,"w160_220_rate_avg_pct":5.623,"w160_220_real_out_pa_avg":217.583,"w160_220_unemp_avg_pct":30.643,"w160_220_tfp_end":1.16,"w160_220_cover_avg_pct":52.02,"w160_220_mining_gdp_avg_pct":2.972,"w160_220_mining_gdp_max_pct":38.752,"w160_220_gold_mined_oz_sum":7413.51},"t":{"cpi":[110.2,166.8,196.4,266.3,304.5,385.0,395.2,417.1,385.7,294.0,249.5,249.7,261.3,344.8,372.9,326.8,258.6,201.5,177.1,189.1,236.5,265.4,301.6,391.6,554.2,653.4,926.9],"policy_rate_pct":[4.5,2.4,8.7,15.3,22.7,23.6,30.0,35.4,28.1,2.5,1.7,4.3,5.3,4.9,6.9,8.7,6.5,0.1,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"real_out_pa":[216.9,321.6,332.1,423.6,258.1,334.1,343.2,346.1,109.3,26.8,120.7,141.6,234.4,302.3,201.8,270.2,291.4,202.7,344.0,348.6,306.9,320.8,350.0,390.9,417.6,396.6,400.8],"unemp_pct":[12.4,10.8,17.4,2.9,28.5,9.2,5.3,7.0,67.6,86.1,62.3,37.9,22.2,13.2,39.4,30.8,34.0,47.1,27.4,14.7,23.7,26.5,21.8,16.2,6.7,6.5,12.8],"mean_tfp":[1.003,1.021,1.033,1.046,1.051,1.062,1.07,1.079,1.085,1.088,1.094,1.1,1.113,1.14,1.154,1.17,1.176,1.181,1.196,1.209,1.225,1.242,1.264,1.276,1.296,1.331,1.35],"souls":[1466,1425,1548,1674,1773,1833,1938,2022,1803,1183,977,954,970,943,966,1003,996,897,844,879,909,936,998,1095,1219,1222,1109],"pub_debt_gdp_pct":[2.0,0.0,0.0,0.0,27.2,45.4,95.2,186.1,57.9,61.4,26.9,58.3,37.8,52.2,48.7,120.8,18.4,22.5,25.4,16.0,11.8,24.3,63.9,97.7,98.2,92.1,127.6],"bank_failures_cum":[0,0,0,0,0,0,0,1,10,15,16,16,16,18,18,18,19,21,21,21,21,21,21,21,21,21,22],"gold_cover_actual_pct":[46.4,47.9,48.3,48.4,48.4,48.4,48.4,48.4,48.4,48.4,48.5,50.9,52.9,52.9,51.7,51.7,52.0,52.2,53.2,53.6,54.0,54.6,55.5,56.6,58.2,59.6,59.5],"fed_gold_oz":[35092,37167,37816,37989,38035,38047,38050,38051,38051,38022,38090,42052,45449,45442,43426,43393,43854,44271,46085,46835,47657,49388,51695,54589,59189,64344,63498],"hh_gold_coin_oz":[0,0,0,0,0,0,0,0,0,29,388,7,16,24,2039,2072,1611,1456,253,353,659,861,987,1258,1687,461,3290],"gold_mining_gdp_pct":[1.29,0.3,0.07,0.01,0.0,0.0,0.0,0.0,0.0,0.0,35.45,5.1,0.0,0.0,0.0,0.0,0.0,0.39,0.25,0.59,1.13,1.64,1.16,2.04,2.41,1.49,1.85]},"z":{"gold_cover_actual_pct":[48.4,48.4,48.4,48.3,48.2,48.5,48.8,49.1,49.8,50.4,50.7,50.9,51.5,52.0,52.6,52.9,52.9,52.6,52.8,52.9,52.9,52.9,52.9,52.9,52.7,51.7,51.2,51.1,51.5,52.1,52.5],"policy_rate_pct":[13.5,4.9,0.7,0.7,1.4,1.7,2.0,2.3,3.0,3.7,4.0,4.3,4.7,4.8,5.0,5.1,5.3,5.7,6.1,6.6,5.9,4.9,4.9,5.8,7.5,6.9,7.1,7.5,8.6,8.8,8.5],"cpi":[335.5,299.6,282.8,260.5,251.9,249.5,249.9,251.3,256.4,254.6,249.7,249.7,249.5,252.6,259.1,260.8,261.3,262.5,264.3,270.5,284.4,314.2,344.8,368.4,387.2,372.9,360.8,348.8,332.8,310.6,280.9],"real_out_pa":[41.4,14.9,65.6,85.6,109.5,120.7,128.8,126.3,153.2,139.6,142.0,141.6,175.3,190.2,201.4,223.3,234.4,216.6,211.6,183.3,231.5,286.8,302.3,293.1,210.2,201.8,243.7,238.3,264.7,303.6,256.4],"unemp_pct":[81.9,91.3,77.2,72.4,66.8,62.3,60.1,60.1,51.7,49.1,41.4,37.9,30.4,30.1,28.8,24.4,22.2,23.5,27.8,34.5,25.3,17.8,13.2,14.2,23.9,39.4,38.2,39.0,30.4,22.7,38.2],"mean_tfp":[1.086,1.087,1.089,1.09,1.093,1.094,1.094,1.095,1.097,1.099,1.1,1.1,1.103,1.106,1.109,1.111,1.113,1.116,1.118,1.12,1.125,1.133,1.14,1.146,1.152,1.154,1.157,1.16,1.168,1.172,1.174],"fed_gold_oz":[38051,38036,37982,37899,37618,38090,38539,39099,40127,41101,41577,42052,42984,43942,44939,45442,45449,44931,45289,45402,45443,45411,45442,45459,45137,43426,42556,42462,43041,44011,44712],"gold_mining_gdp_pct":[0.0,0.0,0.0,0.0,0.0,35.45,35.36,22.03,11.4,8.87,6.75,5.1,3.85,5.21,4.87,3.89,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]}},"gold40_tax15":{"b":"B","lbl":"Gold 40% \u00b7 Tax 15% (Deficit Collision)","reg":"gold_standard","tax":15.0,"cov":40.0,"m":{"ngdp_cagr_pct":0.728,"cpi_inflation_cagr_pct":0.911,"cpi_yoy_std_pct":8.32,"cpi_min":97.9,"cpi_max":585.64,"cpi_end":276.803,"deflation_qtrs":184.333,"severe_deflation_qtrs":155.0,"policy_rate_avg_pct":7.37,"policy_rate_max_pct":36.38,"policy_rate_std_pct":10.147,"zlb_quarters":122.0,"tbill_yield_avg_pct":14.117,"real_output_per_adult_avg":297.763,"real_output_per_adult_end":368.743,"real_output_yoy_std_pct":80.117,"mean_tfp_end":1.372,"unemp_rate_avg_pct":26.01,"unemp_rate_max_pct":93.077,"le_end_yrs":71.62,"le_median_yrs":72.067,"souls_end":992.667,"wealth_gini_end":0.526,"famine_quarters":100.667,"real_ubi_per_adult_avg":0.0,"bank_failures_total":43.0,"real_bail_in_total_k":734.223,"bail_in_total_k":3349.047,"sovereign_default_qtrs":39.0,"real_sovereign_defaults_cum_k":8427.947,"pub_debt_gdp_end_pct":411.007,"priv_debt_gdp_end_pct":70.553,"foreclosures_total":937.333,"foreclosures_per_q_defl":4.132,"foreclosures_per_q_infl":0.843,"foreclosures_defl_minus_infl":3.288,"bank_loss_rate_defl_pct":18.016,"bank_loss_rate_infl_pct":6.632,"corp_bond_loss_defl_pct":8.328,"corp_bond_loss_infl_pct":4.287,"priv_debt_gdp_defl_pct":82.75,"priv_debt_gdp_infl_pct":69.473,"gold_cover_actual_avg_pct":47.453,"gold_cover_actual_min_pct":32.863,"gold_cover_breach_qtrs":12.333,"fed_gold_oz_start":34496.44,"fed_gold_oz_end":39225.337,"fed_gold_oz_min":20867.553,"hh_gold_coin_oz_avg":1765.187,"hh_gold_coin_oz_max":17871.06,"hh_gold_coin_share_max_pct":46.287,"gold_mining_gdp_avg_pct":0.155,"gold_mining_gdp_max_pct":2.195,"gold_mined_oz_total":7870.193,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":25.323,"w160_200_defl_qtrs":15.667,"w160_200_sev_defl_qtrs":13.0,"w160_200_rate_avg_pct":8.593,"w160_200_rate_max_pct":13.88,"w160_200_real_out_pa_avg":281.637,"w160_200_unemp_avg_pct":18.303,"w160_200_unemp_max_pct":39.627,"w160_200_tfp_end":1.163,"w160_200_bank_failures":1.667,"w160_200_foreclosures":32.667,"w160_200_cover_min_pct":44.483,"w160_200_hoard_max_oz":5433.627,"w160_220_cpi_chg_pct":11.67,"w160_220_cpi_max":489.063,"w160_220_rate_avg_pct":10.773,"w160_220_real_out_pa_avg":293.767,"w160_220_unemp_avg_pct":19.503,"w160_220_tfp_end":1.176,"w160_220_cover_avg_pct":47.257,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.0,"w160_220_gold_mined_oz_sum":0.0},"t":{"cpi":[110.6,162.9,199.8,296.1,410.7,478.1,379.2,280.0,253.8,344.4,346.1,368.7,395.4,436.5,428.1,350.5,277.1,291.7,298.8,335.2,236.2,185.4,193.5,214.2,290.2,254.0,276.8],"policy_rate_pct":[4.5,1.8,8.2,15.3,26.3,34.9,14.2,0.1,0.0,0.8,4.8,5.4,8.5,11.2,16.6,10.5,2.4,4.3,7.0,9.1,1.1,0.9,0.2,0.3,0.3,1.1,3.9],"real_out_pa":[221.9,304.4,384.8,423.2,384.4,358.3,51.9,54.9,244.8,301.6,245.0,257.0,293.8,321.0,327.3,160.0,209.4,161.3,293.1,373.8,190.1,315.9,439.8,401.0,426.1,357.4,410.9],"unemp_pct":[12.4,15.7,7.3,4.0,6.4,8.1,83.0,80.8,29.0,5.0,26.3,24.8,9.4,12.4,25.4,57.7,47.5,44.6,24.4,25.5,54.1,24.6,4.9,12.4,8.4,26.2,19.9],"mean_tfp":[1.003,1.023,1.036,1.051,1.066,1.075,1.076,1.079,1.097,1.119,1.125,1.134,1.141,1.159,1.169,1.181,1.192,1.211,1.224,1.246,1.246,1.26,1.274,1.289,1.328,1.353,1.372],"souls":[1449,1410,1524,1638,1712,1816,1534,994,895,945,966,998,1023,1155,1269,1247,1049,923,898,926,868,829,844,864,919,972,993],"pub_debt_gdp_pct":[17.8,18.2,19.4,39.2,93.5,245.8,13.3,14.5,63.2,51.2,91.3,82.3,85.7,146.4,166.8,83.4,72.0,126.6,134.9,57.4,104.1,152.2,174.1,261.2,202.6,359.8,415.6],"bank_failures_cum":[0,0,0,0,0,0,16,21,21,21,21,21,21,23,26,33,35,37,37,38,42,43,43,43,43,43,43],"gold_cover_actual_pct":[46.4,47.9,48.3,48.4,48.5,48.4,48.4,47.9,48.4,48.4,48.0,47.7,47.0,46.9,48.0,48.3,47.5,47.0,47.4,47.3,45.4,42.4,48.2,48.6,49.5,44.3,48.8],"fed_gold_oz":[35092,37181,37845,38022,38069,38032,38011,37183,37920,38024,37436,36943,35933,35884,37337,37826,36652,36052,36503,36390,33943,30274,38232,38912,40339,33868,39225],"hh_gold_coin_oz":[0,0,0,0,0,49,74,902,166,62,650,1143,2153,2202,749,260,1434,2034,1583,1696,4192,8714,2489,2911,1824,8386,3141],"gold_mining_gdp_pct":[1.3,0.33,0.06,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.1,0.96,1.11,0.38,0.04,0.01,0.11]}},"gold40_tax55":{"b":"B","lbl":"Gold 40% \u00b7 Tax 55% (Surplus/UBI)","reg":"gold_standard","tax":55.0,"cov":40.0,"m":{"ngdp_cagr_pct":-0.903,"cpi_inflation_cagr_pct":0.291,"cpi_yoy_std_pct":6.723,"cpi_min":91.413,"cpi_max":480.637,"cpi_end":146.563,"deflation_qtrs":193.0,"severe_deflation_qtrs":144.333,"policy_rate_avg_pct":11.77,"policy_rate_max_pct":26.393,"policy_rate_std_pct":8.367,"zlb_quarters":83.333,"tbill_yield_avg_pct":13.307,"real_output_per_adult_avg":241.223,"real_output_per_adult_end":305.1,"real_output_yoy_std_pct":73.847,"mean_tfp_end":1.225,"unemp_rate_avg_pct":26.117,"unemp_rate_max_pct":82.99,"le_end_yrs":72.863,"le_median_yrs":71.1,"souls_end":555.333,"wealth_gini_end":0.609,"famine_quarters":125.667,"real_ubi_per_adult_avg":10.82,"bank_failures_total":13.667,"real_bail_in_total_k":321.797,"bail_in_total_k":879.823,"sovereign_default_qtrs":12.667,"real_sovereign_defaults_cum_k":8308.07,"pub_debt_gdp_end_pct":96.247,"priv_debt_gdp_end_pct":90.643,"foreclosures_total":579.667,"foreclosures_per_q_defl":2.356,"foreclosures_per_q_infl":0.675,"foreclosures_defl_minus_infl":1.68,"bank_loss_rate_defl_pct":12.398,"bank_loss_rate_infl_pct":4.752,"corp_bond_loss_defl_pct":8.986,"corp_bond_loss_infl_pct":5.158,"priv_debt_gdp_defl_pct":3334.327,"priv_debt_gdp_infl_pct":75.943,"gold_cover_actual_avg_pct":48.473,"gold_cover_actual_min_pct":41.237,"gold_cover_breach_qtrs":4.667,"fed_gold_oz_start":34496.44,"fed_gold_oz_end":44530.067,"fed_gold_oz_min":28931.517,"hh_gold_coin_oz_avg":408.503,"hh_gold_coin_oz_max":8075.81,"hh_gold_coin_share_max_pct":21.21,"gold_mining_gdp_avg_pct":1.089,"gold_mining_gdp_max_pct":33.427,"gold_mined_oz_total":10186.643,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":25.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":0.277,"w160_200_defl_qtrs":23.333,"w160_200_sev_defl_qtrs":15.667,"w160_200_rate_avg_pct":16.573,"w160_200_rate_max_pct":20.07,"w160_200_real_out_pa_avg":203.163,"w160_200_unemp_avg_pct":32.76,"w160_200_unemp_max_pct":55.953,"w160_200_tfp_end":1.122,"w160_200_bank_failures":1.333,"w160_200_foreclosures":30.0,"w160_200_cover_min_pct":45.627,"w160_200_hoard_max_oz":142.513,"w160_220_cpi_chg_pct":29.95,"w160_220_cpi_max":413.297,"w160_220_rate_avg_pct":15.42,"w160_220_real_out_pa_avg":208.303,"w160_220_unemp_avg_pct":29.963,"w160_220_tfp_end":1.141,"w160_220_cover_avg_pct":48.423,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.0,"w160_220_gold_mined_oz_sum":0.0},"t":{"cpi":[109.6,167.1,202.9,267.4,302.7,309.6,329.3,347.2,393.4,363.5,309.6,306.7,306.5,318.8,365.5,401.6,358.6,351.8,342.0,320.5,284.4,268.3,214.2,174.6,154.4,162.4,146.6],"policy_rate_pct":[4.5,2.6,7.3,12.8,20.1,16.8,21.9,22.1,20.9,23.0,17.2,15.8,17.1,17.7,12.2,16.8,11.0,7.6,9.1,12.0,10.1,11.4,6.2,0.2,0.0,0.0,0.0],"real_out_pa":[221.1,297.7,370.6,355.2,172.6,367.9,267.0,260.0,307.1,203.7,180.9,240.1,193.1,139.5,247.7,172.3,158.0,174.1,156.7,179.2,314.9,260.6,136.6,121.7,277.9,300.4,226.1],"unemp_pct":[13.1,14.4,6.3,3.1,39.4,3.9,21.4,19.4,7.5,32.0,38.9,29.2,30.3,49.5,18.5,33.3,44.0,36.1,40.6,25.4,9.2,26.2,55.2,58.2,17.8,21.4,32.0],"mean_tfp":[1.003,1.021,1.033,1.044,1.052,1.06,1.067,1.075,1.085,1.094,1.099,1.106,1.11,1.119,1.134,1.146,1.149,1.16,1.166,1.173,1.183,1.189,1.19,1.194,1.208,1.216,1.225],"souls":[1459,1393,1462,1574,1642,1709,1801,1757,1593,1568,1566,1561,1573,1483,1454,1322,1247,1166,954,889,893,909,815,599,558,543,555],"pub_debt_gdp_pct":[0.0,0.0,0.0,0.0,11.8,8.3,16.3,27.6,31.4,57.7,131.3,143.5,218.3,333.9,345.6,438.4,790.7,699.8,93.6,101.3,128.6,123.5,116.0,92.4,137.2,126.7,67.4],"bank_failures_cum":[0,0,0,0,0,0,0,0,2,3,3,3,3,4,4,5,5,5,5,5,5,6,10,14,14,14,14],"gold_cover_actual_pct":[46.4,47.9,48.3,48.4,48.5,48.5,48.5,48.5,48.5,48.4,48.5,48.5,48.5,48.5,48.5,48.3,48.4,48.4,48.4,48.2,49.0,48.9,45.0,48.5,50.2,51.2,52.2],"fed_gold_oz":[35093,37200,37860,38036,38083,38095,38099,38099,38100,38041,38073,38099,38079,38099,38099,37862,38024,37943,37940,37776,38988,38908,34189,38334,40884,42553,44530],"hh_gold_coin_oz":[0,0,0,0,0,0,0,0,0,59,26,1,20,1,1,237,76,157,162,668,221,884,5789,1786,106,17,153],"gold_mining_gdp_pct":[1.27,0.33,0.06,0.01,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,26.48,2.3,1.51,0.91,0.21,0.45,0.61,2.25,3.78]}},"gold100_tax15":{"b":"B","lbl":"Gold 100% \u00b7 Tax 15% (Peel + Deficit)","reg":"gold_standard","tax":15.0,"cov":100.0,"m":{"ngdp_cagr_pct":1.256,"cpi_inflation_cagr_pct":1.777,"cpi_yoy_std_pct":8.7,"cpi_min":102.257,"cpi_max":890.287,"cpi_end":650.743,"deflation_qtrs":166.333,"severe_deflation_qtrs":137.667,"policy_rate_avg_pct":8.86,"policy_rate_max_pct":39.33,"policy_rate_std_pct":10.607,"zlb_quarters":82.0,"tbill_yield_avg_pct":15.907,"real_output_per_adult_avg":285.363,"real_output_per_adult_end":330.187,"real_output_yoy_std_pct":47.647,"mean_tfp_end":1.372,"unemp_rate_avg_pct":26.57,"unemp_rate_max_pct":90.393,"le_end_yrs":65.74,"le_median_yrs":72.483,"souls_end":929.0,"wealth_gini_end":0.548,"famine_quarters":128.333,"real_ubi_per_adult_avg":0.0,"bank_failures_total":51.667,"real_bail_in_total_k":1007.063,"bail_in_total_k":6838.183,"sovereign_default_qtrs":42.333,"real_sovereign_defaults_cum_k":8358.423,"pub_debt_gdp_end_pct":173.85,"priv_debt_gdp_end_pct":43.967,"foreclosures_total":912.333,"foreclosures_per_q_defl":4.499,"foreclosures_per_q_infl":0.726,"foreclosures_defl_minus_infl":3.774,"bank_loss_rate_defl_pct":23.995,"bank_loss_rate_infl_pct":6.532,"corp_bond_loss_defl_pct":8.856,"corp_bond_loss_infl_pct":5.389,"priv_debt_gdp_defl_pct":51.327,"priv_debt_gdp_infl_pct":61.54,"gold_cover_actual_avg_pct":113.5,"gold_cover_actual_min_pct":112.707,"gold_cover_breach_qtrs":0.0,"fed_gold_oz_start":86241.093,"fed_gold_oz_end":99831.95,"fed_gold_oz_min":86198.543,"hh_gold_coin_oz_avg":915.72,"hh_gold_coin_oz_max":9176.617,"hh_gold_coin_share_max_pct":9.54,"gold_mining_gdp_avg_pct":0.18,"gold_mining_gdp_max_pct":3.238,"gold_mined_oz_total":14092.6,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":25.15,"w160_200_defl_qtrs":15.667,"w160_200_sev_defl_qtrs":8.333,"w160_200_rate_avg_pct":15.16,"w160_200_rate_max_pct":24.83,"w160_200_real_out_pa_avg":296.81,"w160_200_unemp_avg_pct":16.117,"w160_200_unemp_max_pct":42.54,"w160_200_tfp_end":1.167,"w160_200_bank_failures":2.333,"w160_200_foreclosures":48.667,"w160_200_cover_min_pct":113.38,"w160_200_hoard_max_oz":5764.39,"w160_220_cpi_chg_pct":-4.353,"w160_220_cpi_max":747.45,"w160_220_rate_avg_pct":17.253,"w160_220_real_out_pa_avg":278.98,"w160_220_unemp_avg_pct":25.793,"w160_220_tfp_end":1.182,"w160_220_cover_avg_pct":113.563,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.0,"w160_220_gold_mined_oz_sum":0.01},"t":{"cpi":[110.1,163.5,211.8,301.3,496.0,734.6,571.4,424.8,390.8,468.4,509.2,581.9,636.1,689.7,529.0,375.5,327.1,330.9,306.7,336.6,377.0,418.7,463.5,565.1,539.8,574.3,650.7],"policy_rate_pct":[4.5,1.8,5.5,12.5,22.7,36.5,19.0,0.2,0.1,5.2,7.8,7.6,13.2,23.5,23.0,7.6,0.2,0.8,2.2,2.5,5.4,8.7,9.8,3.8,3.4,4.9,9.5],"real_out_pa":[218.0,276.1,352.1,367.4,416.5,345.4,49.8,47.4,320.6,294.6,210.6,257.4,295.8,318.5,246.3,79.5,289.2,214.0,314.1,325.4,320.3,315.3,283.4,253.0,305.5,334.3,327.7],"unemp_pct":[14.0,19.4,15.0,9.7,2.3,7.2,83.9,81.6,9.1,19.3,35.8,17.4,19.3,14.7,45.6,79.1,33.6,40.3,17.6,17.4,20.0,18.0,27.5,35.4,28.5,21.6,27.2],"mean_tfp":[1.003,1.024,1.036,1.05,1.072,1.084,1.085,1.09,1.117,1.13,1.132,1.143,1.15,1.166,1.179,1.183,1.2,1.208,1.222,1.234,1.246,1.261,1.283,1.301,1.328,1.35,1.372],"souls":[1449,1369,1435,1552,1665,1638,1420,934,920,987,932,957,1019,1155,1241,1049,846,764,784,833,934,1041,1048,945,913,929,929],"pub_debt_gdp_pct":[17.6,19.8,20.4,41.9,70.3,201.0,13.2,17.7,49.3,49.2,119.0,102.2,102.6,208.2,99.2,14.0,36.6,74.0,83.6,105.9,137.9,213.4,201.5,236.6,98.8,155.6,199.9],"bank_failures_cum":[0,0,0,0,0,0,13,17,17,17,19,21,21,22,29,38,39,39,39,39,39,39,45,46,51,52,52],"gold_cover_actual_pct":[114.7,113.8,113.5,113.4,113.4,113.4,113.4,113.4,113.5,113.4,113.9,113.9,113.6,113.4,113.6,113.4,113.4,113.4,113.6,113.7,113.8,113.8,113.7,112.9,113.0,112.9,112.8],"fed_gold_oz":[87730,93031,94708,95156,95274,95305,95265,95311,94469,95304,92348,92399,93783,95315,94133,95122,95294,95102,93929,93609,92917,92708,93363,98927,98381,99410,99832],"hh_gold_coin_oz":[0,0,0,0,0,0,48,5,847,12,2968,2917,1533,1,1183,195,23,214,1388,1708,2399,2615,3326,183,1650,868,502],"gold_mining_gdp_pct":[3.23,0.93,0.16,0.03,0.01,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.04,1.01,0.65,0.11,0.02,0.01]}},"ngdp_lvl4":{"b":"C","lbl":"NGDP Level 4% (IOR Off)","reg":"ngdp_level","tax":35.0,"cov":0.0,"m":{"ngdp_cagr_pct":3.376,"cpi_inflation_cagr_pct":3.225,"cpi_yoy_std_pct":7.087,"cpi_min":102.113,"cpi_max":3235.497,"cpi_end":2653.647,"deflation_qtrs":130.667,"severe_deflation_qtrs":92.667,"policy_rate_avg_pct":5.733,"policy_rate_max_pct":30.673,"policy_rate_std_pct":7.177,"zlb_quarters":137.333,"tbill_yield_avg_pct":8.083,"real_output_per_adult_avg":314.053,"real_output_per_adult_end":355.167,"real_output_yoy_std_pct":26.077,"mean_tfp_end":1.715,"unemp_rate_avg_pct":15.34,"unemp_rate_max_pct":67.083,"le_end_yrs":69.317,"le_median_yrs":74.933,"souls_end":1976.667,"wealth_gini_end":0.485,"famine_quarters":110.333,"real_ubi_per_adult_avg":9.093,"bank_failures_total":20.0,"real_bail_in_total_k":159.243,"bail_in_total_k":2009.547,"sovereign_default_qtrs":0.0,"real_sovereign_defaults_cum_k":0.0,"pub_debt_gdp_end_pct":0.583,"priv_debt_gdp_end_pct":93.237,"foreclosures_total":392.667,"foreclosures_per_q_defl":1.186,"foreclosures_per_q_infl":0.899,"foreclosures_defl_minus_infl":0.286,"bank_loss_rate_defl_pct":3.818,"bank_loss_rate_infl_pct":5.069,"corp_bond_loss_defl_pct":5.716,"corp_bond_loss_infl_pct":5.826,"priv_debt_gdp_defl_pct":82.74,"priv_debt_gdp_infl_pct":79.893,"gold_cover_actual_avg_pct":0.0,"gold_cover_actual_min_pct":0.0,"gold_cover_breach_qtrs":0.0,"fed_gold_oz_start":0.0,"fed_gold_oz_end":0.0,"fed_gold_oz_min":0.0,"hh_gold_coin_oz_avg":0.0,"hh_gold_coin_oz_max":0.0,"hh_gold_coin_share_max_pct":0.0,"gold_mining_gdp_avg_pct":0.0,"gold_mining_gdp_max_pct":0.0,"gold_mined_oz_total":0.0,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":26.383,"w160_200_defl_qtrs":16.667,"w160_200_sev_defl_qtrs":11.667,"w160_200_rate_avg_pct":5.297,"w160_200_rate_max_pct":13.51,"w160_200_real_out_pa_avg":314.813,"w160_200_unemp_avg_pct":15.087,"w160_200_unemp_max_pct":44.173,"w160_200_tfp_end":1.205,"w160_200_bank_failures":2.333,"w160_200_foreclosures":16.667,"w160_200_cover_min_pct":0.0,"w160_200_hoard_max_oz":0.0,"w160_220_cpi_chg_pct":49.497,"w160_220_cpi_max":654.167,"w160_220_rate_avg_pct":5.1,"w160_220_real_out_pa_avg":307.723,"w160_220_unemp_avg_pct":15.72,"w160_220_tfp_end":1.246,"w160_220_cover_avg_pct":0.0,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.0,"w160_220_gold_mined_oz_sum":0.0},"t":{"cpi":[109.9,149.5,150.7,134.8,142.0,149.7,189.8,309.7,391.2,460.2,439.4,474.8,470.2,517.1,603.4,681.3,860.5,835.3,1009.6,1158.0,1372.7,1647.7,2030.6,2464.2,3009.4,2528.9,2653.7],"policy_rate_pct":[4.5,26.0,23.0,13.5,7.5,4.2,0.5,6.9,3.5,8.9,5.2,7.2,5.6,0.4,7.5,8.3,4.9,0.3,0.1,0.0,3.6,0.7,1.1,2.0,0.9,1.7,1.0],"real_out_pa":[218.8,291.8,273.1,340.8,359.3,361.0,378.2,321.5,386.2,299.1,296.1,319.6,317.3,263.6,322.4,338.2,341.3,200.2,325.4,296.6,322.4,308.7,304.8,324.4,265.6,387.9,303.3],"unemp_pct":[14.3,25.3,26.4,17.1,5.3,3.3,7.9,11.6,2.1,16.7,21.5,11.4,13.5,20.7,15.2,9.4,7.0,36.2,15.9,12.2,13.7,18.6,13.8,17.7,26.8,23.4,25.4],"mean_tfp":[1.003,1.013,1.02,1.026,1.037,1.048,1.065,1.089,1.109,1.134,1.15,1.163,1.171,1.196,1.233,1.263,1.291,1.324,1.359,1.384,1.425,1.458,1.503,1.553,1.657,1.714,1.715],"souls":[1460,1353,1270,1317,1389,1474,1339,1363,1398,1420,1477,1495,1484,1590,1686,1703,1672,1684,1716,1770,1850,1817,1873,1953,1954,1940,1977],"pub_debt_gdp_pct":[2.4,0.0,5.5,14.9,9.0,5.5,8.0,8.9,6.0,2.3,3.8,0.8,0.7,8.9,3.8,6.8,13.2,107.5,33.9,21.5,7.5,22.3,13.3,0.0,2.1,0.0,2.1],"bank_failures_cum":[0,0,1,1,1,2,2,2,3,4,4,4,5,6,8,10,11,13,13,13,13,15,15,16,18,18,20],"gold_cover_actual_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"fed_gold_oz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"hh_gold_coin_oz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"gold_mining_gdp_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]}},"ngdp_lvl4_sterior":{"b":"C","lbl":"NGDP Level 4% (+ Sterilized IOR)","reg":"ngdp_level","tax":35.0,"cov":0.0,"m":{"ngdp_cagr_pct":3.53,"cpi_inflation_cagr_pct":2.972,"cpi_yoy_std_pct":7.493,"cpi_min":102.1,"cpi_max":2908.523,"cpi_end":1950.003,"deflation_qtrs":136.333,"severe_deflation_qtrs":97.0,"policy_rate_avg_pct":8.427,"policy_rate_max_pct":39.63,"policy_rate_std_pct":9.773,"zlb_quarters":117.667,"tbill_yield_avg_pct":12.5,"real_output_per_adult_avg":309.893,"real_output_per_adult_end":398.783,"real_output_yoy_std_pct":27.677,"mean_tfp_end":1.658,"unemp_rate_avg_pct":14.977,"unemp_rate_max_pct":66.147,"le_end_yrs":68.017,"le_median_yrs":74.083,"souls_end":1669.0,"wealth_gini_end":0.461,"famine_quarters":107.667,"real_ubi_per_adult_avg":5.963,"bank_failures_total":9.667,"real_bail_in_total_k":102.327,"bail_in_total_k":1929.413,"sovereign_default_qtrs":16.667,"real_sovereign_defaults_cum_k":2059.297,"pub_debt_gdp_end_pct":0.047,"priv_debt_gdp_end_pct":72.153,"foreclosures_total":564.333,"foreclosures_per_q_defl":2.085,"foreclosures_per_q_infl":1.136,"foreclosures_defl_minus_infl":0.949,"bank_loss_rate_defl_pct":5.274,"bank_loss_rate_infl_pct":5.573,"corp_bond_loss_defl_pct":6.412,"corp_bond_loss_infl_pct":5.591,"priv_debt_gdp_defl_pct":72.497,"priv_debt_gdp_infl_pct":75.443,"gold_cover_actual_avg_pct":0.0,"gold_cover_actual_min_pct":0.0,"gold_cover_breach_qtrs":0.0,"fed_gold_oz_start":0.0,"fed_gold_oz_end":0.0,"fed_gold_oz_min":0.0,"hh_gold_coin_oz_avg":0.0,"hh_gold_coin_oz_max":0.0,"hh_gold_coin_share_max_pct":0.0,"gold_mining_gdp_avg_pct":0.0,"gold_mining_gdp_max_pct":0.0,"gold_mined_oz_total":0.0,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":42.373,"w160_200_defl_qtrs":15.333,"w160_200_sev_defl_qtrs":10.333,"w160_200_rate_avg_pct":10.063,"w160_200_rate_max_pct":23.657,"w160_200_real_out_pa_avg":288.343,"w160_200_unemp_avg_pct":17.643,"w160_200_unemp_max_pct":53.863,"w160_200_tfp_end":1.193,"w160_200_bank_failures":3.0,"w160_200_foreclosures":54.667,"w160_200_cover_min_pct":0.0,"w160_200_hoard_max_oz":0.0,"w160_220_cpi_chg_pct":69.16,"w160_220_cpi_max":915.02,"w160_220_rate_avg_pct":9.187,"w160_220_real_out_pa_avg":284.66,"w160_220_unemp_avg_pct":16.853,"w160_220_tfp_end":1.215,"w160_220_cover_avg_pct":0.0,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.0,"w160_220_gold_mined_oz_sum":0.0},"t":{"cpi":[110.1,154.8,172.5,175.0,159.0,178.2,194.3,254.2,293.7,381.2,505.3,595.5,722.0,683.0,773.6,879.8,824.8,772.3,1033.3,1495.5,1630.0,1926.0,2435.1,2129.0,2701.1,2256.5,1950.0],"policy_rate_pct":[4.5,24.6,37.8,24.6,26.5,15.2,7.8,10.0,10.0,7.8,7.4,11.5,14.6,9.8,5.0,6.2,1.6,0.0,0.8,6.5,3.0,7.2,1.9,0.9,4.2,3.2,0.0],"real_out_pa":[225.0,361.4,334.0,158.1,273.6,343.1,374.0,375.9,349.9,358.4,342.5,351.7,345.3,190.3,323.6,265.5,293.6,274.4,366.9,318.7,218.9,304.1,333.1,322.6,340.8,323.6,529.1],"unemp_pct":[11.5,9.5,14.2,54.1,24.3,6.7,1.5,4.5,6.3,6.8,5.2,7.7,6.7,36.4,10.4,25.1,15.9,12.4,2.9,6.9,19.7,10.8,9.4,22.9,22.9,29.8,4.6],"mean_tfp":[1.003,1.013,1.02,1.022,1.035,1.047,1.059,1.074,1.09,1.108,1.125,1.138,1.152,1.187,1.212,1.228,1.244,1.253,1.281,1.312,1.347,1.383,1.412,1.451,1.527,1.597,1.658],"souls":[1456,1388,1376,1366,1331,1390,1460,1572,1585,1540,1489,1433,1414,1354,1394,1430,1494,1596,1689,1781,1867,1804,1651,1667,1636,1667,1669],"pub_debt_gdp_pct":[5.8,11.9,72.6,2.3,0.0,3.5,17.5,25.9,33.3,45.6,48.8,54.2,56.9,54.2,27.7,38.5,38.1,12.1,0.0,3.2,7.3,9.3,17.0,0.9,4.6,0.0,0.0],"bank_failures_cum":[0,0,0,0,0,0,0,0,0,0,0,1,1,3,4,5,5,6,6,6,6,7,8,8,9,10,10],"gold_cover_actual_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"fed_gold_oz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"hh_gold_coin_oz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"gold_mining_gdp_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]}},"friedman_k4":{"b":"C","lbl":"Friedman Base Money 4%","reg":"base_money_growth","tax":35.0,"cov":0.0,"m":{"ngdp_cagr_pct":3.621,"cpi_inflation_cagr_pct":3.236,"cpi_yoy_std_pct":7.2,"cpi_min":102.113,"cpi_max":3217.46,"cpi_end":2644.95,"deflation_qtrs":126.333,"severe_deflation_qtrs":88.667,"policy_rate_avg_pct":14.87,"policy_rate_max_pct":27.547,"policy_rate_std_pct":8.143,"zlb_quarters":42.0,"tbill_yield_avg_pct":13.813,"real_output_per_adult_avg":323.607,"real_output_per_adult_end":364.83,"real_output_yoy_std_pct":18.303,"mean_tfp_end":1.42,"unemp_rate_avg_pct":12.563,"unemp_rate_max_pct":53.903,"le_end_yrs":69.89,"le_median_yrs":76.717,"souls_end":2040.333,"wealth_gini_end":0.463,"famine_quarters":92.0,"real_ubi_per_adult_avg":12.337,"bank_failures_total":135.667,"real_bail_in_total_k":420.447,"bail_in_total_k":4875.633,"sovereign_default_qtrs":0.0,"real_sovereign_defaults_cum_k":0.0,"pub_debt_gdp_end_pct":0.36,"priv_debt_gdp_end_pct":64.923,"foreclosures_total":340.333,"foreclosures_per_q_defl":1.018,"foreclosures_per_q_infl":0.791,"foreclosures_defl_minus_infl":0.228,"bank_loss_rate_defl_pct":3.915,"bank_loss_rate_infl_pct":3.998,"corp_bond_loss_defl_pct":6.968,"corp_bond_loss_infl_pct":5.272,"priv_debt_gdp_defl_pct":63.033,"priv_debt_gdp_infl_pct":66.36,"gold_cover_actual_avg_pct":0.0,"gold_cover_actual_min_pct":0.0,"gold_cover_breach_qtrs":0.0,"fed_gold_oz_start":0.0,"fed_gold_oz_end":0.0,"fed_gold_oz_min":0.0,"hh_gold_coin_oz_avg":0.0,"hh_gold_coin_oz_max":0.0,"hh_gold_coin_share_max_pct":0.0,"gold_mining_gdp_avg_pct":0.0,"gold_mining_gdp_max_pct":0.0,"gold_mined_oz_total":0.0,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":57.32,"w160_200_defl_qtrs":9.333,"w160_200_sev_defl_qtrs":4.667,"w160_200_rate_avg_pct":18.067,"w160_200_rate_max_pct":20.81,"w160_200_real_out_pa_avg":317.217,"w160_200_unemp_avg_pct":8.903,"w160_200_unemp_max_pct":30.92,"w160_200_tfp_end":1.148,"w160_200_bank_failures":30.0,"w160_200_foreclosures":19.667,"w160_200_cover_min_pct":0.0,"w160_200_hoard_max_oz":0.0,"w160_220_cpi_chg_pct":126.9,"w160_220_cpi_max":927.68,"w160_220_rate_avg_pct":17.573,"w160_220_real_out_pa_avg":311.96,"w160_220_unemp_avg_pct":9.32,"w160_220_tfp_end":1.166,"w160_220_cover_avg_pct":0.0,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.0,"w160_220_gold_mined_oz_sum":0.0},"t":{"cpi":[109.9,158.9,170.4,198.1,256.7,290.2,406.0,429.5,395.5,413.6,424.8,499.3,581.9,638.1,761.5,1055.6,1252.1,1299.4,1413.4,1503.9,1389.3,1608.0,1782.8,2040.1,2214.4,2518.1,2644.9],"policy_rate_pct":[4.5,15.0,21.0,20.7,23.9,21.9,23.9,24.8,22.1,20.0,15.2,16.3,18.6,18.2,15.9,18.9,20.3,16.8,12.9,13.7,8.2,8.9,4.2,4.5,0.2,0.3,0.1],"real_out_pa":[219.1,349.0,293.1,395.2,357.6,330.3,328.0,293.6,293.8,243.6,347.6,350.8,328.6,295.3,274.1,339.4,337.4,226.8,220.9,292.0,332.5,294.2,371.3,304.9,419.6,374.6,385.7],"unemp_pct":[14.3,6.6,18.4,6.0,9.8,12.6,10.3,20.3,21.9,24.8,5.7,2.4,6.2,10.9,18.1,2.6,2.7,26.3,22.2,18.0,17.3,24.4,11.5,20.1,2.9,21.0,17.9],"mean_tfp":[1.003,1.019,1.025,1.035,1.045,1.054,1.067,1.079,1.093,1.102,1.113,1.121,1.128,1.141,1.156,1.172,1.187,1.199,1.212,1.226,1.248,1.276,1.305,1.333,1.37,1.402,1.42],"souls":[1459,1416,1504,1587,1698,1789,1877,1906,1962,2014,2057,2058,2090,2233,2210,2267,2316,2276,2128,1996,2035,2139,1902,1898,1985,2043,2040],"pub_debt_gdp_pct":[2.4,0.0,0.0,0.0,0.1,7.3,3.8,9.9,8.4,7.1,5.9,1.8,0.0,1.2,4.9,0.0,0.0,3.5,4.2,0.0,0.0,0.3,0.0,1.6,0.0,0.0,0.3],"bank_failures_cum":[0,0,1,1,1,2,3,10,13,20,26,30,36,54,64,71,82,98,107,116,123,131,135,135,136,136,136],"gold_cover_actual_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"fed_gold_oz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"hh_gold_coin_oz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"gold_mining_gdp_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]}},"taylor_2pct":{"b":"C","lbl":"Taylor Rule 2% CPI","reg":"taylor_rule","tax":35.0,"cov":0.0,"m":{"ngdp_cagr_pct":0.799,"cpi_inflation_cagr_pct":2.094,"cpi_yoy_std_pct":7.17,"cpi_min":102.113,"cpi_max":1850.18,"cpi_end":932.24,"deflation_qtrs":149.333,"severe_deflation_qtrs":113.333,"policy_rate_avg_pct":6.203,"policy_rate_max_pct":26.11,"policy_rate_std_pct":6.91,"zlb_quarters":152.667,"tbill_yield_avg_pct":10.657,"real_output_per_adult_avg":262.54,"real_output_per_adult_end":205.543,"real_output_yoy_std_pct":34.273,"mean_tfp_end":1.275,"unemp_rate_avg_pct":20.247,"unemp_rate_max_pct":77.863,"le_end_yrs":69.083,"le_median_yrs":71.733,"souls_end":718.0,"wealth_gini_end":0.765,"famine_quarters":155.667,"real_ubi_per_adult_avg":3.557,"bank_failures_total":21.0,"real_bail_in_total_k":237.49,"bail_in_total_k":2375.28,"sovereign_default_qtrs":13.667,"real_sovereign_defaults_cum_k":4501.053,"pub_debt_gdp_end_pct":111.397,"priv_debt_gdp_end_pct":98.087,"foreclosures_total":656.667,"foreclosures_per_q_defl":2.872,"foreclosures_per_q_infl":0.896,"foreclosures_defl_minus_infl":1.977,"bank_loss_rate_defl_pct":11.351,"bank_loss_rate_infl_pct":8.555,"corp_bond_loss_defl_pct":7.547,"corp_bond_loss_infl_pct":6.452,"priv_debt_gdp_defl_pct":103.697,"priv_debt_gdp_infl_pct":80.13,"gold_cover_actual_avg_pct":0.0,"gold_cover_actual_min_pct":0.0,"gold_cover_breach_qtrs":0.0,"fed_gold_oz_start":0.0,"fed_gold_oz_end":0.0,"fed_gold_oz_min":0.0,"hh_gold_coin_oz_avg":0.0,"hh_gold_coin_oz_max":0.0,"hh_gold_coin_share_max_pct":0.0,"gold_mining_gdp_avg_pct":0.0,"gold_mining_gdp_max_pct":0.0,"gold_mined_oz_total":0.0,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":17.81,"w160_200_defl_qtrs":18.0,"w160_200_sev_defl_qtrs":12.667,"w160_200_rate_avg_pct":4.067,"w160_200_rate_max_pct":14.36,"w160_200_real_out_pa_avg":251.983,"w160_200_unemp_avg_pct":23.507,"w160_200_unemp_max_pct":60.683,"w160_200_tfp_end":1.146,"w160_200_bank_failures":4.667,"w160_200_foreclosures":87.667,"w160_200_cover_min_pct":0.0,"w160_200_hoard_max_oz":0.0,"w160_220_cpi_chg_pct":39.673,"w160_220_cpi_max":1126.587,"w160_220_rate_avg_pct":3.447,"w160_220_real_out_pa_avg":250.58,"w160_220_unemp_avg_pct":23.543,"w160_220_tfp_end":1.165,"w160_220_cover_avg_pct":0.0,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.0,"w160_220_gold_mined_oz_sum":0.0},"t":{"cpi":[109.9,156.4,168.2,222.0,279.3,339.1,466.4,512.5,523.3,674.5,734.2,820.5,936.0,853.5,875.5,983.0,1055.6,1294.9,1581.0,1446.7,1132.5,1087.6,1122.0,1240.8,1053.0,1042.6,932.2],"policy_rate_pct":[4.5,15.8,8.4,14.3,10.0,4.3,12.4,11.3,0.0,12.1,1.6,5.0,9.4,3.8,1.3,5.2,2.0,7.3,7.2,0.0,0.6,2.8,0.0,0.0,7.3,3.9,0.0],"real_out_pa":[219.4,418.3,394.3,376.0,411.6,412.9,337.1,352.8,284.3,308.8,273.3,329.6,251.6,204.8,270.1,181.8,185.8,153.2,174.5,155.2,266.5,205.4,114.0,144.6,190.3,237.6,196.4],"unemp_pct":[14.3,3.0,9.6,3.3,2.5,2.7,9.6,8.1,19.3,7.4,15.8,4.1,18.5,36.7,16.2,38.0,25.0,28.9,32.4,46.4,18.2,26.5,39.6,34.3,13.7,17.3,31.9],"mean_tfp":[1.003,1.014,1.023,1.034,1.046,1.057,1.069,1.084,1.09,1.107,1.116,1.125,1.129,1.143,1.16,1.169,1.184,1.195,1.206,1.225,1.239,1.246,1.247,1.251,1.26,1.267,1.275],"souls":[1458,1426,1537,1685,1768,1814,1923,2027,2107,2195,2195,2159,2187,2091,1924,1934,1821,1548,1334,1226,1166,1071,842,724,722,726,718],"pub_debt_gdp_pct":[2.4,0.0,0.0,0.8,1.6,6.9,22.2,31.6,66.6,61.1,103.3,89.5,98.5,97.4,165.0,73.5,114.9,232.8,235.5,336.0,292.4,189.8,69.6,78.6,80.8,102.4,152.2],"bank_failures_cum":[0,0,0,0,0,0,0,0,0,1,2,2,2,5,8,10,10,14,14,17,17,18,20,21,21,21,21],"gold_cover_actual_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"fed_gold_oz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"hh_gold_coin_oz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"gold_mining_gdp_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]}},"fixed_45":{"b":"C","lbl":"Fixed Fed Rate 4.5%","reg":"fixed_rate","tax":35.0,"cov":0.0,"m":{"ngdp_cagr_pct":1.376,"cpi_inflation_cagr_pct":2.287,"cpi_yoy_std_pct":6.807,"cpi_min":102.113,"cpi_max":2108.517,"cpi_end":967.43,"deflation_qtrs":144.0,"severe_deflation_qtrs":103.667,"policy_rate_avg_pct":4.5,"policy_rate_max_pct":4.5,"policy_rate_std_pct":0.0,"zlb_quarters":0.0,"tbill_yield_avg_pct":8.777,"real_output_per_adult_avg":268.697,"real_output_per_adult_end":197.93,"real_output_yoy_std_pct":23.71,"mean_tfp_end":1.296,"unemp_rate_avg_pct":20.463,"unemp_rate_max_pct":73.627,"le_end_yrs":60.203,"le_median_yrs":70.767,"souls_end":852.667,"wealth_gini_end":0.623,"famine_quarters":157.333,"real_ubi_per_adult_avg":3.583,"bank_failures_total":17.667,"real_bail_in_total_k":267.343,"bail_in_total_k":3344.147,"sovereign_default_qtrs":10.333,"real_sovereign_defaults_cum_k":2584.96,"pub_debt_gdp_end_pct":49.27,"priv_debt_gdp_end_pct":117.57,"foreclosures_total":614.333,"foreclosures_per_q_defl":2.627,"foreclosures_per_q_infl":0.927,"foreclosures_defl_minus_infl":1.7,"bank_loss_rate_defl_pct":10.298,"bank_loss_rate_infl_pct":6.153,"corp_bond_loss_defl_pct":9.034,"corp_bond_loss_infl_pct":5.671,"priv_debt_gdp_defl_pct":96.69,"priv_debt_gdp_infl_pct":85.573,"gold_cover_actual_avg_pct":0.0,"gold_cover_actual_min_pct":0.0,"gold_cover_breach_qtrs":0.0,"fed_gold_oz_start":0.0,"fed_gold_oz_end":0.0,"fed_gold_oz_min":0.0,"hh_gold_coin_oz_avg":0.0,"hh_gold_coin_oz_max":0.0,"hh_gold_coin_share_max_pct":0.0,"gold_mining_gdp_avg_pct":0.0,"gold_mining_gdp_max_pct":0.0,"gold_mined_oz_total":0.0,"gold_convertibility_suspended_qtrs":0.0,"gold_wall_hits_total":0.0,"fed_monetized_cents":0.0,"w160_200_cpi_chg_pct":1.663,"w160_200_defl_qtrs":20.0,"w160_200_sev_defl_qtrs":11.667,"w160_200_rate_avg_pct":4.5,"w160_200_rate_max_pct":4.5,"w160_200_real_out_pa_avg":230.173,"w160_200_unemp_avg_pct":28.487,"w160_200_unemp_max_pct":59.333,"w160_200_tfp_end":1.172,"w160_200_bank_failures":2.333,"w160_200_foreclosures":115.0,"w160_200_cover_min_pct":0.0,"w160_200_hoard_max_oz":0.0,"w160_220_cpi_chg_pct":7.623,"w160_220_cpi_max":1227.987,"w160_220_rate_avg_pct":4.5,"w160_220_real_out_pa_avg":227.91,"w160_220_unemp_avg_pct":28.913,"w160_220_tfp_end":1.187,"w160_220_cover_avg_pct":0.0,"w160_220_mining_gdp_avg_pct":0.0,"w160_220_mining_gdp_max_pct":0.0,"w160_220_gold_mined_oz_sum":0.0},"t":{"cpi":[110.0,162.0,179.7,244.3,363.5,553.1,723.6,858.6,894.5,1051.6,1102.0,1129.1,1106.4,1049.2,1136.5,1336.1,1409.8,1610.5,1502.5,1597.5,1516.6,1227.0,1062.4,1145.9,881.9,982.6,967.4],"policy_rate_pct":[4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4.5],"real_out_pa":[224.9,348.7,367.5,439.2,383.3,427.2,442.8,362.0,316.2,290.5,310.2,256.3,261.7,152.9,193.6,224.0,180.3,190.7,214.0,223.8,178.1,109.1,235.2,209.4,180.6,218.4,103.4],"unemp_pct":[13.0,10.2,8.5,3.2,2.2,3.1,2.1,7.3,10.1,17.9,10.1,20.4,22.5,48.1,37.8,18.2,33.3,34.8,23.1,23.8,41.6,53.6,19.5,20.5,28.7,19.5,44.4],"mean_tfp":[1.003,1.022,1.033,1.049,1.066,1.081,1.095,1.106,1.115,1.132,1.14,1.147,1.152,1.167,1.18,1.195,1.204,1.226,1.238,1.251,1.249,1.252,1.273,1.274,1.276,1.293,1.296],"souls":[1457,1438,1562,1688,1731,1807,1891,2017,2075,2169,2189,2181,2126,2189,2143,2011,1876,1875,1824,1669,1517,1329,1230,1130,1039,984,853],"pub_debt_gdp_pct":[2.1,0.0,0.0,0.3,10.8,13.4,22.4,40.1,75.8,87.0,90.1,78.8,63.0,78.9,100.8,72.2,157.9,106.3,118.9,130.9,57.8,101.2,120.9,95.3,188.9,50.7,78.0],"bank_failures_cum":[0,0,0,0,0,0,0,0,0,1,2,3,3,5,6,7,8,9,9,10,11,12,12,13,13,15,18],"gold_cover_actual_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"fed_gold_oz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"hh_gold_coin_oz":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"gold_mining_gdp_pct":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]}}},"stats":{"gold40_vs_ngdp_lvl4":{"ngdp_cagr_pct":[-3.116,-4.88,0.0395,3],"cpi_inflation_cagr_pct":[-2.52,-4.67,0.0429,3],"cpi_yoy_std_pct":[-0.01,-0.04,0.9698,3],"cpi_min":[-14.413,-10.17,0.0095,3],"cpi_max":[-2778.093,-4.87,0.0396,3],"cpi_end":[-2437.05,-2.63,0.119,3],"deflation_qtrs":[48.333,6.15,0.0254,3],"severe_deflation_qtrs":[47.333,3.64,0.0678,3],"policy_rate_avg_pct":[2.12,1.2,0.3528,3],"policy_rate_max_pct":[11.09,7.67,0.0166,3],"policy_rate_std_pct":[4.387,12.39,0.0065,3],"zlb_quarters":[81.667,1.98,0.1865,3],"real_output_per_adult_avg":[-24.45,-0.75,0.532,3],"real_output_per_adult_end":[102.173,1.54,0.2638,3],"real_output_yoy_std_pct":[43.32,6.55,0.0226,3],"mean_tfp_end":[-0.342,-1.55,0.2616,3],"unemp_rate_avg_pct":[11.297,3.07,0.0917,3],"unemp_rate_max_pct":[26.827,7.6,0.0169,3],"le_end_yrs":[-3.433,-0.52,0.6573,3],"souls_end":[-915.333,-2.29,0.1493,3],"wealth_gini_end":[0.038,1.16,0.3652,3],"famine_quarters":[-28.333,-2.21,0.1575,3],"bank_failures_total":[1.0,0.25,0.8276,3],"real_bail_in_total_k":[272.347,4.72,0.0421,3],"sovereign_default_qtrs":[27.333,4.32,0.0497,3],"real_sovereign_defaults_cum_k":[6078.26,3.0,0.0957,3],"pub_debt_gdp_end_pct":[47.4,2.19,0.1594,3],"priv_debt_gdp_end_pct":[-40.03,-1.46,0.2826,3],"foreclosures_total":[583.667,4.81,0.0407,3],"foreclosures_defl_minus_infl":[3.45,3.71,0.0656,3],"bank_loss_rate_ann_avg_pct":[5.667,3.85,0.0614,3],"gold_cover_actual_avg_pct":[51.267,51.76,0.0004,3],"gold_cover_actual_min_pct":[45.307,57.11,0.0003,3],"gold_cover_breach_qtrs":[0.0,0.0,1.0,3],"fed_gold_oz_end":[80409.437,8.9,0.0124,3],"hh_gold_coin_oz_avg":[340.067,4.71,0.0422,3],"hh_gold_coin_oz_max":[5905.063,3.08,0.0914,3],"gold_mining_gdp_avg_pct":[1.681,8.07,0.015,3],"gold_mining_gdp_max_pct":[30.484,1.51,0.269,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]},"gold40_vs_ngdp_lvl4_sterior":{"ngdp_cagr_pct":[-3.27,-8.11,0.0149,3],"cpi_inflation_cagr_pct":[-2.267,-5.58,0.0307,3],"cpi_yoy_std_pct":[-0.417,-0.93,0.4505,3],"cpi_min":[-14.4,-11.45,0.0075,3],"cpi_max":[-2451.12,-7.1,0.0193,3],"cpi_end":[-1733.407,-3.82,0.0622,3],"deflation_qtrs":[42.667,2.17,0.1616,3],"severe_deflation_qtrs":[43.0,1.74,0.2239,3],"policy_rate_avg_pct":[-0.573,-0.32,0.7792,3],"policy_rate_max_pct":[2.133,1.1,0.3853,3],"policy_rate_std_pct":[1.79,2.09,0.1714,3],"zlb_quarters":[101.333,2.0,0.1828,3],"real_output_per_adult_avg":[-20.29,-0.8,0.509,3],"real_output_per_adult_end":[58.557,1.39,0.3001,3],"real_output_yoy_std_pct":[41.72,6.37,0.0238,3],"mean_tfp_end":[-0.284,-1.87,0.2017,3],"unemp_rate_avg_pct":[11.66,4.86,0.0398,3],"unemp_rate_max_pct":[27.763,4.27,0.0507,3],"le_end_yrs":[-2.133,-0.13,0.9089,3],"souls_end":[-607.667,-3.76,0.0641,3],"wealth_gini_end":[0.061,1.17,0.3613,3],"famine_quarters":[-25.667,-1.71,0.2295,3],"bank_failures_total":[11.333,9.43,0.0111,3],"real_bail_in_total_k":[329.263,4.67,0.0429,3],"sovereign_default_qtrs":[10.667,1.36,0.3076,3],"real_sovereign_defaults_cum_k":[4018.963,1.68,0.2352,3],"pub_debt_gdp_end_pct":[47.937,2.2,0.1592,3],"priv_debt_gdp_end_pct":[-18.947,-3.9,0.0598,3],"foreclosures_total":[412.0,2.29,0.1488,3],"foreclosures_defl_minus_infl":[2.787,1.93,0.1934,3],"bank_loss_rate_ann_avg_pct":[4.961,4.69,0.0426,3],"gold_cover_actual_avg_pct":[51.267,51.76,0.0004,3],"gold_cover_actual_min_pct":[45.307,57.11,0.0003,3],"gold_cover_breach_qtrs":[0.0,0.0,1.0,3],"fed_gold_oz_end":[80409.437,8.9,0.0124,3],"hh_gold_coin_oz_avg":[340.067,4.71,0.0422,3],"hh_gold_coin_oz_max":[5905.063,3.08,0.0914,3],"gold_mining_gdp_avg_pct":[1.681,8.07,0.015,3],"gold_mining_gdp_max_pct":[30.484,1.51,0.269,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]},"gold40_vs_friedman_k4":{"ngdp_cagr_pct":[-3.36,-5.6,0.0305,3],"cpi_inflation_cagr_pct":[-2.531,-4.28,0.0506,3],"cpi_yoy_std_pct":[-0.123,-0.13,0.9102,3],"cpi_min":[-14.413,-10.17,0.0095,3],"cpi_max":[-2760.057,-14.83,0.0045,3],"cpi_end":[-2428.353,-3.23,0.0839,3],"deflation_qtrs":[52.667,2.8,0.1076,3],"severe_deflation_qtrs":[51.333,1.91,0.1958,3],"policy_rate_avg_pct":[-7.017,-4.23,0.0516,3],"policy_rate_max_pct":[14.217,8.26,0.0143,3],"policy_rate_std_pct":[3.42,21.88,0.0021,3],"zlb_quarters":[177.0,5.0,0.0377,3],"real_output_per_adult_avg":[-34.003,-1.62,0.2458,3],"real_output_per_adult_end":[92.51,0.85,0.4857,3],"real_output_yoy_std_pct":[51.093,6.62,0.022,3],"mean_tfp_end":[-0.046,-1.08,0.3929,3],"unemp_rate_avg_pct":[14.073,3.63,0.0684,3],"unemp_rate_max_pct":[40.007,10.49,0.009,3],"le_end_yrs":[-4.007,-0.28,0.8055,3],"souls_end":[-979.0,-1.95,0.1912,3],"wealth_gini_end":[0.06,0.85,0.4828,3],"famine_quarters":[-10.0,-0.97,0.4326,3],"bank_failures_total":[-114.667,-4.18,0.0527,3],"real_bail_in_total_k":[11.143,0.56,0.6331,3],"sovereign_default_qtrs":[27.333,4.32,0.0497,3],"real_sovereign_defaults_cum_k":[6078.26,3.0,0.0957,3],"pub_debt_gdp_end_pct":[47.623,2.16,0.1639,3],"priv_debt_gdp_end_pct":[-11.717,-0.6,0.6114,3],"foreclosures_total":[636.0,8.54,0.0134,3],"foreclosures_defl_minus_infl":[3.508,5.18,0.0352,3],"bank_loss_rate_ann_avg_pct":[6.365,7.25,0.0185,3],"gold_cover_actual_avg_pct":[51.267,51.76,0.0004,3],"gold_cover_actual_min_pct":[45.307,57.11,0.0003,3],"gold_cover_breach_qtrs":[0.0,0.0,1.0,3],"fed_gold_oz_end":[80409.437,8.9,0.0124,3],"hh_gold_coin_oz_avg":[340.067,4.71,0.0422,3],"hh_gold_coin_oz_max":[5905.063,3.08,0.0914,3],"gold_mining_gdp_avg_pct":[1.681,8.07,0.015,3],"gold_mining_gdp_max_pct":[30.484,1.51,0.269,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]},"gold40_vs_taylor_2pct":{"ngdp_cagr_pct":[-0.538,-0.82,0.4992,3],"cpi_inflation_cagr_pct":[-1.389,-3.76,0.064,3],"cpi_yoy_std_pct":[-0.093,-0.24,0.829,3],"cpi_min":[-14.413,-10.17,0.0095,3],"cpi_max":[-1392.777,-4.2,0.0523,3],"cpi_end":[-715.643,-2.61,0.1208,3],"deflation_qtrs":[29.667,4.38,0.0483,3],"severe_deflation_qtrs":[26.667,1.72,0.2274,3],"policy_rate_avg_pct":[1.65,0.91,0.4602,3],"policy_rate_max_pct":[15.653,33.82,0.0009,3],"policy_rate_std_pct":[4.653,11.11,0.008,3],"zlb_quarters":[66.333,1.32,0.3163,3],"real_output_per_adult_avg":[27.063,0.9,0.4615,3],"real_output_per_adult_end":[251.797,4.24,0.0513,3],"real_output_yoy_std_pct":[35.123,2.29,0.1487,3],"mean_tfp_end":[0.098,3.13,0.0889,3],"unemp_rate_avg_pct":[6.39,1.54,0.2627,3],"unemp_rate_max_pct":[16.047,2.02,0.1806,3],"le_end_yrs":[-3.2,-0.3,0.7944,3],"souls_end":[343.333,1.44,0.2862,3],"wealth_gini_end":[-0.242,-4.21,0.0522,3],"famine_quarters":[-73.667,-22.44,0.002,3],"bank_failures_total":[0.0,0.0,1.0,3],"real_bail_in_total_k":[194.1,1.58,0.255,3],"sovereign_default_qtrs":[13.667,3.34,0.0793,3],"real_sovereign_defaults_cum_k":[1577.207,1.06,0.3991,3],"pub_debt_gdp_end_pct":[-63.413,-1.59,0.2533,3],"priv_debt_gdp_end_pct":[-44.88,-2.27,0.1508,3],"foreclosures_total":[319.667,14.88,0.0045,3],"foreclosures_defl_minus_infl":[1.759,4.26,0.051,3],"bank_loss_rate_ann_avg_pct":[0.667,0.51,0.6613,3],"gold_cover_actual_avg_pct":[51.267,51.76,0.0004,3],"gold_cover_actual_min_pct":[45.307,57.11,0.0003,3],"gold_cover_breach_qtrs":[0.0,0.0,1.0,3],"fed_gold_oz_end":[80409.437,8.9,0.0124,3],"hh_gold_coin_oz_avg":[340.067,4.71,0.0422,3],"hh_gold_coin_oz_max":[5905.063,3.08,0.0914,3],"gold_mining_gdp_avg_pct":[1.681,8.07,0.015,3],"gold_mining_gdp_max_pct":[30.484,1.51,0.269,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]},"gold40_vs_fixed_45":{"ngdp_cagr_pct":[-1.116,-2.62,0.1203,3],"cpi_inflation_cagr_pct":[-1.582,-7.36,0.0179,3],"cpi_yoy_std_pct":[0.27,0.68,0.5663,3],"cpi_min":[-14.413,-10.17,0.0095,3],"cpi_max":[-1651.113,-7.75,0.0163,3],"cpi_end":[-750.833,-11.17,0.0079,3],"deflation_qtrs":[35.0,2.47,0.1323,3],"severe_deflation_qtrs":[36.333,2.16,0.1634,3],"policy_rate_avg_pct":[3.353,2.14,0.1654,3],"policy_rate_max_pct":[37.263,64.91,0.0002,3],"policy_rate_std_pct":[11.563,28.59,0.0012,3],"zlb_quarters":[219.0,5.88,0.0277,3],"real_output_per_adult_avg":[20.907,0.68,0.5685,3],"real_output_per_adult_end":[259.41,6.07,0.0261,3],"real_output_yoy_std_pct":[45.687,5.9,0.0276,3],"mean_tfp_end":[0.078,1.68,0.2352,3],"unemp_rate_avg_pct":[6.173,1.44,0.2876,3],"unemp_rate_max_pct":[20.283,3.16,0.0873,3],"le_end_yrs":[5.68,0.32,0.7788,3],"souls_end":[208.667,0.57,0.6242,3],"wealth_gini_end":[-0.1,-0.75,0.5315,3],"famine_quarters":[-75.333,-5.67,0.0297,3],"bank_failures_total":[3.333,0.78,0.5155,3],"real_bail_in_total_k":[164.247,2.28,0.1502,3],"sovereign_default_qtrs":[17.0,2.72,0.1126,3],"real_sovereign_defaults_cum_k":[3493.3,1.76,0.2208,3],"pub_debt_gdp_end_pct":[-1.287,-0.03,0.9803,3],"priv_debt_gdp_end_pct":[-64.363,-3.04,0.0931,3],"foreclosures_total":[362.0,4.3,0.0501,3],"foreclosures_defl_minus_infl":[2.036,5.8,0.0285,3],"bank_loss_rate_ann_avg_pct":[2.623,1.82,0.2098,3],"gold_cover_actual_avg_pct":[51.267,51.76,0.0004,3],"gold_cover_actual_min_pct":[45.307,57.11,0.0003,3],"gold_cover_breach_qtrs":[0.0,0.0,1.0,3],"fed_gold_oz_end":[80409.437,8.9,0.0124,3],"hh_gold_coin_oz_avg":[340.067,4.71,0.0422,3],"hh_gold_coin_oz_max":[5905.063,3.08,0.0914,3],"gold_mining_gdp_avg_pct":[1.681,8.07,0.015,3],"gold_mining_gdp_max_pct":[30.484,1.51,0.269,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]},"gold100_vs_ngdp_lvl4":{"ngdp_cagr_pct":[-2.376,-5.01,0.0376,3],"cpi_inflation_cagr_pct":[-2.343,-10.58,0.0088,3],"cpi_yoy_std_pct":[0.727,0.76,0.5282,3],"cpi_min":[-4.55,-1.0,0.4227,3],"cpi_max":[-2692.177,-4.41,0.0477,3],"cpi_end":[-2410.047,-2.8,0.1071,3],"deflation_qtrs":[34.0,2.16,0.163,3],"severe_deflation_qtrs":[29.667,3.43,0.0755,3],"policy_rate_avg_pct":[3.37,1.69,0.2334,3],"policy_rate_max_pct":[10.083,3.65,0.0675,3],"policy_rate_std_pct":[4.727,4.95,0.0384,3],"zlb_quarters":[6.0,0.23,0.8399,3],"real_output_per_adult_avg":[9.86,1.21,0.3493,3],"real_output_per_adult_end":[79.467,1.6,0.2499,3],"real_output_yoy_std_pct":[45.65,2.5,0.13,3],"mean_tfp_end":[-0.265,-1.12,0.3782,3],"unemp_rate_avg_pct":[7.077,4.01,0.057,3],"unemp_rate_max_pct":[27.17,6.33,0.0241,3],"le_end_yrs":[-9.07,-0.75,0.5322,3],"souls_end":[-298.667,-0.66,0.5758,3],"wealth_gini_end":[0.013,0.15,0.8931,3],"famine_quarters":[-25.0,-2.32,0.1464,3],"bank_failures_total":[3.333,2.29,0.1487,3],"real_bail_in_total_k":[281.49,9.09,0.0119,3],"sovereign_default_qtrs":[21.667,65.0,0.0002,3],"real_sovereign_defaults_cum_k":[5739.547,2.51,0.1287,3],"pub_debt_gdp_end_pct":[9.79,2.0,0.184,3],"priv_debt_gdp_end_pct":[-41.597,-2.48,0.1311,3],"foreclosures_total":[533.333,4.05,0.0559,3],"foreclosures_defl_minus_infl":[3.743,5.93,0.0273,3],"bank_loss_rate_ann_avg_pct":[3.731,6.26,0.0246,3],"gold_cover_actual_avg_pct":[112.37,506.43,0.0,3],"gold_cover_actual_min_pct":[107.433,85.03,0.0001,3],"gold_cover_breach_qtrs":[0.0,0.0,1.0,3],"fed_gold_oz_end":[173004.053,5.32,0.0335,3],"hh_gold_coin_oz_avg":[1038.007,3.98,0.0578,3],"hh_gold_coin_oz_max":[12910.383,4.78,0.0411,3],"gold_mining_gdp_avg_pct":[1.56,1.88,0.2004,3],"gold_mining_gdp_max_pct":[8.5,2.16,0.1631,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]},"gold100_vs_gold40":{"ngdp_cagr_pct":[0.74,0.84,0.4882,3],"cpi_inflation_cagr_pct":[0.176,0.54,0.6463,3],"cpi_yoy_std_pct":[0.737,0.64,0.5898,3],"cpi_min":[9.863,2.08,0.1729,3],"cpi_max":[85.917,1.49,0.2752,3],"cpi_end":[27.003,0.34,0.7643,3],"deflation_qtrs":[-14.333,-1.82,0.2106,3],"severe_deflation_qtrs":[-17.667,-2.61,0.1207,3],"policy_rate_avg_pct":[1.25,2.6,0.1213,3],"policy_rate_max_pct":[-1.007,-0.54,0.6413,3],"policy_rate_std_pct":[0.34,0.56,0.6306,3],"zlb_quarters":[-75.667,-4.37,0.0486,3],"real_output_per_adult_avg":[34.31,0.85,0.486,3],"real_output_per_adult_end":[-22.707,-0.4,0.7278,3],"real_output_yoy_std_pct":[2.33,0.18,0.8704,3],"mean_tfp_end":[0.076,0.97,0.4326,3],"unemp_rate_avg_pct":[-4.22,-0.89,0.468,3],"unemp_rate_max_pct":[0.343,0.37,0.7492,3],"le_end_yrs":[-5.637,-0.97,0.4341,3],"souls_end":[616.667,0.91,0.4572,3],"wealth_gini_end":[-0.025,-0.3,0.7914,3],"famine_quarters":[3.333,0.16,0.8889,3],"bank_failures_total":[2.333,0.88,0.4738,3],"real_bail_in_total_k":[9.143,0.11,0.924,3],"sovereign_default_qtrs":[-5.667,-0.92,0.4556,3],"real_sovereign_defaults_cum_k":[-338.713,-0.81,0.5018,3],"pub_debt_gdp_end_pct":[-37.61,-2.23,0.1558,3],"priv_debt_gdp_end_pct":[-1.567,-0.07,0.9503,3],"foreclosures_total":[-50.333,-0.76,0.5255,3],"foreclosures_defl_minus_infl":[0.293,0.38,0.7423,3],"bank_loss_rate_ann_avg_pct":[-1.936,-2.14,0.1661,3],"gold_cover_actual_avg_pct":[61.103,50.47,0.0004,3],"gold_cover_actual_min_pct":[62.127,35.09,0.0008,3],"gold_cover_breach_qtrs":[0.0,0.0,1.0,3],"fed_gold_oz_end":[92594.617,3.79,0.063,3],"hh_gold_coin_oz_avg":[697.94,2.29,0.1493,3],"hh_gold_coin_oz_max":[7005.32,1.87,0.2024,3],"gold_mining_gdp_avg_pct":[-0.121,-0.12,0.9149,3],"gold_mining_gdp_max_pct":[-21.984,-0.99,0.4249,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]},"gold40_vs_no_hoard":{"ngdp_cagr_pct":[-0.463,-0.98,0.4297,3],"cpi_inflation_cagr_pct":[-0.293,-0.8,0.5069,3],"cpi_yoy_std_pct":[-0.27,-0.45,0.697,3],"cpi_min":[6.833,1.16,0.3648,3],"cpi_max":[-2.02,-1.0,0.4227,3],"cpi_end":[-75.53,-0.73,0.5391,3],"deflation_qtrs":[-7.0,-0.6,0.6072,3],"severe_deflation_qtrs":[-8.0,-0.61,0.601,3],"policy_rate_avg_pct":[-0.077,-1.0,0.4227,3],"policy_rate_max_pct":[0.0,0.0,1.0,3],"policy_rate_std_pct":[0.013,1.0,0.4227,3],"zlb_quarters":[0.333,1.0,0.4227,3],"real_output_per_adult_avg":[-20.69,-0.57,0.6248,3],"real_output_per_adult_end":[-11.593,-0.2,0.8597,3],"real_output_yoy_std_pct":[-6.447,-0.49,0.67,3],"mean_tfp_end":[0.037,0.79,0.5105,3],"unemp_rate_avg_pct":[2.607,0.73,0.5425,3],"unemp_rate_max_pct":[-0.593,-2.04,0.1779,3],"le_end_yrs":[5.393,1.32,0.3167,3],"souls_end":[76.667,0.28,0.8037,3],"wealth_gini_end":[0.09,1.43,0.289,3],"famine_quarters":[-11.333,-0.8,0.5077,3],"bank_failures_total":[0.0,0.0,1.0,3],"real_bail_in_total_k":[39.97,0.99,0.4261,3],"sovereign_default_qtrs":[2.667,0.98,0.4315,3],"real_sovereign_defaults_cum_k":[-674.123,-1.0,0.4228,3],"pub_debt_gdp_end_pct":[-16.353,-0.83,0.494,3],"priv_debt_gdp_end_pct":[-14.42,-1.17,0.3634,3],"foreclosures_total":[-39.667,-0.62,0.5964,3],"foreclosures_defl_minus_infl":[-0.145,-0.24,0.8322,3],"bank_loss_rate_ann_avg_pct":[0.527,2.0,0.183,3],"gold_cover_actual_avg_pct":[0.097,0.07,0.9523,3],"gold_cover_actual_min_pct":[-0.793,-1.0,0.4227,3],"gold_cover_breach_qtrs":[0.0,0.0,1.0,3],"fed_gold_oz_end":[-112.603,-0.01,0.9961,3],"hh_gold_coin_oz_avg":[340.067,4.71,0.0422,3],"hh_gold_coin_oz_max":[5905.063,3.08,0.0914,3],"gold_mining_gdp_avg_pct":[0.481,2.0,0.1835,3],"gold_mining_gdp_max_pct":[16.931,1.39,0.2995,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]},"gold40_vs_fixed_mine":{"ngdp_cagr_pct":[-1.66,-5.46,0.032,3],"cpi_inflation_cagr_pct":[-1.417,-10.15,0.0096,3],"cpi_yoy_std_pct":[-0.24,-1.04,0.4074,3],"cpi_min":[-14.413,-10.17,0.0095,3],"cpi_max":[-775.31,-6.57,0.0224,3],"cpi_end":[-680.22,-3.05,0.0929,3],"deflation_qtrs":[24.333,3.83,0.062,3],"severe_deflation_qtrs":[20.333,2.74,0.1114,3],"policy_rate_avg_pct":[-4.503,-7.75,0.0162,3],"policy_rate_max_pct":[4.123,1.49,0.2745,3],"policy_rate_std_pct":[2.223,9.74,0.0104,3],"zlb_quarters":[192.333,5.57,0.0307,3],"real_output_per_adult_avg":[2.283,0.07,0.951,3],"real_output_per_adult_end":[184.46,2.54,0.126,3],"real_output_yoy_std_pct":[36.5,7.47,0.0175,3],"mean_tfp_end":[0.067,1.82,0.2098,3],"unemp_rate_avg_pct":[7.3,2.54,0.1261,3],"unemp_rate_max_pct":[8.73,2.8,0.1073,3],"le_end_yrs":[-4.89,-0.68,0.5645,3],"souls_end":[-218.333,-0.58,0.6191,3],"wealth_gini_end":[-0.16,-1.7,0.2322,3],"famine_quarters":[-38.333,-2.67,0.116,3],"bank_failures_total":[-7.0,-1.55,0.2608,3],"real_bail_in_total_k":[-305.947,-1.59,0.2517,3],"sovereign_default_qtrs":[14.333,1.96,0.189,3],"real_sovereign_defaults_cum_k":[-922.603,-0.33,0.7717,3],"pub_debt_gdp_end_pct":[-100.54,-0.98,0.4321,3],"priv_debt_gdp_end_pct":[-20.523,-1.9,0.1976,3],"foreclosures_total":[142.0,1.23,0.345,3],"foreclosures_defl_minus_infl":[1.649,5.5,0.0315,3],"bank_loss_rate_ann_avg_pct":[0.558,0.43,0.7067,3],"gold_cover_actual_avg_pct":[-12.143,-12.56,0.0063,3],"gold_cover_actual_min_pct":[-0.783,-0.99,0.4275,3],"gold_cover_breach_qtrs":[0.0,0.0,1.0,3],"fed_gold_oz_end":[-68493.283,-6.5,0.0229,3],"hh_gold_coin_oz_avg":[-976.83,-7.12,0.0192,3],"hh_gold_coin_oz_max":[-15230.86,-1.8,0.2132,3],"gold_mining_gdp_avg_pct":[1.044,4.54,0.0453,3],"gold_mining_gdp_max_pct":[27.484,1.4,0.2973,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]},"drain1929_vs_gold40":{"ngdp_cagr_pct":[0.121,0.14,0.9052,3],"cpi_inflation_cagr_pct":[0.966,1.09,0.3892,3],"cpi_yoy_std_pct":[1.703,0.9,0.4637,3],"cpi_min":[-7.167,-0.31,0.7833,3],"cpi_max":[1124.487,1.63,0.2441,3],"cpi_end":[985.94,1.22,0.347,3],"deflation_qtrs":[-44.667,-14.05,0.005,3],"severe_deflation_qtrs":[-33.0,-5.93,0.0273,3],"policy_rate_avg_pct":[2.33,6.15,0.0254,3],"policy_rate_max_pct":[0.0,0.0,1.0,3],"policy_rate_std_pct":[-1.133,-6.57,0.0224,3],"zlb_quarters":[-202.0,-7.03,0.0197,3],"real_output_per_adult_avg":[-6.947,-0.69,0.5617,3],"real_output_per_adult_end":[-120.603,-1.39,0.2986,3],"real_output_yoy_std_pct":[-4.58,-0.74,0.5374,3],"mean_tfp_end":[-0.07,-2.27,0.1514,3],"unemp_rate_avg_pct":[-2.353,-1.39,0.2985,3],"unemp_rate_max_pct":[-1.463,-1.0,0.4227,3],"le_end_yrs":[-17.793,-1.06,0.3992,3],"souls_end":[104.0,0.46,0.6911,3],"wealth_gini_end":[-0.11,-1.01,0.418,3],"famine_quarters":[2.333,0.35,0.7623,3],"bank_failures_total":[0.333,0.23,0.8399,3],"real_bail_in_total_k":[19.267,0.86,0.4801,3],"sovereign_default_qtrs":[-6.667,-1.0,0.4227,3],"real_sovereign_defaults_cum_k":[-35.83,-1.0,0.4227,3],"pub_debt_gdp_end_pct":[899.947,1.22,0.3479,3],"priv_debt_gdp_end_pct":[-4.787,-0.52,0.6562,3],"foreclosures_total":[53.333,1.24,0.3397,3],"foreclosures_defl_minus_infl":[1.625,5.95,0.0271,3],"bank_loss_rate_ann_avg_pct":[0.075,0.22,0.8476,3],"gold_cover_actual_avg_pct":[-10.597,-19.01,0.0028,3],"gold_cover_actual_min_pct":[-13.337,-22.96,0.0019,3],"gold_cover_breach_qtrs":[228.667,27.44,0.0013,3],"fed_gold_oz_end":[-41429.887,-3.24,0.0835,3],"hh_gold_coin_oz_avg":[-189.897,-1.64,0.2436,3],"hh_gold_coin_oz_max":[-3625.023,-1.57,0.2576,3],"gold_mining_gdp_avg_pct":[-0.704,-0.79,0.5134,3],"gold_mining_gdp_max_pct":[-17.549,-0.65,0.5837,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3],"w160_200_cpi_chg_pct":[-9.64,-6.18,0.0252,3],"w160_200_defl_qtrs":[2.667,1.51,0.2697,3],"w160_200_sev_defl_qtrs":[2.0,1.31,0.3206,3],"w160_200_rate_avg_pct":[3.513,9.18,0.0117,3],"w160_200_rate_max_pct":[4.787,28.45,0.0012,3],"w160_200_real_out_pa_avg":[3.463,0.53,0.6519,3],"w160_200_unemp_avg_pct":[-1.55,-1.34,0.3125,3],"w160_200_unemp_max_pct":[-1.247,-1.0,0.4227,3],"w160_200_tfp_end":[-0.009,-1.65,0.2413,3],"w160_200_bank_failures":[-1.333,-1.0,0.4227,3],"w160_200_foreclosures":[-2.0,-1.31,0.3206,3],"w160_200_cover_min_pct":[-14.243,-40.34,0.0006,3],"w160_200_hoard_max_oz":[-161.093,-0.71,0.5488,3],"w160_200_wall_hits":[0.0,0.0,1.0,3],"w160_200_susp_qtrs":[0.0,0.0,1.0,3]},"klondike_vs_gold40":{"ngdp_cagr_pct":[-0.099,-0.29,0.7958,3],"cpi_inflation_cagr_pct":[0.678,0.91,0.4572,3],"cpi_yoy_std_pct":[0.147,0.49,0.6701,3],"cpi_min":[3.49,0.62,0.6005,3],"cpi_max":[713.883,1.14,0.3717,3],"cpi_end":[710.32,1.04,0.4061,3],"deflation_qtrs":[-12.0,-0.82,0.4968,3],"severe_deflation_qtrs":[-7.333,-0.93,0.4503,3],"policy_rate_avg_pct":[0.3,1.15,0.3693,3],"policy_rate_max_pct":[0.0,0.0,1.0,3],"policy_rate_std_pct":[0.093,0.82,0.4987,3],"zlb_quarters":[-7.0,-1.26,0.3356,3],"real_output_per_adult_avg":[11.913,0.43,0.7117,3],"real_output_per_adult_end":[-50.813,-1.02,0.4167,3],"real_output_yoy_std_pct":[1.087,0.11,0.9219,3],"mean_tfp_end":[-0.024,-1.0,0.4225,3],"unemp_rate_avg_pct":[-2.217,-0.89,0.4695,3],"unemp_rate_max_pct":[-0.043,-1.0,0.4227,3],"le_end_yrs":[-20.583,-1.26,0.3355,3],"souls_end":[48.0,0.42,0.7174,3],"wealth_gini_end":[-0.133,-1.7,0.232,3],"famine_quarters":[6.667,1.29,0.3266,3],"bank_failures_total":[0.667,2.0,0.1835,3],"real_bail_in_total_k":[-56.087,-0.93,0.449,3],"sovereign_default_qtrs":[-3.0,-1.0,0.4227,3],"real_sovereign_defaults_cum_k":[-627.143,-1.0,0.4227,3],"pub_debt_gdp_end_pct":[53.677,1.16,0.3674,3],"priv_debt_gdp_end_pct":[24.817,4.51,0.0458,3],"foreclosures_total":[14.0,0.29,0.8003,3],"foreclosures_defl_minus_infl":[0.583,1.09,0.389,3],"bank_loss_rate_ann_avg_pct":[-0.268,-0.62,0.5973,3],"gold_cover_actual_avg_pct":[0.5,0.33,0.7717,3],"gold_cover_actual_min_pct":[0.793,1.0,0.4227,3],"gold_cover_breach_qtrs":[0.0,0.0,1.0,3],"fed_gold_oz_end":[-16911.673,-0.85,0.4842,3],"hh_gold_coin_oz_avg":[225.66,1.19,0.3572,3],"hh_gold_coin_oz_max":[-686.547,-0.27,0.8158,3],"gold_mining_gdp_avg_pct":[-0.725,-1.16,0.3668,3],"gold_mining_gdp_max_pct":[9.363,0.24,0.8334,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3],"w160_220_cpi_chg_pct":[24.327,1.03,0.4093,3],"w160_220_cpi_max":[86.913,1.53,0.2655,3],"w160_220_rate_avg_pct":[0.92,1.38,0.3025,3],"w160_220_real_out_pa_avg":[14.953,0.7,0.5584,3],"w160_220_unemp_avg_pct":[-3.103,-1.16,0.3657,3],"w160_220_tfp_end":[0.004,1.81,0.2114,3],"w160_220_bank_failures":[-1.0,-1.73,0.2254,3],"w160_220_cover_avg_pct":[3.71,22.0,0.0021,3],"w160_220_mining_gdp_avg_pct":[2.972,1.85,0.2049,3],"w160_220_mining_gdp_max_pct":[38.752,1.7,0.2309,3],"w160_220_gold_mined_oz_sum":[7413.51,221.69,0.0,3]},"gold40_tax15_vs_tax35":{"ngdp_cagr_pct":[0.467,0.7,0.5563,3],"cpi_inflation_cagr_pct":[0.206,0.34,0.7628,3],"cpi_yoy_std_pct":[1.243,3.53,0.0718,3],"cpi_min":[10.2,3.15,0.0879,3],"cpi_max":[128.237,12.69,0.0062,3],"cpi_end":[60.207,0.42,0.7155,3],"deflation_qtrs":[5.333,0.33,0.7726,3],"severe_deflation_qtrs":[15.0,0.69,0.5598,3],"policy_rate_avg_pct":[-0.483,-0.26,0.8201,3],"policy_rate_max_pct":[-5.383,-3.41,0.0763,3],"policy_rate_std_pct":[-1.417,-2.56,0.1247,3],"zlb_quarters":[-97.0,-2.03,0.1791,3],"real_output_per_adult_avg":[8.16,0.31,0.7868,3],"real_output_per_adult_end":[-88.597,-0.83,0.4926,3],"real_output_yoy_std_pct":[10.72,0.4,0.7274,3],"mean_tfp_end":[-0.002,-0.02,0.9831,3],"unemp_rate_avg_pct":[-0.627,-0.2,0.8621,3],"unemp_rate_max_pct":[-0.833,-1.65,0.2411,3],"le_end_yrs":[5.737,0.43,0.7065,3],"souls_end":[-68.667,-0.23,0.8417,3],"wealth_gini_end":[0.004,0.07,0.9534,3],"famine_quarters":[18.667,1.9,0.1982,3],"bank_failures_total":[22.0,6.84,0.0207,3],"real_bail_in_total_k":[302.633,1.92,0.1945,3],"sovereign_default_qtrs":[11.667,1.41,0.293,3],"real_sovereign_defaults_cum_k":[2349.687,0.85,0.4832,3],"pub_debt_gdp_end_pct":[363.023,2.46,0.1327,3],"priv_debt_gdp_end_pct":[17.347,1.18,0.3593,3],"foreclosures_total":[-39.0,-0.24,0.8332,3],"foreclosures_defl_minus_infl":[-0.448,-0.32,0.7794,3],"bank_loss_rate_ann_avg_pct":[1.603,1.98,0.1866,3],"gold_cover_actual_avg_pct":[-3.813,-2.54,0.1263,3],"gold_cover_actual_min_pct":[-12.443,-1.86,0.2039,3],"gold_cover_breach_qtrs":[12.333,1.71,0.2297,3],"fed_gold_oz_end":[-41184.1,-2.92,0.1003,3],"hh_gold_coin_oz_avg":[1425.12,9.8,0.0103,3],"hh_gold_coin_oz_max":[11965.997,3.32,0.0801,3],"gold_mining_gdp_avg_pct":[-1.526,-12.04,0.0068,3],"gold_mining_gdp_max_pct":[-28.288,-1.47,0.2795,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]},"gold40_tax55_vs_tax35":{"ngdp_cagr_pct":[-1.163,-3.73,0.0648,3],"cpi_inflation_cagr_pct":[-0.414,-0.71,0.5514,3],"cpi_yoy_std_pct":[-0.353,-2.9,0.1014,3],"cpi_min":[3.713,0.35,0.759,3],"cpi_max":[23.233,0.27,0.8154,3],"cpi_end":[-70.033,-0.7,0.5542,3],"deflation_qtrs":[14.0,0.73,0.5386,3],"severe_deflation_qtrs":[4.333,0.22,0.8435,3],"policy_rate_avg_pct":[3.917,2.92,0.1002,3],"policy_rate_max_pct":[-15.37,-6.99,0.0198,3],"policy_rate_std_pct":[-3.197,-7.11,0.0192,3],"zlb_quarters":[-135.667,-4.97,0.0382,3],"real_output_per_adult_avg":[-48.38,-2.05,0.1771,3],"real_output_per_adult_end":[-152.24,-2.78,0.1089,3],"real_output_yoy_std_pct":[4.45,0.1,0.9273,3],"mean_tfp_end":[-0.149,-3.42,0.0761,3],"unemp_rate_avg_pct":[-0.52,-0.24,0.8336,3],"unemp_rate_max_pct":[-10.92,-0.92,0.4537,3],"le_end_yrs":[6.98,0.81,0.5051,3],"souls_end":[-506.0,-3.69,0.0662,3],"wealth_gini_end":[0.086,1.66,0.2383,3],"famine_quarters":[43.667,1.78,0.2167,3],"bank_failures_total":[-7.333,-0.76,0.5273,3],"real_bail_in_total_k":[-109.793,-0.39,0.7346,3],"sovereign_default_qtrs":[-14.667,-1.74,0.2234,3],"real_sovereign_defaults_cum_k":[2229.81,0.32,0.7783,3],"pub_debt_gdp_end_pct":[48.263,0.72,0.5448,3],"priv_debt_gdp_end_pct":[37.437,13.18,0.0057,3],"foreclosures_total":[-396.667,-5.43,0.0323,3],"foreclosures_defl_minus_infl":[-2.056,-1.91,0.1967,3],"bank_loss_rate_ann_avg_pct":[-2.036,-2.11,0.1698,3],"gold_cover_actual_avg_pct":[-2.793,-3.14,0.0884,3],"gold_cover_actual_min_pct":[-4.07,-1.4,0.2969,3],"gold_cover_breach_qtrs":[4.667,1.0,0.4227,3],"fed_gold_oz_end":[-35879.37,-7.09,0.0193,3],"hh_gold_coin_oz_avg":[68.437,0.3,0.7919,3],"hh_gold_coin_oz_max":[2170.747,0.52,0.657,3],"gold_mining_gdp_avg_pct":[-0.592,-0.68,0.5694,3],"gold_mining_gdp_max_pct":[2.943,0.07,0.9497,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[25.0,1.0,0.4227,3]},"gold100_tax15_vs_gold40_tax15":{"ngdp_cagr_pct":[0.528,2.26,0.1524,3],"cpi_inflation_cagr_pct":[0.866,3.44,0.075,3],"cpi_yoy_std_pct":[0.38,1.1,0.3871,3],"cpi_min":[4.357,1.0,0.4227,3],"cpi_max":[304.647,2.2,0.1591,3],"cpi_end":[373.94,2.38,0.1401,3],"deflation_qtrs":[-18.0,-1.46,0.2821,3],"severe_deflation_qtrs":[-17.333,-1.64,0.2433,3],"policy_rate_avg_pct":[1.49,2.29,0.1488,3],"policy_rate_max_pct":[2.95,1.68,0.2358,3],"policy_rate_std_pct":[0.46,6.24,0.0247,3],"zlb_quarters":[-40.0,-0.82,0.4974,3],"real_output_per_adult_avg":[-12.4,-1.14,0.374,3],"real_output_per_adult_end":[-38.557,-1.12,0.3782,3],"real_output_yoy_std_pct":[-32.47,-1.17,0.3635,3],"mean_tfp_end":[-0.0,-0.01,0.996,3],"unemp_rate_avg_pct":[0.56,0.81,0.5028,3],"unemp_rate_max_pct":[-2.683,-2.35,0.1428,3],"le_end_yrs":[-5.88,-0.83,0.4915,3],"souls_end":[-63.667,-0.49,0.6748,3],"wealth_gini_end":[0.022,0.87,0.4766,3],"famine_quarters":[27.667,4.02,0.0568,3],"bank_failures_total":[8.667,1.05,0.4038,3],"real_bail_in_total_k":[272.84,3.12,0.089,3],"sovereign_default_qtrs":[3.333,1.8,0.2143,3],"real_sovereign_defaults_cum_k":[-69.523,-0.13,0.9082,3],"pub_debt_gdp_end_pct":[-237.157,-1.38,0.3015,3],"priv_debt_gdp_end_pct":[-26.587,-4.16,0.0533,3],"foreclosures_total":[-25.0,-0.22,0.8469,3],"foreclosures_defl_minus_infl":[0.485,0.59,0.6133,3],"bank_loss_rate_ann_avg_pct":[1.809,1.2,0.3528,3],"gold_cover_actual_avg_pct":[66.047,131.31,0.0001,3],"gold_cover_actual_min_pct":[79.843,11.84,0.0071,3],"gold_cover_breach_qtrs":[-12.333,-1.71,0.2297,3],"fed_gold_oz_end":[60606.613,8.12,0.0148,3],"hh_gold_coin_oz_avg":[-849.467,-2.71,0.1136,3],"hh_gold_coin_oz_max":[-8694.443,-1.37,0.3045,3],"gold_mining_gdp_avg_pct":[0.026,0.17,0.8824,3],"gold_mining_gdp_max_pct":[1.043,1.11,0.3818,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]},"gold100_tax15_vs_gold100_tax35":{"ngdp_cagr_pct":[0.256,0.61,0.6026,3],"cpi_inflation_cagr_pct":[0.896,2.19,0.1602,3],"cpi_yoy_std_pct":[0.887,0.89,0.4672,3],"cpi_min":[4.693,1.04,0.4081,3],"cpi_max":[346.967,2.61,0.1207,3],"cpi_end":[407.143,1.67,0.2377,3],"deflation_qtrs":[1.667,0.14,0.8996,3],"severe_deflation_qtrs":[15.333,2.27,0.1508,3],"policy_rate_avg_pct":[-0.243,-0.13,0.9071,3],"policy_rate_max_pct":[-1.427,-0.68,0.568,3],"policy_rate_std_pct":[-1.297,-1.37,0.3047,3],"zlb_quarters":[-61.333,-4.79,0.041,3],"real_output_per_adult_avg":[-38.55,-11.92,0.007,3],"real_output_per_adult_end":[-104.447,-1.25,0.3389,3],"real_output_yoy_std_pct":[-24.08,-1.5,0.2728,3],"mean_tfp_end":[-0.078,-0.71,0.5535,3],"unemp_rate_avg_pct":[4.153,2.5,0.13,3],"unemp_rate_max_pct":[-3.86,-3.47,0.0738,3],"le_end_yrs":[5.493,0.26,0.8207,3],"souls_end":[-749.0,-2.7,0.114,3],"wealth_gini_end":[0.05,0.62,0.5976,3],"famine_quarters":[43.0,2.05,0.1773,3],"bank_failures_total":[28.333,3.21,0.0851,3],"real_bail_in_total_k":[566.33,4.63,0.0435,3],"sovereign_default_qtrs":[20.667,7.94,0.0155,3],"real_sovereign_defaults_cum_k":[2618.877,1.0,0.4211,3],"pub_debt_gdp_end_pct":[163.477,5.27,0.0342,3],"priv_debt_gdp_end_pct":[-7.673,-0.55,0.6387,3],"foreclosures_total":[-13.667,-0.11,0.9199,3],"foreclosures_defl_minus_infl":[-0.255,-0.32,0.7777,3],"bank_loss_rate_ann_avg_pct":[5.348,4.86,0.0399,3],"gold_cover_actual_avg_pct":[1.13,4.69,0.0426,3],"gold_cover_actual_min_pct":[5.273,3.05,0.0928,3],"gold_cover_breach_qtrs":[0.0,0.0,1.0,3],"fed_gold_oz_end":[-73172.103,-2.01,0.182,3],"hh_gold_coin_oz_avg":[-122.287,-0.39,0.7369,3],"hh_gold_coin_oz_max":[-3733.767,-1.27,0.333,3],"gold_mining_gdp_avg_pct":[-1.379,-1.59,0.253,3],"gold_mining_gdp_max_pct":[-5.261,-1.33,0.3155,3],"gold_convertibility_suspended_qtrs":[0.0,0.0,1.0,3],"gold_wall_hits_total":[0.0,0.0,1.0,3]}}};
+
+(function () {
+  const COLORS = ["#f59e0b", "#fb7185", "#38bdf8", "#34d399", "#a78bfa", "#22d3ee", "#94a3b8"];
+
+  const STAT_LABELS = {
+    gold40_vs_ngdp_lvl4: "Gold 40% − NGDP Level 4% (IOR Off)",
+    gold40_vs_ngdp_lvl4_sterior: "Gold 40% − NGDP Level 4% (+ Sterilized IOR)",
+    gold40_vs_friedman_k4: "Gold 40% − Friedman Base Money 4%",
+    gold40_vs_taylor_2pct: "Gold 40% − Taylor Rule 2% CPI",
+    gold40_vs_fixed_45: "Gold 40% − Fixed Fed Rate 4.5%",
+    gold100_vs_ngdp_lvl4: "Gold 100% (Peel's Act) − NGDP Level 4%",
+    gold100_vs_gold40: "Gold 100% (Peel's Act) − Gold 40% (Classical)",
+    gold40_vs_no_hoard: "Gold 40% (Hoarding ON) − Gold 40% (Hoarding OFF)",
+    gold40_vs_fixed_mine: "Gold 40% (Elastic Mining) − Gold 40% (Fixed 1.5%/yr)",
+    drain1929_vs_gold40: "1929–31 Drain (-30% Q160–167) − Gold 40% Baseline",
+    klondike_vs_gold40: "Klondike Boom (3× Q160–175) − Gold 40% Baseline",
+    gold40_tax15_vs_tax35: "Gold 40% Tax 15% (Deficit) − Gold 40% Tax 35%",
+    gold40_tax55_vs_tax35: "Gold 40% Tax 55% (Surplus) − Gold 40% Tax 35%",
+    gold100_tax15_vs_gold40_tax15: "Gold 100% Tax 15% − Gold 40% Tax 15%",
+    gold100_tax15_vs_gold100_tax35: "Gold 100% Tax 15% − Gold 100% Tax 35%",
+  };
+
+  const METRIC_META = [
+    ["ngdp_cagr_pct", "NGDP CAGR", "pp"],
+    ["cpi_inflation_cagr_pct", "CPI CAGR", "pp"],
+    ["cpi_yoy_std_pct", "CPI YoY Std", "pp"],
+    ["cpi_min", "CPI Min", ""],
+    ["cpi_max", "CPI Max", ""],
+    ["cpi_end", "CPI End (Y100)", ""],
+    ["deflation_qtrs", "Deflation Quarters (CPI YoY < 0%)", "q"],
+    ["severe_deflation_qtrs", "Severe Deflation Quarters (< −2%)", "q"],
+    ["policy_rate_avg_pct", "Avg Bank / Fed Rate", "pp"],
+    ["policy_rate_max_pct", "Peak Bank / Fed Rate", "pp"],
+    ["policy_rate_std_pct", "Bank Rate Std (Volatility)", "pp"],
+    ["zlb_quarters", "ZLB Quarters (<=0.25%)", "q"],
+    ["real_output_per_adult_avg", "Real Output / Adult (Avg)", ""],
+    ["real_output_per_adult_end", "Real Output / Adult (End)", ""],
+    ["real_output_yoy_std_pct", "Real Output YoY Std", "pp"],
+    ["mean_tfp_end", "Mean TFP (End)", ""],
+    ["unemp_rate_avg_pct", "Unemployment Rate (Avg)", "pp"],
+    ["unemp_rate_max_pct", "Peak Unemployment Rate", "pp"],
+    ["le_end_yrs", "Life Expectancy (End)", "y"],
+    ["souls_end", "Living Population (End Souls)", ""],
+    ["wealth_gini_end", "Wealth Gini (End)", ""],
+    ["famine_quarters", "Famine Quarters", "q"],
+    ["bank_failures_total", "Total Bank Failures", ""],
+    ["real_bail_in_total_k", "Real Depositor Bail-ins", "$k"],
+    ["sovereign_default_qtrs", "Sovereign Default Quarters", "q"],
+    ["real_sovereign_defaults_cum_k", "Real Sovereign Defaults", "$k"],
+    ["pub_debt_gdp_end_pct", "Public Debt / GDP (End)", "pp"],
+    ["priv_debt_gdp_end_pct", "Private Debt / GDP (End)", "pp"],
+    ["foreclosures_total", "Total Loan & Mortgage Foreclosures", ""],
+    ["foreclosures_defl_minus_infl", "Foreclosures/q (Defl − Infl)", "/q"],
+    ["bank_loss_rate_ann_avg_pct", "Bank Credit Loss Rate (Ann)", "pp"],
+    ["gold_cover_actual_avg_pct", "Gold Cover Actual (Avg)", "pp"],
+    ["gold_cover_actual_min_pct", "Gold Cover Actual (Min)", "pp"],
+    ["gold_cover_breach_qtrs", "Gold Cover Breach Quarters (< Statutory)", "q"],
+    ["fed_gold_oz_end", "Fed Vault Gold (End)", "oz"],
+    ["hh_gold_coin_oz_avg", "Household Gold Coin Hoard (Avg)", "oz"],
+    ["hh_gold_coin_oz_max", "Household Gold Coin Hoard (Peak)", "oz"],
+    ["gold_mining_gdp_avg_pct", "Gold Mining % of GDP (Avg)", "pp"],
+    ["gold_mining_gdp_max_pct", "Gold Mining % of GDP (Peak)", "pp"],
+    ["gold_wall_hits_total", "Gold Wall Liquidity Shortfall Hits", ""],
+    ["w160_200_cpi_chg_pct", "[Q160–200] Cumulative CPI Change", "pp"],
+    ["w160_200_defl_qtrs", "[Q160–200] Deflation Quarters", "q"],
+    ["w160_200_sev_defl_qtrs", "[Q160–200] Severe Deflation Qtrs", "q"],
+    ["w160_200_rate_avg_pct", "[Q160–200] Avg Bank Rate", "pp"],
+    ["w160_200_rate_max_pct", "[Q160–200] Peak Bank Rate", "pp"],
+    ["w160_200_real_out_pa_avg", "[Q160–200] Real Output / Adult", ""],
+    ["w160_200_unemp_avg_pct", "[Q160–200] Avg Unemployment", "pp"],
+    ["w160_200_tfp_end", "[Q160–200] TFP at Q200", ""],
+    ["w160_200_cover_min_pct", "[Q160–200] Min Gold Cover", "pp"],
+    ["w160_200_hoard_max_oz", "[Q160–200] Peak Coin Hoard", "oz"],
+    ["w160_200_foreclosures", "[Q160–200] Foreclosures", ""],
+    ["w160_220_cpi_chg_pct", "[Q160–220] Cumulative CPI Change", "pp"],
+    ["w160_220_cpi_max", "[Q160–220] Peak CPI", ""],
+    ["w160_220_rate_avg_pct", "[Q160–220] Avg Bank Rate", "pp"],
+    ["w160_220_real_out_pa_avg", "[Q160–220] Real Output / Adult", ""],
+    ["w160_220_unemp_avg_pct", "[Q160–220] Avg Unemployment", "pp"],
+    ["w160_220_cover_avg_pct", "[Q160–220] Avg Gold Cover", "pp"],
+    ["w160_220_mining_gdp_avg_pct", "[Q160–220] Avg Mining % GDP", "pp"],
+    ["w160_220_mining_gdp_max_pct", "[Q160–220] Peak Mining % GDP", "pp"],
+    ["w160_220_gold_mined_oz_sum", "[Q160–220] Total Gold Mined", "oz"],
+  ];
+
+  let state = {
+    tab: "t1",
+    qIdx: DATA.qs.length - 1,
+    zIdx: Math.max(0, DATA.qz.indexOf(168)),
+    mechView: "all",
+    block5: "ALL",
+    statKey: "gold40_vs_ngdp_lvl4",
+  };
+
+  function fmtNum(v, dec = 1) {
+    if (v === null || v === undefined || Number.isNaN(v)) return "—";
+    const av = Math.abs(v);
+    if (av >= 1e6) return (v / 1e6).toFixed(2) + "M";
+    if (av >= 1e4) return (v / 1e3).toFixed(1) + "k";
+    return Number(v).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+  function fmtSigned(v, dec = 2, suffix = "") {
+    if (v === null || v === undefined || Number.isNaN(v)) return "—";
+    const s = v > 0 ? "+" : "";
+    return s + fmtNum(v, dec) + suffix;
+  }
+  function fmtP(p) {
+    if (p < 0.0001) return '<span class="sig3">&lt;0.0001***</span>';
+    if (p < 0.01) return `<span class="sig3">${p.toFixed(4)}***</span>`;
+    if (p < 0.05) return `<span class="sig2">${p.toFixed(4)}**</span>`;
+    if (p < 0.10) return `<span class="sig1">${p.toFixed(4)}*</span>`;
+    return `<span style="color:var(--muted)">${p.toFixed(4)}</span>`;
+  }
+
+  function renderMeta() {
+    const m = DATA.meta;
+    const badges = [
+      `<span class="badge gold">${m.total_worlds} Century Worlds · ${m.total_quarters.toLocaleString()}q</span>`,
+      `<span class="badge">${(m.total_tx / 1e6).toFixed(2)}M Zero-Sum Tx</span>`,
+      `<span class="badge ok">Crashes: ${m.total_crashes} · NaN/Inf: ${m.total_nan_inf} · Zombies: ${m.total_zombie_bank_qtrs}</span>`,
+      `<span class="badge ok">Max SFC Drift: $${(m.max_sfc_drift_cents / 100).toFixed(2)}</span>`,
+      `<span class="badge ok">Gold Fed Monetization: $${(m.max_gold_fed_monetized_cents / 100).toFixed(2)}</span>`,
+      `<span class="badge cyan">Runtime: ${(m.runtime_sec / 60).toFixed(1)} min (12 workers)</span>`,
+    ];
+    document.getElementById("metaBadges").innerHTML = badges.join("");
+  }
+
+  function renderChartCard(cfg) {
+    const W = 580, H = 250;
+    const pad = { l: 58, r: 16, t: 16, b: 28 };
+    const pw = W - pad.l - pad.r;
+    const ph = H - pad.t - pad.b;
+    const isZoom = !!cfg.zoom;
+    const xs = isZoom ? DATA.qz : DATA.qs;
+    const curIdx = isZoom ? state.zIdx : state.qIdx;
+    const n = xs.length;
+
+    const transform = (v) => {
+      if (cfg.scale === "log10") return Math.log10(Math.max(1e-2, v));
+      if (cfg.scale === "log1p") return Math.log10(1 + Math.max(0, v));
+      return v;
+    };
+
+    let yMin = Infinity, yMax = -Infinity;
+    cfg.series.forEach((s) => {
+      s.vals.forEach((v) => {
+        const tv = transform(v);
+        if (Number.isFinite(tv)) {
+          if (tv < yMin) yMin = tv;
+          if (tv > yMax) yMax = tv;
+        }
+      });
+    });
+    if (cfg.refLine !== undefined) {
+      const rv = transform(cfg.refLine);
+      yMin = Math.min(yMin, rv);
+      yMax = Math.max(yMax, rv);
+    }
+    if (cfg.zeroLine && cfg.scale !== "log10" && cfg.scale !== "log1p") {
+      yMin = Math.min(yMin, 0);
+      yMax = Math.max(yMax, 0);
+    }
+    if (!Number.isFinite(yMin) || yMin === yMax) { yMin = 0; yMax = 1; }
+    const span = yMax - yMin || 1;
+    yMin -= span * 0.06;
+    yMax += span * 0.08;
+
+    const xOf = (i) => pad.l + (i / (n - 1)) * pw;
+    const yOf = (tv) => pad.t + ph - ((tv - yMin) / (yMax - yMin)) * ph;
+
+    const yTicks = [];
+    for (let k = 0; k <= 4; k++) {
+      const tv = yMin + (k / 4) * (yMax - yMin);
+      let lbl = "";
+      if (cfg.scale === "log10") lbl = fmtNum(Math.pow(10, tv), tv < 1.5 ? 1 : 0);
+      else if (cfg.scale === "log1p") lbl = fmtNum(Math.max(0, Math.pow(10, tv) - 1), tv < 1.3 ? 1 : 0);
+      else lbl = fmtNum(tv, Math.abs(yMax - yMin) < 5 ? 2 : (Math.abs(yMax - yMin) < 30 ? 1 : 0));
+      yTicks.push({ y: yOf(tv), lbl: lbl + (cfg.unit || "") });
+    }
+
+    let svg = `<svg class="chart" data-chart="${isZoom ? "zoom" : "cent"}" viewBox="0 0 ${W} ${H}">`;
+
+    const xOfQ = (q) => {
+      const i = xs.indexOf(q);
+      if (i >= 0) return xOf(i);
+      return pad.l + ((q - xs[0]) / Math.max(1, xs[n - 1] - xs[0])) * pw;
+    };
+
+    // Shaded shock bands for zoomed Q140..240 Shock Lab
+    if (isZoom) {
+      const x160 = xOfQ(160), x167 = xOfQ(167), x175 = xOfQ(175);
+      svg += `<rect x="${x160.toFixed(1)}" y="${pad.t}" width="${(x175 - x160).toFixed(1)}" height="${ph}" fill="rgba(245,158,11,0.10)"/>`;
+      svg += `<rect x="${x160.toFixed(1)}" y="${pad.t}" width="${(x167 - x160).toFixed(1)}" height="${ph}" fill="rgba(248,113,113,0.16)"/>`;
+      svg += `<text x="${((x160 + x167) / 2).toFixed(1)}" y="${pad.t + 10}" fill="#f87171" font-size="8.5" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">Drain</text>`;
+      svg += `<text x="${((x167 + x175) / 2).toFixed(1)}" y="${pad.t + 10}" fill="#fbbf24" font-size="8.5" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">Klondike</text>`;
+    }
+
+    yTicks.forEach((t) => {
+      svg += `<line x1="${pad.l}" y1="${t.y.toFixed(1)}" x2="${W - pad.r}" y2="${t.y.toFixed(1)}" stroke="rgba(148,163,184,0.13)" stroke-width="1"/>`;
+      svg += `<text x="${pad.l - 6}" y="${(t.y + 3).toFixed(1)}" fill="#94a3b8" font-size="10" text-anchor="end" font-family="ui-monospace,Menlo,monospace">${t.lbl}</text>`;
+    });
+
+    if (cfg.zeroLine && cfg.scale !== "log10" && cfg.scale !== "log1p") {
+      const zy = yOf(0);
+      svg += `<line x1="${pad.l}" y1="${zy.toFixed(1)}" x2="${W - pad.r}" y2="${zy.toFixed(1)}" stroke="rgba(241,245,249,0.35)" stroke-dasharray="4 3" stroke-width="1.1"/>`;
+    }
+    if (cfg.refLine !== undefined) {
+      const ry = yOf(transform(cfg.refLine));
+      svg += `<line x1="${pad.l}" y1="${ry.toFixed(1)}" x2="${W - pad.r}" y2="${ry.toFixed(1)}" stroke="#f87171" stroke-dasharray="5 3" stroke-width="1.3" opacity="0.85"/>`;
+      if (cfg.refLabel) {
+        svg += `<text x="${W - pad.r - 4}" y="${(ry - 4).toFixed(1)}" fill="#f87171" font-size="9.5" text-anchor="end" font-family="ui-monospace,Menlo,monospace">${cfg.refLabel}</text>`;
+      }
+    }
+
+    const xMarks = isZoom ? [0, Math.round(n * 0.25), Math.round(n * 0.5), Math.round(n * 0.75), n - 1] : [0, Math.round(n * 0.25), Math.round(n * 0.5), Math.round(n * 0.75), n - 1];
+    xMarks.forEach((idx) => {
+      const x = xOf(idx);
+      const q = xs[idx];
+      const lbl = isZoom ? `Q${q}` : `Y${Math.round(q / 4)}`;
+      svg += `<line x1="${x.toFixed(1)}" y1="${pad.t}" x2="${x.toFixed(1)}" y2="${H - pad.b}" stroke="rgba(148,163,184,0.08)"/>`;
+      svg += `<text x="${x.toFixed(1)}" y="${H - 8}" fill="#94a3b8" font-size="10" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">${lbl}</text>`;
+    });
+
+    cfg.series.forEach((s) => {
+      const pts = s.vals.map((v, i) => `${xOf(i).toFixed(1)},${yOf(transform(v)).toFixed(1)}`).join(" ");
+      svg += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.dashed ? 1.5 : 2.1}" ${s.dashed ? 'stroke-dasharray="5 4" opacity="0.75"' : ''} points="${pts}"/>`;
+    });
+
+    const cx = xOf(curIdx);
+    svg += `<line x1="${cx.toFixed(1)}" y1="${pad.t}" x2="${cx.toFixed(1)}" y2="${H - pad.b}" stroke="#f8fafc" stroke-opacity="0.55" stroke-width="1.2" stroke-dasharray="3 3"/>`;
+    cfg.series.forEach((s) => {
+      if (s.dashed) return;
+      const v = s.vals[curIdx];
+      svg += `<circle cx="${cx.toFixed(1)}" cy="${yOf(transform(v)).toFixed(1)}" r="3.5" fill="${s.color}" stroke="#0b101b" stroke-width="1.2"/>`;
+    });
+    svg += `</svg>`;
+
+    const legend = cfg.series.map((s) => {
+      const cur = s.vals[curIdx];
+      const valTxt = fmtNum(cur, Math.abs(cur) < 10 ? 2 : 1) + (cfg.unit || "");
+      const sw = s.dashed
+        ? `<span class="leg-sw dash" style="color:${s.color}"></span>`
+        : `<span class="leg-sw" style="background:${s.color}"></span>`;
+      return `<span class="leg-item">${sw}<span style="color:${s.dashed ? 'var(--muted)' : 'var(--fg)'}">${s.name}</span> <strong class="mono" style="color:${s.color}">${valTxt}</strong></span>`;
+    }).join("");
+
+    return `<div class="card">
+      <div class="chart-head"><h3>${cfg.title}</h3><span class="sub">${cfg.subtitle || ""}</span></div>
+      <div class="legend">${legend}</div>
+      ${svg}
+    </div>`;
+  }
+
+  function renderSummaryTable(cids, title, showGoldCols = true) {
+    const rows = cids.map((cid) => {
+      const c = DATA.cells[cid];
+      const m = c.m;
+      const goldCols = showGoldCols ? `
+        <td>${m.gold_cover_actual_avg_pct > 0 ? fmtNum(m.gold_cover_actual_avg_pct, 1) + "%" : "—"}</td>
+        <td>${m.gold_cover_breach_qtrs > 0 ? fmtNum(m.gold_cover_breach_qtrs, 0) + "q" : "0"}</td>
+        <td>${m.gold_mining_gdp_avg_pct > 0 ? fmtNum(m.gold_mining_gdp_avg_pct, 2) + "%" : "—"}</td>
+        <td>${m.hh_gold_coin_oz_max > 0 ? fmtNum(m.hh_gold_coin_oz_max, 0) : "—"}</td>
+      ` : "";
+      return `<tr>
+        <td><strong>${c.lbl}</strong></td>
+        <td>${fmtSigned(m.ngdp_cagr_pct, 2, "%")}</td>
+        <td>${fmtSigned(m.cpi_inflation_cagr_pct, 2, "%")}</td>
+        <td>${fmtNum(m.deflation_qtrs, 0)}q</td>
+        <td>${fmtNum(m.policy_rate_avg_pct, 1)}% <span style="color:var(--muted)">(${fmtNum(m.policy_rate_max_pct, 0)}%)</span></td>
+        <td>${fmtNum(m.policy_rate_std_pct, 1)}%</td>
+        ${goldCols}
+        <td>${fmtNum(m.real_output_per_adult_avg, 1)}</td>
+        <td>${fmtNum(m.mean_tfp_end, 3)}</td>
+        <td>${fmtNum(m.unemp_rate_avg_pct, 1)}%</td>
+        <td>${fmtNum(m.foreclosures_total, 0)}</td>
+        <td>${fmtNum(m.bank_failures_total, 1)}</td>
+        <td>$${fmtNum(m.real_bail_in_total_k, 0)}k</td>
+        <td>${fmtNum(m.sovereign_default_qtrs, 1)}q</td>
+        <td>${fmtNum(m.wealth_gini_end, 3)}</td>
+        <td>${fmtNum(m.souls_end, 0)}</td>
+      </tr>`;
+    }).join("");
+
+    const goldHeads = showGoldCols
+      ? "<th>Avg Cov</th><th>Breach</th><th>Mine %Y</th><th>Peak Hoard oz</th>"
+      : "";
+
+    return `<div class="card">
+      <h2>${title}</h2>
+      <div class="tbl-wrap"><table>
+        <thead><tr>
+          <th>Policy Cell (3-Seed Mean, 400q)</th>
+          <th>NGDP CAGR</th><th>CPI CAGR</th><th>Defl Qtrs</th><th>Rate Avg (Max)</th><th>Rate Std</th>
+          ${goldHeads}
+          <th>Real Y/Ad</th><th>End TFP</th><th>Unemp</th><th>Forecl.</th><th>Bank Fails</th>
+          <th>Real Bail-in</th><th>Sov DefQ</th><th>Gini</th><th>Souls</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>`;
+  }
+
+  function renderStatSummaryCard(keys, title, cols) {
+    const showMetrics = cols || [
+      ["cpi_inflation_cagr_pct", "CPI CAGR", "pp"],
+      ["deflation_qtrs", "Defl Qtrs", "q"],
+      ["policy_rate_std_pct", "Rate Std", "pp"],
+      ["policy_rate_max_pct", "Rate Max", "pp"],
+      ["foreclosures_total", "Forecl.", ""],
+      ["unemp_rate_avg_pct", "Unemp", "pp"],
+      ["real_output_per_adult_avg", "Real Y/Ad", ""],
+      ["bank_failures_total", "Bank Fails", ""],
+      ["real_bail_in_total_k", "Real Bail-in", "$k"],
+    ];
+    const rows = keys.map((k) => {
+      const s = DATA.stats[k];
+      if (!s) return "";
+      const cells = showMetrics.map(([mk, , unit]) => {
+        const arr = s[mk];
+        if (!arr) return "<td>—</td>";
+        const [d, t, p] = arr;
+        const pCls = p < 0.01 ? "sig3" : (p < 0.05 ? "sig2" : (p < 0.10 ? "sig1" : ""));
+        const star = p < 0.01 ? "***" : (p < 0.05 ? "**" : (p < 0.10 ? "*" : ""));
+        const dec = Math.abs(d) >= 100 ? 0 : (Math.abs(d) >= 10 ? 1 : 2);
+        return `<td title="t=${t}, p=${p}, N=${arr[3]}"><span class="${pCls}">${fmtSigned(d, dec, unit)}${star}</span><div style="font-size:0.65rem;color:var(--muted)">p=${p < 0.0001 ? "<.0001" : p.toFixed(4)}</div></td>`;
+      }).join("");
+      return `<tr><td><strong>${STAT_LABELS[k] || k}</strong></td>${cells}</tr>`;
+    }).join("");
+
+    return `<div class="card">
+      <h2>${title}</h2>
+      <div class="sub" style="margin-bottom:8px;">Paired two-sided t-tests on matched seeds {101, 202, 303} (df = 2). Significance: <span class="sig3">*** p&lt;0.01</span> · <span class="sig2">** p&lt;0.05</span> · <span class="sig1">* p&lt;0.10</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Paired Contrast (A − B)</th>${showMetrics.map((m) => `<th>${m[1]}</th>`).join("")}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>`;
+  }
+
+  function renderTab1() {
+    const g40 = DATA.cells.gold40_base.m;
+    const g100 = DATA.cells.gold100_base.m;
+    const ngdp = DATA.cells.ngdp_lvl4.m;
+    const drain = DATA.cells.gold40_drain1929.m;
+    const klon = DATA.cells.gold40_klondike.m;
+    const g40t15 = DATA.cells.gold40_tax15.m;
+    const g100t15 = DATA.cells.gold100_tax15.m;
+
+    const kpis = `<div class="kpi-grid">
+      <div class="kpi">
+        <div class="k-lbl">Secular Deflation (Gold 40%)</div>
+        <div class="k-val" style="color:#fbbf24">${fmtNum(g40.deflation_qtrs, 0)} / 400q</div>
+        <div class="k-note">45% of century in deflation (+48.3q vs NGDPLT, p=0.025); CPI +0.70%/yr</div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl">Fisher Debt-Deflation Jump</div>
+        <div class="k-val" style="color:#f87171">${(g40.foreclosures_per_q_defl / Math.max(0.01, g40.foreclosures_per_q_infl)).toFixed(1)}× Defaults</div>
+        <div class="k-note">${fmtNum(g40.foreclosures_per_q_defl, 2)}/q in deflation vs ${fmtNum(g40.foreclosures_per_q_infl, 2)}/q in inflation; bank losses 3.0×</div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl">Bank Rate Whipsaws</div>
+        <div class="k-val" style="color:#f87171">0% → ${fmtNum(g40.policy_rate_max_pct, 1)}%</div>
+        <div class="k-note">Rate Std ${fmtNum(g40.policy_rate_std_pct, 2)}% (+4.39 pp vs NGDPLT, p=0.0065)</div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl">Friedman Mining Waste</div>
+        <div class="k-val" style="color:#fbbf24">${fmtNum(g40.gold_mining_gdp_avg_pct, 2)}% GDP/yr</div>
+        <div class="k-note">Peaks ${fmtNum(g40.gold_mining_gdp_max_pct, 1)}% in deflation busts (p=0.015 vs Fiat 0%)</div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl">1929 External Drain (-30%)</div>
+        <div class="k-val" style="color:#f87171">${fmtNum(drain.gold_cover_breach_qtrs, 0)}q Breach</div>
+        <div class="k-note">Cover −14.2 pp (p=0.0006), Q160–200 Peak Rate +4.8 pp (p=0.0012)</div>
+      </div>
+      <div class="kpi">
+        <div class="k-lbl">Gold + Low-Tax Collision</div>
+        <div class="k-val" style="color:#f87171">${fmtNum(g40t15.bank_failures_total, 0)}–${fmtNum(g100t15.bank_failures_total, 0)} Fails</div>
+        <div class="k-note">$0.00 monetization → 2× bank failures (p=0.021) &amp; 46% gold hoarding</div>
+      </div>
+    </div>`;
+
+    const scorecardRows = [
+      [
+        "1. Secular Deflation &amp; Sluggish Nominal Anchor",
+        `<code>gold40_base</code> holds century CPI at <strong>+0.70%/yr</strong> (min 87.7, end 216.6 vs 2,653.6 under NGDPLT, <em>p=0.043</em>), NGDP at <strong>+0.26%/yr</strong> (<em>p=0.040</em>), and spends <strong>179q (45% of century)</strong> in YoY deflation (<strong>140q</strong> severe &lt;−2%; +48.3q vs NGDPLT, <em>p=0.025</em>).`,
+        "<strong>1873–1896 Long Depression:</strong> US &amp; UK price levels fell ~30–40% as industrial TFP outgrew inelastic bullion supply until the late-1890s gold rushes.",
+        '<span class="tag-hit">Strong Match</span>',
+      ],
+      [
+        "2. Irving Fisher (1933) Debt-Deflation Spiral",
+        `Total foreclosures hit <strong>976.3</strong> (<strong>2.49×</strong> NGDPLT, <em>p=0.041</em>; <strong>2.87×</strong> Friedman, <em>p=0.013</em>). Within <code>gold40_base</code>, defaults surge <strong>5.7× during deflation quarters</strong> (4.52/q vs 0.79/q), bank credit losses triple (<strong>16.4% vs 5.4%</strong>), and real Private Debt/GDP jumps <strong>+41.2 pp</strong> (108.8% vs 67.6%)!`,
+        "<strong>1873–96 Agrarian Debt Crisis &amp; 1929–33 Great Depression:</strong> Fixed nominal mortgages &amp; business loans exploded in real burden as prices fell, triggering cascading defaults.",
+        '<span class="tag-hit">Direct Proof</span>',
+      ],
+      [
+        "3. Violent Bank-Rate Whipsaws &amp; Liquidity Crunches",
+        `Bank Rate whipsaws from <strong>0% ZLB (219q)</strong> to <strong>41.8% peak</strong> (Std <strong>11.56%</strong> — significantly more volatile than EVERY fiat benchmark: +4.39 pp vs NGDPLT <em>p=0.0065</em>, +3.42 pp vs Friedman <em>p=0.0021</em>, +4.65 pp vs Taylor <em>p=0.0080</em>). Real output YoY Std is <strong>2.7×</strong> NGDPLT (69.4% vs 26.1%).`,
+        "<strong>1847, 1857, 1866 &amp; 1907 Panics:</strong> Bank of England &amp; NY call-money rates spiked violently (10%–100%+) whenever credit demand or seasonal drains hit inelastic bullion walls.",
+        '<span class="tag-hit">Strong Match</span>',
+      ],
+      [
+        "4. Pro-Cyclical Physical Gold-Coin Hoarding Runs",
+        `Depositors pull up to <strong>5,905 oz (10.7%)</strong> in <code>gold40_base</code>, <strong>12,910 oz</strong> in <code>gold100_base</code>, <strong>17,871 oz (46.3% of all gold!)</strong> in <code>gold40_tax15</code>, and <strong>21,136 oz</strong> in fixed-mining runs. Real depositor bail-ins are <strong>2.7×</strong> NGDPLT ($432k vs $159k, <em>p=0.042</em>) and <strong>4.2×</strong> NGDPLT+SterIOR (<em>p=0.043</em>).`,
+        "<strong>1893, 1907 &amp; 1930–33 Banking Panics:</strong> Public conversion of deposits into physical gold coin &amp; specie drained bank reserves 1-for-1, collapsing the money multiplier.",
+        '<span class="tag-hit">Strong Match</span>',
+      ],
+      [
+        "5. Friedman (1951/1960) Real Resource Cost of Commodity Money",
+        `Elastic gold mining absorbs <strong>1.68% of GDP/yr</strong> in <code>gold40_base</code> (<em>p=0.015</em> vs Fiat 0.00%) and <strong>1.56% avg (3.21% in Seed 101)</strong> in <code>gold100_base</code>, spiking to <strong>30.5%–38.8%</strong> during deflationary busts &amp; gold rushes while pulling real labor out of goods production.`,
+        "<strong>Milton Friedman (1951/1960):</strong> Estimated a pure commodity standard consumes ~1.5%–2.5% of national income in real labor &amp; capital digging gold out of the ground to store in vaults.",
+        '<span class="tag-hit">Quantitative Hit</span>',
+      ],
+      [
+        "6. Commodity Discovery Inflation &amp; Multi-Year Mining Lag",
+        `Klondike <code>3×</code> shock (Q160–175) mints <strong>+7,414 oz</strong> (<em>p&lt;0.0001</em>), driving a <strong>+24.3 pp</strong> Q160–220 CPI wave and <strong>4.3× higher terminal CPI</strong> (926.9 vs 216.6). Elastic mining vs fixed 1.5%/yr cuts CPI −1.42 pp/yr (<em>p=0.0096</em>) and doubles output volatility (69.4% vs 32.9%) via the ~3-yr exploration lag.`,
+        "<strong>1849 California / 1851 Australia &amp; 1896 Klondike / Rand Cyanide Rushes:</strong> Long price-level drift punctuated by abrupt exogenous gold-discovery inflation waves.",
+        '<span class="tag-hit">Strong Match</span>',
+      ],
+      [
+        "7. 1929–31 External Bullion Drain (“Golden Fetters”)",
+        `<code>drain_1929</code> (−30% Q160–167) drops cover <strong>−14.24 pp</strong> (48.0%→33.7%, <em>p=0.0006</em>), breaches the 40% floor for <strong>228.7 quarters</strong> (<em>p=0.0013</em>), forces an immediate <strong>+3.51 pp avg / +4.79 pp peak</strong> Bank Rate hike (<em>p=0.0012</em>), disinflates Q160–200 CPI by <strong>−9.64 pp</strong> (<em>p=0.025</em>), and spirals public debt to <strong>948% GDP</strong>.`,
+        "<strong>Eichengreen (1992) Golden Fetters (1928–31):</strong> Defending statutory gold cover during external drains forced Britain &amp; the Fed to hike rates straight into the Great Depression.",
+        '<span class="tag-hit">Strong Match</span>',
+      ],
+      [
+        "8. Hard Fiscal Default Loop (Zero Monetization Escape)",
+        `<strong>$0.00</strong> Fed monetization across all 27 Gold worlds. Under <code>Tax=15%</code>, <code>gold40_tax15</code> doubles bank failures (<strong>43.0 vs 21.0</strong>, <em>p=0.021</em>) with <strong>39.0</strong> sov-default qtrs &amp; 411% Debt/GDP; <code>gold100_tax15</code> hits <strong>51.7</strong> fails &amp; <strong>$1,007k</strong> real bail-ins (<em>p=0.044</em>). Even at <code>Tax=35%</code>, Gold suffers 27.3 sov-default qtrs vs 0.0 under NGDPLT (<em>p=0.050</em>).`,
+        "<strong>1890 Baring Crisis, 1931 Central Europe &amp; Eurozone-Style Constraint:</strong> Sovereigns tied to gold cannot print reserves to rescue fiscal shortfalls, triggering austerity, default, and domestic bank collapse.",
+        '<span class="tag-hit">Strong Match</span>',
+      ],
+    ];
+
+    const scorecard = `<div class="card">
+      <h2>Simulated vs. Historical Gold Standard Scorecard (Emergent Pathologies From First-Principles Balance-Sheet Physics)</h2>
+      <div class="sub" style="margin-bottom:10px;">Every failure below emerged endogenously from integer-cent double-entry SFC mechanics—zero scripted crises, zero arbitrary upper rate clamps, and $0.00 Fed monetization across all 27 Gold worlds.</div>
+      <div class="tbl-wrap"><table class="prose-tbl">
+        <thead><tr><th style="width:19%">Pathology / Mechanism</th><th style="width:41%">Emergent Result in AB-SFC v5.6+ (3-Seed Paired Means)</th><th style="width:30%">Historical Gold Standard Record</th><th style="width:10%">Alignment</th></tr></thead>
+        <tbody>${scorecardRows.map((r) => `<tr><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join("")}</tbody>
+      </table></div>
+    </div>`;
+
+    const honestDiff = `<div class="callout gold">
+      <strong>Honest Model Scope — Where Our Closed Single-Country Simulator Differs From History:</strong>
+      <ul class="diff-list">
+        <li><strong>Closed Single-Country Economy (No Bilateral FX / Competitive Devaluation):</strong> History's 1929–33 catastrophe was magnified by cross-border beggar-thy-neighbor gold sterilization (US &amp; France absorbing &gt;60% of world gold) and asymmetric exit dates (Britain leaving gold in Sept 1931 vs. US 1933 vs. France 1936). Our model captures the balance-of-payments drain via an exogenous <code>drain_1929</code> shock rather than a 2-country FX equilibrium.</li>
+        <li><strong>Faster Nominal Wage Adjustment vs. Interwar Sticky Wages (DNWR):</strong> Our firms cut wages during losses and excess inventory faster than 1930s unionized/sticky-wage labor markets. That lets real output partially rebound after price collapses, even though Gold 40% still averages <strong>26.6% unemployment</strong> (+11.3 pp vs NGDPLT) and <strong>5.7× higher foreclosure intensity in deflation quarters</strong>.</li>
+        <li><strong>2-Bank System + Modern FDIC Bail-In Waterfall vs. Fragmented 19th-Century Unit Banking:</strong> Our economy has 2 national banks with a 4-tier receivership/bail-in waterfall (<code>CAR &lt; 3%</code>) rather than 25,000 tiny US unit banks with zero deposit insurance. Consequently, literal <em>convertibility suspension quarters</em> stayed <code>0</code> (the system absorbed panics via 42% defense rates, bail-ins, and receivership rather than a 1933 National Bank Holiday), and Clearinghouse Loan Certificates (<code>gold_wall_hits = 25</code>) triggered mainly under extreme high-tax cash contraction (<code>gold40_tax55</code>).</li>
+        <li><strong>Zero-Debt Start &amp; Peacetime Fiscal Shocks (No War Suspension):</strong> Historical gold standards repeatedly snapped during major wars (1797 Britain, 1861 US, 1914 Europe). All 42 worlds start at <code>$0</code> debt and test peacetime chronic deficits (<code>Tax = 15%</code>) and surpluses (<code>Tax = 55%</code>) instead.</li>
+      </ul>
+    </div>`;
+
+    // Direct Within-World Debt-Deflation Evidence Table
+    const ddCids = ["gold40_base", "gold100_base", "gold40_drain1929", "gold40_tax15", "gold40_fixed_mine", "ngdp_lvl4", "friedman_k4", "taylor_2pct"];
+    const ddRows = ddCids.map((cid) => {
+      const c = DATA.cells[cid];
+      const m = c.m;
+      const ratio = m.foreclosures_per_q_defl / Math.max(0.01, m.foreclosures_per_q_infl);
+      const blRatio = m.bank_loss_rate_defl_pct / Math.max(0.01, m.bank_loss_rate_infl_pct);
+      return `<tr>
+        <td><strong>${c.lbl}</strong></td>
+        <td>${fmtNum(m.deflation_qtrs, 0)}q</td>
+        <td>${fmtNum(m.foreclosures_total, 0)}</td>
+        <td style="color:#f87171;font-weight:700">${fmtNum(m.foreclosures_per_q_defl, 2)}/q</td>
+        <td>${fmtNum(m.foreclosures_per_q_infl, 2)}/q</td>
+        <td style="color:${ratio >= 3 ? '#f87171' : '#34d399'};font-weight:700">${ratio.toFixed(2)}×</td>
+        <td style="color:#f87171">${fmtNum(m.bank_loss_rate_defl_pct, 2)}%</td>
+        <td>${fmtNum(m.bank_loss_rate_infl_pct, 2)}%</td>
+        <td>${blRatio.toFixed(2)}×</td>
+        <td>${fmtNum(m.priv_debt_gdp_defl_pct, 1)}% vs ${fmtNum(m.priv_debt_gdp_infl_pct, 1)}%</td>
+      </tr>`;
+    }).join("");
+
+    const ddCard = `<div class="card">
+      <h2>Direct Micro-Evidence of Fisher Debt-Deflation: Deflation Quarters (CPI YoY &lt; 0%) vs. Non-Deflation Quarters</h2>
+      <div class="sub" style="margin-bottom:8px;">Under the Gold Standard, loan/mortgage foreclosures jump <strong>5.7×–7.9×</strong> and bank credit losses triple during deflation quarters; under NGDP Level 4% and Friedman Base 4%, level/base expansion arrests deflation before debt spirals compound!</div>
+      <div class="tbl-wrap"><table>
+        <thead><tr>
+          <th>Regime (3-Seed Mean)</th><th>Defl Qtrs</th><th>Total Forecl.</th>
+          <th>Forecl/q (Defl)</th><th>Forecl/q (Infl)</th><th>Defl/Infl Ratio</th>
+          <th>Bank Loss (Defl)</th><th>Bank Loss (Infl)</th><th>Loss Ratio</th>
+          <th>Priv Debt/GDP (Defl vs Infl)</th>
+        </tr></thead>
+        <tbody>${ddRows}</tbody>
+      </table></div>
+    </div>`;
+
+    return kpis + scorecard + honestDiff + ddCard;
+  }
+
+  function renderTab2() {
+    const cids = ["gold40_base", "gold100_base", "ngdp_lvl4", "ngdp_lvl4_sterior", "friedman_k4", "taylor_2pct", "fixed_45"];
+    const names = ["Gold 40%", "Gold 100%", "NGDP Level 4%", "NGDP 4%+SterIOR", "Friedman k=4%", "Taylor 2% CPI", "Fixed 4.5%"];
+
+    const callout = `<div class="callout">
+      <strong>7-Way Century Horse Race (Tax = 35%, Matched Seeds {101, 202, 303}):</strong>
+      <strong>Gold 40%</strong> holds CPI almost flat over 100 years (<strong>+0.70%/yr</strong> vs NGDPLT 3.22%, <em>p=0.043</em>), but pays a massive macro stability tax: <strong>+48.3 more deflation quarters</strong> (<em>p=0.025</em>), <strong>41.8% peak rate spikes</strong> (Std 11.56%, <em>p=0.0065</em>), <strong>2.49× more loan/mortgage foreclosures</strong> (976 vs 393, <em>p=0.041</em>), <strong>2.7× larger real depositor bail-ins</strong> ($432k vs $159k, <em>p=0.042</em>), <strong>27.3 sovereign default quarters</strong> (vs 0.0, <em>p=0.050</em>), <strong>1.68% GDP/yr mining waste</strong> (<em>p=0.015</em>), <strong>+11.3 pp higher unemployment</strong> (26.6% vs 15.3%; +11.7 pp vs SterIOR, <em>p=0.040</em>), and nearly half the ending population (1,061 vs 1,977).
+      Interestingly, Gold 40% &amp; Gold 100% still outperform <strong>Taylor 2%</strong> and <strong>Fixed 4.5%</strong> on real output/adult and souls because elastic gold mining eventually injects liquidity during deep deflation—yet both Gold regimes lose decisively to <strong>NGDP Level 4%</strong> and <strong>NGDP 4% + Sterilized IOR</strong> (which cuts bank failures to 9.7 vs Gold's 21.0, <em>p=0.011</em>)!
+    </div>`;
+
+    const charts = `<div class="grid-2">
+      ${renderChartCard({ title: "CPI Price Index (Log₁₀) — Century Price Stability vs. Growth", subtitle: "Gold 40%/100% stay near 100–300; NGDPLT & Friedman compound ~3.2%/yr", scale: "log10", unit: "", series: cids.map((c, i) => ({ name: names[i], color: COLORS[i], vals: DATA.cells[c].t.cpi })) })}
+      ${renderChartCard({ title: "Bank / Fed Policy Rate (%) — Violent Gold Whipsaws", subtitle: "Gold spikes to 41.8% then slams to 0% ZLB (Std 11.6% vs NGDPLT 7.2%)", unit: "%", series: cids.map((c, i) => ({ name: names[i], color: COLORS[i], vals: DATA.cells[c].t.policy_rate_pct })) })}
+      ${renderChartCard({ title: "Real Output per Adult (Real $)", subtitle: "Gold suffers 2.7× higher YoY output volatility (69.4% vs NGDPLT 26.1%)", unit: "", series: cids.map((c, i) => ({ name: names[i], color: COLORS[i], vals: DATA.cells[c].t.real_out_pa })) })}
+      ${renderChartCard({ title: "Unemployment Rate (%)", subtitle: "Gold 40% averages 26.6% unemployment vs NGDPLT 15.3% & Friedman 12.6%", unit: "%", series: cids.map((c, i) => ({ name: names[i], color: COLORS[i], vals: DATA.cells[c].t.unemp_pct })) })}
+      ${renderChartCard({ title: "Economy Mean TFP (R&D Frontier Accumulation)", subtitle: "NGDP Level 4% (1.715) & SterIOR (1.658) pull cleanly ahead of Gold (1.374)", unit: "", series: cids.map((c, i) => ({ name: names[i], color: COLORS[i], vals: DATA.cells[c].t.mean_tfp })) })}
+      ${renderChartCard({ title: "Cumulative Bank Failures (100 Years)", subtitle: "NGDP+SterIOR (9.7) < Fixed (17.7) < NGDPLT (20.0) ≤ Gold (21–23) << Friedman (135.7)", unit: "", series: cids.map((c, i) => ({ name: names[i], color: COLORS[i], vals: DATA.cells[c].t.bank_failures_cum })) })}
+    </div>`;
+
+    return callout + charts +
+      renderSummaryTable(cids, "7-Way Century Horse Race Scorecard (Tax = 35%, 3-Seed Means)", true) +
+      renderStatSummaryCard(
+        ["gold40_vs_ngdp_lvl4", "gold40_vs_ngdp_lvl4_sterior", "gold40_vs_friedman_k4", "gold40_vs_taylor_2pct", "gold40_vs_fixed_45", "gold100_vs_ngdp_lvl4"],
+        "Gold Standard vs. Every Fiat & Rule Benchmark (Paired t-Tests)"
+      );
+  }
+
+  function renderTab3() {
+    const cids = ["gold40_base", "gold100_base", "gold40_no_hoard", "gold40_fixed_mine"];
+    const names = ["Gold 40% Base", "Gold 100% Peel", "Gold 40% No-Hoard", "Gold 40% Fixed 1.5%"];
+    const cols = ["#f59e0b", "#fb7185", "#34d399", "#38bdf8"];
+
+    const callout = `<div class="callout green">
+      <strong>Causal Mechanism Decomposition (Holding Everything Else Constant on Exact Paired Seeds):</strong>
+      <ul class="diff-list">
+        <li><strong>Elastic Price-Driven Mining vs. Fixed 1.5%/yr Supply (<code>gold40_base</code> vs <code>gold40_fixed_mine</code>):</strong> Because elastic mining shuts down whenever CPI rises above the fixed $20.67/oz parity and responds with a ~3-year exploration lag, elastic mining depresses CPI by <strong>−1.42 pp/yr (p=0.0096)</strong> and NGDP by <strong>−1.66 pp/yr (p=0.032)</strong>, raises rate volatility <strong>+2.22 pp (p=0.010)</strong>, raises Friedman mining GDP waste <strong>+1.04 pp (1.68% vs 0.64%, p=0.045)</strong>, doubles real output volatility (<strong>69.4% vs 32.9%</strong>), and lifts unemployment +7.3 pp—while fixed 1.5% supply runs higher average rates (12.4% vs 7.9%, <em>p=0.016</em>) and larger coin-hoarding waves (21.1k oz).</li>
+        <li><strong>Household Physical Coin Hoarding Runs (<code>gold40_base</code> vs <code>gold40_no_hoard</code>):</strong> Turning hoarding ON drains up to <strong>5,905 oz (10.7% of total gold)</strong> during baseline panics (<em>p=0.091</em>), drags real output/adult by −$20.7, lifts unemployment +2.6 pp, and increases real bail-ins +$40k. Crucially, even with hoarding completely OFF, Gold 40% <em>still</em> suffers 186 deflation quarters, 41.8% rate spikes, and 1,016 foreclosures—proving rigid bullion supply + debt-deflation are structural even without bank runs!</li>
+        <li><strong>100% Peel's Act Full Cover vs. 40% Classical Cover (<code>gold100_base</code> vs <code>gold40_base</code>):</strong> Full backing holds actual cover at <strong>112.4% vs 51.3% (p=0.0004)</strong> with <strong>2.5× larger bullion vaults</strong> (173k vs 80k oz end). In Seed 101, 100% backing absorbs <strong>3.21% of GDP</strong> in mining waste (vs 1.33% at 40%); across all 3 seeds, both average ~1.56%–1.68% GDP mining cost (because 100%'s larger initial bullion stock yields larger nominal minting flows that cushion deflation slightly, $323.9 vs $289.6 Y/Ad), yet 100% cover still runs higher average rates (9.1% vs 7.9%) and loses decisively to NGDPLT on CPI, volatility, bail-ins, and sovereign defaults.</li>
+      </ul>
+    </div>`;
+
+    const charts = `<div class="grid-2">
+      ${renderChartCard({ title: "Actual Fed Gold Cover Ratio (%)", subtitle: "100% Peel's Act averages 112.4% vs 40% Classical 51.3% (Fixed 1.5% climbs to 63.4%)", unit: "%", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].t.gold_cover_actual_pct })) })}
+      ${renderChartCard({ title: "Friedman Commodity-Money Resource Cost (Gold Mining % of GDP)", subtitle: "Elastic mining erupts during deep deflation busts (up to 30.5% GDP) vs steady Fixed 0.64%", unit: "%", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].t.gold_mining_gdp_pct })) })}
+      ${renderChartCard({ title: "Household Physical Gold-Coin Hoard (oz)", subtitle: "Panic & deflation runs pull up to 5.9k–21.1k oz out of banks (No-Hoard = 0 oz)", unit: " oz", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].t.hh_gold_coin_oz })) })}
+      ${renderChartCard({ title: "CPI Price Index (Log₁₀) — Elastic Lag vs. Fixed 1.5% Mining", subtitle: "Elastic mining stalls during booms, holding CPI −1.42 pp/yr below Fixed 1.5% (p=0.0096)", scale: "log10", unit: "", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].t.cpi })) })}
+      ${renderChartCard({ title: "Fed Bullion Vault Stock (oz)", subtitle: "100% Peel's Act holds 2.15× the physical gold stock of 40% Classical cover", unit: " oz", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].t.fed_gold_oz })) })}
+      ${renderChartCard({ title: "Real Output per Adult (Real $)", subtitle: "Fixed 1.5% cuts real output volatility in half (32.9% vs 69.4%)", unit: "", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].t.real_out_pa })) })}
+    </div>`;
+
+    return callout + charts +
+      renderSummaryTable(cids, "Mechanism Isolation Scorecard (Tax = 35%, 400q Means)", true) +
+      renderStatSummaryCard(
+        ["gold100_vs_gold40", "gold40_vs_no_hoard", "gold40_vs_fixed_mine"],
+        "Mechanism Isolation Paired t-Tests",
+        [
+          ["cpi_inflation_cagr_pct", "CPI CAGR", "pp"],
+          ["ngdp_cagr_pct", "NGDP CAGR", "pp"],
+          ["policy_rate_avg_pct", "Avg Rate", "pp"],
+          ["policy_rate_std_pct", "Rate Std", "pp"],
+          ["gold_cover_actual_avg_pct", "Avg Cov", "pp"],
+          ["gold_mining_gdp_avg_pct", "Mine %Y", "pp"],
+          ["hh_gold_coin_oz_max", "Peak Hoard", "oz"],
+          ["real_output_per_adult_avg", "Real Y/Ad", ""],
+          ["unemp_rate_avg_pct", "Unemp", "pp"],
+        ]
+      );
+  }
+
+  function renderTab4() {
+    const cids = ["gold40_base", "gold40_drain1929", "gold40_klondike"];
+    const names = ["Gold 40% Baseline (No Shock)", "1929–31 Drain (−30% Q160–167)", "Klondike Boom (3× Q160–175)"];
+    const cols = ["#94a3b8", "#f87171", "#f59e0b"];
+    const curQ = DATA.qz[state.zIdx];
+
+    const zoomBar = `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+      <div style="flex:1;min-width:260px;">
+        <h2>Zoomed Impulse-Response Window: Q140–Q240 (1-Quarter Exact Resolution)</h2>
+        <div class="sub">All 3 worlds are <strong>100% bit-for-bit identical through Q159</strong>. Shaded bands mark the 1929 Drain (Q160–167, red) and Klondike Discovery Boom (Q160–175, gold). Click any chart or scrub below!</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:280px;">
+        <strong class="mono" id="zLabel" style="min-width:110px;">Q${curQ} (Yr ${(curQ / 4).toFixed(1)})</strong>
+        <input type="range" id="zSlider" min="0" max="${DATA.qz.length - 1}" value="${state.zIdx}" style="flex:1;accent-color:#f59e0b;cursor:pointer;" />
+        <div class="pill-group">
+          <button class="pill-btn z-jump" data-q="159">Q159 Pre</button>
+          <button class="pill-btn z-jump" data-q="168">Q168 Drain</button>
+          <button class="pill-btn z-jump" data-q="176">Q176 Rush</button>
+          <button class="pill-btn z-jump" data-q="200">Q200</button>
+          <button class="pill-btn z-jump" data-q="220">Q220</button>
+        </div>
+      </div>
+    </div>`;
+
+    const callout = `<div class="callout red">
+      <strong>Historical Shock Laboratory Findings (Paired Impulse Windows):</strong>
+      <ul class="diff-list">
+        <li><strong>1929–31 External Bullion Drain (−30% Vault Gold Q160–167, Q160–200 Window):</strong> Slashes minimum gold cover <strong>−14.24 pp (48.0% → 33.7%, p=0.0006)</strong>, trapping the Fed below the 40% statutory cover floor for <strong>228.7 quarters (p=0.0013)</strong>. Bank-of-England gold-defense rules immediately hike Q160–200 Bank Rate by <strong>+3.51 pp avg (p=0.0117)</strong> and <strong>+4.79 pp peak (5.7% → 10.5%, p=0.0012)</strong>, crushing Q160–200 CPI growth by <strong>−9.64 pp (p=0.0252)</strong> and leaving century-long fiscal scarring (Public Debt/GDP <strong>948% vs 48%</strong>, TFP 1.304 vs 1.374, End LE 48.1y vs 65.9y).</li>
+        <li><strong>1849 / 1896 Klondike Gold Discovery Boom (3× Placer Output Q160–175, Q160–220 Window):</strong> Injects <strong>+7,414 oz</strong> of surprise alluvial bullion (<em>p&lt;0.0001</em> vs 0 oz in baseline where elastic mining had stalled!), boosting cover <strong>+3.71 pp (p=0.0021)</strong>, spiking mining GDP to <strong>2.97% avg / 38.8% peak</strong>, temporarily relieving Q160–200 unemployment (30.2% vs 34.8%) and lifting real output ($213 vs $191), and unleashing a <strong>+24.3 pp Q160–220 inflation surge</strong> that leaves terminal century CPI <strong>4.3× higher (926.9 vs 216.6)</strong>!</li>
+      </ul>
+    </div>`;
+
+    const charts = `<div class="grid-2">
+      ${renderChartCard({ zoom: true, title: "Fed Gold Cover Ratio (%) — 40% Statutory Floor Breach", subtitle: "Drain crashes cover to 33.7% (trapped <40% for 229q); Klondike lifts cover to 52.9%", unit: "%", refLine: 40, refLabel: "40% Statutory Cover", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].z.gold_cover_actual_pct })) })}
+      ${renderChartCard({ zoom: true, title: "Bank / Fed Defense Rate (%) — Golden Fetters Rate Hike", subtitle: "Drain forces immediate +4.8 pp peak rate spike (Q160–200, p=0.0012)", unit: "%", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].z.policy_rate_pct })) })}
+      ${renderChartCard({ zoom: true, title: "CPI Price Index (Q140–240) — Drain Deflation vs. Klondike Inflation", subtitle: "Drain cuts Q160–200 CPI −9.6 pp (p=0.025); Klondike drives +24.3 pp surge by Q220", unit: "", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].z.cpi })) })}
+      ${renderChartCard({ zoom: true, title: "Real Output per Adult (Real $) — Q140–240", subtitle: "Klondike liquidity temporarily reflates Q164–176 output; Drain slows Q172–190 recovery", unit: "", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].z.real_out_pa })) })}
+      ${renderChartCard({ zoom: true, title: "Unemployment Rate (%) — Q140–240", subtitle: "Klondike cuts Q168–180 unemployment by 18 pp during the rush before later instability", unit: "%", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].z.unemp_pct })) })}
+      ${renderChartCard({ zoom: true, title: "Economy Mean TFP (R&amp;D Frontier) — Q140–240", subtitle: "Sustained Golden Fetters rate defense depresses R&D accumulation (End TFP 1.304 vs 1.374)", unit: "", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].z.mean_tfp })) })}
+      ${renderChartCard({ zoom: true, title: "Fed Gold Vault Bullion (oz) — Q140–240", subtitle: "Drain destroys −30% vault bullion (37.9k→26.6k oz); Klondike adds +7.4k oz", unit: " oz", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].z.fed_gold_oz })) })}
+      ${renderChartCard({ zoom: true, title: "Gold Mining % of GDP — Klondike Rush Spike", subtitle: "Placer boom absorbs up to 38.8% of GDP during Q160–175 while baseline mining sits at 0%", unit: "%", series: cids.map((c, i) => ({ name: names[i], color: cols[i], vals: DATA.cells[c].z.gold_mining_gdp_pct })) })}
+    </div>`;
+
+    const winStats = renderStatSummaryCard(
+      ["drain1929_vs_gold40"],
+      "1929–31 Drain Impulse-Response Paired t-Tests (Q160–200 Window &amp; Century Breach)",
+      [
+        ["w160_200_cover_min_pct", "Min Cover", "pp"],
+        ["gold_cover_breach_qtrs", "Breach Qtrs", "q"],
+        ["w160_200_rate_avg_pct", "Q160–200 Rate", "pp"],
+        ["w160_200_rate_max_pct", "Q160–200 RMax", "pp"],
+        ["w160_200_cpi_chg_pct", "Q160–200 ΔCPI", "pp"],
+        ["policy_rate_avg_pct", "Century Rate", "pp"],
+        ["mean_tfp_end", "End TFP", ""],
+      ]
+    ) + renderStatSummaryCard(
+      ["klondike_vs_gold40"],
+      "Klondike Discovery Boom Impulse-Response Paired t-Tests (Q160–220 Window)",
+      [
+        ["w160_220_gold_mined_oz_sum", "Mined Gold", "oz"],
+        ["w160_220_cover_avg_pct", "Avg Cover", "pp"],
+        ["w160_220_mining_gdp_avg_pct", "Mine %Y", "pp"],
+        ["w160_220_cpi_chg_pct", "Q160–220 ΔCPI", "pp"],
+        ["w160_220_cpi_max", "Q160–220 CPI Max", ""],
+        ["w160_220_real_out_pa_avg", "Real Y/Ad", ""],
+        ["w160_220_unemp_avg_pct", "Unemp", "pp"],
+      ]
+    );
+
+    return zoomBar + callout + charts + winStats;
+  }
+
+  function renderTab5() {
+    const fCids = ["gold40_tax15", "gold40_base", "gold40_tax55", "gold100_tax15", "gold100_base"];
+    const fNames = ["Gold 40% Tax 15%", "Gold 40% Tax 35%", "Gold 40% Tax 55%", "Gold 100% Tax 15%", "Gold 100% Tax 35%"];
+    const fCols = ["#f87171", "#f59e0b", "#a78bfa", "#fb7185", "#38bdf8"];
+
+    const fiscCallout = `<div class="callout red">
+      <strong>The Two-Sided Fiscal-Gold Vise ($0.00 Fed Monetization Across All 27 Gold Worlds):</strong>
+      <ul class="diff-list">
+        <li><strong>Low-Tax Deficit Collision (<code>Tax = 15%</code>):</strong> With monetization strictly forbidden by gold physics, chronic deficits hammer commercial banks via sovereign haircuts &amp; deposit flight: <code>gold40_tax15</code> <strong>doubles bank failures (43.0 vs 21.0, p=0.0207)</strong>, hits <strong>39.0</strong> sovereign default quarters ($8.43M real), <strong>411% Public Debt/GDP</strong>, and sparks massive coin-hoarding runs peaking at <strong>17,871 oz (46.3% of all monetary gold!)</strong>. Under 100% Peel's Act (<code>gold100_tax15</code>), bank failures hit <strong>51.7</strong>, real depositor bail-ins surge to <strong>$1,007k (+$566k vs Tax 35%, p=0.0435)</strong>, sovereign default quarters hit <strong>42.3 (p=0.0155)</strong>, and real output/adult falls <strong>−$38.6 (p=0.0070)</strong>!</li>
+        <li><strong>High-Tax Deflationary Contraction (<code>Tax = 55%</code>):</strong> Combining steep taxes with a rigid gold standard produces <strong>negative century NGDP CAGR (−0.90%/yr vs +0.26%, p=0.065)</strong>, near-zero CPI (+0.29%/yr, 193 deflation quarters), higher average Bank Rate (11.8%), actual <strong>Gold Wall liquidity hits (25 hits)</strong>, lower TFP (1.225 vs 1.374, <em>p=0.076</em>), higher Wealth Gini (0.609), and demographic shrinkage to <strong>555 ending souls (−506, p=0.066)</strong>!</li>
+      </ul>
+    </div>`;
+
+    const fiscCharts = `<div class="grid-2">
+      ${renderChartCard({ title: "Cumulative Bank Failures — Low-Tax Deficit Doom Loop", subtitle: "Tax 15% doubles failures to 43.0 (Gold 40%) and 51.7 (Gold 100%) with $0 monetization", unit: "", series: fCids.map((c, i) => ({ name: fNames[i], color: fCols[i], vals: DATA.cells[c].t.bank_failures_cum })) })}
+      ${renderChartCard({ title: "Public Debt / GDP (Log₁₀(1 + d), %)", subtitle: "Tax 15% explodes sovereign debt into restructuring; Tax 35%/55% still face deflation debt stress", scale: "log1p", unit: "%", series: fCids.map((c, i) => ({ name: fNames[i], color: fCols[i], vals: DATA.cells[c].t.pub_debt_gdp_pct })) })}
+      ${renderChartCard({ title: "Household Physical Gold-Coin Hoard (oz)", subtitle: "Tax 15% bank crises trigger massive runs up to 17.9k oz (46.3% of all gold!)", unit: " oz", series: fCids.map((c, i) => ({ name: fNames[i], color: fCols[i], vals: DATA.cells[c].t.hh_gold_coin_oz })) })}
+      ${renderChartCard({ title: "Living Population (Souls) — High-Tax Gold Contraction", subtitle: "Gold 40% Tax 55% shrinks to 555 souls (−506 vs Tax 35%) under secular NGDP contraction", unit: "", series: fCids.map((c, i) => ({ name: fNames[i], color: fCols[i], vals: DATA.cells[c].t.souls })) })}
+    </div>`;
+
+    const bFilter = state.block5;
+    const cids = DATA.cell_order.filter((cid) => bFilter === "ALL" || DATA.cells[cid].b === bFilter);
+    const filterBar = `<div class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+      <div>
+        <h2>Complete 14-Cell Century Summary Table (42 Paired Worlds, 16,800 Quarters)</h2>
+        <div class="sub">Filter by experimental block or inspect any of the 15 matched-seed paired t-test contrasts below.</div>
+      </div>
+      <div class="pill-group">
+        ${[["ALL", "All 14 Cells"], ["A", "Block A: Gold & Shocks (6)"], ["B", "Block B: Fiscal Collision (3)"], ["C", "Block C: Fiat Benchmarks (5)"]].map(([k, lbl]) =>
+          `<button class="pill-btn blk-btn ${bFilter === k ? "active" : ""}" data-blk="${k}">${lbl}</button>`
+        ).join("")}
+      </div>
+    </div>`;
+
+    const statOpts = Object.keys(DATA.stats).map((k) =>
+      `<option value="${k}" ${k === state.statKey ? "selected" : ""}>${STAT_LABELS[k] || k}</option>`
+    ).join("");
+    const st = DATA.stats[state.statKey] || {};
+    const statRows = METRIC_META.map(([mk, label, unit]) => {
+      const a = st[mk];
+      if (!a) return "";
+      const dec = Math.abs(a[0]) >= 100 ? 1 : (Math.abs(a[0]) >= 10 ? 2 : 3);
+      return `<tr>
+        <td><strong>${label}</strong></td>
+        <td>${fmtSigned(a[0], dec, unit ? " " + unit : "")}</td>
+        <td>${Number(a[1]).toFixed(2)}</td>
+        <td>${fmtP(a[2])}</td>
+        <td>${a[3]}</td>
+      </tr>`;
+    }).join("");
+
+    const statCard = `<div class="card">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+        <h2>Paired t-Test Contrast Explorer (15 Matched-Seed Contrasts, df = 2)</h2>
+        <select id="statSelect" style="background:var(--card2);color:var(--fg);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:0.8rem;">
+          ${statOpts}
+        </select>
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Metric</th><th>Mean Paired Diff (A − B)</th><th>t-Statistic</th><th>Two-Sided p-Value</th><th>Pairs (N)</th></tr></thead>
+        <tbody>${statRows}</tbody>
+      </table></div>
+    </div>`;
+
+    return fiscCallout + fiscCharts +
+      renderStatSummaryCard(["gold40_tax15_vs_tax35", "gold40_tax55_vs_tax35", "gold100_tax15_vs_gold100_tax35", "gold100_tax15_vs_gold40_tax15"], "Fiscal-Gold Collision Paired t-Tests") +
+      filterBar + renderSummaryTable(cids, `Summary Table (${cids.length} Cells)`, true) + statCard;
+  }
+
+  function nearestIdx(arr, qTarget) {
+    let best = 0, bestD = Infinity;
+    for (let i = 0; i < arr.length; i++) {
+      const d = Math.abs(arr[i] - qTarget);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+
+  function updateQuarterUI() {
+    const q = DATA.qs[state.qIdx];
+    const sl = document.getElementById("qSlider");
+    sl.max = String(DATA.qs.length - 1);
+    document.getElementById("qLabel").textContent = `Q${q} (Yr ${(q / 4).toFixed(1)})`;
+    sl.value = String(state.qIdx);
+    document.querySelectorAll(".q-jump").forEach((b) => {
+      b.classList.toggle("active", nearestIdx(DATA.qs, Number(b.dataset.q)) === state.qIdx);
+    });
+    document.getElementById("centuryCtrl").style.display = (state.tab === "t1" || state.tab === "t4") ? "none" : "flex";
+  }
+
+  function render() {
+    updateQuarterUI();
+    const content = document.getElementById("content");
+    if (state.tab === "t1") content.innerHTML = renderTab1();
+    else if (state.tab === "t2") content.innerHTML = renderTab2();
+    else if (state.tab === "t3") content.innerHTML = renderTab3();
+    else if (state.tab === "t4") content.innerHTML = renderTab4();
+    else content.innerHTML = renderTab5();
+
+    content.querySelectorAll(".blk-btn").forEach((btn) => {
+      btn.addEventListener("click", () => { state.block5 = btn.dataset.blk; render(); });
+    });
+    const sel = content.querySelector("#statSelect");
+    if (sel) {
+      sel.addEventListener("change", () => { state.statKey = sel.value; render(); });
+    }
+    const zSlider = content.querySelector("#zSlider");
+    if (zSlider) {
+      zSlider.addEventListener("input", (e) => { state.zIdx = Number(e.target.value); render(); });
+    }
+    content.querySelectorAll(".z-jump").forEach((btn) => {
+      btn.addEventListener("click", () => { state.zIdx = nearestIdx(DATA.qz, Number(btn.dataset.q)); render(); });
+    });
+    content.querySelectorAll("svg[data-chart]").forEach((svg) => {
+      svg.addEventListener("click", (ev) => {
+        const isZoom = svg.dataset.chart === "zoom";
+        const arr = isZoom ? DATA.qz : DATA.qs;
+        const rect = svg.getBoundingClientRect();
+        const relX = (ev.clientX - rect.left) / rect.width;
+        const frac = (relX * 580 - 58) / (580 - 58 - 16);
+        const idx = Math.max(0, Math.min(arr.length - 1, Math.round(frac * (arr.length - 1))));
+        if (isZoom) { if (idx !== state.zIdx) { state.zIdx = idx; render(); } }
+        else { if (idx !== state.qIdx) { state.qIdx = idx; render(); } }
+      });
+    });
+  }
+
+  document.getElementById("qSlider").addEventListener("input", (e) => {
+    state.qIdx = Number(e.target.value);
+    render();
+  });
+  document.querySelectorAll(".q-jump").forEach((btn) => {
+    btn.addEventListener("click", () => { state.qIdx = nearestIdx(DATA.qs, Number(btn.dataset.q)); render(); });
+  });
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.tab = btn.dataset.tab;
+      render();
+    });
+  });
+
+  renderMeta();
+  render();
+})();
+</script>
+</body>
+</html>

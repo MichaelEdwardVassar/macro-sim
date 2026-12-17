@@ -5,7 +5,7 @@ Repeatable static-site generator for MichaelEdwardVassar/macro-sim GitHub Pages 
 Generates:
   - docs/.nojekyll
   - docs/assets/style.css
-  - docs/index.html                (Hub Home + Quick Start + 9-Report Interactive Experiment Atlas)
+  - docs/index.html                (Hub Home + Quick Start + 10-Report Interactive Experiment Atlas)
   - docs/guide.html                (Hyperlinked Instruction System & Policy Toggle Reference)
   - docs/rules.html                (Hyperlinked DECISION_RULES.md + dynamic GitHub source line map)
   - docs/conversation.html         (Sanitized, searchable, 10-chapter interactive conversation archive)
@@ -64,6 +64,26 @@ class ReportMeta:
 
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
+    ReportMeta(
+        filename="exp5_gold_standard.html",
+        short_label="Exp 5: Gold Standard",
+        title="Experiment 5 — 100-Year Gold Standard Century Study & Historical Scorecard",
+        category="Gold Standard",
+        accent="amber",
+        scale="42 paired century worlds (400q each) · 283.2M zero-sum tx · $0.00 drift · $0.00 monetization",
+        commit="a1cfa12",
+        runner="run_gold_standard_experiment.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-monetary-regimes",
+        finding=(
+            "Reproduces every major domestic & shock pathology of the historical Gold Standard from "
+            "first principles: secular deflation (179q, CPI +0.70%/yr vs NGDPLT +3.22%, p=0.043), "
+            "5.7× Fisher debt-deflation foreclosure jump in deflation quarters (976 vs 393, p=0.041), "
+            "violent 0%→41.8% Bank Rate whipsaws (Std 11.6%, p=0.0065), 1.68% GDP Friedman mining "
+            "resource cost (p=0.015), 1929 drain 229q cover breach (p=0.0013), Klondike +24.3 pp "
+            "inflation surge, and 2× bank failures under Tax=15% deficits with $0.00 Fed monetization."
+        ),
+    ),
     ReportMeta(
         filename="exp4_ngdp_century.html",
         short_label="Exp 4: 100-Yr NGDP",
@@ -384,18 +404,19 @@ CHAPTERS: List[ChapterDef] = [
     ChapterDef(
         chapter_id="ch10-ngdp-gold-hub",
         number=10,
-        title="Experiment 4: 100-Year NGDP Targeting, Unified Monetary Menu, Gold Standard & Docs Hub",
-        short_title="10. Exp 4 NGDP, Gold & Docs Hub",
+        title="Experiments 4 & 5: 100-Year NGDP Targeting, Gold Standard, Unified Monetary Menu & Docs Hub",
+        short_title="10. Exp 4–5: NGDP, Gold & Hub",
         start_step=1187,
         end_step=999999,
         summary=(
-            "Building the unified 5-regime Monetary Policy Menu (fixed_rate, ngdp_level, ngdp_growth, "
-            "taylor_rule, base_money_growth) plus Treasury-sterilized IOR, running the 60-world 100-year "
-            "NGDP Century Study, scoping the Gold Standard experiment, and publishing this GitHub Pages Hub."
+            "Building the unified 6-regime Monetary Policy Menu (fixed_rate, ngdp_level, ngdp_growth, "
+            "taylor_rule, base_money_growth, gold_standard) plus Treasury-sterilized IOR, running the "
+            "60-world 100-year NGDP Century Study (Exp 4) and 42-world Gold Standard vs. History Century "
+            "Study (Exp 5), and publishing this 10-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b"],
-        reports=["exp4_ngdp_century.html"],
-        rules_anchors=[("Unified Monetary Regimes", "sec-monetary-regimes")],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12"],
+        reports=["exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes")],
     ),
 ]
 
@@ -427,6 +448,7 @@ def get_tracked_files() -> set[str]:
             "run_v56_tax_rrr_grid.py",
             "run_fed_dominance_experiment.py",
             "run_ngdp_century_experiment.py",
+            "run_gold_standard_experiment.py",
             "build_dataset_v51.py",
             "eval_v51_benchmarks.py",
             "eval_v51_rollout_80q.py",
@@ -437,6 +459,7 @@ def get_tracked_files() -> set[str]:
             "init_github_repo.sh",
             "requirements.txt",
             "results/exp4_ngdp_century.json",
+            "results/exp5_gold_standard.json",
         }
 
 
@@ -1541,7 +1564,7 @@ def build_conversation_pages(turns: List[Dict[str, Any]]) -> Tuple[int, int]:
     <div class="doc-section" style="margin-bottom:16px;">
       <h1>Annotated Research Conversation Archive</h1>
       <p>Complete chronological dialogue documenting the design, bug diagnostics, first-principles
-      overhauls, and 9 systematic experiments behind <strong>Macro-Sim (AB-SFC v5.6+)</strong>.</p>
+      overhauls, and 10 systematic experiments behind <strong>Macro-Sim (AB-SFC v5.6+)</strong>.</p>
       <div class="callout amber" style="margin-bottom:0;">
         <strong>Privacy &amp; Archival Note:</strong> Six brief opening messages locating the source PDF
         in Google Drive have been omitted to avoid publishing private Drive metadata or unrelated
@@ -1553,7 +1576,7 @@ def build_conversation_pages(turns: List[Dict[str, Any]]) -> Tuple[int, int]:
 
     <div class="search-bar">
       <input id="conv-search" class="search-input" type="search"
-             placeholder="Filter conversation (e.g. 'NGDP', 'Neo-Fisherian', 'Malthus', 'vice_habit', 'Cobb-Douglas', 'UBI')..." />
+             placeholder="Filter conversation (e.g. 'Gold Standard', 'NGDP', 'Neo-Fisherian', 'Malthus', 'vice_habit', 'UBI')..." />
       <label class="filter-chk">
         <input id="chk-progress" type="checkbox" checked />
         Show {p_cnt} build updates
@@ -1723,6 +1746,8 @@ def build_rules_page() -> None:
                 ("clean_sfc_v5_3.py", r"# 1\. Quarterly Interest on Reserves", "Step 1: IOR & Coupons"),
                 ("clean_sfc_v5_0.py", r"def set_monetary_regime", "set_monetary_regime()"),
                 ("clean_sfc_v5_0.py", r"def _fed_omo_buy_tbills", "_fed_omo_buy_tbills()"),
+                ("clean_sfc_v5_0.py", r"def _gold_fed_headroom_cents", "_gold_fed_headroom_cents()"),
+                ("clean_sfc_v5_3.py", r"def _step_gold_standard_operations", "_step_gold_standard_operations()"),
                 ("clean_sfc_v5_0.py", r"def _auction_treasury_to_private", "_auction_treasury_to_private()"),
                 ("clean_sfc_v5_3.py", r"def _execute_sovereign_default_haircut", "_execute_sovereign_default_haircut()"),
             ],
@@ -1730,9 +1755,9 @@ def build_rules_page() -> None:
                 ("Ch. 6: Sovereign Bond Market", "ch06-policy-grid-sovereign"),
                 ("Ch. 7: Zero-Debt UBI & Option C", "ch07-fiscal-ubi-optionc"),
                 ("Ch. 9: Exp 1–3 IOR & Fed Dominance", "ch09-exp1-3-ior-fed"),
-                ("Ch. 10: Exp 4 NGDP & Sterilized IOR", "ch10-ngdp-gold-hub"),
+                ("Ch. 10: Exp 4–5 NGDP & Gold Standard", "ch10-ngdp-gold-hub"),
             ],
-            ["exp1_ior_rrr.html", "exp3_fed_dominance.html", "exp4_ngdp_century.html", "fiscal_v55_explorer.html"],
+            ["exp5_gold_standard.html", "exp4_ngdp_century.html", "exp3_fed_dominance.html", "exp1_ior_rrr.html", "fiscal_v55_explorer.html"],
         ),
     ]
 
@@ -1818,8 +1843,9 @@ def build_rules_page() -> None:
         ("Step 7.5 · Vice Markets", "Adult-only Walrasian intoxicants & hazardous services (2× legal vs. 5× illegal), vice_habit", "clean_sfc_v5_3.py", r"def _clear_vice_markets"),
         ("Step 8 · Portfolio & Bond Auctions", "Net-worth default aversion, primary sovereign T-bill auctions, secondary corporate bond market", "clean_sfc_v5_3.py", r"# Smooth Household Financial Portfolio"),
         ("Step 8.5 · Monetary Policy OMOs", "Zero-sum SFC Open-Market Purchases/Sales (ZLB QE & Friedman Base Growth rule)", "clean_sfc_v5_3.py", r"# Automatic Monetary Policy Open-Market"),
+        ("Step 8.5 · Gold Standard Physics", "Statutory 40%/100% cover cap, price-elastic gold mining, coin-hoarding runs, Bagehot redeposits & 1929/Klondike shocks", "clean_sfc_v5_3.py", r"def _step_gold_standard_operations"),
         ("Step 9 · Sovereign Yield & Default", "Walrasian sovereign yield discovery, No-Backstop restructuring haircuts vs. Option C flight", "clean_sfc_v5_3.py", r"# Endogenous Market-Clearing Sovereign"),
-        ("Step 10 · Monetary Rate Update", "Inertial PD+integral NGDP Level/Growth, Taylor Rule, or floating Base-Money rate update", "clean_sfc_v5_3.py", r"# Monetary Regime Telemetry"),
+        ("Step 10 · Monetary Rate Update", "Inertial PD+integral NGDP Level/Growth, Taylor Rule, Friedman Base-Money, or Gold Standard Bank-of-England defense rate", "clean_sfc_v5_3.py", r"# Monetary Regime Telemetry"),
         ("Bank Resolution & FDIC Waterfall", "CAR < 3% triggers 8-quarter receivership, insider clawback, uninsured bail-in, FDIC & bridge", "clean_sfc_v5_3.py", r"def _resolve_bank_if_failed"),
         ("Multi-Heir Estate Settlement", "Splits all financial assets, land, rentals, pantries & equity_shares evenly across adult heirs", "clean_sfc_v5_0.py", r"def _settle_estate_sfc"),
     ]
@@ -1879,7 +1905,7 @@ def build_rules_page() -> None:
 
     <div class="search-bar">
       <input id="rules-search" class="search-input" type="search"
-             placeholder="Filter decision rules (e.g. 'sterilize_ior', 'NGDP', 'vice_habit', 'aversion', 'FDIC', 'Malthus', 'UBI')..." />
+             placeholder="Filter decision rules (e.g. 'gold_standard', 'sterilize_ior', 'NGDP', 'vice_habit', 'aversion', 'FDIC', 'Malthus', 'UBI')..." />
       <span id="rules-stat" class="match-stat">All sections shown</span>
     </div>
 
@@ -1943,7 +1969,7 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 9 Interactive Reports</a>
+      <a href="index.html#experiments">→ 10 Interactive Reports</a>
     </div>
   </aside>
 
@@ -1951,15 +1977,16 @@ def build_guide_page() -> None:
     <div class="doc-section">
       <h1>Macro-Sim Hyperlinked Instruction System</h1>
       <p>Everything you need to install <strong>Macro-Sim (AB-SFC v5.6+)</strong> locally, explore
-      counterfactual policy worlds interactively in your browser, configure all 5 Monetary Policy
-      Regimes and Fiscal/Vice toggles, audit exact double-entry ledgers, and run multi-seed century
-      experiments.</p>
+      counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
+      Regimes (including the first-principles Gold Standard) and Fiscal/Vice toggles, audit exact
+      double-entry ledgers, and run multi-seed century experiments.</p>
       <div class="pill-row">
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Latest: Exp 4 Century Study</a>
-        <a class="pill chat" href="conversation.html#ch10-ngdp-gold-hub">💬 Unified Menu Design</a>
+        <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Latest: Exp 5 Gold Standard Study</a>
+        <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4 NGDP Century Study</a>
+        <a class="pill chat" href="conversation.html#ch10-ngdp-gold-hub">💬 Unified Menu &amp; Gold Design</a>
       </div>
     </div>
 
@@ -2059,7 +2086,8 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <div class="pill-row">
         <a class="pill src" href="{src_regime[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_regime[0]}</a>
         <a class="pill src" href="{src_omo[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_omo[0]}</a>
-        <a class="pill src" href="rules.html#sec-monetary-regimes">📐 Monetary Rules</a>
+        <a class="pill src" href="rules.html#sec-monetary-regimes">📐 Monetary &amp; Gold Rules</a>
+        <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Exp 5: Gold Standard vs. History</a>
         <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4: 5-Way Century Horse Race</a>
         <a class="pill exp" href="reports/exp3_fed_dominance.html">📊 Exp 3: IOR &amp; Volcker Dominance</a>
       </div>
@@ -2106,7 +2134,13 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><strong>Friedman Base Growth</strong></td>
               <td><code>--monetary-regime base_money_growth</code><br/><code>--monetary-target-pct 4.0</code></td>
               <td>Grows unborrowed bank reserves \\(R^*_t = R_0 (1+k)^{{(t-t_0)/4}}\\) via exact zero-sum SFC OMOs while <code>policy_rate</code> floats endogenously to clear reserve demand.</td>
-              <td><a href="reports/exp4_ngdp_century.html">Exp 4 (Horse Race)</a></td>
+              <td><a href="reports/exp4_ngdp_century.html">Exp 4</a> · <a href="reports/exp5_gold_standard.html">Exp 5</a></td>
+            </tr>
+            <tr>
+              <td><strong>Gold Standard (Convertible Bullion)</strong></td>
+              <td><code>--monetary-regime gold_standard</code><br/><code>--gold-cover-pct 40</code> (or <code>100</code>)<br/><code>--gold-mining-mode elastic|fixed</code><br/><code>--gold-hoarding-runs</code><br/><code>--gold-shock-mode none|drain_1929|discovery_boom</code></td>
+              <td>Hard physical bullion reserve ceiling (\\(40\\%\\) 1913 Fed vs. \\(100\\%\\) Peel's Act), strictly \\(\\$0.00\\) Fed monetization, price-elastic endogenous gold mining (~3-yr lag &amp; Friedman real labor cost), household physical coin hoarding runs with Bagehot redeposits, floating Bank-of-England gold-defense rate, and optional historical bullion shocks.</td>
+              <td><a href="reports/exp5_gold_standard.html">Exp 5 (Gold vs. History)</a></td>
             </tr>
             <tr>
               <td><strong>Pay Interest on Reserves</strong></td>
@@ -2175,13 +2209,17 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">9-Report Atlas</a> has a standalone
-      multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–4 for a
+      <p>Every experiment in our <a href="index.html#experiments">10-Report Atlas</a> has a standalone
+      multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–5 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 4: 60-world 100-year NGDP Targeting, 5-way Regime Horse Race &amp; Sterilized IOR
+<pre><code># Experiment 5: 42-world 100-year Gold Standard vs. Fiat &amp; Historical Shocks Study
+python run_gold_standard_experiment.py --smoke
+python run_gold_standard_experiment.py --workers 12 --out-json results/exp5_gold_standard.json
+
+# Experiment 4: 60-world 100-year NGDP Targeting, 5-way Regime Horse Race &amp; Sterilized IOR
 python run_ngdp_century_experiment.py --smoke
 python run_ngdp_century_experiment.py --workers 12 --out-json results/exp4_ngdp_century.json
 
@@ -2239,8 +2277,7 @@ python tx_inspector_v53.py --years 10 --inspect-quarter 12 --entity BankA --expo
       <h2>7. Adding New Experiments &amp; Rebuilding This Docs Hub</h2>
       <p>This entire GitHub Pages site is generated reproducibly by
       <a href="{GITHUB_BLOB}/scripts/build_docs.py" target="_blank" rel="noopener noreferrer">scripts/build_docs.py</a>
-      (100% Python standard library, zero extra dependencies). To add a new interactive report (such as the
-      upcoming <strong>Experiment 5: Gold Standard</strong>):</p>
+      (100% Python standard library, zero extra dependencies). To add a new interactive report (e.g., Experiment 6):</p>
       <ol>
         <li>Drop the new self-contained HTML report into <code>docs/reports/</code> (or pass <code>--reports-dir</code>).</li>
         <li>Add a <code>ReportMeta(...)</code> entry at the top of <code>scripts/build_docs.py</code>.</li>
@@ -2291,9 +2328,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     <div class="badges">
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
-      <span class="badge purple">Unified 5-Regime Monetary Menu</span>
-      <span class="badge amber">9 Interactive Browser Reports</span>
-      <span class="badge">Zero Crashes · &gt;2.5B Verified Tx</span>
+      <span class="badge purple">Unified 6-Regime Monetary Menu</span>
+      <span class="badge amber">10 Interactive Browser Reports</span>
+      <span class="badge">Zero Crashes · &gt;2.8B Verified Tx</span>
     </div>
     <h1>Macro-Sim (AB-SFC v5.6+)</h1>
     <p class="lead">
@@ -2301,14 +2338,16 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       macroeconomy—1,000+ overlapping-generations citizens, 9 physical-capacity production sectors,
       profit-seeking commercial banks with costly FDIC resolution, corporate &amp; market-clearing
       sovereign bond markets, adult-only vice &amp; addiction medicine markets, and a unified
-      5-regime Monetary Policy Menu (including NGDP Level/Growth Targeting, Taylor Rule, Friedman Base
-      Growth, and Treasury-sterilized IOR)—paired with a 24B RLVR world-model pipeline.
+      6-regime Monetary Policy Menu (including NGDP Level/Growth Targeting, Taylor Rule, Friedman Base
+      Growth, a first-principles Convertible Gold Standard, and Treasury-sterilized IOR)—paired with
+      a 24B RLVR world-model pipeline.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="guide.html">Start Here: Instruction Guide →</a>
-      <a class="btn" href="#experiments">Browse 9 Interactive Reports ↓</a>
-      <a class="btn" href="rules.html">Hyperlinked Decision Rules</a>
-      <a class="btn" href="conversation.html">Research Conversation ({chapter_count} Ch.)</a>
+      <a class="btn primary" href="reports/exp5_gold_standard.html">New: Exp 5 Gold Standard vs. History →</a>
+      <a class="btn" href="guide.html">Instruction Guide</a>
+      <a class="btn" href="#experiments">Browse 10 Reports ↓</a>
+      <a class="btn" href="rules.html">Decision Rules</a>
+      <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
   </section>
 
@@ -2330,9 +2369,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>9 Interactive Explorers</h3>
+      <h3>10 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      Gold Standard vs. History, NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -2360,19 +2399,19 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (9 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (10 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables &amp; exact stats</span>
   </div>
   <section class="grid-3">
     {''.join(report_cards)}
   </section>
 
-  <div class="callout" style="margin-top:24px;">
-    <strong>In Progress — Experiment 5 (Gold Standard Century Study):</strong> A first-principles
-    <em>Gold Standard</em> regime (40% classical fractional vs. 100% full gold cover, price-elastic
-    endogenous gold mining, household gold-coin hoarding runs, and 1929–31 external drain shocks) is
-    being added to the unified Monetary Policy Menu and will plug directly into this Atlas via
-    <a href="{GITHUB_BLOB}/scripts/build_docs.py" target="_blank" rel="noopener noreferrer">scripts/build_docs.py</a>.
+  <div class="callout green" style="margin-top:24px;">
+    <strong>New — Experiment 5 (100-Year Gold Standard Century Study) Is Live:</strong> Explore the
+    5-tab <a href="reports/exp5_gold_standard.html"><strong>Gold Standard vs. History Scorecard &amp; Shock Lab</strong></a>
+    comparing 40% classical cover, 100% Peel's Act full backing, hoarding runs, price-elastic vs. fixed
+    mining, 1929–31 external drain &amp; Klondike discovery shocks, and fiscal collisions directly against
+    NGDP Level 4%, Friedman Base 4%, Taylor 2%, and Fixed 4.5% across 42 century worlds (283.2M exact zero-sum tx).
   </div>
 </div>"""
 

@@ -25,9 +25,9 @@
     <div class="badges">
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
-      <span class="badge purple">Unified 5-Regime Monetary Menu</span>
-      <span class="badge amber">9 Interactive Browser Reports</span>
-      <span class="badge">Zero Crashes · &gt;2.5B Verified Tx</span>
+      <span class="badge purple">Unified 6-Regime Monetary Menu</span>
+      <span class="badge amber">10 Interactive Browser Reports</span>
+      <span class="badge">Zero Crashes · &gt;2.8B Verified Tx</span>
     </div>
     <h1>Macro-Sim (AB-SFC v5.6+)</h1>
     <p class="lead">
@@ -35,14 +35,16 @@
       macroeconomy—1,000+ overlapping-generations citizens, 9 physical-capacity production sectors,
       profit-seeking commercial banks with costly FDIC resolution, corporate &amp; market-clearing
       sovereign bond markets, adult-only vice &amp; addiction medicine markets, and a unified
-      5-regime Monetary Policy Menu (including NGDP Level/Growth Targeting, Taylor Rule, Friedman Base
-      Growth, and Treasury-sterilized IOR)—paired with a 24B RLVR world-model pipeline.
+      6-regime Monetary Policy Menu (including NGDP Level/Growth Targeting, Taylor Rule, Friedman Base
+      Growth, a first-principles Convertible Gold Standard, and Treasury-sterilized IOR)—paired with
+      a 24B RLVR world-model pipeline.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="guide.html">Start Here: Instruction Guide →</a>
-      <a class="btn" href="#experiments">Browse 9 Interactive Reports ↓</a>
-      <a class="btn" href="rules.html">Hyperlinked Decision Rules</a>
-      <a class="btn" href="conversation.html">Research Conversation (10 Ch.)</a>
+      <a class="btn primary" href="reports/exp5_gold_standard.html">New: Exp 5 Gold Standard vs. History →</a>
+      <a class="btn" href="guide.html">Instruction Guide</a>
+      <a class="btn" href="#experiments">Browse 10 Reports ↓</a>
+      <a class="btn" href="rules.html">Decision Rules</a>
+      <a class="btn" href="conversation.html">Conversation (10 Ch.)</a>
     </div>
   </section>
 
@@ -64,15 +66,15 @@
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>9 Interactive Explorers</h3>
+      <h3>10 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      Gold Standard vs. History, NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
       <span class="badge amber" style="align-self:flex-start;">Full History</span>
       <h3>Annotated Conversation</h3>
-      <p>Read the complete sanitized 134-turn research dialogue across 10
+      <p>Read the complete sanitized 136-turn research dialogue across 10
       searchable chapters tracing every bug diagnosis, overhaul, and empirical surprise.</p>
       <a class="card-link" href="conversation.html">Read Conversation Archive →</a>
     </div>
@@ -94,11 +96,25 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (9 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (10 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables &amp; exact stats</span>
   </div>
   <section class="grid-3">
     <article class="card report-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge amber">Gold Standard</span>
+    <span class="report-meta">#10 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/a1cfa12" target="_blank" rel="noopener noreferrer">a1cfa12</a></span>
+  </div>
+  <h3><a href="reports/exp5_gold_standard.html" style="color:var(--text);">Experiment 5 — 100-Year Gold Standard Century Study &amp; Historical Scorecard</a></h3>
+  <div class="report-meta">42 paired century worlds (400q each) · 283.2M zero-sum tx · $0.00 drift · $0.00 monetization</div>
+  <p>Reproduces every major domestic &amp; shock pathology of the historical Gold Standard from first principles: secular deflation (179q, CPI +0.70%/yr vs NGDPLT +3.22%, p=0.043), 5.7× Fisher debt-deflation foreclosure jump in deflation quarters (976 vs 393, p=0.041), violent 0%→41.8% Bank Rate whipsaws (Std 11.6%, p=0.0065), 1.68% GDP Friedman mining resource cost (p=0.015), 1929 drain 229q cover breach (p=0.0013), Klondike +24.3 pp inflation surge, and 2× bank failures under Tax=15% deficits with $0.00 Fed monetization.</p>
+  <div class="report-actions">
+    <a class="btn primary" style="padding:6px 12px;font-size:12.5px;" href="reports/exp5_gold_standard.html">Open Interactive Report →</a>
+    <a class="pill chat" href="conversation.html#ch10-ngdp-gold-hub">💬 Chapter</a>
+    <a class="pill src" href="rules.html#sec-monetary-regimes">📐 Rules</a>
+    <a class="pill" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/run_gold_standard_experiment.py" target="_blank" rel="noopener noreferrer">⌥ run_gold_standard_experiment.py</a>
+  </div>
+</article><article class="card report-card">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
     <span class="badge cyan">Monetary Regimes</span>
     <span class="report-meta">#9 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/9e8b03b" target="_blank" rel="noopener noreferrer">9e8b03b</a></span>
@@ -227,12 +243,12 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
 </article>
   </section>
 
-  <div class="callout" style="margin-top:24px;">
-    <strong>In Progress — Experiment 5 (Gold Standard Century Study):</strong> A first-principles
-    <em>Gold Standard</em> regime (40% classical fractional vs. 100% full gold cover, price-elastic
-    endogenous gold mining, household gold-coin hoarding runs, and 1929–31 external drain shocks) is
-    being added to the unified Monetary Policy Menu and will plug directly into this Atlas via
-    <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/scripts/build_docs.py" target="_blank" rel="noopener noreferrer">scripts/build_docs.py</a>.
+  <div class="callout green" style="margin-top:24px;">
+    <strong>New — Experiment 5 (100-Year Gold Standard Century Study) Is Live:</strong> Explore the
+    5-tab <a href="reports/exp5_gold_standard.html"><strong>Gold Standard vs. History Scorecard &amp; Shock Lab</strong></a>
+    comparing 40% classical cover, 100% Peel's Act full backing, hoarding runs, price-elastic vs. fixed
+    mining, 1929–31 external drain &amp; Klondike discovery shocks, and fiscal collisions directly against
+    NGDP Level 4%, Friedman Base 4%, Taylor 2%, and Fixed 4.5% across 42 century worlds (283.2M exact zero-sum tx).
   </div>
 </div>
 <footer class="site-footer">
