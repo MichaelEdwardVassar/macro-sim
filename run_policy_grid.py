@@ -70,6 +70,9 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
         pay_ior: bool = False,
+        monetary_regime: str = "fixed_rate",
+        monetary_target_pct: float = 4.0,
+        sterilize_ior: bool = False,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -87,6 +90,9 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
             pay_ior=pay_ior,
+            monetary_regime=monetary_regime,
+            monetary_target_pct=monetary_target_pct,
+            sterilize_ior=sterilize_ior,
         )
 
     def _reset_q_metrics(self) -> None:

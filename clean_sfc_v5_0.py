@@ -13,6 +13,13 @@ SECTORS = (
     "FOOD", "RAW_MAT", "ENERGY", "CONSTRUCTION", "MACHINERY",
     "TEXTILES", "LUXURY", "MEDICINE", "FINANCE_BIZ"
 )
+VALID_MONETARY_REGIMES = (
+    "fixed_rate",
+    "ngdp_level",
+    "ngdp_growth",
+    "taylor_rule",
+    "base_money_growth",
+)
 GUILDS = ("UNSKILLED", "MEDICAL", "ENG", "TRADES", "WHITE_COLLAR")
 
 SECTOR_GUILD = {
@@ -352,7 +359,14 @@ class ClosedMacroEconomyV50:
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
         pay_ior: bool = False,
+        monetary_regime: str = "fixed_rate",
+        monetary_target_pct: float = 4.0,
+        sterilize_ior: bool = False,
     ) -> None:
+        if monetary_regime not in VALID_MONETARY_REGIMES:
+            raise ValueError(
+                f"Unknown monetary_regime={monetary_regime!r}; expected one of {VALID_MONETARY_REGIMES}"
+            )
         self.rng = random.Random(world_seed)
         self.nat_rng = random.Random(nat_seed)
         self.ledger = Ledger()
@@ -365,6 +379,32 @@ class ClosedMacroEconomyV50:
         self.vice_legal: bool = bool(vice_legal)
         self.pay_ior: bool = bool(pay_ior)
         self.last_ior_paid_cents: int = 0
+        self.monetary_regime: str = str(monetary_regime)
+        self.monetary_target_pct: float = float(monetary_target_pct)
+        self.sterilize_ior: bool = bool(sterilize_ior)
+        self.last_ior_sterilized_cents: int = 0
+        self.last_fed_omo_cents: int = 0
+        self.cum_fed_omo_cents: int = 0
+        self._ngdp_q_history: List[int] = []
+        self._ngdp_4q_history: List[float] = []
+        self._cpi_q_history: List[float] = []
+        self._ngdp_target_y0_cents: float | None = None
+        self._ngdp_target_q0: int = 1
+        self._base_money_r0_cents: float | None = None
+        self._base_money_q0: int = 1
+        self._base_money_k0: float = 1.0
+        self._real_gdp_growth_ema: float = 0.02
+        self._regime_i_star: float = max(0.02, self.monetary_target_pct / 100.0)
+        self._regime_next_rate: float | None = None
+        self._last_reserve_scarcity: float = 0.0
+        self._last_cpi_yoy: float = 0.02
+        self._last_ngdp_ann_cents: float = 0.0
+        self._last_ngdp_target_ann_cents: float = 0.0
+        self._last_ngdp_gap_log: float = 0.0
+        self._last_ngdp_yoy_log: float = 0.0
+        self._last_base_money_cents: int = 0
+        self._last_base_money_target_cents: float = 0.0
+        self._last_base_money_gap_log: float = 0.0
 
         self.policy_rate = round(self.nat_rng.uniform(0.025, 0.075), 4)
         self.tax_mult = round(self.nat_rng.uniform(0.80, 1.25), 3)
@@ -1516,6 +1556,16 @@ class ClosedMacroEconomyV50:
                     fracs.append((exact - fl, k))
                     next_pool.append((k, w))
             assigned = sum(step_alloc.values())
+            if assigned > remaining:
+                # Guard against IEEE-754 float overshoot when total_cents exceeds 2^52 under hyperinflation
+                over = assigned - remaining
+                for k_ov in sorted(step_alloc.keys(), key=lambda kk: step_alloc[kk], reverse=True):
+                    if over <= 0:
+                        break
+                    trim = min(over, step_alloc[k_ov])
+                    step_alloc[k_ov] -= trim
+                    over -= trim
+                assigned = sum(step_alloc.values())
             for k, v in step_alloc.items():
                 alloc[k] += v
             remaining -= assigned
@@ -1533,6 +1583,16 @@ class ClosedMacroEconomyV50:
                 if cap_rem > 0:
                     alloc[k] += 1
                     remaining -= 1
+            if remaining > 0 and next_pool:
+                # Exact conservation pass for ultra-large magnitudes (> 2^52 cents)
+                for k_rem, _ in sorted(next_pool, key=lambda item: item[1], reverse=True):
+                    if remaining <= 0:
+                        break
+                    cap_rem = (caps[k_rem] - alloc[k_rem]) if (caps is not None and k_rem in caps) else remaining
+                    add_r = min(remaining, cap_rem)
+                    if add_r > 0:
+                        alloc[k_rem] += add_r
+                        remaining -= add_r
             break
         return [(k, v) for k, v in alloc.items() if v > 0]
 
@@ -1795,20 +1855,251 @@ class ClosedMacroEconomyV50:
         target_house_p = max(1, int(round(0.45 * replacement_cost + 0.55 * fin_house_val)))
         self.house_price_cents = max(1, int(round(0.70 * self.house_price_cents + 0.30 * target_house_p)))
 
+    def _unborrowed_reserves_cents(self) -> int:
+        """Total unborrowed commercial bank reserves across all banks: sum_b max(0, reserves_b + fed_borrowing_b)."""
+        return sum(
+            max(0, self.ledger.get(b, "reserves") + self.ledger.get(b, "fed_borrowing"))
+            for b in self.banks
+        )
+
+    def _ngdp_target_level_at(self, q: int) -> float:
+        if self._ngdp_target_y0_cents is None:
+            return 0.0
+        g_ann = max(-0.50, self.monetary_target_pct / 100.0)
+        return self._ngdp_target_y0_cents * ((1.0 + g_ann) ** ((q - self._ngdp_target_q0) / 4.0))
+
+    def _base_money_target_at(self, q: int) -> float:
+        if self._base_money_r0_cents is None:
+            return 0.0
+        k_ann = max(-0.50, self.monetary_target_pct / 100.0)
+        return self._base_money_r0_cents * ((1.0 + k_ann) ** ((q - self._base_money_q0) / 4.0))
+
+    def set_monetary_regime(
+        self,
+        monetary_regime: str | None = None,
+        monetary_target_pct: float | None = None,
+        sterilize_ior: bool | None = None,
+    ) -> None:
+        """Cleanly switches or updates the monetary policy regime without discontinuous target jumps."""
+        if monetary_regime is not None:
+            if monetary_regime not in VALID_MONETARY_REGIMES:
+                raise ValueError(
+                    f"Unknown monetary_regime={monetary_regime!r}; expected one of {VALID_MONETARY_REGIMES}"
+                )
+            if monetary_regime != self.monetary_regime:
+                self.monetary_regime = str(monetary_regime)
+                if self.quarter > 0:
+                    self._ngdp_target_y0_cents = (
+                        self._last_ngdp_ann_cents if self._last_ngdp_ann_cents > 0.0 else None
+                    )
+                    self._ngdp_target_q0 = self.quarter
+                    cur_r = self._unborrowed_reserves_cents()
+                    self._base_money_r0_cents = float(max(100_000_00, cur_r))
+                    self._base_money_q0 = self.quarter
+                    if self._last_ngdp_ann_cents > 0.0:
+                        self._base_money_k0 = cur_r / self._last_ngdp_ann_cents
+                    self._regime_i_star = max(0.01, self.policy_rate)
+                    self._regime_next_rate = self.policy_rate
+                else:
+                    self._ngdp_target_y0_cents = None
+                    self._base_money_r0_cents = None
+                    self._regime_next_rate = None
+        if monetary_target_pct is not None:
+            new_t = float(monetary_target_pct)
+            if self.quarter > 0 and abs(new_t - self.monetary_target_pct) > 1e-9:
+                if self._ngdp_target_y0_cents is not None:
+                    self._ngdp_target_y0_cents = self._ngdp_target_level_at(self.quarter)
+                    self._ngdp_target_q0 = self.quarter
+                if self._base_money_r0_cents is not None:
+                    self._base_money_r0_cents = self._base_money_target_at(self.quarter)
+                    self._base_money_q0 = self.quarter
+            self.monetary_target_pct = new_t
+            if self.quarter == 0:
+                self._regime_i_star = max(0.02, self.monetary_target_pct / 100.0)
+        if sterilize_ior is not None:
+            self.sterilize_ior = bool(sterilize_ior)
+
+    def _expected_next_policy_rate(self) -> float:
+        """Regime-aware forward rate expectation (no artificial 0.16 upper cap under automatic regimes)."""
+        reg = self.monetary_regime
+        if self.quarter < 4:
+            return max(0.0, self.policy_rate)
+        if reg == "ngdp_level":
+            g_tgt_log = math.log(max(0.5, 1.0 + self.monetary_target_pct / 100.0))
+            e_gr = self._last_ngdp_yoy_log - g_tgt_log
+            r_tgt = self._regime_i_star + 0.40 * self._last_ngdp_gap_log + 0.30 * e_gr
+            return max(0.0, 0.80 * self.policy_rate + 0.20 * r_tgt)
+        if reg == "ngdp_growth":
+            g_tgt_log = math.log(max(0.5, 1.0 + self.monetary_target_pct / 100.0))
+            e_gr = self._last_ngdp_yoy_log - g_tgt_log
+            r_tgt = self._regime_i_star + 0.55 * e_gr
+            return max(0.0, 0.80 * self.policy_rate + 0.20 * r_tgt)
+        if reg == "taylor_rule":
+            pi_t = self.monetary_target_pct / 100.0
+            r_star = max(0.005, self._real_gdp_growth_ema)
+            r_tgt = r_star + self.expected_infl + 0.75 * (self.expected_infl - pi_t)
+            return max(0.0, 0.80 * self.policy_rate + 0.20 * r_tgt)
+        if reg == "base_money_growth":
+            prev_r = self.policy_rate_history[-2] if len(self.policy_rate_history) >= 2 else self.policy_rate
+            return max(0.0, self.policy_rate + 0.25 * (self.policy_rate - prev_r))
+        return max(
+            0.005,
+            min(0.16, self.policy_rate + 0.12 * (0.045 - self.policy_rate) + 0.25 * (self.expected_infl - 0.02)),
+        )
+
+    def _fed_omo_buy_tbills(self, target_cents: int, allow_helicopter_fallback: bool = False) -> int:
+        """
+        Exact zero-sum SFC Fed Open-Market Purchase of T-bills from commercial banks & living households.
+        When `allow_helicopter_fallback=True` (Friedman k% rule in a zero-debt world with $0 private T-bills),
+        any remaining base-money expansion is distributed evenly across living adults as an exact 4-leg
+        zero-sum Friedman monetary dividend (leaving bank equity untouched and all 10 SFC pairs exact).
+        """
+        rem = int(target_cents)
+        if rem <= 0:
+            return 0
+        bought = 0
+
+        priv_holders: List[Tuple[Tuple[str, str], int]] = []
+        for b in self.banks:
+            btb = self.ledger.get(b, "tbills")
+            if btb > 0:
+                priv_holders.append((("B", b), btb))
+        for c in self.citizens.values():
+            if c.alive:
+                htb = self.ledger.get(c.hid, "tbills")
+                if htb > 0:
+                    priv_holders.append((("H", c.hid), htb))
+        tot_priv = sum(a for _, a in priv_holders)
+        take_priv = min(rem, tot_priv)
+        if take_priv > 0:
+            sh_buy = self._pro_rata_shares(
+                take_priv, [(k, float(a)) for k, a in priv_holders], caps=dict(priv_holders)
+            )
+            for (kind, ent_id), amt in sh_buy:
+                if amt <= 0:
+                    continue
+                if kind == "B":
+                    self.ledger.post([
+                        (ent_id, "tbills", -amt), ("Fed", "tbills", +amt),
+                        (ent_id, "reserves", +amt), ("Fed", "reserve_liab", -amt),
+                    ])
+                else:
+                    cb = self.citizens[ent_id].bank
+                    self.ledger.post([
+                        (ent_id, "tbills", -amt), ("Fed", "tbills", +amt),
+                        (cb, "reserves", +amt), ("Fed", "reserve_liab", -amt),
+                        (cb, "deposit_liab", -amt), (ent_id, "deposit", +amt),
+                    ])
+                rem -= amt
+                bought += amt
+
+        if allow_helicopter_fallback and rem > 0:
+            alive_h = [c for c in self.citizens.values() if c.alive]
+            if alive_h:
+                n_h = len(alive_h)
+                q_sh, r_sh = divmod(rem, n_h)
+                for idx_h, c in enumerate(alive_h):
+                    sh = q_sh + (1 if idx_h < r_sh else 0)
+                    if sh > 0:
+                        self.ledger.post([
+                            (c.hid, "deposit", +sh), (c.bank, "deposit_liab", -sh),
+                            (c.bank, "reserves", +sh), ("Fed", "reserve_liab", -sh),
+                        ])
+                        bought += sh
+                        rem -= sh
+
+        self.last_fed_omo_cents += bought
+        self.cum_fed_omo_cents += bought
+        return bought
+
+    def _fed_omo_sell_tbills(self, target_cents: int) -> int:
+        """Exact zero-sum SFC Fed Open-Market Sale of Fed-held T-bills to banks & liquid households."""
+        fed_tb = self.ledger.get("Fed", "tbills")
+        want = min(int(target_cents), fed_tb)
+        if want <= 0:
+            return 0
+        sold = 0
+        spot_y = self._spot_tbill_yield()
+        rrr = getattr(self, "reserve_req_rate", 0.10)
+
+        bank_caps: List[Tuple[str, int]] = []
+        for b in self.banks:
+            if self.ledger.get(b, "fed_borrowing") != 0:
+                continue
+            req_b = int(round(max(0, -self.ledger.get(b, "deposit_liab")) * rrr))
+            ex_b = max(0, self.ledger.get(b, "reserves") - max(req_b, 50_000_00))
+            if ex_b > 0:
+                bank_caps.append((b, ex_b))
+        tot_bk = sum(a for _, a in bank_caps)
+        take_bk = min(want, tot_bk)
+        if take_bk > 0:
+            sh_bk = self._pro_rata_shares(
+                take_bk, [(b, float(a)) for b, a in bank_caps], caps=dict(bank_caps)
+            )
+            for b, amt in sh_bk:
+                if amt <= 0:
+                    continue
+                old_tb = max(0, self.ledger.get(b, "tbills"))
+                self.ledger.post([
+                    (b, "reserves", -amt), ("Fed", "reserve_liab", +amt),
+                    (b, "tbills", +amt), ("Fed", "tbills", -amt),
+                ])
+                self.bank_bond_yield[b] = (
+                    (old_tb * self.bank_bond_yield.get(b, spot_y) + amt * spot_y) / max(1, old_tb + amt)
+                )
+                sold += amt
+                want -= amt
+
+        if want > 0:
+            liq_buf = int(1.60 * self._last_natural_wage_est)
+            hh_caps: List[Tuple[str, int]] = []
+            for c in self.citizens.values():
+                if not c.alive:
+                    continue
+                ex_d = self.ledger.get(c.hid, "deposit") - liq_buf
+                if ex_d > 100_00:
+                    hh_caps.append((c.hid, ex_d // 2))
+            tot_hh = sum(a for _, a in hh_caps)
+            take_hh = min(want, tot_hh)
+            if take_hh > 0:
+                sh_hh = self._pro_rata_shares(
+                    take_hh, [(h, float(a)) for h, a in hh_caps], caps=dict(hh_caps)
+                )
+                for hid, amt in sh_hh:
+                    c = self.citizens[hid]
+                    act = min(amt, self.ledger.get(hid, "deposit"), self.ledger.get("Fed", "tbills"))
+                    if act <= 0:
+                        continue
+                    self._settle_reserves(c.bank, act)
+                    self.ledger.post([
+                        (hid, "deposit", -act), (c.bank, "deposit_liab", +act),
+                        (c.bank, "reserves", -act), ("Fed", "reserve_liab", +act),
+                        (hid, "tbills", +act), ("Fed", "tbills", -act),
+                    ])
+                    sold += act
+                    want -= act
+
+        self.last_fed_omo_cents -= sold
+        self.cum_fed_omo_cents -= sold
+        return sold
+
     def announce_next_policy(self) -> Dict[str, float]:
         if self._pending_policy is not None:
             return self._pending_policy
-        shock = self.nat_rng.gauss(0.0, 0.0045)
-        if self.nat_rng.random() < 0.10:
-            shock += self.nat_rng.choice([-0.0275, +0.0325])
-        next_fed = max(0.005, min(0.16, self.policy_rate + 0.12 * (0.045 - self.policy_rate) + shock))
+        if self.monetary_regime == "fixed_rate":
+            shock = self.nat_rng.gauss(0.0, 0.0045)
+            if self.nat_rng.random() < 0.10:
+                shock += self.nat_rng.choice([-0.0275, +0.0325])
+            next_fed = max(0.005, min(0.16, self.policy_rate + 0.12 * (0.045 - self.policy_rate) + shock))
+        else:
+            next_fed = max(0.0, self._regime_next_rate) if self._regime_next_rate is not None else max(0.0, self.policy_rate)
 
         next_mult = self.tax_mult
         if self.nat_rng.random() < 0.10:
             next_mult = max(0.65, min(1.45, next_mult + self.nat_rng.choice([-0.22, +0.22])))
 
         self._pending_policy = {
-            "announced_fed_rate_pct": round(next_fed * 100.0, 2),
+            "announced_fed_rate_pct": round(next_fed * 100.0, 2) if self.monetary_regime == "fixed_rate" else round(next_fed * 100.0, 4),
             "announced_tax_mult": round(next_mult, 3),
             "top_bracket_4_pct": round(min(90.0, 38.0 * next_mult), 2),
         }

@@ -35,11 +35,19 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from clean_sfc_v5_0 import (
-    SECTORS, GUILDS, GUILD_SECTORS,
+    SECTORS, GUILDS, GUILD_SECTORS, VALID_MONETARY_REGIMES,
     MORT_ACCIDENT_Q, MORT_K_ILL, MORT_P_ILL, MORT_K_NUT,
     illness_age_params, med_cure_fraction,
 )
 from manual_policy_sim_v53 import ControllableMacroEconomyV53, parse_policy_schedule
+
+MONETARY_REGIME_LABELS: Dict[str, str] = {
+    "fixed_rate": "Fixed Rate (Default — Off)",
+    "ngdp_level": "NGDP Level Targeting",
+    "ngdp_growth": "NGDP Growth Targeting",
+    "taylor_rule": "Taylor Rule (Inflation)",
+    "base_money_growth": "Base Money Growth (Friedman k%)",
+}
 
 
 def compute_gini(values: List[float]) -> float:
@@ -148,12 +156,25 @@ def _format_policy_desc(
     enable_vice_markets: Optional[bool] = None,
     vice_legal: Optional[bool] = None,
     pay_ior: Optional[bool] = None,
+    monetary_regime: Optional[str] = None,
+    monetary_target_pct: Optional[float] = None,
+    sterilize_ior: Optional[bool] = None,
 ) -> str:
     parts: List[str] = []
+    reg_eff = monetary_regime or "fixed_rate"
+    tgt_eff = 4.0 if monetary_target_pct is None else float(monetary_target_pct)
+    if reg_eff != "fixed_rate":
+        reg_short = {
+            "ngdp_level": f"NGDP-Lvl({tgt_eff:.1f}%)",
+            "ngdp_growth": f"NGDP-Gr({tgt_eff:.1f}%)",
+            "taylor_rule": f"Taylor({tgt_eff:.1f}%)",
+            "base_money_growth": f"BaseMoney({tgt_eff:.1f}%)",
+        }.get(reg_eff, f"{reg_eff}({tgt_eff:.1f}%)")
+        parts.append(reg_short)
     if auto_policy:
         parts.append("Stochastic Policy")
     else:
-        if fed is not None:
+        if fed is not None and reg_eff == "fixed_rate":
             parts.append(f"Fed={fed:.1f}%")
         if tax_top is not None:
             parts.append(f"Tax={tax_top:.1f}%")
@@ -174,7 +195,7 @@ def _format_policy_desc(
     elif vice_legal is False:
         parts.append("Vice(Illegal 5x)")
     if pay_ior is True:
-        parts.append("IOR(On)")
+        parts.append("IOR(Sterilized)" if sterilize_ior else "IOR(On)")
     elif pay_ior is False:
         parts.append("IOR(Off)")
     if schedule_spec:
@@ -203,6 +224,9 @@ def collect_simulation_telemetry(
     enable_vice_markets: Optional[bool] = None,
     vice_legal: Optional[bool] = None,
     pay_ior: Optional[bool] = None,
+    monetary_regime: Optional[str] = None,
+    monetary_target_pct: Optional[float] = None,
+    sterilize_ior: Optional[bool] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -259,9 +283,19 @@ def collect_simulation_telemetry(
                 sim.vice_legal = bool(vice_legal)
             if pay_ior is not None:
                 sim.pay_ior = bool(pay_ior)
+            if monetary_regime is not None or monetary_target_pct is not None or sterilize_ior is not None:
+                sim.set_monetary_regime(
+                    monetary_regime=monetary_regime,
+                    monetary_target_pct=monetary_target_pct,
+                    sterilize_ior=sterilize_ior,
+                )
         elif any(
             v is not None
-            for v in (fed, tax_top, reserve_req, gov_spend, market_clearing_treasury, coupled_spending, fed_backstop, enable_vice_markets, vice_legal, pay_ior)
+            for v in (
+                fed, tax_top, reserve_req, gov_spend, market_clearing_treasury, coupled_spending,
+                fed_backstop, enable_vice_markets, vice_legal, pay_ior,
+                monetary_regime, monetary_target_pct, sterilize_ior,
+            )
         ):
             sim.set_manual_policy(
                 fed_rate_pct=fed,
@@ -274,6 +308,9 @@ def collect_simulation_telemetry(
                 enable_vice_markets=enable_vice_markets,
                 vice_legal=vice_legal,
                 pay_ior=pay_ior,
+                monetary_regime=monetary_regime,
+                monetary_target_pct=monetary_target_pct,
+                sterilize_ior=sterilize_ior,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -289,6 +326,9 @@ def collect_simulation_telemetry(
             enable_vice_markets=bool(enable_vice_markets) if enable_vice_markets is not None else True,
             vice_legal=bool(vice_legal) if vice_legal is not None else False,
             pay_ior=bool(pay_ior) if pay_ior is not None else False,
+            monetary_regime=monetary_regime if monetary_regime is not None else "fixed_rate",
+            monetary_target_pct=float(monetary_target_pct) if monetary_target_pct is not None else 4.0,
+            sterilize_ior=bool(sterilize_ior) if sterilize_ior is not None else False,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -588,6 +628,24 @@ def collect_simulation_telemetry(
                 "excise_tax_k": diag.get("vice_excise_tax_k", 0.0),
                 "fines_k": diag.get("vice_fines_k", 0.0),
             },
+            "monetary": {
+                "regime": diag.get("monetary_regime", getattr(sim, "monetary_regime", "fixed_rate")),
+                "target_pct": diag.get("monetary_target_pct", getattr(sim, "monetary_target_pct", 4.0)),
+                "policy_rate_pct": diag.get("policy_rate_pct", state.get("fed_rate_pct", 0.0)),
+                "pay_ior": bool(diag.get("pay_ior", getattr(sim, "pay_ior", False))),
+                "sterilize_ior": bool(diag.get("sterilize_ior", getattr(sim, "sterilize_ior", False))),
+                "ior_paid_k": diag.get("ior_paid_k", 0.0),
+                "ior_sterilized_k": round(diag.get("ior_sterilized_cents", 0) / 100_000.0, 2),
+                "ngdp_ann_k": diag.get("ngdp_ann_k", diag.get("va_gdp_ann_k", 0.0)),
+                "ngdp_target_ann_k": diag.get("ngdp_target_ann_k", 0.0),
+                "ngdp_gap_pct": diag.get("ngdp_gap_pct", 0.0),
+                "ngdp_yoy_pct": diag.get("ngdp_yoy_pct", 0.0),
+                "base_money_k": diag.get("base_money_k", 0.0),
+                "base_money_target_k": diag.get("base_money_target_k", 0.0),
+                "base_money_gap_pct": diag.get("base_money_gap_pct", 0.0),
+                "fed_omo_k": round(diag.get("fed_omo_cents", 0) / 100_000.0, 2),
+                "cpi": round(float(sim.price_index), 2),
+            },
             "sectors": sector_rows,
             "guilds": guild_rows,
             "banks": banks_snap,
@@ -631,6 +689,9 @@ def collect_simulation_telemetry(
         enable_vice_markets=enable_vice_markets,
         vice_legal=vice_legal,
         pay_ior=pay_ior,
+        monetary_regime=sim.monetary_regime,
+        monetary_target_pct=sim.monetary_target_pct,
+        sterilize_ior=sim.sterilize_ior,
     )
     branch_meta = {
         "name": branch_name,
@@ -638,6 +699,10 @@ def collect_simulation_telemetry(
         "fork_year": fork_year,
         "fork_quarter": start_q,
         "policy_desc": policy_desc,
+        "monetary_regime": sim.monetary_regime,
+        "monetary_target_pct": round(sim.monetary_target_pct, 3),
+        "pay_ior": bool(sim.pay_ior),
+        "sterilize_ior": bool(sim.sterilize_ior),
     }
     summary = {
         "branch": branch_name,
@@ -688,6 +753,60 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <button id="overlayBtn" class="px-2.5 py-1 rounded-lg text-xs font-medium border border-[var(--border)]"></button>
       </div>
 
+      <!-- Unified Monetary Policy Regime Menu (Default = Fixed Rate Off) -->
+      <div class="pt-2.5 border-t border-[var(--border)] space-y-2" id="monetaryMenu">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold tracking-tight">Monetary Policy Regime</span>
+            <span id="regimeLiveBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)]">Fixed Rate (Off)</span>
+          </div>
+          <span id="apiStatusMsg" class="text-[11px] font-mono text-[var(--muted-foreground)]"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5 text-xs">
+          <label class="inline-flex items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)]">Regime</span>
+            <select id="monRegimeSelect" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] text-xs font-medium">
+              <option value="fixed_rate" selected>Fixed Rate (Default — Off)</option>
+              <option value="ngdp_level">NGDP Level Targeting</option>
+              <option value="ngdp_growth">NGDP Growth Targeting</option>
+              <option value="taylor_rule">Taylor Rule (Inflation)</option>
+              <option value="base_money_growth">Base Money Growth (Friedman k%)</option>
+            </select>
+          </label>
+          <label class="inline-flex items-center gap-1.5" id="monTargetWrap">
+            <span class="text-[var(--muted-foreground)]">Target %/yr</span>
+            <input id="monTargetInput" type="number" step="0.5" value="4.0" class="w-16 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] font-mono text-xs" />
+          </label>
+          <label class="inline-flex items-center gap-1.5" id="fedRateWrap">
+            <span class="text-[var(--muted-foreground)]">Fed %</span>
+            <input id="fedRateInput" type="number" step="0.5" min="0" value="4.5" class="w-16 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] font-mono text-xs" />
+          </label>
+          <label class="inline-flex items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)]">Top Tax %</span>
+            <input id="taxTopInput" type="number" step="1" min="0" max="90" value="35" class="w-16 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] font-mono text-xs" />
+          </label>
+          <label class="inline-flex items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)]">RRR %</span>
+            <input id="rrrInput" type="number" step="1" min="0" max="100" value="10" class="w-14 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] font-mono text-xs" />
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)]/60">
+            <input id="payIorToggle" type="checkbox" class="accent-[var(--primary)]" />
+            <span>Pay IOR</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)]/60" id="sterilizeIorWrap">
+            <input id="sterilizeIorToggle" type="checkbox" class="accent-[var(--primary)]" />
+            <span>Sterilize IOR via Treasury</span>
+          </label>
+          <div class="flex items-center gap-1.5 ml-auto flex-wrap">
+            <input id="newBranchInput" type="text" placeholder="branch_name" class="w-28 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] font-mono text-xs" />
+            <input id="stepQInput" type="number" min="1" max="80" value="4" title="Quarters to advance" class="w-12 px-1.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] font-mono text-xs" />
+            <button id="apiStepBtn" class="px-2.5 py-1 rounded-lg font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">Step</button>
+            <button id="apiBranchBtn" class="px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]">Fork Branch</button>
+            <button id="apiResetBtn" class="px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]">Reset</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Fork CLI Helper & Quarter Slider -->
       <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 pt-2 border-t border-[var(--border)]">
         <button id="playBtn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0">Play</button>
@@ -701,7 +820,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <div id="branchCompareBox"></div>
 
     <!-- Top KPI Strip for Active Branch & Selected Quarter -->
-    <div id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+    <div id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5"></div>
 
     <!-- Navigation Tabs -->
     <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 border-b border-[var(--border)] text-xs font-medium" id="tabBar">
@@ -718,14 +837,23 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   </div>
 
   <script>
-    const RAW = __TELEMETRY_JSON__;
-    const BRANCHES = RAW.branches ? RAW.branches : [RAW];
+    let RAW = __TELEMETRY_JSON__;
+    let BRANCHES = RAW.branches ? RAW.branches : [RAW];
     let activeBranchIdx = Math.max(0, BRANCHES.findIndex(b => (b.branch_meta && b.branch_meta.name) === RAW.active_branch));
     if (activeBranchIdx < 0) activeBranchIdx = 0;
     let overlayBranches = BRANCHES.length > 1;
     let curQ = BRANCHES[activeBranchIdx].quarters[BRANCHES[activeBranchIdx].quarters.length - 1].q;
     let activeTab = 'overview';
     let playTimer = null;
+    let monTargetUserEdited = false;
+
+    const REGIME_LABELS = {
+      fixed_rate: 'Fixed Rate (Off)',
+      ngdp_level: 'NGDP Level',
+      ngdp_growth: 'NGDP Growth',
+      taylor_rule: 'Taylor Rule',
+      base_money_growth: 'Base Money k%',
+    };
 
     function cssVar(name, fallback) {
       const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -948,30 +1076,61 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const nm = bName(b, bi);
         const pol = (b.branch_meta && b.branch_meta.policy_desc) || '—';
         const isAct = bi === activeBranchIdx;
+        const mon = d.monetary || {};
+        const regStr = REGIME_LABELS[mon.regime || (b.branch_meta && b.branch_meta.regime) || d.diag.monetary_regime || 'fixed_rate'] || 'Fixed Rate';
+        const tgtVal = mon.target_pct !== undefined ? mon.target_pct : (d.diag.monetary_target_pct || 4.0);
+        const gapVal = mon.ngdp_gap_pct !== undefined ? mon.ngdp_gap_pct : (d.diag.ngdp_gap_pct || 0.0);
+        const fedVal = mon.policy_rate_pct !== undefined ? mon.policy_rate_pct : (d.diag.policy_rate_pct !== undefined ? d.diag.policy_rate_pct : d.state.fed_rate_pct);
         return `
           <tr data-bidx="${bi}" class="branch-row cursor-pointer border-b border-[var(--border)]/50 ${isAct ? 'bg-[var(--secondary)]/70 font-semibold' : ''}">
             <td class="py-1.5 pr-2 font-sans"><span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:${pal[bi % pal.length]}"></span>${nm}</td>
-            <td class="py-1.5 px-2 font-sans text-[var(--muted-foreground)] truncate max-w-[200px]">${pol}</td>
+            <td class="py-1.5 px-2 font-sans text-[var(--muted-foreground)] truncate max-w-[180px]" title="${pol}">${regStr}${(mon.regime || d.diag.monetary_regime || 'fixed_rate') !== 'fixed_rate' ? ` (${fmtNum(tgtVal, 1)}%)` : ''}</td>
+            <td class="py-1.5 px-2 text-right">${fmtNum(fedVal, 2)}%</td>
+            <td class="py-1.5 px-2 text-right">${gapVal >= 0 ? '+' : ''}${fmtNum(gapVal, 1)}%</td>
             <td class="py-1.5 px-2 text-right">${d.pop.total_souls}</td>
             <td class="py-1.5 px-2 text-right">${fmtNum(d.pop.period_life_exp_yrs, 1)}y</td>
-            <td class="py-1.5 px-2 text-right">${fmtNum(d.food.cultivated_land, 0)}p</td>
             <td class="py-1.5 px-2 text-right">$${fmtNum(d.state.house_price_usd, 0)}</td>
             <td class="py-1.5 px-2 text-right">${fmtNum(d.state.economy_mean_tfp, 4)}</td>
             <td class="py-1.5 pl-2 text-right">${d.diag.bank_failures_cum || 0} / $${fmtNum(d.diag.fdic_deficit_k || 0, 1)}k</td>
           </tr>`;
       }).join('');
 
+      let diffStrip = '';
+      if (BRANCHES.length >= 2) {
+        const baseB = BRANCHES[0];
+        const actB = BRANCHES[activeBranchIdx === 0 ? 1 : activeBranchIdx];
+        const dBase = findQ(baseB, curQ);
+        const dAct = findQ(actB, curQ);
+        const dFed = (dAct.diag.policy_rate_pct ?? dAct.state.fed_rate_pct) - (dBase.diag.policy_rate_pct ?? dBase.state.fed_rate_pct);
+        const dGap = (dAct.diag.ngdp_gap_pct ?? 0) - (dBase.diag.ngdp_gap_pct ?? 0);
+        const dTfp = dAct.state.economy_mean_tfp - dBase.state.economy_mean_tfp;
+        const dSouls = dAct.pop.total_souls - dBase.pop.total_souls;
+        const dLe = dAct.pop.period_life_exp_yrs - dBase.pop.period_life_exp_yrs;
+        const dFails = (dAct.diag.bank_failures_cum || 0) - (dBase.diag.bank_failures_cum || 0);
+        const sgn = (v, d = 1) => `${v >= 0 ? '+' : ''}${fmtNum(v, d)}`;
+        diffStrip = `<div class="text-xs font-mono bg-[var(--secondary)]/60 rounded-lg px-2.5 py-1.5 flex flex-wrap gap-x-4 gap-y-1">
+          <span class="font-sans font-semibold">Diff (${bName(actB, activeBranchIdx === 0 ? 1 : activeBranchIdx)} − ${bName(baseB, 0)}):</span>
+          <span>ΔFed ${sgn(dFed, 2)}pp</span>
+          <span>ΔNGDP Gap ${sgn(dGap, 1)}pp</span>
+          <span>ΔTFP ${sgn(dTfp, 4)}</span>
+          <span>ΔSouls ${sgn(dSouls, 0)}</span>
+          <span>ΔLifeExp ${sgn(dLe, 1)}y</span>
+          <span>ΔBankFails ${sgn(dFails, 0)}</span>
+        </div>`;
+      }
+
       box.innerHTML = card(
         `Multi-Branch Counterfactual Comparison at Q${curQ} (Year ${fmtNum(curQ / 4, 2)})`,
-        `<div class="overflow-x-auto">
+        `${diffStrip}<div class="overflow-x-auto">
           <table class="w-full text-xs text-left border-collapse font-mono tabular-nums">
             <thead>
               <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)] font-sans">
                 <th class="py-1.5 pr-2">Branch</th>
-                <th class="py-1.5 px-2">Fork & Policy</th>
+                <th class="py-1.5 px-2">Monetary Regime</th>
+                <th class="py-1.5 px-2 text-right">Fed%</th>
+                <th class="py-1.5 px-2 text-right">NGDP Gap</th>
                 <th class="py-1.5 px-2 text-right">Souls</th>
                 <th class="py-1.5 px-2 text-right">LifeExp</th>
-                <th class="py-1.5 px-2 text-right">Land</th>
                 <th class="py-1.5 px-2 text-right">House$</th>
                 <th class="py-1.5 px-2 text-right">Mean TFP</th>
                 <th class="py-1.5 pl-2 text-right">BankFails / FDIC Def</th>
@@ -994,7 +1153,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const fails = d.diag.bank_failures_cum || 0;
       const fdicFund = d.diag.fdic_fund_k !== undefined ? d.diag.fdic_fund_k : 0;
       const fdicDef = d.diag.fdic_deficit_k || 0;
+      const mon = d.monetary || {};
+      const regKey = mon.regime || d.diag.monetary_regime || 'fixed_rate';
+      const regLbl = REGIME_LABELS[regKey] || regKey;
+      const polRate = mon.policy_rate_pct !== undefined ? mon.policy_rate_pct : (d.diag.policy_rate_pct !== undefined ? d.diag.policy_rate_pct : d.state.fed_rate_pct);
+      const ngdpGap = mon.ngdp_gap_pct !== undefined ? mon.ngdp_gap_pct : (d.diag.ngdp_gap_pct || 0);
+      const ngdpYoy = mon.ngdp_yoy_pct !== undefined ? mon.ngdp_yoy_pct : (d.diag.ngdp_yoy_pct || 0);
+      const iorLbl = (mon.pay_ior || d.diag.pay_ior) ? ((mon.sterilize_ior || d.diag.sterilize_ior) ? 'IOR Steril.' : 'IOR On') : 'IOR Off';
       const kpis = [
+        { label: `Monetary: ${regLbl}`, val: `${fmtNum(polRate, 2)}% Fed`, sub: `NGDP ${ngdpGap >= 0 ? '+' : ''}${fmtNum(ngdpGap, 1)}% (${fmtNum(ngdpYoy, 1)}% YoY) | ${iorLbl}` },
         { label: 'Total Population', val: `${d.pop.total_souls.toLocaleString()}`, sub: `${d.pop.adults} adults + ${d.pop.kids} kids` },
         { label: 'Life Expectancy (e18)', val: `${fmtNum(d.pop.period_life_exp_yrs, 1)} yrs`, sub: `MedTFP ${fmtNum(d.state.med_frontier_tfp, 3)} | MedCov ${fmtNum(d.diag.med_coverage_pct || 100, 0)}%` },
         { label: 'Cultivated Land & Food', val: `${fmtNum(d.food.cultivated_land, 1)} p`, sub: `q_marg=${fmtNum(d.food.marginal_soil_q, 3)} | Food $${fmtNum(d.food.avg_price_usd, 2)}` },
@@ -1035,13 +1202,21 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
             ${card('Monetary & Fiscal Policy Path (Fed Rate %)', makeSvgChart({
               series: [
-                { label: 'Fed Rate %', values: Q.map(x => x.state.fed_rate_pct), color: c1 },
+                { label: 'Fed Rate %', values: Q.map(x => x.diag.policy_rate_pct !== undefined ? x.diag.policy_rate_pct : x.state.fed_rate_pct), color: c1 },
                 { label: 'Top Tax %', values: Q.map(x => x.state.top_tax_pct), color: c3 },
                 { label: 'Annual CPI Infl %', values: Q.map(x => x.state.inflation_ann_pct), color: c4 }
               ],
-              branchMetricFn: x => x.state.fed_rate_pct,
+              branchMetricFn: x => x.diag.policy_rate_pct !== undefined ? x.diag.policy_rate_pct : x.state.fed_rate_pct,
               yFmt: v => fmtNum(v, 1) + '%'
             }), 'Click any chart to scrub quarter')}
+            ${card('NGDP Path vs. Target ($k) & Level Gap (%)', makeSvgChart({
+              series: [
+                { label: 'Actual NGDP ($k)', values: Q.map(x => (x.monetary ? x.monetary.ngdp_ann_k : (x.diag.ngdp_ann_k || x.diag.va_gdp_ann_k || 0))), color: c1 },
+                { label: 'Target NGDP ($k)', values: Q.map(x => (x.monetary ? x.monetary.ngdp_target_ann_k : (x.diag.ngdp_target_ann_k || 0))), color: c3 }
+              ],
+              branchMetricFn: x => (x.monetary ? x.monetary.ngdp_gap_pct : (x.diag.ngdp_gap_pct || 0)),
+              yFmt: v => overlayBranches && BRANCHES.length > 1 ? fmtNum(v, 1) + '%' : '$' + fmtNum(v, 0) + 'k'
+            }), `Gap: ${(d.diag.ngdp_gap_pct || 0) >= 0 ? '+' : ''}${fmtNum(d.diag.ngdp_gap_pct || 0, 2)}% | YoY: ${fmtNum(d.diag.ngdp_yoy_pct || 0, 2)}% | Base: $${fmtNum(d.diag.base_money_k || 0, 0)}k (OMO $${fmtNum((d.diag.fed_omo_cents || 0) / 100000, 1)}k)`)}
             ${card('Unclamped House Price vs. Agricultural Land ($ USD)', makeSvgChart({
               series: [
                 { label: 'House Price $', values: Q.map(x => x.state.house_price_usd), color: c2 },
@@ -1464,8 +1639,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         `Active Branch: ${actName} (${polDesc}) • Seed ${activeB.summary.seed} • ${activeB.summary.total_tx.toLocaleString()} Zero-Sum Transactions`;
 
       const selYear = Math.max(1, Math.floor(curQ / 4));
-      document.getElementById('forkHint').textContent =
-        `Fork from Year ${selYear} checkpoint:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch branch_y${selYear} --years ${activeB.summary.years} --fed 8.0 --tax-top 34`;
+      const regKey = (d.diag && d.diag.monetary_regime) || 'fixed_rate';
+      const tgtPct = (d.diag && d.diag.monetary_target_pct !== undefined) ? d.diag.monetary_target_pct : 4.0;
+      const iorFlag = Boolean(d.diag && d.diag.pay_ior);
+      const siorFlag = Boolean(d.diag && d.diag.sterilize_ior);
+      document.getElementById('regimeLiveBadge').textContent =
+        `${REGIME_LABELS[regKey] || regKey}${regKey !== 'fixed_rate' ? ` @ ${fmtNum(tgtPct, 1)}%` : ''} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'}`;
+      updateForkHint(actName, selYear, activeB.summary.years);
 
       document.getElementById('branchBar').innerHTML = BRANCHES.map((b, bi) => {
         const isAct = bi === activeBranchIdx;
@@ -1562,7 +1742,125 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       }
     });
 
+    function getMenuPayload() {
+      const reg = document.getElementById('monRegimeSelect').value;
+      const tgt = parseFloat(document.getElementById('monTargetInput').value);
+      const fed = parseFloat(document.getElementById('fedRateInput').value);
+      const tax = parseFloat(document.getElementById('taxTopInput').value);
+      const rrr = parseFloat(document.getElementById('rrrInput').value);
+      const payIor = document.getElementById('payIorToggle').checked;
+      const sterilizeIor = payIor && document.getElementById('sterilizeIorToggle').checked;
+      return {
+        monetary_regime: reg,
+        monetary_target_pct: Number.isFinite(tgt) ? tgt : (reg === 'taylor_rule' ? 2.0 : 4.0),
+        fed: Number.isFinite(fed) ? fed : 4.5,
+        tax_top: Number.isFinite(tax) ? tax : 35.0,
+        reserve_req: Number.isFinite(rrr) ? rrr : 10.0,
+        pay_ior: payIor,
+        sterilize_ior: sterilizeIor,
+      };
+    }
+
+    function syncMenuControlsUI() {
+      const reg = document.getElementById('monRegimeSelect').value;
+      const payIor = document.getElementById('payIorToggle').checked;
+      document.getElementById('monTargetWrap').style.opacity = reg === 'fixed_rate' ? '0.45' : '1.0';
+      document.getElementById('fedRateWrap').style.opacity = reg === 'fixed_rate' ? '1.0' : '0.55';
+      const sToggle = document.getElementById('sterilizeIorToggle');
+      sToggle.disabled = !payIor;
+      if (!payIor) sToggle.checked = false;
+      document.getElementById('sterilizeIorWrap').style.opacity = payIor ? '1.0' : '0.45';
+      const activeB = BRANCHES[activeBranchIdx];
+      const actName = bName(activeB, activeBranchIdx);
+      updateForkHint(actName, Math.max(1, Math.floor(curQ / 4)), activeB.summary.years);
+    }
+
+    function updateForkHint(actName, selYear, years) {
+      const p = getMenuPayload();
+      const bOut = (document.getElementById('newBranchInput').value || '').trim() || `branch_y${selYear}`;
+      const regFlags = p.monetary_regime !== 'fixed_rate'
+        ? `--monetary-regime ${p.monetary_regime} --monetary-target-pct ${p.monetary_target_pct}`
+        : `--fed ${p.fed}`;
+      const iorFlags = p.pay_ior ? (p.sterilize_ior ? ' --pay-ior --sterilize-ior' : ' --pay-ior') : '';
+      document.getElementById('forkHint').textContent =
+        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top} --reserve-req ${p.reserve_req}${iorFlags}`;
+    }
+
+    async function callLiveApi(endpoint, body) {
+      const msgEl = document.getElementById('apiStatusMsg');
+      msgEl.textContent = `Running ${endpoint}...`;
+      try {
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.error) {
+          msgEl.textContent = `Error: ${data.error || resp.statusText}`;
+          return;
+        }
+        RAW = data;
+        BRANCHES = RAW.branches ? RAW.branches : [RAW];
+        activeBranchIdx = Math.max(0, BRANCHES.findIndex(b => (b.branch_meta && b.branch_meta.name) === RAW.active_branch));
+        if (activeBranchIdx < 0) activeBranchIdx = 0;
+        const qs = BRANCHES[activeBranchIdx].quarters;
+        if (qs && qs.length) curQ = qs[qs.length - 1].q;
+        overlayBranches = BRANCHES.length > 1;
+        msgEl.textContent = `Updated (${BRANCHES.length} branch${BRANCHES.length === 1 ? '' : 'es'}, Q${curQ})`;
+        renderAll();
+      } catch (err) {
+        msgEl.textContent = 'Offline static HTML — run explorer_v53.py --serve for live /api controls';
+      }
+    }
+
+    document.getElementById('monRegimeSelect').addEventListener('change', (ev) => {
+      const reg = ev.target.value;
+      const tgtEl = document.getElementById('monTargetInput');
+      if (!monTargetUserEdited) {
+        tgtEl.value = reg === 'taylor_rule' ? '2.0' : '4.0';
+      } else if (reg === 'taylor_rule' && parseFloat(tgtEl.value) === 4.0) {
+        tgtEl.value = '2.0';
+      } else if (reg !== 'taylor_rule' && reg !== 'fixed_rate' && parseFloat(tgtEl.value) === 2.0) {
+        tgtEl.value = '4.0';
+      }
+      syncMenuControlsUI();
+    });
+    document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput'].forEach(id => {
+      document.getElementById(id).addEventListener('change', syncMenuControlsUI);
+      document.getElementById(id).addEventListener('input', syncMenuControlsUI);
+    });
+    document.getElementById('apiStepBtn').addEventListener('click', () => {
+      const activeB = BRANCHES[activeBranchIdx];
+      const qStep = Math.max(1, parseInt(document.getElementById('stepQInput').value || '4', 10));
+      callLiveApi('/api/step', { branch: bName(activeB, activeBranchIdx), quarters: qStep, ...getMenuPayload() });
+    });
+    document.getElementById('apiBranchBtn').addEventListener('click', () => {
+      const activeB = BRANCHES[activeBranchIdx];
+      const parentName = bName(activeB, activeBranchIdx);
+      const forkYr = Math.max(1, Math.floor(curQ / 4));
+      const newName = (document.getElementById('newBranchInput').value || '').trim() || `fork_${getMenuPayload().monetary_regime}_y${forkYr}`;
+      callLiveApi('/api/branch', {
+        branch: newName,
+        fork_from_branch: parentName,
+        fork_year: forkYr,
+        years: Math.max(forkYr + 5, activeB.summary.years || 30),
+        ...getMenuPayload(),
+      });
+    });
+    document.getElementById('apiResetBtn').addEventListener('click', () => {
+      const activeB = BRANCHES[activeBranchIdx];
+      callLiveApi('/api/reset', {
+        branch: 'baseline',
+        seed: (activeB && activeB.summary && activeB.summary.seed) || 42,
+        years: 10,
+        ...getMenuPayload(),
+      });
+    });
+
     window.addEventListener('themechange', renderAll);
+    syncMenuControlsUI();
     renderAll();
   </script>
 </body>
@@ -1670,6 +1968,25 @@ def main() -> None:
         default=None,
         help="Toggle Central Bank Interest on Reserves (IORB = 0.90 * policy_rate) on this branch",
     )
+    parser.add_argument(
+        "--sterilize-ior",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Fund IOR out of Treasury TSA instead of unsterilized reserve printing (default: False)",
+    )
+    parser.add_argument(
+        "--monetary-regime",
+        type=str,
+        choices=list(VALID_MONETARY_REGIMES),
+        default=None,
+        help="Unified Monetary Policy Regime (default: fixed_rate = Off)",
+    )
+    parser.add_argument(
+        "--monetary-target-pct",
+        type=float,
+        default=None,
+        help="Annual target %% for active automatic monetary regime (default: 4.0; Taylor Rule suggests 2.0)",
+    )
     parser.add_argument("--auto-policy", action="store_true", help="Release any inherited manual policy overrides")
     parser.add_argument("--schedule", type=str, default="")
     parser.add_argument("--checkpoints-dir", type=str, default="results/checkpoints")
@@ -1753,6 +2070,9 @@ def main() -> None:
         enable_vice_markets=args.vice_markets,
         vice_legal=args.vice_legal,
         pay_ior=args.pay_ior,
+        monetary_regime=args.monetary_regime,
+        monetary_target_pct=args.monetary_target_pct,
+        sterilize_ior=args.sterilize_ior,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)
@@ -1781,13 +2101,135 @@ def main() -> None:
         directory = str(out_h.parent.resolve())
         filename = out_h.name
 
-        class Handler(http.server.SimpleHTTPRequestHandler):
+        def _bundle_response(active_name: str) -> Dict[str, Any]:
+            saved_b = load_all_saved_branches(branches_dir)
+            b_out = {"active_branch": active_name, "branches": saved_b}
+            build_explorer_html(b_out, out_h)
+            return b_out
+
+        class LiveExplorerHandler(http.server.SimpleHTTPRequestHandler):
             def __init__(self, *a: Any, **kw: Any) -> None:
                 super().__init__(*a, directory=directory, **kw)
 
-        with socketserver.TCPServer(("127.0.0.1", args.port), Handler) as httpd:
+            def _send_json(self, payload: Dict[str, Any], code: int = 200) -> None:
+                raw = json.dumps(payload).encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def do_GET(self) -> None:
+                if self.path == "/api/state":
+                    saved_b = load_all_saved_branches(branches_dir)
+                    act = saved_b[0]["branch_meta"]["name"] if saved_b else args.branch
+                    self._send_json({"active_branch": act, "branches": saved_b})
+                    return
+                super().do_GET()
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw_body = self.rfile.read(length) if length > 0 else b"{}"
+                try:
+                    req = json.loads(raw_body.decode("utf-8") or "{}")
+                except Exception as exc:
+                    self._send_json({"error": f"Invalid JSON: {exc}"}, code=400)
+                    return
+
+                try:
+                    if self.path == "/api/step":
+                        b_name = str(req.get("branch") or args.branch)
+                        q_step = max(1, int(req.get("quarters", 4)))
+                        b_dir = ckpt_root / b_name
+                        ckpts = sorted(b_dir.glob("year_*.pkl"), key=lambda p: int(p.stem.split("_")[1])) if b_dir.exists() else []
+                        if not ckpts:
+                            raise FileNotFoundError(f"No yearly checkpoint for branch '{b_name}'")
+                        last_yr = int(ckpts[-1].stem.split("_")[1])
+                        add_yrs = max(1, math.ceil(q_step / 4.0))
+                        tel = collect_simulation_telemetry(
+                            branch_name=b_name,
+                            years=last_yr + add_yrs,
+                            fed=req.get("fed"),
+                            tax_top=req.get("tax_top"),
+                            reserve_req=req.get("reserve_req"),
+                            gov_spend=req.get("gov_spend"),
+                            fork_from=(b_name, last_yr),
+                            checkpoints_root=ckpt_root,
+                            market_clearing_treasury=req.get("market_clearing_treasury"),
+                            coupled_spending=req.get("coupled_spending"),
+                            fed_backstop=req.get("fed_backstop"),
+                            enable_vice_markets=req.get("enable_vice_markets"),
+                            vice_legal=req.get("vice_legal"),
+                            pay_ior=req.get("pay_ior"),
+                            monetary_regime=req.get("monetary_regime"),
+                            monetary_target_pct=req.get("monetary_target_pct"),
+                            sterilize_ior=req.get("sterilize_ior"),
+                        )
+                        (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
+                        self._send_json(_bundle_response(b_name))
+                    elif self.path == "/api/branch":
+                        b_name = str(req.get("branch") or "fork_branch").strip()
+                        parent_b = str(req.get("fork_from_branch") or args.branch)
+                        fork_yr = max(1, int(req.get("fork_year", 1)))
+                        target_yrs = max(fork_yr + 1, int(req.get("years", fork_yr + 10)))
+                        tel = collect_simulation_telemetry(
+                            branch_name=b_name,
+                            years=target_yrs,
+                            fed=req.get("fed"),
+                            tax_top=req.get("tax_top"),
+                            reserve_req=req.get("reserve_req"),
+                            gov_spend=req.get("gov_spend"),
+                            fork_from=(parent_b, fork_yr),
+                            checkpoints_root=ckpt_root,
+                            market_clearing_treasury=req.get("market_clearing_treasury"),
+                            coupled_spending=req.get("coupled_spending"),
+                            fed_backstop=req.get("fed_backstop"),
+                            enable_vice_markets=req.get("enable_vice_markets"),
+                            vice_legal=req.get("vice_legal"),
+                            pay_ior=req.get("pay_ior"),
+                            monetary_regime=req.get("monetary_regime"),
+                            monetary_target_pct=req.get("monetary_target_pct"),
+                            sterilize_ior=req.get("sterilize_ior"),
+                        )
+                        branches_dir.mkdir(parents=True, exist_ok=True)
+                        (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
+                        self._send_json(_bundle_response(b_name))
+                    elif self.path == "/api/reset":
+                        if branches_dir.exists():
+                            shutil.rmtree(branches_dir)
+                        if ckpt_root.exists():
+                            shutil.rmtree(ckpt_root)
+                        b_name = str(req.get("branch") or "baseline")
+                        tel = collect_simulation_telemetry(
+                            branch_name=b_name,
+                            years=max(1, int(req.get("years", 10))),
+                            seed=int(req.get("seed", args.seed)),
+                            fed=req.get("fed"),
+                            tax_top=req.get("tax_top"),
+                            reserve_req=req.get("reserve_req"),
+                            gov_spend=req.get("gov_spend"),
+                            checkpoints_root=ckpt_root,
+                            market_clearing_treasury=req.get("market_clearing_treasury", True),
+                            coupled_spending=req.get("coupled_spending", True),
+                            fed_backstop=req.get("fed_backstop", False),
+                            enable_vice_markets=req.get("enable_vice_markets", True),
+                            vice_legal=req.get("vice_legal", False),
+                            pay_ior=req.get("pay_ior", False),
+                            monetary_regime=req.get("monetary_regime", "fixed_rate"),
+                            monetary_target_pct=req.get("monetary_target_pct", 4.0),
+                            sterilize_ior=req.get("sterilize_ior", False),
+                        )
+                        branches_dir.mkdir(parents=True, exist_ok=True)
+                        (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
+                        self._send_json(_bundle_response(b_name))
+                    else:
+                        self._send_json({"error": f"Unknown endpoint: {self.path}"}, code=404)
+                except Exception as exc:
+                    self._send_json({"error": repr(exc)}, code=500)
+
+        with socketserver.TCPServer(("127.0.0.1", args.port), LiveExplorerHandler) as httpd:
             url = f"http://127.0.0.1:{args.port}/{filename}"
-            print(f"Serving interactive multi-branch explorer at {url} (Ctrl+C to stop)...")
+            print(f"Serving interactive multi-branch explorer at {url} (live /api/step, /api/branch, /api/reset; Ctrl+C to stop)...")
             webbrowser.open(url)
             httpd.serve_forever()
 

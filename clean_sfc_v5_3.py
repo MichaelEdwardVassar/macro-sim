@@ -303,6 +303,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
         pay_ior: bool = False,
+        monetary_regime: str = "fixed_rate",
+        monetary_target_pct: float = 4.0,
+        sterilize_ior: bool = False,
     ) -> None:
         self.rent_price_cents: int = 50_00
         super().__init__(
@@ -314,6 +317,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
             pay_ior=pay_ior,
+            monetary_regime=monetary_regime,
+            monetary_target_pct=monetary_target_pct,
+            sterilize_ior=sterilize_ior,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -946,6 +952,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 )
                 payees_eq = [(hid, self.citizens[hid].bank, amt) for hid, amt in sh_eq]
                 self._match_two_pointer_transfers([(f.fid, f.bank, rem_f_cash)], payees_eq, credit_citizen_gross=True)
+                rem_after_eq = self.ledger.get(f.fid, "deposit")
+                if rem_after_eq > 0:
+                    recv_c = eq_c[0]
+                    if self._transfer(f.fid, f.bank, recv_c.hid, recv_c.bank, rem_after_eq):
+                        recv_c.last_gross_cents += rem_after_eq
             else:
                 # Extinction fallback: sweep to Treasury
                 self._settle_reserves(f.bank, rem_f_cash)
@@ -1426,7 +1437,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         pol = self.announce_next_policy()
         self._pending_policy = None
         self.quarter += 1
-        self.policy_rate = pol["announced_fed_rate_pct"] / 100.0
+        if self.monetary_regime == "fixed_rate":
+            self.policy_rate = pol["announced_fed_rate_pct"] / 100.0
+        else:
+            self.policy_rate = (
+                max(0.0, self._regime_next_rate)
+                if self._regime_next_rate is not None
+                else max(0.0, pol["announced_fed_rate_pct"] / 100.0)
+            )
         self.tax_mult = pol["announced_tax_mult"]
         if not self.market_clearing_treasury:
             self.tbill_yield = max(0.01, self.policy_rate * 0.90)
@@ -1469,10 +1487,13 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             exp_next_rate = max(0.005, min(0.25, fg_pol["announced_fed_rate_pct"] / 100.0))
             exp_next_tax_mult = max(0.50, min(1.75, fg_pol["announced_tax_mult"]))
         else:
-            exp_next_rate = max(
-                0.005,
-                min(0.16, self.policy_rate + 0.12 * (0.045 - self.policy_rate) + 0.25 * (self.expected_infl - 0.02)),
-            )
+            if self.monetary_regime == "fixed_rate":
+                exp_next_rate = max(
+                    0.005,
+                    min(0.16, self.policy_rate + 0.12 * (0.045 - self.policy_rate) + 0.25 * (self.expected_infl - 0.02)),
+                )
+            else:
+                exp_next_rate = max(0.0, self._expected_next_policy_rate())
             pub_debt_ratio = (-self.ledger.get("Treasury", "tbill_liab")) / max(100_000_00, 1000 * natural_wage_est)
             exp_next_tax_mult = max(0.65, min(1.45, self.tax_mult + 0.04 * max(0.0, pub_debt_ratio - 1.8)))
         self._failed_banks_this_q.clear()
@@ -1481,6 +1502,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_shareholder_levy_cents = 0
         self.last_fdic_assessments_cents = 0
         self.last_ior_paid_cents = 0
+        self.last_ior_sterilized_cents = 0
+        self.last_fed_omo_cents = 0
         self.last_corp_bond_issued_cents = 0
         self.last_corp_bond_default_cents = 0
         self.last_corp_bond_coupon_cents = 0
@@ -1552,16 +1575,54 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         r_tbill_q = r_tbill_spot_ann / 4.0
         r_ior_ann = self._ior_rate()
         if self.pay_ior and r_ior_ann > 0.0:
-            for b in self.banks:
-                # Pay quarterly IOR on net unborrowed reserves (equals reserves whenever discount borrowing == 0)
-                res_b = max(0, self.ledger.get(b, "reserves") + self.ledger.get(b, "fed_borrowing"))
-                ior_c = int(round(res_b * (r_ior_ann / 4.0)))
-                if ior_c > 0:
-                    self.ledger.post([
-                        (b, "reserves", +ior_c), ("Fed", "reserve_liab", -ior_c),
-                        (b, "bank_equity", -ior_c), ("Shareholders", "bank_equity_asset", +ior_c),
-                    ])
-                    self.last_ior_paid_cents += ior_c
+            if not self.sterilize_ior:
+                for b in self.banks:
+                    # Pay quarterly IOR on net unborrowed reserves (equals reserves whenever discount borrowing == 0)
+                    res_b = max(0, self.ledger.get(b, "reserves") + self.ledger.get(b, "fed_borrowing"))
+                    ior_c = int(round(res_b * (r_ior_ann / 4.0)))
+                    if ior_c > 0:
+                        self.ledger.post([
+                            (b, "reserves", +ior_c), ("Fed", "reserve_liab", -ior_c),
+                            (b, "bank_equity", -ior_c), ("Shareholders", "bank_equity_asset", +ior_c),
+                        ])
+                        self.last_ior_paid_cents += ior_c
+            else:
+                # Treasury-sterilized IOR: funded strictly out of ("Treasury", "tsa_fed") -> ZERO net base-money creation!
+                ior_due_by_bank: Dict[str, int] = {}
+                for b in self.banks:
+                    res_b = max(0, self.ledger.get(b, "reserves") + self.ledger.get(b, "fed_borrowing"))
+                    ior_c = int(round(res_b * (r_ior_ann / 4.0)))
+                    if ior_c > 0:
+                        ior_due_by_bank[b] = ior_c
+                tot_ior_due = sum(ior_due_by_bank.values())
+                if tot_ior_due > 0:
+                    self._ensure_treasury_tsa(tot_ior_due, mandatory=True)
+                    if self.market_clearing_treasury and (not self.fed_backstop):
+                        tsa_avail_ior = max(0, self.ledger.get("Treasury", "tsa_fed"))
+                        if tsa_avail_ior < tot_ior_due:
+                            ior_alloc = (
+                                self._pro_rata_shares(
+                                    tsa_avail_ior,
+                                    [(b, float(a)) for b, a in ior_due_by_bank.items()],
+                                    caps=ior_due_by_bank,
+                                )
+                                if tsa_avail_ior > 0
+                                else []
+                            )
+                        else:
+                            ior_alloc = list(ior_due_by_bank.items())
+                    else:
+                        ior_alloc = list(ior_due_by_bank.items())
+                    for b, amt_ior in ior_alloc:
+                        if amt_ior > 0:
+                            self.ledger.post([
+                                ("Treasury", "tsa_fed", -amt_ior), ("Fed", "tsa_liab", +amt_ior),
+                                (b, "reserves", +amt_ior), ("Fed", "reserve_liab", -amt_ior),
+                                (b, "bank_equity", -amt_ior), ("Shareholders", "bank_equity_asset", +amt_ior),
+                            ])
+                            gov_outlays_cents += amt_ior
+                            self.last_ior_paid_cents += amt_ior
+                            self.last_ior_sterilized_cents += amt_ior
         self.last_treasury_austerity_mult = self._treasury_austerity_state if self.market_clearing_treasury else 1.0
         if self.market_clearing_treasury and self.last_treasury_austerity_mult < 0.99:
             self.cum_austerity_qtrs += 1
@@ -4296,6 +4357,48 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         else:
             rem_bond_buy_orders = list(bond_buy_orders_raw)
 
+        # Automatic Monetary Policy Open-Market Operations (exact zero-sum SFC; strictly inactive in fixed_rate)
+        if self.monetary_regime == "base_money_growth" and self._base_money_r0_cents is not None and self.quarter >= 5:
+            r_now_omo = self._unborrowed_reserves_cents()
+            r_tgt_omo = self._base_money_target_at(self.quarter)
+            delta_r_omo = int(round(0.75 * (r_tgt_omo - r_now_omo)))
+            if delta_r_omo >= 100_00:
+                self._fed_omo_buy_tbills(delta_r_omo, allow_helicopter_fallback=True)
+            elif delta_r_omo <= -100_00:
+                self._fed_omo_sell_tbills(-delta_r_omo)
+        elif self.monetary_regime == "ngdp_level" and self.quarter >= 5:
+            if self.policy_rate <= 0.0025 and self._last_ngdp_gap_log < -0.01:
+                shortfall_q = max(0.0, (self._last_ngdp_target_ann_cents - self._last_ngdp_ann_cents) / 4.0)
+                cap_qe_q = 0.85 * max(100_000_00, self._last_ngdp_ann_cents / 4.0)
+                want_qe = int(round(min(cap_qe_q, 0.55 * shortfall_q)))
+                if want_qe >= 100_00:
+                    self._fed_omo_buy_tbills(want_qe, allow_helicopter_fallback=True)
+            elif self._last_ngdp_gap_log > 0.01 and self.ledger.get("Fed", "tbills") > 0:
+                want_qt = int(round(min(0.40, self._last_ngdp_gap_log) * 0.25 * max(100_000_00, self._last_ngdp_ann_cents / 4.0)))
+                if want_qt >= 100_00:
+                    self._fed_omo_sell_tbills(want_qt)
+        elif self.monetary_regime == "ngdp_growth" and self.quarter >= 5:
+            g_tgt_omo = math.log(max(0.5, 1.0 + self.monetary_target_pct / 100.0))
+            e_gr_omo = self._last_ngdp_yoy_log - g_tgt_omo
+            if self.policy_rate <= 0.0025 and e_gr_omo < -0.015:
+                want_qe = int(round(min(0.70, abs(e_gr_omo) * 2.5) * 0.45 * max(100_000_00, self._last_ngdp_ann_cents / 4.0)))
+                if want_qe >= 100_00:
+                    self._fed_omo_buy_tbills(want_qe, allow_helicopter_fallback=True)
+            elif e_gr_omo > 0.015 and self.ledger.get("Fed", "tbills") > 0:
+                want_qt = int(round(min(0.40, e_gr_omo) * 0.25 * max(100_000_00, self._last_ngdp_ann_cents / 4.0)))
+                if want_qt >= 100_00:
+                    self._fed_omo_sell_tbills(want_qt)
+        elif self.monetary_regime == "taylor_rule" and self.quarter >= 5:
+            pi_gap_omo = self._last_cpi_yoy - (self.monetary_target_pct / 100.0)
+            if self.policy_rate <= 0.0025 and pi_gap_omo < -0.015:
+                want_qe = int(round(min(0.40, abs(pi_gap_omo)) * 0.35 * max(100_000_00, self._last_ngdp_ann_cents / 4.0)))
+                if want_qe >= 100_00:
+                    self._fed_omo_buy_tbills(want_qe, allow_helicopter_fallback=True)
+            elif pi_gap_omo > 0.015 and self.ledger.get("Fed", "tbills") > 0:
+                want_qt = int(round(min(0.40, pi_gap_omo) * 0.25 * max(100_000_00, self._last_ngdp_ann_cents / 4.0)))
+                if want_qt >= 100_00:
+                    self._fed_omo_sell_tbills(want_qt)
+
         # Statutory reserve-requirement compliance check (forces reserve-deficient banks to sell bonds at MTM or borrow at Fed window)
         rrr_chk = getattr(self, "reserve_req_rate", 0.10)
         for b_chk in self.banks:
@@ -5189,10 +5292,13 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             if not c.retired and c.apprentice_in is None
             and c.health >= 0.45 and c.employed_at is None
         )
-        avg_rel_p = sum(
-            f.price_cents / SECTOR_INIT_PRICE_CENTS[f.sector] for f in self.firms.values()
-        ) / max(1, len(self.firms))
-        new_cpi = avg_rel_p * 100.0
+        if self.firms:
+            avg_rel_p = sum(
+                f.price_cents / SECTOR_INIT_PRICE_CENTS[f.sector] for f in self.firms.values()
+            ) / len(self.firms)
+            new_cpi = avg_rel_p * 100.0
+        else:
+            new_cpi = self.price_index
         infl_ann = ((new_cpi / max(1e-6, self.price_index)) - 1.0) * 400.0
         self.infl_history.append(infl_ann / 100.0)
         if len(self.infl_history) > 8:
@@ -5202,9 +5308,120 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.price_index = new_cpi
         luxury_mpc = (sum(ces_cons_shares) / len(ces_cons_shares)) if ces_cons_shares else 0.35
 
+        # Monetary Regime Telemetry & Next-Quarter Automatic Policy-Rate Update (100% passive in fixed_rate)
+        self._ngdp_q_history.append(va_gdp_q_cents_exact)
+        if len(self._ngdp_q_history) > 20:
+            del self._ngdp_q_history[:-20]
+        if len(self._ngdp_q_history) >= 4:
+            ngdp_ann_cents = float(sum(self._ngdp_q_history[-4:]))
+        else:
+            ngdp_ann_cents = 4.0 * (sum(self._ngdp_q_history) / max(1, len(self._ngdp_q_history)))
+        self._ngdp_4q_history.append(ngdp_ann_cents)
+        if len(self._ngdp_4q_history) > 12:
+            del self._ngdp_4q_history[:-12]
+        self._cpi_q_history.append(new_cpi)
+        if len(self._cpi_q_history) > 12:
+            del self._cpi_q_history[:-12]
+
+        if self._ngdp_target_y0_cents is None and self.quarter >= 4:
+            self._ngdp_target_y0_cents = ngdp_ann_cents
+            self._ngdp_target_q0 = self.quarter
+        ngdp_target_ann_cents = (
+            self._ngdp_target_level_at(self.quarter)
+            if self._ngdp_target_y0_cents is not None
+            else ngdp_ann_cents
+        )
+        e_lvl = math.log(max(1.0, ngdp_ann_cents) / max(1.0, ngdp_target_ann_cents))
+
+        g_target_log = math.log(max(0.5, 1.0 + self.monetary_target_pct / 100.0))
+        if len(self._ngdp_4q_history) >= 5:
+            ngdp_yoy_log = math.log(max(1.0, ngdp_ann_cents) / max(1.0, self._ngdp_4q_history[-5]))
+        elif len(self._ngdp_4q_history) >= 2:
+            k_q = len(self._ngdp_4q_history) - 1
+            raw_g = (4.0 / k_q) * math.log(max(1.0, ngdp_ann_cents) / max(1.0, self._ngdp_4q_history[0]))
+            ngdp_yoy_log = (k_q / 4.0) * raw_g + (1.0 - k_q / 4.0) * g_target_log
+        else:
+            ngdp_yoy_log = g_target_log
+        e_gr = ngdp_yoy_log - g_target_log
+
+        if len(self._cpi_q_history) >= 5:
+            cpi_yoy = (new_cpi / max(1e-6, self._cpi_q_history[-5])) - 1.0
+            cpi_yoy_log = math.log(max(1e-6, new_cpi) / max(1e-6, self._cpi_q_history[-5]))
+        else:
+            cpi_yoy = infl_ann / 100.0
+            cpi_yoy_log = math.log(max(0.5, 1.0 + cpi_yoy))
+        self._last_cpi_yoy = cpi_yoy
+        real_gdp_yoy = ngdp_yoy_log - cpi_yoy_log
+        if self.quarter >= 4:
+            self._real_gdp_growth_ema = 0.94 * self._real_gdp_growth_ema + 0.06 * real_gdp_yoy
+
+        r_now_cents = self._unborrowed_reserves_cents()
+        if self._base_money_r0_cents is None and self.quarter >= 4:
+            self._base_money_r0_cents = float(max(100_000_00, r_now_cents))
+            self._base_money_q0 = self.quarter
+            self._base_money_k0 = r_now_cents / max(1.0, ngdp_ann_cents)
+        r_target_cents = (
+            self._base_money_target_at(self.quarter)
+            if self._base_money_r0_cents is not None
+            else float(max(100_000_00, r_now_cents))
+        )
+        base_gap_log = math.log(max(1.0, float(r_now_cents)) / max(1.0, r_target_cents))
+
+        self._last_ngdp_ann_cents = ngdp_ann_cents
+        self._last_ngdp_target_ann_cents = ngdp_target_ann_cents
+        self._last_ngdp_gap_log = e_lvl
+        self._last_ngdp_yoy_log = ngdp_yoy_log
+        self._last_base_money_cents = r_now_cents
+        self._last_base_money_target_cents = r_target_cents
+        self._last_base_money_gap_log = base_gap_log
+
+        if self.monetary_regime != "fixed_rate" and self.quarter < 4:
+            # Hold initial policy rate steady during Year-1 bootstrap hiring before automatic rule engages at Q5
+            self._regime_next_rate = max(0.0, self.policy_rate)
+            self._regime_i_star = max(0.02, self.monetary_target_pct / 100.0)
+        elif self.monetary_regime == "ngdp_level":
+            if not (self.policy_rate <= 1e-6 and e_lvl < 0.0):
+                self._regime_i_star = max(0.0, self._regime_i_star + 0.015 * e_lvl)
+            r_tgt_auto = self._regime_i_star + 0.40 * e_lvl + 0.30 * e_gr
+            self._regime_next_rate = max(0.0, 0.80 * self.policy_rate + 0.20 * r_tgt_auto)
+        elif self.monetary_regime == "ngdp_growth":
+            g_anchor_gr = max(0.015, self.monetary_target_pct / 100.0)
+            if not (self.policy_rate <= 1e-6 and e_gr < 0.0):
+                self._regime_i_star = max(0.0, 0.985 * self._regime_i_star + 0.015 * g_anchor_gr + 0.015 * e_gr)
+            else:
+                self._regime_i_star = max(0.0, 0.985 * self._regime_i_star + 0.015 * g_anchor_gr)
+            r_tgt_auto = self._regime_i_star + 0.55 * e_gr
+            self._regime_next_rate = max(0.0, 0.80 * self.policy_rate + 0.20 * r_tgt_auto)
+        elif self.monetary_regime == "taylor_rule":
+            lf_t = sum(
+                1 for c in alive_all
+                if (not c.retired) and c.apprentice_in is None
+                and (c.employed_at is not None or c.health >= 0.45)
+            )
+            u_rate_t = unemp / max(1.0, float(lf_t))
+            pi_target = self.monetary_target_pct / 100.0
+            r_star_t = max(0.005, self._real_gdp_growth_ema)
+            u_star_t = 0.06
+            r_tgt_auto = r_star_t + cpi_yoy + 0.75 * (cpi_yoy - pi_target) + 0.50 * (u_star_t - u_rate_t)
+            self._regime_next_rate = max(0.0, 0.80 * self.policy_rate + 0.20 * r_tgt_auto)
+        elif self.monetary_regime == "base_money_growth":
+            tot_dep_bm = sum(max(0, -self.ledger.get(b, "deposit_liab")) for b in self.banks)
+            rrr_bm = getattr(self, "reserve_req_rate", 0.10)
+            buf_ratio_bm = max(0.12, min(1.0, 1.35 * rrr_bm))
+            res_dem_reg = int(round(buf_ratio_bm * tot_dep_bm))
+            res_dem_trans = int(
+                round(self._base_money_k0 * ngdp_ann_cents * math.exp(-3.0 * max(-0.20, min(0.50, self.policy_rate - 0.045))))
+            )
+            res_dem_bm = max(200_000_00, res_dem_reg, res_dem_trans)
+            dw_borr_bm = sum(max(0, -self.ledger.get(b, "fed_borrowing")) for b in self.banks)
+            scarcity_bm = ((res_dem_bm - r_now_cents) + 0.50 * dw_borr_bm) / max(100_000_00, float(res_dem_bm))
+            d_scarcity = scarcity_bm - self._last_reserve_scarcity
+            self._last_reserve_scarcity = scarcity_bm
+            self._regime_next_rate = max(0.0, self.policy_rate + 0.025 * scarcity_bm + 0.010 * d_scarcity)
+
         state = {
             "quarter": self.quarter,
-            "fed_rate_pct": pol["announced_fed_rate_pct"],
+            "fed_rate_pct": pol["announced_fed_rate_pct"] if self.monetary_regime == "fixed_rate" else round(self.policy_rate * 100.0, 2),
             "top_tax_pct": pol["top_bracket_4_pct"],
             "unemployed": unemp,
             "unfilled_vacancies": unfilled_vacancies,
@@ -5364,7 +5581,20 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "coupled_spending": self.coupled_spending,
             "fed_backstop": self.fed_backstop,
             "pay_ior": self.pay_ior,
+            "sterilize_ior": self.sterilize_ior,
             "ior_paid_k": round(self.last_ior_paid_cents / 100_000.0, 2),
+            "ior_sterilized_cents": int(self.last_ior_sterilized_cents),
+            "monetary_regime": self.monetary_regime,
+            "monetary_target_pct": round(self.monetary_target_pct, 3),
+            "policy_rate_pct": round(self.policy_rate * 100.0, 3),
+            "ngdp_ann_k": round(ngdp_ann_cents / 100_000.0, 2),
+            "ngdp_target_ann_k": round(ngdp_target_ann_cents / 100_000.0, 2),
+            "ngdp_gap_pct": round((math.exp(max(-50.0, min(50.0, e_lvl))) - 1.0) * 100.0, 3),
+            "ngdp_yoy_pct": round((math.exp(max(-50.0, min(50.0, ngdp_yoy_log))) - 1.0) * 100.0, 3),
+            "base_money_k": round(r_now_cents / 100_000.0, 2),
+            "base_money_target_k": round(r_target_cents / 100_000.0, 2),
+            "base_money_gap_pct": round((math.exp(max(-50.0, min(50.0, base_gap_log))) - 1.0) * 100.0, 3),
+            "fed_omo_cents": int(self.last_fed_omo_cents),
             "fed_discount_borrow_k": round(self.ledger.get("Fed", "discount_loans") / 100_000.0, 2),
             "corp_bonds_k": round(total_corp_bonds_cents / 100_000.0, 2),
             "corp_bond_yield_pct": round(self.corp_bond_yield * 100.0, 2),

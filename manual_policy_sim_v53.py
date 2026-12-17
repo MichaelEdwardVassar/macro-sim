@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from clean_sfc_v5_0 import VALID_MONETARY_REGIMES
 from clean_sfc_v5_3 import MacroEconomyV53
 
 
@@ -39,6 +40,9 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
         pay_ior: bool = False,
+        monetary_regime: str = "fixed_rate",
+        monetary_target_pct: float = 4.0,
+        sterilize_ior: bool = False,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -54,6 +58,9 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
             pay_ior=pay_ior,
+            monetary_regime=monetary_regime,
+            monetary_target_pct=monetary_target_pct,
+            sterilize_ior=sterilize_ior,
         )
         self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
@@ -70,13 +77,16 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_vice_markets: Optional[bool] = None,
         vice_legal: Optional[bool] = None,
         pay_ior: Optional[bool] = None,
+        monetary_regime: Optional[str] = None,
+        monetary_target_pct: Optional[float] = None,
+        sterilize_ior: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
         or call `clear_manual_policy()` to return to stochastic exogenous announcements.
         """
         if fed_rate_pct is not None:
-            self._manual_fed_pct = round(max(0.0, min(25.0, float(fed_rate_pct))), 2)
+            self._manual_fed_pct = round(max(0.0, float(fed_rate_pct)), 2)
         if top_tax_pct is not None:
             self._manual_top_tax_pct = round(max(0.0, min(90.0, float(top_tax_pct))), 2)
         elif tax_mult is not None:
@@ -99,6 +109,14 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.vice_legal = bool(vice_legal)
         if pay_ior is not None:
             self.pay_ior = bool(pay_ior)
+        if monetary_regime is not None or monetary_target_pct is not None or sterilize_ior is not None:
+            self.set_monetary_regime(
+                monetary_regime=monetary_regime,
+                monetary_target_pct=monetary_target_pct,
+                sterilize_ior=sterilize_ior,
+            )
+        if self.monetary_regime != "fixed_rate" and self.quarter == 0 and self._manual_fed_pct is not None:
+            self._regime_next_rate = self._manual_fed_pct / 100.0
 
         self._pending_policy = None
         return self.announce_next_policy()
@@ -193,7 +211,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
 
         pol = dict(super().announce_next_policy())
         if self._manual_fed_pct is not None:
-            pol["announced_fed_rate_pct"] = self._manual_fed_pct
+            if self.monetary_regime == "fixed_rate" or self.quarter == 0:
+                pol["announced_fed_rate_pct"] = self._manual_fed_pct
         if self._manual_top_tax_pct is not None:
             pol["top_bracket_4_pct"] = self._manual_top_tax_pct
             pol["announced_tax_mult"] = round(self._manual_top_tax_pct / 38.0, 4)
@@ -316,6 +335,12 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["vice_legal"] = bool(int(v))  # type: ignore[assignment]
                     elif k in ("ior", "pay_ior"):
                         updates["pay_ior"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("sterilize_ior", "sior"):
+                        updates["sterilize_ior"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("regime", "monetary_regime"):
+                        updates["monetary_regime"] = str(v)  # type: ignore[assignment]
+                    elif k in ("target", "monetary_target_pct"):
+                        updates["monetary_target_pct"] = float(v)
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -388,6 +413,25 @@ def main() -> None:
         help="Pay Central Bank Interest on Reserves (IORB = 0.90 * policy_rate) to commercial banks (default: False)",
     )
     parser.add_argument(
+        "--sterilize-ior",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Fund IOR out of Treasury TSA instead of unsterilized reserve printing (default: False)",
+    )
+    parser.add_argument(
+        "--monetary-regime",
+        type=str,
+        choices=list(VALID_MONETARY_REGIMES),
+        default="fixed_rate",
+        help="Monetary Policy Regime (default: fixed_rate = OFF)",
+    )
+    parser.add_argument(
+        "--monetary-target-pct",
+        type=float,
+        default=4.0,
+        help="Annual target %% for active automatic monetary regime (default: 4.0)",
+    )
+    parser.add_argument(
         "--schedule",
         type=str,
         default="",
@@ -410,6 +454,9 @@ def main() -> None:
         enable_vice_markets=bool(args.vice_markets),
         vice_legal=bool(args.vice_legal),
         pay_ior=bool(args.pay_ior),
+        monetary_regime=str(args.monetary_regime),
+        monetary_target_pct=float(args.monetary_target_pct),
+        sterilize_ior=bool(args.sterilize_ior),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:
