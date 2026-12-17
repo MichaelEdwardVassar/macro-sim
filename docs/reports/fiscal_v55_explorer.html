@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Macro-Sim v5.5 — Zero Initial Debt, UBI, Sovereign Default vs Option C &amp; Private Debt</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #2a313c;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --c1: #58a6ff;
+    --c2: #f85149;
+    --c3: #ff9f43;
+    --c4: #3fb950;
+    --c5: #bc8cff;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f8fa;
+      --panel: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #59636e;
+      --c1: #0969da;
+      --c2: #cf222e;
+      --c3: #b35900;
+      --c4: #1a7f37;
+      --c5: #8250df;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 18px 20px 32px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; line-height: 1.45;
+    background: var(--bg); color: var(--text);
+  }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+    gap: 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 19px; font-weight: 660; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.tab {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 7px; font-size: 13px; cursor: pointer; font-weight: 550;
+  }
+  button.tab.active { background: var(--c1); color: #fff; border-color: var(--c1); }
+  .legend-bar {
+    display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px; padding: 10px 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 9px; font-size: 12.5px;
+  }
+  .leg { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 16px; height: 3px; display: inline-block; border-radius: 2px; }
+  .sw.dash { background: none !important; border-top: 3px dashed; height: 0; }
+  .table-wrap {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 16px; overflow-x: auto;
+  }
+  table {
+    width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums;
+  }
+  th, td { padding: 7px 7px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  .badge { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px 10px;
+  }
+  .card h2 { margin: 0 0 6px; font-size: 15px; font-weight: 620; }
+  svg.chart { width: 100%; height: 220px; display: block; overflow: visible; }
+  svg text { fill: var(--muted); font-size: 12px; font-family: inherit; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<!-- MACRO_SIM_NAV_START -->
+<style>
+  .ms-topnav {
+    max-width: 1380px; margin: 0 auto 14px auto; padding: 9px 14px;
+    background: rgba(15, 23, 42, 0.94); border: 1px solid #263248; border-radius: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 13px; line-height: 1.3; position: sticky; top: 8px; z-index: 9999;
+    backdrop-filter: blur(8px); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  }
+  .ms-topnav a {
+    color: #cbd5e1; text-decoration: none; padding: 4px 9px; border-radius: 6px;
+    font-weight: 500; transition: background 0.15s, color 0.15s;
+  }
+  .ms-topnav a:hover { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
+  .ms-topnav a.ms-home { color: #38bdf8; font-weight: 700; padding-left: 4px; }
+  .ms-topnav .ms-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .ms-topnav .ms-sep { color: #475569; user-select: none; }
+  .ms-topnav .ms-right { display: flex; align-items: center; gap: 8px; }
+  .ms-topnav select {
+    background: #172033; color: #f1f5f9; border: 1px solid #334155; border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; cursor: pointer;
+  }
+</style>
+<nav class="ms-topnav" aria-label="Macro-Sim Docs Navigation">
+  <div class="ms-links">
+    <a class="ms-home" href="../index.html">← Macro-Sim Hub</a>
+    <span class="ms-sep">|</span>
+    <a href="../guide.html">Guide</a>
+    <a href="../rules.html">Decision Rules</a>
+    <a href="../conversation.html">Conversation</a>
+    <a href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+  </div>
+  <div class="ms-right">
+    <label for="ms-report-jump" style="color:#94a3b8;font-size:12px;">Jump to Report:</label>
+    <select id="ms-report-jump" onchange="if(this.value) window.location.href=this.value;">
+      <option value="exp4_ngdp_century.html">Exp 4: 100-Yr NGDP</option><option value="exp3_fed_dominance.html">Exp 3: Fed Dominance</option><option value="exp2_v56_tax_rrr.html">Exp 2: v5.6 5×5 Grid</option><option value="exp1_ior_rrr.html">Exp 1: IOR × RRR</option><option value="vice_markets_60y.html">Vice &amp; Addiction</option><option value="fiscal_v55_explorer.html" selected>v5.5 Fiscal &amp; UBI</option><option value="sovereign_century_2x2.html">Sovereign 100-Yr</option><option value="policy_grid_tax_rrr.html">v5.4 Tax × RRR Grid</option><option value="macro_explorer_v53.html">Grain &amp; Malthus</option>
+    </select>
+  </div>
+</nav>
+<!-- MACRO_SIM_NAV_END -->
+
+<header>
+  <div>
+    <h1>Macro-Sim v5.5 — Zero Initial Debt, UBI, Sovereign Default vs. Option C &amp; Private Debt</h1>
+    <div class="sub">Commit <code>efdd74e</code> · 150-world 3-mode stress test (348.4M tx) + 45-world 60yr study (227.5M tx) · 0 crashes · $0.00 SFC drift</div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-tax="15">Low Tax 15% (~10% GDP)</button>
+    <button class="tab" data-tax="35">Mid Tax 35% (~23% GDP)</button>
+    <button class="tab" data-tax="55">High Tax 55% (~35% GDP)</button>
+  </div>
+</header>
+
+<div class="legend-bar">
+  <span class="leg"><i class="sw" style="background:var(--c1)"></i>Fed-Pegged (Coupled)</span>
+  <span class="leg"><i class="sw" style="background:var(--c2)"></i>Mkt-Clearing Default / No Backstop (Coupled)</span>
+  <span class="leg"><i class="sw dash" style="border-color:var(--c3)"></i>Mkt-Clearing Default / No Backstop (Fixed)</span>
+  <span class="leg"><i class="sw" style="background:var(--c4)"></i>Mkt-Clearing Option C Backstop (Coupled)</span>
+  <span class="leg"><i class="sw dash" style="border-color:var(--c5)"></i>Mkt-Clearing Option C Backstop (Fixed)</span>
+</div>
+
+<section class="table-wrap">
+  <table id="summaryTbl"></table>
+</section>
+
+<section class="grid" id="charts"></section>
+
+<script>
+const DATA = {"cells":{"fed_coupled_tax15":{"tax_rev_to_gdp_avg_pct":13.3,"non_int_gov_ex_ubi_to_gdp_avg_pct":25.3,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":1295.2,"priv_debt_to_gdp_end_pct":74.3,"firm_loans_to_gdp_end_pct":16.2,"mortgages_to_gdp_end_pct":48.9,"corp_bonds_to_gdp_end_pct":9.2,"tbill_yield_end_pct":3.6,"sovereign_defaults_cum_k":0.0,"fed_monetized_share_pct":100.0,"cpi_inflation_cagr_pct":3.5,"real_output_per_adult_end":469.6,"mean_tfp_end":1.98,"bank_failures_total":1.3,"corp_bonds_mod_wealth_share_avg_pct":94.8,"hh_service_rev_avg_k":153.6},"fed_coupled_tax35":{"tax_rev_to_gdp_avg_pct":27.9,"non_int_gov_ex_ubi_to_gdp_avg_pct":30.1,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":559.5,"priv_debt_to_gdp_end_pct":95.9,"firm_loans_to_gdp_end_pct":20.1,"mortgages_to_gdp_end_pct":65.3,"corp_bonds_to_gdp_end_pct":10.5,"tbill_yield_end_pct":3.6,"sovereign_defaults_cum_k":0.0,"fed_monetized_share_pct":100.0,"cpi_inflation_cagr_pct":2.9,"real_output_per_adult_end":481.7,"mean_tfp_end":1.65,"bank_failures_total":1.7,"corp_bonds_mod_wealth_share_avg_pct":91.7,"hh_service_rev_avg_k":222.6},"fed_coupled_tax55":{"tax_rev_to_gdp_avg_pct":39.9,"non_int_gov_ex_ubi_to_gdp_avg_pct":36.8,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":62.6,"priv_debt_to_gdp_end_pct":70.5,"firm_loans_to_gdp_end_pct":29.5,"mortgages_to_gdp_end_pct":34.4,"corp_bonds_to_gdp_end_pct":6.5,"tbill_yield_end_pct":3.6,"sovereign_defaults_cum_k":0.0,"fed_monetized_share_pct":100.0,"cpi_inflation_cagr_pct":1.5,"real_output_per_adult_end":407.7,"mean_tfp_end":1.28,"bank_failures_total":3.0,"corp_bonds_mod_wealth_share_avg_pct":83.3,"hh_service_rev_avg_k":95.7},"mkt_coupled_tax15":{"tax_rev_to_gdp_avg_pct":9.2,"non_int_gov_ex_ubi_to_gdp_avg_pct":14.4,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":136.8,"priv_debt_to_gdp_end_pct":87.6,"firm_loans_to_gdp_end_pct":76.8,"mortgages_to_gdp_end_pct":4.3,"corp_bonds_to_gdp_end_pct":6.6,"tbill_yield_end_pct":4.9,"sovereign_defaults_cum_k":36641.2,"fed_monetized_share_pct":0.0,"cpi_inflation_cagr_pct":4.2,"real_output_per_adult_end":317.2,"mean_tfp_end":1.22,"bank_failures_total":21.0,"corp_bonds_mod_wealth_share_avg_pct":70.2,"hh_service_rev_avg_k":49.7},"mkt_coupled_tax35":{"tax_rev_to_gdp_avg_pct":21.8,"non_int_gov_ex_ubi_to_gdp_avg_pct":24.2,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":227.6,"priv_debt_to_gdp_end_pct":59.9,"firm_loans_to_gdp_end_pct":53.6,"mortgages_to_gdp_end_pct":1.8,"corp_bonds_to_gdp_end_pct":4.4,"tbill_yield_end_pct":11.9,"sovereign_defaults_cum_k":43076.0,"fed_monetized_share_pct":0.0,"cpi_inflation_cagr_pct":4.3,"real_output_per_adult_end":140.1,"mean_tfp_end":1.2,"bank_failures_total":22.0,"corp_bonds_mod_wealth_share_avg_pct":66.8,"hh_service_rev_avg_k":71.6},"mkt_coupled_tax55":{"tax_rev_to_gdp_avg_pct":33.7,"non_int_gov_ex_ubi_to_gdp_avg_pct":31.2,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":78.1,"priv_debt_to_gdp_end_pct":104.1,"firm_loans_to_gdp_end_pct":80.3,"mortgages_to_gdp_end_pct":18.4,"corp_bonds_to_gdp_end_pct":5.4,"tbill_yield_end_pct":4.6,"sovereign_defaults_cum_k":0.0,"fed_monetized_share_pct":0.0,"cpi_inflation_cagr_pct":4.2,"real_output_per_adult_end":232.6,"mean_tfp_end":1.19,"bank_failures_total":12.0,"corp_bonds_mod_wealth_share_avg_pct":71.7,"hh_service_rev_avg_k":48.8},"mkt_fixed_tax15":{"tax_rev_to_gdp_avg_pct":9.5,"non_int_gov_ex_ubi_to_gdp_avg_pct":21.5,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":215.3,"priv_debt_to_gdp_end_pct":36.3,"firm_loans_to_gdp_end_pct":31.8,"mortgages_to_gdp_end_pct":0.1,"corp_bonds_to_gdp_end_pct":4.4,"tbill_yield_end_pct":14.2,"sovereign_defaults_cum_k":58310.8,"fed_monetized_share_pct":0.0,"cpi_inflation_cagr_pct":3.4,"real_output_per_adult_end":161.9,"mean_tfp_end":1.22,"bank_failures_total":36.3,"corp_bonds_mod_wealth_share_avg_pct":66.2,"hh_service_rev_avg_k":49.4},"mkt_fixed_tax35":{"tax_rev_to_gdp_avg_pct":22.2,"non_int_gov_ex_ubi_to_gdp_avg_pct":25.4,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":170.5,"priv_debt_to_gdp_end_pct":91.1,"firm_loans_to_gdp_end_pct":77.4,"mortgages_to_gdp_end_pct":2.4,"corp_bonds_to_gdp_end_pct":11.3,"tbill_yield_end_pct":19.3,"sovereign_defaults_cum_k":49690.2,"fed_monetized_share_pct":0.0,"cpi_inflation_cagr_pct":3.2,"real_output_per_adult_end":56.8,"mean_tfp_end":1.21,"bank_failures_total":30.3,"corp_bonds_mod_wealth_share_avg_pct":63.8,"hh_service_rev_avg_k":57.8},"mkt_fixed_tax55":{"tax_rev_to_gdp_avg_pct":33.2,"non_int_gov_ex_ubi_to_gdp_avg_pct":28.1,"ubi_per_adult_end_usd":26.6,"public_debt_to_gdp_end_pct":87.1,"priv_debt_to_gdp_end_pct":98.9,"firm_loans_to_gdp_end_pct":74.3,"mortgages_to_gdp_end_pct":19.4,"corp_bonds_to_gdp_end_pct":5.3,"tbill_yield_end_pct":3.6,"sovereign_defaults_cum_k":0.0,"fed_monetized_share_pct":0.0,"cpi_inflation_cagr_pct":3.3,"real_output_per_adult_end":246.9,"mean_tfp_end":1.19,"bank_failures_total":11.0,"corp_bonds_mod_wealth_share_avg_pct":67.3,"hh_service_rev_avg_k":46.5},"mkt_optc_cpl_tax15":{"tax_rev_to_gdp_avg_pct":15.2,"non_int_gov_ex_ubi_to_gdp_avg_pct":15.8,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":1769.3,"priv_debt_to_gdp_end_pct":48.1,"firm_loans_to_gdp_end_pct":16.1,"mortgages_to_gdp_end_pct":16.9,"corp_bonds_to_gdp_end_pct":15.1,"tbill_yield_end_pct":13.6,"sovereign_defaults_cum_k":0.0,"fed_monetized_share_pct":17.5,"cpi_inflation_cagr_pct":5.9,"real_output_per_adult_end":389.7,"mean_tfp_end":1.29,"bank_failures_total":2.3,"corp_bonds_mod_wealth_share_avg_pct":82.5,"hh_service_rev_avg_k":314.5},"mkt_optc_cpl_tax35":{"tax_rev_to_gdp_avg_pct":23.8,"non_int_gov_ex_ubi_to_gdp_avg_pct":24.7,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":440.9,"priv_debt_to_gdp_end_pct":81.7,"firm_loans_to_gdp_end_pct":49.4,"mortgages_to_gdp_end_pct":11.8,"corp_bonds_to_gdp_end_pct":20.6,"tbill_yield_end_pct":6.6,"sovereign_defaults_cum_k":0.0,"fed_monetized_share_pct":1.2,"cpi_inflation_cagr_pct":5.5,"real_output_per_adult_end":280.6,"mean_tfp_end":1.22,"bank_failures_total":10.7,"corp_bonds_mod_wealth_share_avg_pct":82.6,"hh_service_rev_avg_k":116.4},"mkt_optc_cpl_tax55":{"tax_rev_to_gdp_avg_pct":33.4,"non_int_gov_ex_ubi_to_gdp_avg_pct":28.0,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":27.4,"priv_debt_to_gdp_end_pct":87.2,"firm_loans_to_gdp_end_pct":61.3,"mortgages_to_gdp_end_pct":19.6,"corp_bonds_to_gdp_end_pct":6.3,"tbill_yield_end_pct":5.9,"sovereign_defaults_cum_k":0.0,"fed_monetized_share_pct":0.0,"cpi_inflation_cagr_pct":4.5,"real_output_per_adult_end":186.1,"mean_tfp_end":1.2,"bank_failures_total":6.7,"corp_bonds_mod_wealth_share_avg_pct":69.6,"hh_service_rev_avg_k":59.2},"mkt_optc_fix_tax15":{"tax_rev_to_gdp_avg_pct":19.2,"non_int_gov_ex_ubi_to_gdp_avg_pct":19.8,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":2349.2,"priv_debt_to_gdp_end_pct":67.0,"firm_loans_to_gdp_end_pct":13.3,"mortgages_to_gdp_end_pct":34.2,"corp_bonds_to_gdp_end_pct":19.5,"tbill_yield_end_pct":16.0,"sovereign_defaults_cum_k":0.0,"fed_monetized_share_pct":18.8,"cpi_inflation_cagr_pct":6.5,"real_output_per_adult_end":445.5,"mean_tfp_end":1.32,"bank_failures_total":0.7,"corp_bonds_mod_wealth_share_avg_pct":86.4,"hh_service_rev_avg_k":489.6},"mkt_optc_fix_tax35":{"tax_rev_to_gdp_avg_pct":23.3,"non_int_gov_ex_ubi_to_gdp_avg_pct":23.3,"ubi_per_adult_end_usd":0.0,"public_debt_to_gdp_end_pct":276.8,"priv_debt_to_gdp_end_pct":83.0,"firm_loans_to_gdp_end_pct":53.3,"mortgages_to_gdp_end_pct":15.6,"corp_bonds_to_gdp_end_pct":14.2,"tbill_yield_end_pct":6.1,"sovereign_defaults_cum_k":0.0,"fed_monetized_share_pct":0.0,"cpi_inflation_cagr_pct":5.9,"real_output_per_adult_end":277.0,"mean_tfp_end":1.23,"bank_failures_total":7.3,"corp_bonds_mod_wealth_share_avg_pct":84.6,"hh_service_rev_avg_k":124.0},"mkt_optc_fix_tax55":{"tax_rev_to_gdp_avg_pct":32.5,"non_int_gov_ex_ubi_to_gdp_avg_pct":25.5,"ubi_per_adult_end_usd":89.0,"public_debt_to_gdp_end_pct":10.3,"priv_debt_to_gdp_end_pct":75.7,"firm_loans_to_gdp_end_pct":50.2,"mortgages_to_gdp_end_pct":21.1,"corp_bonds_to_gdp_end_pct":4.5,"tbill_yield_end_pct":4.1,"sovereign_defaults_cum_k":0.0,"fed_monetized_share_pct":0.0,"cpi_inflation_cagr_pct":3.6,"real_output_per_adult_end":214.6,"mean_tfp_end":1.2,"bank_failures_total":10.7,"corp_bonds_mod_wealth_share_avg_pct":69.5,"hh_service_rev_avg_k":51.6}},"traj":{"fed_coupled_tax15":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[20.5,22.5,53.7,89.7,104.0,114.3,415.2,629.0,971.9,1141.5,1304.5,1744.5,871.6],"priv_debt_gdp_pct":[108.0,110.0,100.7,77.6,46.5,40.3,39.6,44.0,53.1,44.8,43.0,42.3,99.6],"ubi_per_adult_usd":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"tbill_yield":[3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6],"cpi":[110.0,170.8,205.4,377.4,911.4,1175.4,857.0,639.5,534.6,549.8,490.7,435.2,699.5],"real_output_per_adult":[227.7,465.1,414.1,472.1,550.1,637.3,450.9,434.4,371.5,352.0,394.9,403.6,532.8],"bank_failures_cum":[0,0,0,0,0,0,0,0,0,0,0,0,0]},"fed_coupled_tax35":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[9.7,0.0,0.0,5.9,11.0,23.2,196.6,315.0,611.0,608.6,914.5,730.0,536.2],"priv_debt_gdp_pct":[101.3,102.7,88.9,79.4,63.0,55.2,53.9,59.3,55.5,44.4,53.3,53.8,96.5],"ubi_per_adult_usd":[0.0,42.7,25.5,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"tbill_yield":[3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6],"cpi":[110.9,164.3,238.5,511.3,952.0,1751.8,1445.8,1179.7,941.8,878.3,624.7,776.0,1057.3],"real_output_per_adult":[238.4,458.1,482.4,524.1,566.1,665.9,348.6,388.1,306.4,390.5,364.3,498.4,582.3],"bank_failures_cum":[0,0,0,0,0,0,0,0,0,0,0,0,0]},"fed_coupled_tax55":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[0.7,0.0,0.0,0.0,0.0,2.2,8.4,14.6,11.1,13.8,35.5,12.1,35.2],"priv_debt_gdp_pct":[103.0,100.0,94.6,75.3,66.3,75.0,81.1,63.1,95.4,113.7,68.6,92.3,61.3],"ubi_per_adult_usd":[0.0,124.4,89.5,97.0,33.3,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"tbill_yield":[3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6,3.6],"cpi":[110.0,171.1,224.3,288.4,367.5,313.8,271.4,248.1,175.4,194.6,146.6,125.8,118.6],"real_output_per_adult":[225.8,502.2,407.0,481.8,484.7,421.2,327.9,370.0,321.7,221.8,318.0,308.9,451.7],"bank_failures_cum":[0,0,0,0,0,0,0,1,1,2,2,2,3]},"mkt_coupled_tax15":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[19.3,18.7,38.0,77.4,124.4,226.2,24.0,4.4,135.5,162.6,104.4,138.6,153.5],"priv_debt_gdp_pct":[109.2,122.8,106.3,100.8,55.2,54.3,87.6,101.0,52.0,83.5,67.9,65.1,88.4],"ubi_per_adult_usd":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"tbill_yield":[3.6,7.7,4.8,11.2,16.4,12.3,34.8,44.2,6.9,5.4,6.0,3.7,3.5],"cpi":[108.9,161.9,181.6,386.8,884.0,1144.7,897.3,584.2,636.5,922.0,1200.9,1099.9,1168.7],"real_output_per_adult":[224.8,319.6,396.6,386.6,415.1,361.8,117.5,41.5,244.6,203.3,369.7,367.2,365.1],"bank_failures_cum":[0,0,0,0,0,0,3,10,10,10,10,12,12]},"mkt_coupled_tax35":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[1.3,0.0,0.0,0.0,6.3,33.2,50.4,102.9,0.0,62.0,104.4,190.5,379.5],"priv_debt_gdp_pct":[104.8,116.9,101.5,91.0,79.8,69.4,76.6,75.3,66.6,25.0,79.4,80.1,81.9],"ubi_per_adult_usd":[0.0,38.4,12.1,33.6,0.0,0.0,0.0,0.0,142.4,0.0,0.0,0.0,0.0],"tbill_yield":[3.6,7.9,7.3,7.8,8.5,11.3,6.3,6.2,37.5,26.0,4.7,5.2,6.6],"cpi":[111.5,166.0,219.4,339.3,475.6,867.8,1001.2,1128.8,1448.8,1349.2,1358.0,1380.3,1228.3],"real_output_per_adult":[236.2,332.7,349.8,453.7,428.8,409.8,391.9,288.9,102.0,204.8,281.9,212.3,142.0],"bank_failures_cum":[0,0,0,0,0,0,0,1,9,9,9,9,9]},"mkt_coupled_tax55":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[0.0,0.0,0.0,0.0,8.1,0.0,0.0,0.0,6.1,36.2,24.7,68.4,62.4],"priv_debt_gdp_pct":[106.7,119.8,92.6,80.3,108.5,83.9,82.4,82.9,84.4,114.7,67.1,113.3,76.8],"ubi_per_adult_usd":[27.2,81.6,67.6,95.6,0.0,143.5,105.4,58.6,0.0,16.6,0.0,0.0,0.0],"tbill_yield":[3.5,7.7,8.9,6.3,7.8,5.8,6.6,3.6,3.6,3.8,5.3,4.0,3.8],"cpi":[108.4,161.3,233.5,301.4,405.9,563.0,686.9,732.7,745.0,858.3,1117.9,978.3,1017.0],"real_output_per_adult":[221.2,304.5,303.7,393.8,282.5,386.7,325.8,285.3,253.5,138.6,326.6,182.6,287.6],"bank_failures_cum":[0,0,0,0,0,0,0,0,0,5,12,12,12]},"mkt_fixed_tax15":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[23.9,23.8,58.2,123.5,177.7,12.7,32.6,77.1,165.1,251.4,8.6,15.2,141.4],"priv_debt_gdp_pct":[109.1,121.5,100.9,72.3,48.2,114.6,63.0,67.6,56.2,64.9,69.6,116.2,51.3],"ubi_per_adult_usd":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"tbill_yield":[3.7,8.2,5.8,12.4,14.7,35.6,17.8,41.2,6.9,5.6,31.7,41.1,6.7],"cpi":[109.8,168.3,207.6,438.3,844.1,825.0,904.3,770.0,842.7,840.2,720.9,535.0,680.6],"real_output_per_adult":[220.4,373.4,399.0,366.7,403.8,156.2,326.2,81.1,295.5,284.5,108.9,59.4,289.2],"bank_failures_cum":[0,0,0,0,0,4,9,20,20,20,34,40,40]},"mkt_fixed_tax35":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[1.9,0.0,0.0,0.0,17.6,56.5,108.8,201.7,31.9,283.6,358.8,27.9,54.0],"priv_debt_gdp_pct":[104.6,118.9,106.7,80.4,60.9,63.9,66.7,75.5,160.4,54.7,21.6,38.2,1247.4],"ubi_per_adult_usd":[0.0,25.7,13.2,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"tbill_yield":[3.6,7.3,7.3,10.3,12.4,11.9,7.4,8.3,30.2,43.9,11.0,33.3,29.0],"cpi":[110.4,157.0,213.6,351.0,714.8,1058.4,1091.5,1067.2,1106.2,983.1,1288.2,1379.7,892.7],"real_output_per_adult":[234.2,314.7,369.3,416.9,464.6,398.1,379.8,271.3,23.3,12.5,119.2,77.3,4.9],"bank_failures_cum":[0,0,0,0,0,0,0,1,22,35,35,49,50]},"mkt_fixed_tax55":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[0.0,0.0,0.0,0.2,0.0,0.0,4.0,6.0,0.0,76.8,79.2,173.4,185.9],"priv_debt_gdp_pct":[107.9,126.1,106.3,94.0,74.8,83.1,68.4,81.1,99.1,59.9,124.4,110.9,125.0],"ubi_per_adult_usd":[36.0,112.2,93.4,7.6,82.4,63.1,0.0,0.0,252.8,0.0,0.0,0.0,0.0],"tbill_yield":[3.5,7.8,5.9,8.9,8.4,3.6,6.5,3.9,3.4,7.0,3.9,3.9,3.5],"cpi":[108.9,163.2,184.3,304.4,400.6,408.5,620.2,552.2,520.5,832.2,590.5,488.3,486.5],"real_output_per_adult":[224.5,353.9,353.8,341.8,381.2,370.9,318.3,232.0,333.0,218.9,138.2,164.9,157.4],"bank_failures_cum":[0,0,0,0,0,0,4,4,4,14,14,14,14]},"mkt_optc_cpl_tax15":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[18.3,19.1,32.7,72.7,129.7,238.0,358.7,468.6,552.7,825.5,1654.5,1543.4,2758.8],"priv_debt_gdp_pct":[108.7,119.6,104.5,86.5,48.0,41.4,59.1,66.0,57.3,61.0,79.9,58.4,41.1],"ubi_per_adult_usd":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"tbill_yield":[3.6,7.3,6.6,11.7,17.3,16.6,9.1,8.7,9.3,9.4,10.1,13.1,15.4],"cpi":[108.3,155.3,203.8,424.7,1091.4,1695.5,1976.4,2476.7,2353.2,2463.5,1804.8,2366.5,3051.8],"real_output_per_adult":[225.5,331.6,390.1,429.8,469.3,398.1,389.8,287.8,371.3,341.0,259.6,362.1,296.3],"bank_failures_cum":[0,0,0,0,0,0,0,0,1,1,1,1,1]},"mkt_optc_cpl_tax35":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[0.2,0.0,0.0,0.0,11.3,44.0,111.5,166.2,216.1,218.9,619.4,273.7,266.5],"priv_debt_gdp_pct":[105.2,117.9,101.8,75.8,64.5,59.5,68.6,70.2,78.3,63.6,117.0,48.5,74.5],"ubi_per_adult_usd":[0.0,27.1,19.4,9.7,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"tbill_yield":[3.6,7.7,5.1,11.1,10.3,10.9,8.9,6.3,6.4,7.4,11.4,10.8,5.1],"cpi":[111.6,161.9,190.4,372.2,574.6,918.7,1045.8,1146.1,1385.2,1753.7,3080.3,4192.0,4145.3],"real_output_per_adult":[238.1,307.1,390.0,454.7,439.9,434.0,315.4,299.6,294.9,312.2,103.9,302.9,304.1],"bank_failures_cum":[0,0,0,0,0,0,0,0,0,3,5,5,6]},"mkt_optc_cpl_tax55":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[0.0,0.0,0.0,0.0,0.0,2.9,0.0,10.3,17.8,18.6,12.7,0.0,0.0],"priv_debt_gdp_pct":[106.5,110.5,108.8,87.9,88.6,78.3,80.6,99.8,74.7,70.4,82.2,97.0,104.0],"ubi_per_adult_usd":[30.3,106.8,68.2,52.2,25.6,0.0,152.9,0.0,0.0,0.0,0.0,307.2,0.0],"tbill_yield":[3.5,7.6,6.1,8.9,10.5,5.2,7.0,5.4,3.6,3.4,3.5,3.4,3.8],"cpi":[109.1,159.2,201.6,309.7,511.1,525.0,805.0,892.9,862.0,770.7,704.2,800.6,960.5],"real_output_per_adult":[219.9,373.7,336.0,377.5,333.6,327.0,355.6,197.2,236.5,226.8,235.9,272.0,220.4],"bank_failures_cum":[0,0,0,0,0,0,0,1,2,2,3,3,3]},"mkt_optc_fix_tax15":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[22.9,30.4,55.8,132.4,211.0,423.6,617.8,802.5,747.8,824.6,1546.5,1551.8,2293.8],"priv_debt_gdp_pct":[110.9,129.7,98.6,82.7,46.4,39.8,57.0,68.4,60.5,64.2,74.9,52.6,39.5],"ubi_per_adult_usd":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"tbill_yield":[3.7,7.8,6.9,12.5,18.4,18.1,9.8,9.1,8.8,9.5,10.8,13.4,15.7],"cpi":[109.6,163.4,210.2,469.7,1251.7,1771.9,1981.1,2748.4,3224.8,3220.9,2403.1,3487.6,4819.3],"real_output_per_adult":[219.8,320.4,399.7,402.1,397.3,373.7,323.3,233.7,322.0,414.1,416.9,424.3,440.8],"bank_failures_cum":[0,0,0,0,0,0,0,0,0,0,0,0,0]},"mkt_optc_fix_tax35":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[1.2,0.0,0.0,2.8,12.1,46.6,68.4,178.9,192.1,603.1,191.1,287.3,290.4],"priv_debt_gdp_pct":[106.7,102.4,107.9,86.3,65.2,58.0,69.6,76.0,54.4,86.9,79.6,51.5,68.0],"ubi_per_adult_usd":[0.0,62.5,3.9,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"tbill_yield":[3.6,8.0,7.1,8.5,11.0,10.3,9.3,6.4,6.7,8.9,8.2,9.7,4.7],"cpi":[111.2,170.0,217.6,330.8,600.4,854.4,1194.8,1183.5,1533.2,2189.8,3454.8,4287.0,3807.8],"real_output_per_adult":[232.9,412.0,331.8,380.1,443.5,430.4,367.1,244.4,298.9,98.2,303.1,256.9,328.9],"bank_failures_cum":[0,0,0,0,0,0,0,2,5,9,9,9,9]},"mkt_optc_fix_tax55":{"year":[1,5,10,15,20,25,30,35,40,45,50,55,60],"pub_debt_gdp_pct":[0.0,0.0,0.0,0.0,0.0,19.2,37.4,17.2,0.0,0.0,10.9,0.0,37.4],"priv_debt_gdp_pct":[107.7,113.1,96.0,84.9,80.2,64.5,68.6,72.1,91.7,80.0,96.5,100.0,90.8],"ubi_per_adult_usd":[35.5,104.8,100.8,110.2,119.8,0.0,0.0,0.0,111.4,106.9,0.0,71.5,0.0],"tbill_yield":[3.5,7.4,7.0,9.5,8.9,10.3,3.8,3.5,3.4,3.4,3.5,3.4,4.3],"cpi":[108.9,160.5,203.5,355.0,483.4,799.5,655.0,645.8,636.9,777.3,622.6,613.3,742.5],"real_output_per_adult":[218.3,332.8,355.9,387.1,400.1,363.6,333.6,231.9,246.8,260.2,174.9,231.9,93.0],"bank_failures_cum":[0,0,0,0,0,1,1,1,1,3,3,3,12]}}};
+
+const MODES = [
+  { id: "fed_coupled", label: "Fed-Pegged (Coupled)", color: "var(--c1)", dash: "" },
+  { id: "mkt_coupled", label: "Mkt No-Backstop (Coupled)", color: "var(--c2)", dash: "" },
+  { id: "mkt_fixed", label: "Mkt No-Backstop (Fixed)", color: "var(--c3)", dash: 'stroke-dasharray="5 3"' },
+  { id: "mkt_optc_cpl", label: "Mkt Option C (Coupled)", color: "var(--c4)", dash: "" },
+  { id: "mkt_optc_fix", label: "Mkt Option C (Fixed)", color: "var(--c5)", dash: 'stroke-dasharray="5 3"' }
+];
+
+const CHARTS = [
+  { key: "pub_debt_gdp_pct", title: "Government Debt (% of GDP, starts at 0%)", fmt: v => Math.round(v)+"%", note: "No-backstop caps debt via restructuring; Option C inflates it; High Tax stays near 0%." },
+  { key: "priv_debt_gdp_pct", title: "Total Private Debt (% of GDP: Loans + Mort + Bonds)", fmt: v => Math.round(v)+"%", note: "Private debt stays bounded near ~50–110% of GDP across healthy regimes." },
+  { key: "ubi_per_adult_usd", title: "Zero-Debt UBI Dividend ($ / adult / qtr)", fmt: v => "$"+Math.round(v), note: "When Gov Debt == $0, excess Treasury cash pays a tax-free per-adult UBI." },
+  { key: "tbill_yield", title: "Sovereign T-Bill Yield (%)", fmt: v => v.toFixed(1)+"%", note: "Yields spike during sovereign defaults (No-Backstop) vs monetization inflation (Option C)." },
+  { key: "cpi", title: "CPI Price Level (Index, t=0 = 100)", fmt: v => Math.round(v).toLocaleString(), note: "Option C real-asset flight drives markedly higher CPI inflation under 15% tax deficits." },
+  { key: "bank_failures_cum", title: "Cumulative Bank Failures (60 yrs)", fmt: v => v.toFixed(0), note: "No-Backstop sovereign defaults trigger bank doom loops; Option C spares banks via inflation." }
+];
+
+let curTax = "15";
+
+function renderTable() {
+  const cols = [
+    ["Mode (3-Seed Mean)", null],
+    ["Tax/Y", c => c.tax_rev_to_gdp_avg_pct.toFixed(1)+"%"],
+    ["G/Y", c => c.non_int_gov_ex_ubi_to_gdp_avg_pct.toFixed(1)+"%"],
+    ["UBI End", c => "$"+c.ubi_per_adult_end_usd.toFixed(0)],
+    ["PubD/Y", c => c.public_debt_to_gdp_end_pct.toFixed(0)+"%"],
+    ["PrivD/Y (FL/M/CB)", c => `${c.priv_debt_to_gdp_end_pct.toFixed(0)}% (${c.firm_loans_to_gdp_end_pct.toFixed(0)}/${c.mortgages_to_gdp_end_pct.toFixed(0)}/${c.corp_bonds_to_gdp_end_pct.toFixed(0)})`],
+    ["TBY End", c => c.tbill_yield_end_pct.toFixed(1)+"%"],
+    ["SovDef", c => c.sovereign_defaults_cum_k > 0 ? "$"+(c.sovereign_defaults_cum_k/1000).toFixed(1)+"M" : "$0"],
+    ["CPI%/y", c => c.cpi_inflation_cagr_pct.toFixed(1)+"%"],
+    ["Y/Ad End", c => "$"+Math.round(c.real_output_per_adult_end)],
+    ["BankFail", c => c.bank_failures_total.toFixed(1)],
+    ["Mod80 CB%", c => c.corp_bonds_mod_wealth_share_avg_pct.toFixed(0)+"%"],
+    ["HHSvc/q", c => "$"+Math.round(c.hh_service_rev_avg_k)+"k"]
+  ];
+  let html = "<thead><tr>" + cols.map(c => `<th>${c[0]}</th>`).join("") + "</tr></thead><tbody>";
+  for (const m of MODES) {
+    const c = DATA.cells[`${m.id}_tax${curTax}`];
+    html += `<tr><td><span class="badge" style="background:${m.color}"></span><b>${m.label}</b></td>` +
+      cols.slice(1).map(col => `<td>${col[1](c)}</td>`).join("") + "</tr>";
+  }
+  html += "</tbody>";
+  document.getElementById("summaryTbl").innerHTML = html;
+}
+
+function renderCharts() {
+  const W = 460, H = 210, padL = 54, padR = 16, padT = 14, padB = 28;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  document.getElementById("charts").innerHTML = CHARTS.map(cfg => {
+    const series = MODES.map(m => ({ ...m, tr: DATA.traj[`${m.id}_tax${curTax}`] }));
+    const xs = series[0].tr.year;
+    // Clip one extreme single-point priv_debt outlier on collapsed GDP (mkt_fixed_tax35 Y60) for chart readability
+    const valsOf = s => s.tr[cfg.key].map(v => cfg.key === "priv_debt_gdp_pct" ? Math.min(220, v) : v);
+    const allY = series.flatMap(valsOf);
+    let lo = Math.min(0, ...allY), hi = Math.max(...allY);
+    if (hi === lo) { hi += 1; }
+    hi *= 1.08;
+
+    const sx = x => padL + ((x - xs[0]) / Math.max(1, xs[xs.length-1] - xs[0])) * plotW;
+    const sy = y => padT + plotH - ((y - lo) / (hi - lo)) * plotH;
+
+    let grid = "";
+    for (let k = 0; k <= 4; k++) {
+      const y = padT + (plotH * k) / 4;
+      const val = hi - ((hi - lo) * k) / 4;
+      grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="3 3"/>`;
+      grid += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end">${cfg.fmt(val)}</text>`;
+    }
+    for (const yr of [1, 15, 30, 45, 60]) {
+      grid += `<text x="${sx(yr)}" y="${H - 6}" text-anchor="middle">Y${yr}</text>`;
+    }
+    const paths = series.map(s => {
+      const ys = valsOf(s);
+      const pts = xs.map((x, i) => `${sx(x).toFixed(1)},${sy(ys[i]).toFixed(1)}`).join(" ");
+      return `<polyline fill="none" stroke="${s.color}" stroke-width="2.2" ${s.dash} points="${pts}"/>`;
+    }).join("");
+
+    return `<div class="card">
+      <h2>${cfg.title}</h2>
+      <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${grid}${paths}</svg>
+      <div class="note">${cfg.note}</div>
+    </div>`;
+  }).join("");
+}
+
+document.querySelectorAll("button.tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("button.tab").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    curTax = btn.dataset.tax;
+    renderTable();
+    renderCharts();
+  });
+});
+
+renderTable();
+renderCharts();
+</script>
+</body>
+</html>

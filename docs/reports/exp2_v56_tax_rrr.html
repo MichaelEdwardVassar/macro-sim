@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Experiment 2 — v5.6 5×5 Tax Rate × Reserve Requirement Grid</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #2a313c;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --amber: #d29922;
+    --red: #f85149;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f8fa;
+      --panel: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #59636e;
+      --accent: #0969da;
+      --green: #1a7f37;
+      --amber: #9a6700;
+      --red: #cf222e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 18px 20px 32px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; line-height: 1.45;
+    background: var(--bg); color: var(--text);
+  }
+  header {
+    margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 19px; font-weight: 660; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .pill-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  button.mpill {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    padding: 5px 10px; border-radius: 999px; font-size: 12.5px; cursor: pointer; font-weight: 500;
+  }
+  button.mpill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 14px;
+  }
+  .card-head {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline;
+    gap: 8px; margin-bottom: 10px;
+  }
+  .card h2 { margin: 0; font-size: 15.5px; font-weight: 630; }
+  .desc { color: var(--muted); font-size: 12.5px; }
+  table.hm {
+    width: 100%; border-collapse: separate; border-spacing: 5px; table-layout: fixed;
+    font-variant-numeric: tabular-nums;
+  }
+  table.hm th { font-size: 12.5px; color: var(--muted); font-weight: 600; padding: 4px; text-align: center; }
+  table.hm th.rowh { text-align: right; padding-right: 10px; color: var(--text); width: 92px; }
+  table.hm td {
+    border-radius: 7px; padding: 10px 6px; text-align: center; border: 1px solid rgba(127,127,127,0.18);
+  }
+  table.hm td .v { font-size: 15px; font-weight: 680; display: block; }
+  table.hm td.marg { background: var(--bg); color: var(--text); border: 1px dashed var(--border); }
+  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  svg.chart { width: 100%; height: 220px; display: block; overflow: visible; }
+  svg text { fill: var(--muted); font-size: 12px; font-family: inherit; }
+</style>
+</head>
+<body>
+<!-- MACRO_SIM_NAV_START -->
+<style>
+  .ms-topnav {
+    max-width: 1380px; margin: 0 auto 14px auto; padding: 9px 14px;
+    background: rgba(15, 23, 42, 0.94); border: 1px solid #263248; border-radius: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 13px; line-height: 1.3; position: sticky; top: 8px; z-index: 9999;
+    backdrop-filter: blur(8px); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  }
+  .ms-topnav a {
+    color: #cbd5e1; text-decoration: none; padding: 4px 9px; border-radius: 6px;
+    font-weight: 500; transition: background 0.15s, color 0.15s;
+  }
+  .ms-topnav a:hover { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
+  .ms-topnav a.ms-home { color: #38bdf8; font-weight: 700; padding-left: 4px; }
+  .ms-topnav .ms-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .ms-topnav .ms-sep { color: #475569; user-select: none; }
+  .ms-topnav .ms-right { display: flex; align-items: center; gap: 8px; }
+  .ms-topnav select {
+    background: #172033; color: #f1f5f9; border: 1px solid #334155; border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; cursor: pointer;
+  }
+</style>
+<nav class="ms-topnav" aria-label="Macro-Sim Docs Navigation">
+  <div class="ms-links">
+    <a class="ms-home" href="../index.html">← Macro-Sim Hub</a>
+    <span class="ms-sep">|</span>
+    <a href="../guide.html">Guide</a>
+    <a href="../rules.html">Decision Rules</a>
+    <a href="../conversation.html">Conversation</a>
+    <a href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+  </div>
+  <div class="ms-right">
+    <label for="ms-report-jump" style="color:#94a3b8;font-size:12px;">Jump to Report:</label>
+    <select id="ms-report-jump" onchange="if(this.value) window.location.href=this.value;">
+      <option value="exp4_ngdp_century.html">Exp 4: 100-Yr NGDP</option><option value="exp3_fed_dominance.html">Exp 3: Fed Dominance</option><option value="exp2_v56_tax_rrr.html" selected>Exp 2: v5.6 5×5 Grid</option><option value="exp1_ior_rrr.html">Exp 1: IOR × RRR</option><option value="vice_markets_60y.html">Vice &amp; Addiction</option><option value="fiscal_v55_explorer.html">v5.5 Fiscal &amp; UBI</option><option value="sovereign_century_2x2.html">Sovereign 100-Yr</option><option value="policy_grid_tax_rrr.html">v5.4 Tax × RRR Grid</option><option value="macro_explorer_v53.html">Grain &amp; Malthus</option>
+    </select>
+  </div>
+</nav>
+<!-- MACRO_SIM_NAV_END -->
+
+<header>
+  <h1>Experiment 2: Full v5.6 5 × 5 Tax Rate × Reserve Requirement Map</h1>
+  <div class="sub">Commit <code>d673c08</code> · 105 paired 40yr worlds (370.84M tx) · $0 init debt, 11–35% Tax/GDP, Zero-Debt UBI, Market-Clearing Treasury, IOR On, Vice Markets · 0 crashes · $0.00 drift</div>
+</header>
+
+<div class="pill-bar" id="pills"></div>
+
+<section class="card">
+  <div class="card-head">
+    <h2 id="hmTitle"></h2>
+    <div class="desc" id="hmDesc"></div>
+  </div>
+  <div id="hmWrap"></div>
+</section>
+
+<section class="two-col">
+  <div class="card">
+    <div class="card-head">
+      <h2>3-Way Slice at RRR = 10% (Across Tax 15%–55%)</h2>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--accent)"></i>Coupled Opt C</span>
+        <span><i class="dot" style="background:var(--amber)"></i>Fixed Spend Opt C</span>
+        <span><i class="dot" style="background:var(--red)"></i>No-Backstop (Default)</span>
+      </div>
+    </div>
+    <svg class="chart" id="svgSlice" viewBox="0 0 460 215" preserveAspectRatio="none"></svg>
+    <div class="desc" id="sliceNote" style="margin-top:6px;"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Narrow-Banking Slice (RRR 0% → 80%, IOR On)</h2>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--green)"></i>Tax 15%</span>
+        <span><i class="dot" style="background:var(--accent)"></i>Tax 35%</span>
+        <span><i class="dot" style="background:var(--red)"></i>Tax 55%</span>
+      </div>
+    </div>
+    <svg class="chart" id="svgRrr" viewBox="0 0 460 215" preserveAspectRatio="none"></svg>
+    <div class="desc" id="rrrNote" style="margin-top:6px;"></div>
+  </div>
+</section>
+
+<script>
+const DATA = {"taxes":[15,25,35,45,55],"rrrs":[0,10,25,50,80],"prim":{"real_output_per_adult_avg":[[374.34,371.29,370.3,377.82,357.59],[385.15,387.1,376.06,382.01,349.53],[372.62,378.73,380.52,361.21,333.46],[366.67,366.38,366.26,349.84,330.2],[359.11,358.84,348.7,334.25,313.87]],"real_tax_rev_per_adult_end":[[33.16,34.59,39.59,47.35,41.0],[48.44,48.98,48.07,56.99,38.67],[54.4,61.81,61.41,49.29,48.99],[75.79,73.03,73.44,66.27,61.93],[79.46,83.48,76.29,69.18,76.01]],"tax_rev_gdp_avg_pct":[[11.09,11.17,11.52,12.06,11.11],[17.56,17.41,17.09,17.35,16.23],[23.78,23.69,23.65,22.82,22.02],[29.26,29.28,29.19,29.38,28.39],[35.87,35.95,35.88,34.61,34.47]],"mean_tfp_end":[[1.228,1.226,1.195,1.213,1.194],[1.198,1.186,1.19,1.175,1.155],[1.197,1.192,1.19,1.157,1.139],[1.161,1.159,1.161,1.168,1.14],[1.164,1.169,1.164,1.156,1.147]],"pub_debt_gdp_end_pct":[[413.46,436.02,439.05,560.68,317.59],[310.7,250.68,214.66,204.1,140.47],[149.77,117.95,132.8,92.17,46.52],[20.7,25.58,20.32,47.03,12.55],[2.55,2.17,11.54,0.48,0.25]],"priv_debt_gdp_end_pct":[[68.35,71.14,74.46,58.83,47.43],[80.89,80.01,80.31,69.77,36.68],[79.68,73.47,71.05,63.36,44.48],[70.98,70.81,70.0,62.43,44.68],[74.92,76.26,79.49,65.65,49.48]],"ubi_per_adult_avg_usd":[[0.0,0.0,0.0,0.0,0.0],[4.7,4.7,4.59,5.07,2.87],[15.25,15.25,15.55,15.64,13.0],[49.59,49.59,47.51,34.83,28.22],[119.52,122.01,120.56,85.03,89.96]],"real_ubi_per_adult_avg_usd":[[0.0,0.0,0.0,0.0,0.0],[2.58,2.58,2.55,2.73,1.53],[8.39,8.39,8.25,8.31,6.97],[18.0,18.0,17.86,16.31,14.21],[30.93,31.26,30.66,27.84,28.83]],"bond_share_of_firm_debt_end_pct":[[15.6,23.22,27.81,17.78,41.93],[9.42,12.58,13.4,34.05,51.02],[15.21,12.4,14.46,30.21,48.55],[8.96,11.38,11.94,21.81,43.51],[10.52,9.62,12.43,26.32,37.65]],"bank_failures_total":[[1.0,1.0,1.67,0.33,0.67],[1.0,0.0,0.0,1.0,1.0],[4.33,0.0,1.67,2.33,0.67],[1.33,0.33,1.33,3.67,0.67],[2.33,1.33,3.33,2.0,0.67]],"real_fdic_bailout_total_k":[[16.89,12.79,30.39,8.55,6.46],[20.42,0.0,0.0,13.08,4.8],[100.38,0.0,25.88,21.24,6.51],[22.14,4.35,24.04,37.69,3.38],[29.08,17.3,78.56,22.88,3.48]],"cpi_inflation_cagr_pct":[[7.59,7.79,7.08,6.49,6.57],[6.68,6.82,5.97,6.34,6.08],[6.51,6.24,6.25,6.56,5.7],[6.83,6.73,6.68,6.38,5.5],[6.72,6.76,6.81,6.2,5.21]],"avg_work_hours_frac_end":[[0.88,0.905,0.912,0.884,0.904],[0.909,0.906,0.915,0.897,0.962],[0.928,0.931,0.937,0.95,0.967],[0.962,0.957,0.962,0.964,0.97],[0.978,0.964,0.964,0.972,0.974]],"le_median_yrs":[[74.95,74.5,75.6,74.57,74.72],[77.27,77.35,76.67,76.43,74.85],[77.68,77.65,77.3,77.07,75.17],[77.57,77.42,77.3,77.22,74.92],[77.82,77.78,76.6,76.85,75.92]],"famine_quarters":[[22.67,28.0,18.33,24.0,11.33],[9.0,9.67,10.0,14.67,30.0],[9.33,7.0,8.67,19.67,19.33],[12.0,12.67,14.0,14.67,24.33],[9.67,12.0,19.67,22.67,28.33]],"wealth_gini_end":[[0.593,0.583,0.554,0.612,0.668],[0.484,0.5,0.526,0.497,0.702],[0.481,0.474,0.539,0.528,0.554],[0.571,0.542,0.59,0.518,0.617],[0.484,0.517,0.427,0.523,0.559]],"addicted_adults_avg_pct":[[2.57,2.63,2.34,2.62,3.03],[1.53,1.53,1.72,1.54,3.61],[0.93,0.86,1.36,1.27,2.16],[0.57,0.65,0.71,0.76,1.39],[0.4,0.49,0.37,0.68,0.85]],"vice_serv_providers_avg":[[4.82,5.04,5.5,6.5,5.9],[3.85,3.75,4.22,4.25,4.72],[2.92,2.82,3.18,3.15,3.12],[2.07,2.13,2.26,2.44,2.42],[1.67,1.65,1.74,1.89,1.62]],"crime_incidents_total":[[386.33,377.0,368.0,417.67,384.67],[323.0,314.67,368.67,320.33,496.67],[271.67,265.0,302.33,291.67,378.33],[231.67,248.33,258.33,269.67,325.33],[190.0,192.67,224.33,273.67,251.33]],"sovereign_defaults_cum_k":[[0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0,0.0]]},"fixed":{"real_output_per_adult_avg":[376.87,379.4,374.68,368.76,363.91],"real_tax_rev_per_adult_end":[37.8,47.52,60.26,71.64,81.98],"tax_rev_gdp_avg_pct":[12.06,17.49,23.44,29.64,36.2],"mean_tfp_end":[1.254,1.204,1.17,1.154,1.179],"pub_debt_gdp_end_pct":[461.2,310.74,129.65,13.87,4.54],"priv_debt_gdp_end_pct":[73.75,63.09,84.1,83.69,71.28],"ubi_per_adult_avg_usd":[0.0,2.69,14.81,58.81,141.5],"real_ubi_per_adult_avg_usd":[0.0,1.53,7.94,20.57,36.97],"bond_share_of_firm_debt_end_pct":[18.33,10.43,8.6,6.83,9.82],"bank_failures_total":[0.33,2.67,1.33,0.33,1.33],"real_fdic_bailout_total_k":[4.31,33.73,21.39,4.52,32.89],"cpi_inflation_cagr_pct":[8.61,6.72,6.65,5.54,6.1],"avg_work_hours_frac_end":[0.886,0.909,0.92,0.961,0.96],"le_median_yrs":[73.8,76.2,76.72,77.53,77.42],"famine_quarters":[35.0,13.0,14.67,16.33,13.33],"wealth_gini_end":[0.549,0.506,0.468,0.453,0.495],"addicted_adults_avg_pct":[1.61,1.56,1.11,0.82,0.58],"vice_serv_providers_avg":[3.75,3.54,2.71,2.66,2.03],"crime_incidents_total":[291.0,294.67,260.0,255.0,218.33],"sovereign_defaults_cum_k":[0.0,0.0,0.0,0.0,0.0]},"nobs":{"real_output_per_adult_avg":[356.94,383.46,376.59,372.92,359.27],"real_tax_rev_per_adult_end":[25.24,44.85,59.63,62.78,90.51],"tax_rev_gdp_avg_pct":[10.37,17.23,23.38,29.25,36.56],"mean_tfp_end":[1.217,1.197,1.184,1.164,1.169],"pub_debt_gdp_end_pct":[213.74,261.54,90.49,24.9,13.03],"priv_debt_gdp_end_pct":[60.49,91.85,83.34,83.03,76.7],"ubi_per_adult_avg_usd":[1.25,3.9,18.0,51.48,105.17],"real_ubi_per_adult_avg_usd":[0.07,2.17,9.12,18.4,30.22],"bond_share_of_firm_debt_end_pct":[14.25,7.88,10.54,9.84,12.5],"bank_failures_total":[7.67,1.33,0.33,3.33,1.67],"real_fdic_bailout_total_k":[38.9,18.61,5.38,67.36,23.07],"cpi_inflation_cagr_pct":[7.31,6.83,6.41,6.92,6.49],"avg_work_hours_frac_end":[0.924,0.942,0.943,0.957,0.961],"le_median_yrs":[74.88,77.3,76.55,76.63,77.32],"famine_quarters":[23.33,13.33,13.67,12.0,13.67],"wealth_gini_end":[0.627,0.521,0.462,0.482,0.53],"addicted_adults_avg_pct":[2.77,1.46,1.02,0.54,0.3],"vice_serv_providers_avg":[4.4,3.68,2.85,2.16,1.57],"crime_incidents_total":[553.0,300.0,284.0,228.0,171.33],"sovereign_defaults_cum_k":[17284.4,0.0,0.0,0.0,0.0]}};
+
+const METRICS = [
+  { k: "real_output_per_adult_avg", label: "Real Output / Ad", fmt: v => "$"+v.toFixed(1), dir: "good", desc: "40y avg Laspeyres real output/adult — interior optimum at Tax 25%, RRR 10% ($387.1)." },
+  { k: "real_tax_rev_per_adult_end", label: "Terminal Laffer Rev", fmt: v => "$"+v.toFixed(1), dir: "neutral", desc: "Y37–40 real tax rev/adult — rises monotonically through 55% tax (~35% GDP)." },
+  { k: "pub_debt_gdp_end_pct", label: "Public Debt / GDP", fmt: v => v.toFixed(0)+"%", dir: "bad", desc: "Y40 Gov Debt/GDP (starts at 0%!) — drops 433% → 3.4% across Tax 15%→55%." },
+  { k: "priv_debt_gdp_end_pct", label: "Private Debt / GDP", fmt: v => v.toFixed(0)+"%", dir: "neutral", desc: "Y40 Firm Loans + Mortgages + Corp Bonds / GDP (shrinks under 80% RRR)." },
+  { k: "real_ubi_per_adult_avg_usd", label: "Real Zero-Debt UBI", fmt: v => "$"+v.toFixed(1), dir: "good", desc: "40y avg real (Y0 $) per-adult UBI dividend once Gov Debt hits $0." },
+  { k: "bond_share_of_firm_debt_end_pct", label: "Corp Bond Debt Share", fmt: v => v.toFixed(1)+"%", dir: "neutral", desc: "Corp bonds as % of firm debt — nearly quadruples (11.9% → 44.5%) at RRR=80%!" },
+  { k: "bank_failures_total", label: "Bank Failures", fmt: v => v.toFixed(2), dir: "bad", desc: "40y bank failures — with IOR On, RRR=10% (0.53) & 80% (0.73) beat RRR=0% (2.00)!" },
+  { k: "real_fdic_bailout_total_k", label: "Real FDIC Bailouts", fmt: v => "$"+v.toFixed(1)+"k", dir: "bad", desc: "Cumulative real FDIC bailouts — cut 87% from RRR=0% ($37.8k) to RRR=80% ($4.9k)." },
+  { k: "mean_tfp_end", label: "Mean TFP (Y40)", fmt: v => v.toFixed(3)+"×", dir: "good", desc: "Y40 economy mean TFP — high taxes & 80% RRR both slow R&D accumulation." },
+  { k: "cpi_inflation_cagr_pct", label: "CPI Inflation CAGR", fmt: v => v.toFixed(2)+"%", dir: "bad", desc: "40y annualized CPI inflation — cooled −1.06 pp by narrow banking." },
+  { k: "wealth_gini_end", label: "Wealth Gini (Y40)", fmt: v => v.toFixed(3), dir: "bad", desc: "UBI + progressive taxes cut Gini −0.100; narrow banking widens Gini +0.097!" },
+  { k: "addicted_adults_avg_pct", label: "Addicted Adults %", fmt: v => v.toFixed(2)+"%", dir: "bad", desc: "Tax 15%→55% (UBI) cuts addiction −79% (2.64% → 0.56%); 80% RRR raises it." },
+  { k: "vice_serv_providers_avg", label: "Vice Serv Providers", fmt: v => v.toFixed(2), dir: "bad", desc: "Distressed hazardous-service supply falls −69% from Tax 15% to Tax 55%." },
+  { k: "crime_incidents_total", label: "Crime (40y Total)", fmt: v => Math.round(v).toString(), dir: "bad", desc: "Crime falls −41% from Tax 15%→55%; jumps +87 under 80% RRR unemployment." },
+  { k: "le_median_yrs", label: "Life Expectancy (Med)", fmt: v => v.toFixed(1)+"y", dir: "good", desc: "40y median period LE — jumps +2.1 yrs from Tax 15%→35%, drops −1.9 yrs at 80% RRR." },
+  { k: "famine_quarters", label: "Famine Quarters", fmt: v => v.toFixed(1), dir: "bad", desc: "Quarters with mean nutrition < 0.85 — U-shaped across taxes (trough at 35%)." },
+  { k: "avg_work_hours_frac_end", label: "Work Hours (Y40)", fmt: v => (v*100).toFixed(1)+"%", dir: "neutral", desc: "After-tax income effect still dominates substitution even with UBI (89.7%→97.0%)." },
+  { k: "tax_rev_gdp_avg_pct", label: "Effective Tax / GDP", fmt: v => v.toFixed(1)+"%", dir: "neutral", desc: "Spans 11.4% (Tax 15%) → 23.2% (Tax 35%) → 35.4% (Tax 55%) cleanly." },
+  { k: "sovereign_defaults_cum_k", label: "Sovereign Defaults", fmt: v => v > 0 ? "$"+(v/1000).toFixed(1)+"M" : "$0", dir: "bad", desc: "$0 everywhere in Option C; $17.3M ONLY at Tax=15% under No-Backstop!" }
+];
+
+let curKey = "real_output_per_adult_avg";
+
+function cellColor(t, dir) {
+  t = Math.max(0, Math.min(1, t));
+  if (dir === "good") return `rgba(63, 185, 80, ${(0.08 + 0.44 * t).toFixed(2)})`;
+  if (dir === "bad") return `rgba(248, 81, 73, ${(0.06 + 0.48 * t).toFixed(2)})`;
+  return `rgba(88, 166, 255, ${(0.08 + 0.44 * t).toFixed(2)})`;
+}
+
+function renderPills() {
+  document.getElementById("pills").innerHTML = METRICS.map(m =>
+    `<button class="mpill ${m.k === curKey ? 'active' : ''}" data-k="${m.k}">${m.label}</button>`
+  ).join("");
+  document.querySelectorAll("button.mpill").forEach(b => {
+    b.addEventListener("click", () => { curKey = b.dataset.k; renderAll(); });
+  });
+}
+
+function renderHeatmap() {
+  const m = METRICS.find(x => x.k === curKey);
+  document.getElementById("hmTitle").textContent = `${m.label} — 5 × 5 Primary Grid (Coupled, Option C, IOR On)`;
+  document.getElementById("hmDesc").textContent = m.desc;
+
+  const mat = DATA.prim[curKey], flat = mat.flat();
+  const lo = Math.min(...flat), hi = Math.max(...flat), span = Math.max(1e-9, hi - lo);
+
+  let html = `<table class="hm"><thead><tr><th class="rowh">Tax \\ RRR</th>` +
+    DATA.rrrs.map(r => `<th>RRR ${r}%</th>`).join("") + `<th>Row Mean</th></tr></thead><tbody>`;
+  for (let i = 0; i < DATA.taxes.length; i++) {
+    const rm = mat[i].reduce((a,b) => a+b, 0) / DATA.rrrs.length;
+    html += `<tr><th class="rowh">Tax ${DATA.taxes[i]}%</th>`;
+    for (let j = 0; j < DATA.rrrs.length; j++) {
+      const v = mat[i][j], norm = (v - lo) / span;
+      html += `<td style="background:${cellColor(norm, m.dir)}"><span class="v">${m.fmt(v)}</span></td>`;
+    }
+    html += `<td class="marg"><span class="v">${m.fmt(rm)}</span></td></tr>`;
+  }
+  html += `<tr><th class="rowh">Col Mean</th>`;
+  let grand = 0;
+  for (let j = 0; j < DATA.rrrs.length; j++) {
+    const cm = mat.reduce((acc, row) => acc + row[j], 0) / DATA.taxes.length;
+    grand += cm;
+    html += `<td class="marg"><span class="v">${m.fmt(cm)}</span></td>`;
+  }
+  html += `<td class="marg"><span class="v">${m.fmt(grand / DATA.rrrs.length)}</span></td></tr></tbody></table>`;
+  document.getElementById("hmWrap").innerHTML = html;
+}
+
+function drawLines(svgId, xLabels, seriesList, fmtFn) {
+  const W = 460, H = 210, padL = 54, padR = 16, padT = 14, padB = 28;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const allY = seriesList.flatMap(s => s.vals);
+  let lo = Math.min(...allY), hi = Math.max(...allY);
+  if (hi === lo) { hi += 1; lo = Math.max(0, lo - 1); }
+  const pad = (hi - lo) * 0.1; lo = Math.max(0, lo - pad); hi += pad;
+  const n = xLabels.length;
+  const sx = i => padL + (i / (n - 1)) * plotW;
+  const sy = v => padT + plotH - ((v - lo) / (hi - lo)) * plotH;
+
+  let svg = "";
+  for (let k = 0; k <= 4; k++) {
+    const y = padT + (plotH * k) / 4;
+    const val = hi - ((hi - lo) * k) / 4;
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="3 3"/>`;
+    svg += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end">${fmtFn(val)}</text>`;
+  }
+  for (let i = 0; i < n; i++) svg += `<text x="${sx(i)}" y="${H - 6}" text-anchor="middle">${xLabels[i]}</text>`;
+  for (const s of seriesList) {
+    const pts = s.vals.map((v, i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
+    svg += `<polyline fill="none" stroke="${s.color}" stroke-width="2.3" ${s.dash || ""} points="${pts}"/>`;
+    for (let i = 0; i < n; i++) svg += `<circle cx="${sx(i).toFixed(1)}" cy="${sy(s.vals[i]).toFixed(1)}" r="4" fill="${s.color}" stroke="var(--panel)" stroke-width="1.4"/>`;
+  }
+  document.getElementById(svgId).innerHTML = svg;
+}
+
+function renderSlices() {
+  const m = METRICS.find(x => x.k === curKey);
+  const p10 = DATA.prim[curKey].map(r => r[1]);
+  const fx = DATA.fixed[curKey], nb = DATA.nobs[curKey];
+  drawLines("svgSlice", DATA.taxes.map(t => `Tax ${t}%`), [
+    { vals: p10, color: "var(--accent)" },
+    { vals: fx, color: "var(--amber)", dash: 'stroke-dasharray="5 3"' },
+    { vals: nb, color: "var(--red)", dash: 'stroke-dasharray="2 2"' }
+  ], m.fmt);
+  document.getElementById("sliceNote").textContent =
+    `At Tax 15% (RRR=10%): Coupled ${m.fmt(p10[0])} · Fixed ${m.fmt(fx[0])} · No-Backstop ${m.fmt(nb[0])}. At Tax 55%: ${m.fmt(p10[4])} · ${m.fmt(fx[4])} · ${m.fmt(nb[4])}.`;
+
+  const r15 = DATA.prim[curKey][0], r35 = DATA.prim[curKey][2], r55 = DATA.prim[curKey][4];
+  drawLines("svgRrr", DATA.rrrs.map(r => `RRR ${r}%`), [
+    { vals: r15, color: "var(--green)" },
+    { vals: r35, color: "var(--accent)" },
+    { vals: r55, color: "var(--red)", dash: 'stroke-dasharray="5 3"' }
+  ], m.fmt);
+  document.getElementById("rrrNote").textContent =
+    `RRR 0%→80%: Tax 15% (${m.fmt(r15[0])}→${m.fmt(r15[4])}) · Tax 35% (${m.fmt(r35[0])}→${m.fmt(r35[4])}) · Tax 55% (${m.fmt(r55[0])}→${m.fmt(r55[4])}).`;
+}
+
+function renderAll() { renderPills(); renderHeatmap(); renderSlices(); }
+renderAll();
+</script>
+</body>
+</html>

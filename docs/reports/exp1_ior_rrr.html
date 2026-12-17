@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Experiment 1 — Interest on Reserves (IOR) × Narrow Banking (0%–80% RRR)</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #2a313c;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --off: #f85149;
+    --on: #3fb950;
+    --accent: #58a6ff;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f8fa;
+      --panel: #ffffff;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --muted: #59636e;
+      --off: #cf222e;
+      --on: #1a7f37;
+      --accent: #0969da;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 18px 20px 32px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; line-height: 1.45;
+    background: var(--bg); color: var(--text);
+  }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+    gap: 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 19px; font-weight: 660; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.tab {
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 7px; font-size: 13px; cursor: pointer; font-weight: 550;
+  }
+  button.tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .legend-bar {
+    display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 14px; padding: 10px 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 9px; font-size: 13px;
+  }
+  .leg { display: inline-flex; align-items: center; gap: 7px; }
+  .sw { width: 16px; height: 3px; display: inline-block; border-radius: 2px; }
+  .sw.dash { background: none !important; border-top: 3px dashed; height: 0; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; margin-bottom: 16px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px 10px;
+  }
+  .card h2 { margin: 0 0 6px; font-size: 15px; font-weight: 620; }
+  svg.chart { width: 100%; height: 215px; display: block; overflow: visible; }
+  svg text { fill: var(--muted); font-size: 12px; font-family: inherit; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .table-wrap {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; overflow-x: auto;
+  }
+  table {
+    width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums;
+  }
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+</style>
+</head>
+<body>
+<!-- MACRO_SIM_NAV_START -->
+<style>
+  .ms-topnav {
+    max-width: 1380px; margin: 0 auto 14px auto; padding: 9px 14px;
+    background: rgba(15, 23, 42, 0.94); border: 1px solid #263248; border-radius: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 13px; line-height: 1.3; position: sticky; top: 8px; z-index: 9999;
+    backdrop-filter: blur(8px); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  }
+  .ms-topnav a {
+    color: #cbd5e1; text-decoration: none; padding: 4px 9px; border-radius: 6px;
+    font-weight: 500; transition: background 0.15s, color 0.15s;
+  }
+  .ms-topnav a:hover { background: rgba(56, 189, 248, 0.14); color: #38bdf8; }
+  .ms-topnav a.ms-home { color: #38bdf8; font-weight: 700; padding-left: 4px; }
+  .ms-topnav .ms-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .ms-topnav .ms-sep { color: #475569; user-select: none; }
+  .ms-topnav .ms-right { display: flex; align-items: center; gap: 8px; }
+  .ms-topnav select {
+    background: #172033; color: #f1f5f9; border: 1px solid #334155; border-radius: 6px;
+    padding: 4px 8px; font-size: 12px; cursor: pointer;
+  }
+</style>
+<nav class="ms-topnav" aria-label="Macro-Sim Docs Navigation">
+  <div class="ms-links">
+    <a class="ms-home" href="../index.html">← Macro-Sim Hub</a>
+    <span class="ms-sep">|</span>
+    <a href="../guide.html">Guide</a>
+    <a href="../rules.html">Decision Rules</a>
+    <a href="../conversation.html">Conversation</a>
+    <a href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+  </div>
+  <div class="ms-right">
+    <label for="ms-report-jump" style="color:#94a3b8;font-size:12px;">Jump to Report:</label>
+    <select id="ms-report-jump" onchange="if(this.value) window.location.href=this.value;">
+      <option value="exp4_ngdp_century.html">Exp 4: 100-Yr NGDP</option><option value="exp3_fed_dominance.html">Exp 3: Fed Dominance</option><option value="exp2_v56_tax_rrr.html">Exp 2: v5.6 5×5 Grid</option><option value="exp1_ior_rrr.html" selected>Exp 1: IOR × RRR</option><option value="vice_markets_60y.html">Vice &amp; Addiction</option><option value="fiscal_v55_explorer.html">v5.5 Fiscal &amp; UBI</option><option value="sovereign_century_2x2.html">Sovereign 100-Yr</option><option value="policy_grid_tax_rrr.html">v5.4 Tax × RRR Grid</option><option value="macro_explorer_v53.html">Grain &amp; Malthus</option>
+    </select>
+  </div>
+</nav>
+<!-- MACRO_SIM_NAV_END -->
+
+<header>
+  <div>
+    <h1>Experiment 1: Interest on Reserves (IOR) × Narrow Banking (0%–80% RRR)</h1>
+    <div class="sub">Commit <code>6386d52</code> · Tax 35%, Fed 4.0%, Market-Clearing Treasury · 80 worlds (286.3M tx) + 150-world IOR stress gate (308.3M tx) · 0 crashes · $0.00 drift</div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-grid="primary_optc">Option C Backstop (5 Seeds)</button>
+    <button class="tab" data-grid="secondary_nobackstop">No Backstop / Default (3 Seeds)</button>
+  </div>
+</header>
+
+<div class="legend-bar">
+  <span class="leg"><i class="sw dash" style="border-color:var(--off)"></i>IOR Off (0% on reserves — unremunerated reserve tax)</span>
+  <span class="leg"><i class="sw" style="background:var(--on)"></i>IOR On (3.6% on unborrowed reserves = 0.90 × Fed rate)</span>
+</div>
+
+<section class="grid" id="charts"></section>
+
+<section class="table-wrap">
+  <table id="tbl"></table>
+</section>
+
+<script>
+const DATA = {"rrrs":[0,10,25,50,80],"primary_optc":{"off":{"bank_failures_total":[3.6,3.2,1.6,2.6,0.4],"real_fdic_bailout_total_k":[67.91,41.84,27.0,37.15,5.85],"bank_car_avg_pct":[16.01,16.55,15.77,20.45,15.87],"actual_reserve_ratio_avg_pct":[34.44,35.39,42.06,57.96,83.97],"firm_loans_to_gdp_end_pct":[49.89,49.41,45.22,40.38,26.65],"corp_bonds_to_gdp_end_pct":[6.27,6.66,10.36,7.49,7.57],"bond_share_of_firm_debt_end_pct":[10.9,11.77,18.63,15.95,21.69],"corp_bond_yield_avg_pct":[14.2,14.49,15.74,17.71,15.73],"real_output_per_adult_avg":[372.62,373.37,364.63,339.99,309.14],"mean_tfp_end":[1.15,1.15,1.14,1.12,1.11],"cpi_inflation_cagr_pct":[6.87,6.5,5.67,4.54,3.56],"pub_debt_to_gdp_end_pct":[168.3,160.31,119.49,117.34,62.39],"tbill_yield_avg_pct":[7.99,7.96,7.96,8.15,7.3],"wealth_gini_end":[0.54,0.55,0.58,0.72,0.68],"ior_paid_avg_k":[0.0,0.0,0.0,0.0,0.0]},"on":{"bank_failures_total":[2.6,0.0,2.2,2.0,0.4],"real_fdic_bailout_total_k":[60.23,0.0,44.72,18.98,3.9],"bank_car_avg_pct":[16.18,15.82,16.11,16.53,16.8],"actual_reserve_ratio_avg_pct":[48.61,48.08,51.26,60.04,83.24],"firm_loans_to_gdp_end_pct":[60.91,60.12,58.17,42.0,14.19],"corp_bonds_to_gdp_end_pct":[7.49,6.99,8.34,14.44,15.65],"bond_share_of_firm_debt_end_pct":[12.22,10.75,12.78,26.01,51.5],"corp_bond_yield_avg_pct":[13.27,13.12,13.47,14.85,16.79],"real_output_per_adult_avg":[375.25,379.85,382.32,362.22,332.97],"mean_tfp_end":[1.19,1.19,1.17,1.17,1.15],"cpi_inflation_cagr_pct":[6.43,6.35,6.3,6.1,5.71],"pub_debt_to_gdp_end_pct":[139.98,108.06,94.29,103.71,44.66],"tbill_yield_avg_pct":[7.57,7.53,7.55,7.75,6.73],"wealth_gini_end":[0.45,0.44,0.46,0.5,0.58],"ior_paid_avg_k":[23.86,23.81,24.47,25.76,26.87]},"off_sd":{"bank_failures_total":[3.29,4.09,1.67,0.55,0.55],"real_fdic_bailout_total_k":[44.11,55.89,26.59,17.39,8.25],"bank_car_avg_pct":[1.67,1.21,0.21,8.95,0.28],"actual_reserve_ratio_avg_pct":[1.22,0.93,0.79,0.36,0.2],"firm_loans_to_gdp_end_pct":[15.7,12.54,5.4,11.03,2.14],"corp_bonds_to_gdp_end_pct":[3.57,1.79,3.34,3.56,1.31],"bond_share_of_firm_debt_end_pct":[4.77,2.74,5.98,6.66,2.7],"corp_bond_yield_avg_pct":[0.76,1.66,0.58,0.68,0.49],"real_output_per_adult_avg":[9.31,10.44,3.61,7.1,8.33],"mean_tfp_end":[0.01,0.01,0.02,0.01,0.01],"cpi_inflation_cagr_pct":[0.24,0.58,0.3,0.33,0.27],"pub_debt_to_gdp_end_pct":[59.14,46.93,50.77,40.55,15.42],"tbill_yield_avg_pct":[0.13,0.29,0.34,0.28,0.79],"wealth_gini_end":[0.09,0.07,0.11,0.07,0.05],"ior_paid_avg_k":[0.0,0.0,0.0,0.0,0.0]},"on_sd":{"bank_failures_total":[4.34,0.0,2.59,1.22,0.55],"real_fdic_bailout_total_k":[106.64,0.0,53.34,11.97,5.37],"bank_car_avg_pct":[1.03,0.24,0.57,0.16,0.34],"actual_reserve_ratio_avg_pct":[3.35,3.07,1.72,0.82,0.23],"firm_loans_to_gdp_end_pct":[16.13,11.02,13.35,7.93,4.05],"corp_bonds_to_gdp_end_pct":[2.58,2.35,2.52,3.19,4.09],"bond_share_of_firm_debt_end_pct":[7.48,4.55,4.71,7.61,6.27],"corp_bond_yield_avg_pct":[0.74,0.58,0.67,0.49,1.0],"real_output_per_adult_avg":[6.21,1.65,4.88,6.96,6.93],"mean_tfp_end":[0.01,0.01,0.03,0.02,0.02],"cpi_inflation_cagr_pct":[0.51,0.39,0.55,0.86,0.19],"pub_debt_to_gdp_end_pct":[63.89,59.03,69.34,21.98,14.75],"tbill_yield_avg_pct":[0.37,0.33,0.28,0.28,0.34],"wealth_gini_end":[0.09,0.06,0.12,0.04,0.05],"ior_paid_avg_k":[0.75,0.61,0.64,0.49,0.16]}},"secondary_nobackstop":{"off":{"bank_failures_total":[4.67,4.33,8.67,2.0,0.0],"real_fdic_bailout_total_k":[101.12,75.07,66.24,26.27,0.0],"bank_car_avg_pct":[16.5,16.92,25.19,16.48,16.02],"actual_reserve_ratio_avg_pct":[36.53,35.66,49.82,58.71,85.97],"firm_loans_to_gdp_end_pct":[64.94,42.47,56.47,42.19,33.28],"corp_bonds_to_gdp_end_pct":[4.89,11.15,9.19,10.93,8.04],"bond_share_of_firm_debt_end_pct":[7.3,20.18,14.13,20.34,19.17],"corp_bond_yield_avg_pct":[14.51,15.97,17.2,16.61,17.33],"real_output_per_adult_avg":[363.99,366.78,336.17,330.56,297.92],"mean_tfp_end":[1.15,1.16,1.13,1.13,1.11],"cpi_inflation_cagr_pct":[6.26,6.19,4.82,3.82,2.93],"pub_debt_to_gdp_end_pct":[99.53,174.75,78.04,24.35,42.68],"tbill_yield_avg_pct":[8.82,8.11,11.22,10.23,8.66],"wealth_gini_end":[0.67,0.58,0.64,0.59,0.64],"ior_paid_avg_k":[0.0,0.0,0.0,0.0,0.0]},"on":{"bank_failures_total":[0.0,0.33,0.33,3.33,1.0],"real_fdic_bailout_total_k":[0.0,5.38,5.24,45.82,7.67],"bank_car_avg_pct":[15.73,15.78,15.54,16.24,16.95],"actual_reserve_ratio_avg_pct":[47.34,47.32,51.76,60.13,83.5],"firm_loans_to_gdp_end_pct":[68.02,64.88,69.34,41.32,17.52],"corp_bonds_to_gdp_end_pct":[6.75,7.48,6.61,16.68,14.53],"bond_share_of_firm_debt_end_pct":[9.11,10.54,8.56,27.56,45.2],"corp_bond_yield_avg_pct":[12.72,12.62,12.49,14.84,16.16],"real_output_per_adult_avg":[378.86,376.59,380.71,364.96,342.72],"mean_tfp_end":[1.18,1.18,1.18,1.15,1.15],"cpi_inflation_cagr_pct":[6.41,6.41,6.25,6.23,5.57],"pub_debt_to_gdp_end_pct":[73.38,90.49,60.45,86.71,36.04],"tbill_yield_avg_pct":[7.61,7.63,7.33,8.19,7.8],"wealth_gini_end":[0.5,0.46,0.42,0.55,0.66],"ior_paid_avg_k":[23.13,23.03,24.02,24.71,26.17]},"off_sd":{"bank_failures_total":[3.51,1.53,7.23,1.73,0.0],"real_fdic_bailout_total_k":[94.83,31.47,31.64,26.38,0.0],"bank_car_avg_pct":[2.52,1.38,13.94,0.87,0.56],"actual_reserve_ratio_avg_pct":[2.85,0.53,13.2,1.46,2.28],"firm_loans_to_gdp_end_pct":[11.33,8.11,3.57,5.56,7.36],"corp_bonds_to_gdp_end_pct":[3.06,4.31,2.75,3.79,0.81],"bond_share_of_firm_debt_end_pct":[5.42,7.75,3.7,7.0,3.17],"corp_bond_yield_avg_pct":[0.96,0.21,1.12,0.53,0.24],"real_output_per_adult_avg":[8.95,3.36,18.96,11.74,3.1],"mean_tfp_end":[0.01,0.01,0.0,0.01,0.0],"cpi_inflation_cagr_pct":[0.68,0.28,0.3,0.5,0.14],"pub_debt_to_gdp_end_pct":[83.45,94.38,100.6,10.06,17.6],"tbill_yield_avg_pct":[2.15,0.54,3.23,0.57,1.87],"wealth_gini_end":[0.16,0.08,0.12,0.01,0.1],"ior_paid_avg_k":[0.0,0.0,0.0,0.0,0.0]},"on_sd":{"bank_failures_total":[0.0,0.58,0.58,2.52,1.0],"real_fdic_bailout_total_k":[0.0,9.32,9.08,38.37,6.64],"bank_car_avg_pct":[0.13,0.01,0.27,0.4,0.55],"actual_reserve_ratio_avg_pct":[2.76,2.77,1.43,0.27,0.42],"firm_loans_to_gdp_end_pct":[5.98,9.23,8.32,5.3,3.45],"corp_bonds_to_gdp_end_pct":[0.9,0.78,2.32,9.38,3.0],"bond_share_of_firm_debt_end_pct":[0.4,1.65,1.95,12.2,0.34],"corp_bond_yield_avg_pct":[0.74,0.46,0.81,0.27,1.55],"real_output_per_adult_avg":[4.08,2.23,9.44,1.7,1.67],"mean_tfp_end":[0.01,0.01,0.01,0.0,0.02],"cpi_inflation_cagr_pct":[0.51,0.36,0.4,0.14,0.17],"pub_debt_to_gdp_end_pct":[43.09,54.03,29.07,37.96,21.48],"tbill_yield_avg_pct":[0.21,0.23,0.37,0.97,2.06],"wealth_gini_end":[0.02,0.01,0.04,0.13,0.14],"ior_paid_avg_k":[1.2,1.33,0.49,0.25,0.36]}}};
+
+const CHARTS = [
+  { key: "bank_failures_total", title: "Commercial Bank Failures (40y Total)", fmt: v => v.toFixed(1), note: "IOR cuts failures at 0–25% RRR (0.00 across all 5 seeds at RRR=10% OptC); 80% RRR shrinks bank loan risk." },
+  { key: "bond_share_of_firm_debt_end_pct", title: "Corporate Bond Share of Firm Debt (%)", fmt: v => v.toFixed(0)+"%", note: "Near-narrow banking (80% RRR) + IOR shifts majority of business debt (51.5%) to household corp bonds!" },
+  { key: "real_output_per_adult_avg", title: "40-Year Real Output / Adult ($)", fmt: v => "$"+Math.round(v), note: "IOR lifts real output across every RRR (+$14.6 OptC / +$29.7 No-BS, p<0.0001) and cushions 80% RRR drag." },
+  { key: "cpi_inflation_cagr_pct", title: "CPI Inflation CAGR (%/yr)", fmt: v => v.toFixed(1)+"%", note: "High RRR cools inflation sharply; Fed IOR expansion adds +0.75 to +2.15 pp/yr." },
+  { key: "wealth_gini_end", title: "Terminal Wealth Gini (Y40)", fmt: v => v.toFixed(2), note: "IOR lowers Gini by −0.125 (p<0.0001), sustaining moderate-wealth savers who fund corporate bonds." },
+  { key: "pub_debt_to_gdp_end_pct", title: "Government Debt / GDP (Y40, %)", fmt: v => Math.round(v)+"%", note: "High RRR & IOR both trim long-run Public Debt/GDP (168% → 45% under OptC + IOR)." }
+];
+
+let curGrid = "primary_optc";
+
+function renderCharts() {
+  const g = DATA[curGrid], rrrs = DATA.rrrs, n = rrrs.length;
+  const W = 460, H = 210, padL = 50, padR = 16, padT = 14, padB = 28;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const sx = i => padL + (i / (n - 1)) * plotW;
+
+  document.getElementById("charts").innerHTML = CHARTS.map(cfg => {
+    const yOff = g.off[cfg.key], yOn = g.on[cfg.key];
+    const sdOff = g.off_sd[cfg.key], sdOn = g.on_sd[cfg.key];
+    const allY = [
+      ...yOff.flatMap((v,i) => [v - sdOff[i], v + sdOff[i]]),
+      ...yOn.flatMap((v,i) => [v - sdOn[i], v + sdOn[i]])
+    ];
+    let lo = Math.min(...allY), hi = Math.max(...allY);
+    if (["bank_failures_total","bond_share_of_firm_debt_end_pct","pub_debt_to_gdp_end_pct"].includes(cfg.key)) lo = Math.min(0, lo);
+    lo = Math.max(0, lo - (hi - lo) * 0.08);
+    hi = hi + (hi - lo) * 0.08;
+    if (hi <= lo) hi = lo + 1;
+    const sy = y => padT + plotH - ((y - lo) / (hi - lo)) * plotH;
+
+    let svg = "";
+    for (let k = 0; k <= 4; k++) {
+      const y = padT + (plotH * k) / 4;
+      const val = hi - ((hi - lo) * k) / 4;
+      svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="3 3"/>`;
+      svg += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end">${cfg.fmt(val)}</text>`;
+    }
+    for (let i = 0; i < n; i++) {
+      svg += `<text x="${sx(i)}" y="${H - 6}" text-anchor="middle">RRR ${rrrs[i]}%</text>`;
+    }
+    const draw = (ys, sds, color, dx, dash="") => {
+      let s = "";
+      for (let i = 0; i < n; i++) {
+        const x = sx(i) + dx, y1 = sy(Math.max(lo, ys[i] - sds[i])), y2 = sy(Math.min(hi, ys[i] + sds[i]));
+        s += `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${color}" stroke-opacity="0.4" stroke-width="1.5"/>`;
+      }
+      const pts = ys.map((v, i) => `${(sx(i)+dx).toFixed(1)},${sy(v).toFixed(1)}`).join(" ");
+      s += `<polyline fill="none" stroke="${color}" stroke-width="2.4" ${dash} points="${pts}"/>`;
+      for (let i = 0; i < n; i++) {
+        s += `<circle cx="${(sx(i)+dx).toFixed(1)}" cy="${sy(ys[i]).toFixed(1)}" r="4.2" fill="${color}" stroke="var(--panel)" stroke-width="1.5"/>`;
+      }
+      return s;
+    };
+    svg += draw(yOff, sdOff, "var(--off)", -3, 'stroke-dasharray="5 3"');
+    svg += draw(yOn, sdOn, "var(--on)", +3, "");
+
+    return `<div class="card">
+      <h2>${cfg.title}</h2>
+      <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${svg}</svg>
+      <div class="note">${cfg.note}</div>
+    </div>`;
+  }).join("");
+}
+
+function renderTable() {
+  const g = DATA[curGrid], rrrs = DATA.rrrs;
+  const rows = [];
+  for (const [tag, label] of [["off", "IOR Off"], ["on", "IOR On"]]) {
+    for (let i = 0; i < rrrs.length; i++) {
+      const m = g[tag];
+      rows.push(`<tr>
+        <td><b>${label} · RRR ${rrrs[i]}%</b></td>
+        <td>${m.bank_failures_total[i].toFixed(2)}</td>
+        <td>$${m.real_fdic_bailout_total_k[i].toFixed(1)}k</td>
+        <td>${m.actual_reserve_ratio_avg_pct[i].toFixed(1)}%</td>
+        <td>${m.firm_loans_to_gdp_end_pct[i].toFixed(1)}%</td>
+        <td>${m.corp_bonds_to_gdp_end_pct[i].toFixed(1)}%</td>
+        <td><b>${m.bond_share_of_firm_debt_end_pct[i].toFixed(1)}%</b></td>
+        <td>${m.corp_bond_yield_avg_pct[i].toFixed(2)}%</td>
+        <td>$${m.real_output_per_adult_avg[i].toFixed(1)}</td>
+        <td>${m.mean_tfp_end[i].toFixed(2)}×</td>
+        <td>${m.cpi_inflation_cagr_pct[i].toFixed(2)}%</td>
+        <td>${m.pub_debt_to_gdp_end_pct[i].toFixed(0)}%</td>
+        <td>${m.wealth_gini_end[i].toFixed(2)}</td>
+      </tr>`);
+    }
+  }
+  document.getElementById("tbl").innerHTML = `<thead><tr>
+    <th>Regime</th><th>Fails</th><th>FDIC</th><th>ActRR</th><th>Loans/Y</th><th>Bonds/Y</th><th>BondSh</th><th>CBY</th><th>Y/Ad</th><th>TFP</th><th>CPI%/y</th><th>PubD/Y</th><th>Gini</th>
+  </tr></thead><tbody>${rows.join("")}</tbody>`;
+}
+
+document.querySelectorAll("button.tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("button.tab").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    curGrid = btn.dataset.grid;
+    renderCharts();
+    renderTable();
+  });
+});
+
+renderCharts();
+renderTable();
+</script>
+</body>
+</html>

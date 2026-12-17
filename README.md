@@ -1,5 +1,15 @@
 # AB-SFC v5.3+ Closed-Economy Simulator & Magistral-24B RLVR World Model
 
+> ### 🌐 Live Interactive Documentation Hub, 9 Experiment Reports & Conversation Archive
+> **[Open the Macro-Sim GitHub Pages Hub →](https://michaeledwardvassar.github.io/macro-sim/)** *(no installation required)*
+>
+> | Section | Link |
+> | :--- | :--- |
+> | **Hyperlinked Instruction System** | [Install, Explorer, Monetary Menu & Toggle Guide](https://michaeledwardvassar.github.io/macro-sim/guide.html) |
+> | **Hyperlinked Decision Rules & Source Map** | [Behavioral Equations Linked to Exact Source Lines](https://michaeledwardvassar.github.io/macro-sim/rules.html) |
+> | **Annotated Conversation Archive** | [10-Chapter Interactive Searchable Archive](https://michaeledwardvassar.github.io/macro-sim/conversation.html) · [Markdown (`docs/conversation.md`)](docs/conversation.md) |
+> | **Interactive Experiment Atlas (9 Reports)** | [Exp 4: 100-Yr NGDP & Monetary Regimes](https://michaeledwardvassar.github.io/macro-sim/reports/exp4_ngdp_century.html) · [Exp 3: Fed Dominance & Neo-Fisherian IOR](https://michaeledwardvassar.github.io/macro-sim/reports/exp3_fed_dominance.html) · [Exp 2: v5.6 5×5 Tax × RRR Map](https://michaeledwardvassar.github.io/macro-sim/reports/exp2_v56_tax_rrr.html) · [Exp 1: IOR × Narrow Banking](https://michaeledwardvassar.github.io/macro-sim/reports/exp1_ior_rrr.html) · [Vice Markets & Addiction (60-Yr)](https://michaeledwardvassar.github.io/macro-sim/reports/vice_markets_60y.html) · [v5.5 Fiscal, UBI & Option C](https://michaeledwardvassar.github.io/macro-sim/reports/fiscal_v55_explorer.html) · [Sovereign 100-Yr 2×2](https://michaeledwardvassar.github.io/macro-sim/reports/sovereign_century_2x2.html) · [v5.4 Tax × RRR Policy Grid](https://michaeledwardvassar.github.io/macro-sim/reports/policy_grid_tax_rrr.html) · [Grain Arbitrage & Malthus Explorer](https://michaeledwardvassar.github.io/macro-sim/reports/macro_explorer_v53.html) |
+
 An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroeconomy (1,000+ overlapping-generations citizens, 9 production sectors, commercial banks with interbank clearing, Basel CAR & statutory Reserve Requirements, corporate bond market, Treasury, and Central Bank) paired with a **3-Stage 24B Post-Training Pipeline** (`SFT -> 1Q Perturbed GRPO -> 4Q Chained GRPO`) using Unsloth, Hugging Face TRL, and colocated vLLM.
 
 ## Core Economic Mechanics (First-Principles Architecture)
@@ -81,3 +91,5 @@ An integer-cent **Agent-Based Stock-Flow Consistent (AB-SFC)** closed macroecono
 | `run_all.sh` | End-to-end execution harness with cloud backup & auto-poweroff |
 | `deploy_v53_h100.sh` | Single-file self-extracting bundle for H100/A100 pod execution |
 | `init_github_repo.sh` | Initializes local Git repo and optionally pushes private repo via `gh` |
+| `scripts/build_docs.py` | Repeatable stdlib generator for the GitHub Pages hub, hyperlinked rules, 9 reports & conversation archive |
+| `docs/` | Published GitHub Pages static site (`index.html`, `guide.html`, `rules.html`, `conversation.html`, `reports/*.html`) |

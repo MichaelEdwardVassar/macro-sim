@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hub &amp; Interactive Experiment Atlas · Macro-Sim</title>
+<link rel="stylesheet" href="assets/style.css" />
+
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html">
+      <span class="brand-dot"></span>
+      <span class="brand-name">Macro-Sim</span>
+      <span class="brand-tag">AB-SFC v5.6+</span>
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a class="nav-link active" href="index.html">Hub & Atlas</a><a class="nav-link" href="guide.html">Instruction Guide</a><a class="nav-link" href="rules.html">Decision Rules</a><a class="nav-link" href="conversation.html">Conversation</a><a class="nav-link nav-gh" href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+    </nav>
+  </div>
+</header>
+<div class="container">
+  <section class="hero">
+    <div class="badges">
+      <span class="badge ok">Exact $0.00 SFC Drift</span>
+      <span class="badge cyan">10 Exact Bilateral Pairs</span>
+      <span class="badge purple">Unified 5-Regime Monetary Menu</span>
+      <span class="badge amber">9 Interactive Browser Reports</span>
+      <span class="badge">Zero Crashes · &gt;2.5B Verified Tx</span>
+    </div>
+    <h1>Macro-Sim (AB-SFC v5.6+)</h1>
+    <p class="lead">
+      A penny-exact, bottom-up <strong>Agent-Based Stock-Flow Consistent (AB-SFC)</strong> closed
+      macroeconomy—1,000+ overlapping-generations citizens, 9 physical-capacity production sectors,
+      profit-seeking commercial banks with costly FDIC resolution, corporate &amp; market-clearing
+      sovereign bond markets, adult-only vice &amp; addiction medicine markets, and a unified
+      5-regime Monetary Policy Menu (including NGDP Level/Growth Targeting, Taylor Rule, Friedman Base
+      Growth, and Treasury-sterilized IOR)—paired with a 24B RLVR world-model pipeline.
+    </p>
+    <div class="cta-row">
+      <a class="btn primary" href="guide.html">Start Here: Instruction Guide →</a>
+      <a class="btn" href="#experiments">Browse 9 Interactive Reports ↓</a>
+      <a class="btn" href="rules.html">Hyperlinked Decision Rules</a>
+      <a class="btn" href="conversation.html">Research Conversation (10 Ch.)</a>
+    </div>
+  </section>
+
+  <section class="grid-4">
+    <div class="card">
+      <span class="badge cyan" style="align-self:flex-start;">Instructions</span>
+      <h3>Hyperlinked User Guide</h3>
+      <p>Install locally in 60 seconds, launch the live branching browser explorer
+      (<code>explorer_v53.py --serve</code>), master every monetary &amp; fiscal toggle, and audit
+      double-entry T-accounts.</p>
+      <a class="card-link" href="guide.html">Open Instruction Guide →</a>
+    </div>
+    <div class="card">
+      <span class="badge purple" style="align-self:flex-start;">Architecture</span>
+      <h3>Decision Rules &amp; Source Map</h3>
+      <p>Plain-English behavioral equations for households, firms, banks, sovereign auctions, and
+      monetary regimes—every subsystem linked straight to live GitHub source lines.</p>
+      <a class="card-link" href="rules.html">Explore Decision Rules →</a>
+    </div>
+    <div class="card">
+      <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
+      <h3>9 Interactive Explorers</h3>
+      <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
+      NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
+    </div>
+    <div class="card">
+      <span class="badge amber" style="align-self:flex-start;">Full History</span>
+      <h3>Annotated Conversation</h3>
+      <p>Read the complete sanitized 134-turn research dialogue across 10
+      searchable chapters tracing every bug diagnosis, overhaul, and empirical surprise.</p>
+      <a class="card-link" href="conversation.html">Read Conversation Archive →</a>
+    </div>
+  </section>
+
+  <div class="section-head">
+    <h2>Quick Start (Run Locally in 60 Seconds)</h2>
+    <span class="sub">Python 3.11+ · CPU-only · <a href="guide.html#install">Full macOS / Linux / Windows setup →</a></span>
+  </div>
+  <div class="code-box">
+    <button class="copy-btn">Copy</button>
+<pre><code>git clone https://github.com/MichaelEdwardVassar/macro-sim.git
+cd macro-sim
+python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements.txt
+
+# Launch the live multi-branch interactive explorer in your browser
+python explorer_v53.py --reset-branches --branch baseline --years 30 --market-clearing-treasury --serve</code></pre>
+  </div>
+
+  <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
+    <h2>Interactive Experiment Atlas (9 Live Browser Dashboards)</h2>
+    <span class="sub">Zero installation required · Every report includes interactive charts, tables &amp; exact stats</span>
+  </div>
+  <section class="grid-3">
+    <article class="card report-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge cyan">Monetary Regimes</span>
+    <span class="report-meta">#9 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/9e8b03b" target="_blank" rel="noopener noreferrer">9e8b03b</a></span>
+  </div>
+  <h3><a href="reports/exp4_ngdp_century.html" style="color:var(--text);">Experiment 4 — 100-Year NGDP Targeting &amp; Monetary Policy Regime Century Study</a></h3>
+  <div class="report-meta">60 paired century worlds (400q each) · 3 matched seeds · $0.00 drift</div>
+  <p>NGDP Level Targeting (4%) wins the 5-way century horse race with the tightest nominal anchor (LogRMS 28.7%, beating NGDP Growth by −86.1 pp &amp; Fixed Rate by −85.8 pp), while confirming Sargent–Wallace fiscal dominance under Fed backstop and eliminating Neo-Fisherian inflation via Treasury-sterilized IOR.</p>
+  <div class="report-actions">
+    <a class="btn primary" style="padding:6px 12px;font-size:12.5px;" href="reports/exp4_ngdp_century.html">Open Interactive Report →</a>
+    <a class="pill chat" href="conversation.html#ch10-ngdp-gold-hub">💬 Chapter</a>
+    <a class="pill src" href="rules.html#sec-monetary-regimes">📐 Rules</a>
+    <a class="pill" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/run_ngdp_century_experiment.py" target="_blank" rel="noopener noreferrer">⌥ run_ngdp_century_experiment.py</a>
+  </div>
+</article><article class="card report-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge red">Monetary × Fiscal</span>
+    <span class="report-meta">#8 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/cdc846f" target="_blank" rel="noopener noreferrer">cdc846f</a></span>
+  </div>
+  <h3><a href="reports/exp3_fed_dominance.html" style="color:var(--text);">Experiment 3 — Volcker Disinflation vs. Neo-Fisherian IOR &amp; Fiscal Dominance</a></h3>
+  <div class="report-meta">90 paired 40-yr worlds · 291.9M zero-sum tx · 0 crashes · $0.00 drift</div>
+  <p>Hiking the Fed rate from 0.5% to 16% produces textbook Volcker disinflation (CPI 7.08% → 4.36%, output −10.2%) when IOR is Off, but flips sign to +4.66 pp Neo-Fisherian inflation (DiD +7.38 pp, p = 0.005) when unsterilized IOR prints 14.4% reserve windfalls.</p>
+  <div class="report-actions">
+    <a class="btn primary" style="padding:6px 12px;font-size:12.5px;" href="reports/exp3_fed_dominance.html">Open Interactive Report →</a>
+    <a class="pill chat" href="conversation.html#ch09-exp1-3-ior-fed">💬 Chapter</a>
+    <a class="pill src" href="rules.html#sec-banks-ior-fdic">📐 Rules</a>
+    <a class="pill" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/run_fed_dominance_experiment.py" target="_blank" rel="noopener noreferrer">⌥ run_fed_dominance_experiment.py</a>
+  </div>
+</article><article class="card report-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge purple">Fiscal × Banking</span>
+    <span class="report-meta">#7 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/d673c08" target="_blank" rel="noopener noreferrer">d673c08</a></span>
+  </div>
+  <h3><a href="reports/exp2_v56_tax_rrr.html" style="color:var(--text);">Experiment 2 — Full v5.6 5×5 Tax Rate × Reserve Requirement Map</a></h3>
+  <div class="report-meta">105 paired 40-yr worlds · 370.8M zero-sum tx · 0 crashes · $0.00 drift</div>
+  <p>Maps the complete v5.6 architecture ($0 initial debt, 11–35% Tax/GDP, Zero-Debt UBI, Market-Clearing Treasury, IOR On, Vice Markets) across 5 tax levels × 5 reserve ratios (0%–80%), confirming IOR resolves the Reserve-Tax Paradox while tracing the Mid-Tax vs. High-Tax/UBI frontier.</p>
+  <div class="report-actions">
+    <a class="btn primary" style="padding:6px 12px;font-size:12.5px;" href="reports/exp2_v56_tax_rrr.html">Open Interactive Report →</a>
+    <a class="pill chat" href="conversation.html#ch09-exp1-3-ior-fed">💬 Chapter</a>
+    <a class="pill src" href="rules.html#sec-fiscal-tax-ubi">📐 Rules</a>
+    <a class="pill" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/run_v56_tax_rrr_grid.py" target="_blank" rel="noopener noreferrer">⌥ run_v56_tax_rrr_grid.py</a>
+  </div>
+</article><article class="card report-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge green">Banking &amp; IOR</span>
+    <span class="report-meta">#6 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/6386d52" target="_blank" rel="noopener noreferrer">6386d52</a></span>
+  </div>
+  <h3><a href="reports/exp1_ior_rrr.html" style="color:var(--text);">Experiment 1 — Interest on Reserves (IOR) × Narrow Banking (0%–80% RRR)</a></h3>
+  <div class="report-meta">80 paired 40-yr worlds + 150-world stress gate · 594.6M tx · $0.00 drift</div>
+  <p>Paying IOR drops bank failures to 0.00 at 10% RRR and lifts real output across every reserve tier (p &lt; 0.0001); at 80% near-narrow banking + IOR, 51.5% of corporate debt shifts cleanly into household corporate bonds with lower bank insolvency risk.</p>
+  <div class="report-actions">
+    <a class="btn primary" style="padding:6px 12px;font-size:12.5px;" href="reports/exp1_ior_rrr.html">Open Interactive Report →</a>
+    <a class="pill chat" href="conversation.html#ch09-exp1-3-ior-fed">💬 Chapter</a>
+    <a class="pill src" href="rules.html#sec-banks-ior-fdic">📐 Rules</a>
+    <a class="pill" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/run_ior_rrr_experiment.py" target="_blank" rel="noopener noreferrer">⌥ run_ior_rrr_experiment.py</a>
+  </div>
+</article><article class="card report-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge amber">Vice &amp; Health</span>
+    <span class="report-meta">#5 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/5149480" target="_blank" rel="noopener noreferrer">5149480</a></span>
+  </div>
+  <h3><a href="reports/vice_markets_60y.html" style="color:var(--text);">Hazardous / Vice Markets, Addiction Medicine &amp; UBI (60-Year Study)</a></h3>
+  <div class="report-meta">27 paired 60-yr worlds + 200-world stress gate · 621.8M tx · $0.00 drift</div>
+  <p>Prohibition (5× aversion + police seizures) cuts addiction ~6× while sustaining a ~2.25× street-price premium; Zero-Debt UBI at Tax 55% slashes distressed vice service supply by 78–80%, and advancing MEDICINE frontier TFP actively cures sticky vice_habit.</p>
+  <div class="report-actions">
+    <a class="btn primary" style="padding:6px 12px;font-size:12.5px;" href="reports/vice_markets_60y.html">Open Interactive Report →</a>
+    <a class="pill chat" href="conversation.html#ch08-vice-markets">💬 Chapter</a>
+    <a class="pill src" href="rules.html#sec-vice-markets">📐 Rules</a>
+    <a class="pill" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/run_vice_experiment.py" target="_blank" rel="noopener noreferrer">⌥ run_vice_experiment.py</a>
+  </div>
+</article><article class="card report-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge cyan">Sovereign Debt</span>
+    <span class="report-meta">#4 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/efdd74e" target="_blank" rel="noopener noreferrer">efdd74e</a></span>
+  </div>
+  <h3><a href="reports/fiscal_v55_explorer.html" style="color:var(--text);">Macro-Sim v5.5 — Zero Initial Debt, UBI, Sovereign Default vs. Option C &amp; Private Debt</a></h3>
+  <div class="report-meta">45 paired 60-yr worlds + 150-world 3-mode gate · 575.9M tx · $0.00 drift</div>
+  <p>Starting at $0 debt with Estonia/Switzerland-scale spending (~25% GDP) and 10–35% wage-indexed taxes separates hard-budget sovereign restructuring (fed_backstop=False), Option C monetization inflation (fed_backstop=True), and Zero-Debt UBI surpluses while private debt stays bounded at 50–110% GDP.</p>
+  <div class="report-actions">
+    <a class="btn primary" style="padding:6px 12px;font-size:12.5px;" href="reports/fiscal_v55_explorer.html">Open Interactive Report →</a>
+    <a class="pill chat" href="conversation.html#ch07-fiscal-ubi-optionc">💬 Chapter</a>
+    <a class="pill src" href="rules.html#sec-sovereign-bonds">📐 Rules</a>
+    <a class="pill" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/run_sovereign_century.py" target="_blank" rel="noopener noreferrer">⌥ run_sovereign_century.py</a>
+  </div>
+</article><article class="card report-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge purple">Sovereign Debt</span>
+    <span class="report-meta">#3 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/27e1400" target="_blank" rel="noopener noreferrer">27e1400</a></span>
+  </div>
+  <h3><a href="reports/sovereign_century_2x2.html" style="color:var(--text);">100-Year 2×2 Structural Comparison: Sovereign Bond Market × Coupled Spending</a></h3>
+  <div class="report-meta">36 century worlds (400q each) · 434.2M zero-sum tx · 0 crashes · $0.00 drift</div>
+  <p>Private bond vigilantes reprice chronic low-tax deficits past 20–25% sovereign yields, crowding out corporate bonds and slowing century R&amp;D accumulation, whereas high-tax balanced budgets hold borrowing costs near ~4%.</p>
+  <div class="report-actions">
+    <a class="btn primary" style="padding:6px 12px;font-size:12.5px;" href="reports/sovereign_century_2x2.html">Open Interactive Report →</a>
+    <a class="pill chat" href="conversation.html#ch06-policy-grid-sovereign">💬 Chapter</a>
+    <a class="pill src" href="rules.html#sec-sovereign-bonds">📐 Rules</a>
+    <a class="pill" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/run_sovereign_century.py" target="_blank" rel="noopener noreferrer">⌥ run_sovereign_century.py</a>
+  </div>
+</article><article class="card report-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge amber">Banking &amp; Fiscal</span>
+    <span class="report-meta">#2 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/ccb4a16" target="_blank" rel="noopener noreferrer">ccb4a16</a></span>
+  </div>
+  <h3><a href="reports/policy_grid_tax_rrr.html" style="color:var(--text);">Systematic Policy Grid: Tax Rate × Reserve Requirement (v5.4 Pre-IOR)</a></h3>
+  <div class="report-meta">150 paired 40-yr worlds · 459.8M zero-sum tx · 0 crashes · $0.00 drift</div>
+  <p>Uncovered the Unremunerated Reserve-Tax Paradox (t = +5.32): raising 0%-yield statutory RRR from 0% → 50% increased bank failures 10× and FDIC bailouts 11× by squeezing bank NIM—directly motivating the v5.5–v5.6 IOR and Sovereign Bond Market upgrades.</p>
+  <div class="report-actions">
+    <a class="btn primary" style="padding:6px 12px;font-size:12.5px;" href="reports/policy_grid_tax_rrr.html">Open Interactive Report →</a>
+    <a class="pill chat" href="conversation.html#ch06-policy-grid-sovereign">💬 Chapter</a>
+    <a class="pill src" href="rules.html#sec-banks-ior-fdic">📐 Rules</a>
+    <a class="pill" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/run_policy_grid.py" target="_blank" rel="noopener noreferrer">⌥ run_policy_grid.py</a>
+  </div>
+</article><article class="card report-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge green">Real Economy</span>
+    <span class="report-meta">#1 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/47989c3" target="_blank" rel="noopener noreferrer">47989c3</a></span>
+  </div>
+  <h3><a href="reports/macro_explorer_v53.html" style="color:var(--text);">Macro-Sim Explorer — Grain Arbitrage, Pantries &amp; Malthusian Frontier</a></h3>
+  <div class="report-meta">50-seed stress gate + multi-branch micro-telemetry · 101.2M tx · $0.00 drift</div>
+  <p>Splitting harvests 50/50 (perishable vs. low-spoilage grain), adding 50/50 household pantries, FINANCE_BIZ grain-storage arbitrage, and Malthus sqrt(L) land expansion cut famine life-expectancy dips (&lt;70y) by 68–77% while lifting peak life expectancy to 86.9y.</p>
+  <div class="report-actions">
+    <a class="btn primary" style="padding:6px 12px;font-size:12.5px;" href="reports/macro_explorer_v53.html">Open Interactive Report →</a>
+    <a class="pill chat" href="conversation.html#ch05-malthus-grain">💬 Chapter</a>
+    <a class="pill src" href="rules.html#sec-firms-production">📐 Rules</a>
+    <a class="pill" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+  </div>
+</article>
+  </section>
+
+  <div class="callout" style="margin-top:24px;">
+    <strong>In Progress — Experiment 5 (Gold Standard Century Study):</strong> A first-principles
+    <em>Gold Standard</em> regime (40% classical fractional vs. 100% full gold cover, price-elastic
+    endogenous gold mining, household gold-coin hoarding runs, and 1929–31 external drain shocks) is
+    being added to the unified Monetary Policy Menu and will plug directly into this Atlas via
+    <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/scripts/build_docs.py" target="_blank" rel="noopener noreferrer">scripts/build_docs.py</a>.
+  </div>
+</div>
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div><strong>Macro-Sim (AB-SFC v5.6+)</strong> · Integer-cent zero-sum Stock-Flow Consistent closed macroeconomy</div>
+    <div class="footer-links">
+      <a href="index.html">Hub</a>
+      <a href="guide.html">Guide</a>
+      <a href="rules.html">Decision Rules</a>
+      <a href="conversation.html">Conversation</a>
+      <a href="conversation.md">Markdown Archive</a>
+      <a href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </div>
+  </div>
+</footer>
+<script>
+document.querySelectorAll('.copy-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const pre = btn.closest('.code-box')?.querySelector('pre');
+    if (!pre) return;
+    navigator.clipboard.writeText(pre.innerText).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = orig, 1400);
+    });
+  });
+});
+</script>
+
+</body>
+</html>
