@@ -83,8 +83,7 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
                     self.ledger.post([
                         (sh_c.hid, "deposit", -levy),
                         (sh_c.bank, "deposit_liab", +levy),
-                        (sh_c.bank, "reserves", -levy),
-                        (bank, "reserves", +levy),
+                        *self._post_interbank_reserve_legs(sh_c.bank, bank, levy),
                         (bank, "bank_equity", -levy),
                         ("Shareholders", "bank_equity_asset", +levy),
                     ])
@@ -193,7 +192,7 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
             if peer_aid > 0:
                 self._settle_reserves(other_b, peer_aid)
                 self.ledger.post([
-                    (other_b, "reserves", -peer_aid), (bank, "reserves", +peer_aid),
+                    *self._post_interbank_reserve_legs(other_b, bank, peer_aid),
                     (other_b, "bank_equity", +peer_aid), (bank, "bank_equity", -peer_aid),
                 ])
                 need_recap -= peer_aid
@@ -306,6 +305,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         monetary_regime: str = "fixed_rate",
         monetary_target_pct: float = 4.0,
         sterilize_ior: bool = False,
+        gold_cover_pct: float = 40.0,
+        gold_mining_mode: str = "elastic",
+        gold_hoarding_runs: bool = True,
+        gold_shock_mode: str = "none",
     ) -> None:
         self.rent_price_cents: int = 50_00
         super().__init__(
@@ -320,6 +323,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             monetary_regime=monetary_regime,
             monetary_target_pct=monetary_target_pct,
             sterilize_ior=sterilize_ior,
+            gold_cover_pct=gold_cover_pct,
+            gold_mining_mode=gold_mining_mode,
+            gold_hoarding_runs=gold_hoarding_runs,
+            gold_shock_mode=gold_shock_mode,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -1431,6 +1438,195 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         return (tf_g + tf_s), (crime_g + crime_s)
 
+    def _step_gold_standard_operations(self, natural_wage_cents: int) -> None:
+        """
+        First-principles Gold Standard operations (exact zero-sum SFC):
+          1. Optional historical external bullion drain (`drain_1929`, Q160..167: -30% vault gold over 8q).
+          2. Endogenous price-elastic (or exogenous fixed) gold mining & exact-SFC Minting (`discovery_boom` 3x in Q160..175).
+          3. Household physical gold-coin convertibility, panic/deflation hoarding runs, calm redeposits & suspension tracking.
+          4. Gold-cover defense open-market T-bill contraction whenever actual cover < statutory cover.
+        """
+        if self.monetary_regime != "gold_standard":
+            return
+
+        # 1. Historical external bullion drain (1929-31 international gold drain: -30% across Q160..167)
+        if self.gold_shock_mode == "drain_1929" and 160 <= self.quarter <= 167:
+            self.fed_gold_oz *= (0.70 ** 0.125)
+
+        # 2. Gold Mining & Exact-SFC Minting
+        alive_now = [c for c in self.citizens.values() if c.alive]
+        hh_gold_oz_now = sum(c.gold_coin_oz for c in alive_now)
+        base_gold_oz = max(self._gold_init_vault_oz, self.fed_gold_oz + hh_gold_oz_now)
+
+        if self.gold_mining_mode == "elastic":
+            rel_cost = self._gold_nominal_cost_index() / max(1e-6, self._gold_base_cost_idx)
+            real_mint = 1.0 / max(0.05, rel_cost)
+            margin = real_mint - 0.85
+            target_ann = 0.015 * ((margin / 0.15) ** 0.75) if margin > 0.0 else 0.0
+            # Multi-quarter exploration & mine-capital development lag (~3yr time constant)
+            self._gold_mining_rate_ema = 0.92 * self._gold_mining_rate_ema + 0.08 * target_ann
+            ann_mine_rate = self._gold_mining_rate_ema
+        else:
+            ann_mine_rate = max(0.0, self.monetary_target_pct / 100.0)
+
+        shock_mult = 3.0 if (self.gold_shock_mode == "discovery_boom" and 160 <= self.quarter <= 175) else 1.0
+        if shock_mult > 1.0:
+            # Alluvial/placer discovery boom (Klondike/California): low-cost surface gold yields >=3x baseline even at high CPI
+            ann_mine_rate = max(ann_mine_rate, 0.015)
+        q_mine_rate = ((1.0 + ann_mine_rate) ** 0.25) - 1.0
+        mint_oz_raw = max(0.0, base_gold_oz * q_mine_rate * shock_mult)
+        mint_c_tot = int(round(mint_oz_raw * self.gold_mint_price_cents))
+
+        if mint_c_tot > 0 and alive_now:
+            miners = [c for c in alive_now if not c.retired] or alive_now
+            n_m = len(miners)
+            q_sh, r_sh = divmod(mint_c_tot, n_m)
+            minted_actual = 0
+            for idx_m, c in enumerate(miners):
+                sh = q_sh + (1 if idx_m < r_sh else 0)
+                if sh > 0:
+                    self.ledger.post([
+                        (c.hid, "deposit", +sh), (c.bank, "deposit_liab", -sh),
+                        (c.bank, "reserves", +sh), ("Fed", "reserve_liab", -sh),
+                    ])
+                    c.last_gross_cents += sh
+                    minted_actual += sh
+            if minted_actual > 0:
+                mint_oz_exact = minted_actual / float(self.gold_mint_price_cents)
+                self.fed_gold_oz += mint_oz_exact
+                self.last_gold_mined_oz = mint_oz_exact
+                self.last_gold_mint_cents = minted_actual
+
+        # 3. Household Physical Gold-Coin Convertibility & Hoarding Runs
+        if self.gold_hoarding_runs and self.quarter >= 2 and alive_now:
+            req_cover = max(0.01, self.gold_cover_pct / 100.0)
+            actual_cover = self._gold_cover_actual_ratio()
+            vault_stress = min(0.35, max(0.0, (req_cover - actual_cover) / max(0.05, req_cover)) * 0.90)
+            crisis_stress = (0.15 + 0.07 * self._recent_bank_crisis_qtrs) if self._recent_bank_crisis_qtrs > 0 else 0.0
+
+            car_by_bank = {b: self._bank_car(b) for b in self.banks}
+            rec_by_bank = {b: (self.bank_receivership_qtrs.get(b, 0) > 0) for b in self.banks}
+            rdep_by_bank = {b: self._deposit_rate(b) for b in self.banks}
+
+            # Statutory emergency bullion floor (15% of initial vault) & bank till cash floor ($30k):
+            # hitting either floor triggers genuine convertibility suspension without destroying payment rails!
+            min_vault_oz = 0.15 * self._gold_init_vault_oz
+            bank_till_floor = 30_000_00
+
+            net_hoard = 0
+            unmet_tot = 0
+            for c in alive_now:
+                b = c.bank
+                b_car = car_by_bank[b]
+                car_stress = min(0.80, max(0.0, (0.10 - b_car) / 0.06)) if b_car < 0.10 else 0.0
+                if rec_by_bank[b]:
+                    car_stress = max(car_stress, 0.35)
+                r_dep_b = rdep_by_bank[b]
+                # Bagehot's Rule (1873): high deposit rates draw hoarded gold back into banks!
+                bagehot_pull = 1.60 * max(0.0, r_dep_b - 0.01)
+                panic_target = max(
+                    0.0,
+                    min(0.50, 0.45 * max(car_stress, crisis_stress) + 0.35 * vault_stress - bagehot_pull),
+                )
+
+                if self.expected_infl < -0.005:
+                    defl_mag = max(0.0, -self.expected_infl - 0.005)
+                    defl_adv = max(0.0, defl_mag - 0.50 * r_dep_b)
+                    defl_target = min(0.28, 3.0 * defl_adv)
+                else:
+                    defl_target = 0.0
+
+                target_share = min(0.55, panic_target + defl_target)
+                dep_c = self.ledger.get(c.hid, "deposit")
+                coin_c = int(round(c.gold_coin_oz * self.gold_mint_price_cents))
+                tx_keep = int((0.95 if panic_target >= 0.18 else 1.50) * natural_wage_cents)
+
+                # Households always dishoard coins immediately if bank cash is below basic working buffer
+                if dep_c < tx_keep and c.gold_coin_oz > 0.0:
+                    need_top = min(coin_c, tx_keep - dep_c)
+                    if need_top > 0:
+                        oz_top = min(c.gold_coin_oz, need_top / float(self.gold_mint_price_cents))
+                        self.ledger.post([
+                            (c.hid, "deposit", +need_top), (b, "deposit_liab", -need_top),
+                            (b, "reserves", +need_top), ("Fed", "reserve_liab", -need_top),
+                        ])
+                        c.gold_coin_oz = max(0.0, c.gold_coin_oz - oz_top)
+                        self.fed_gold_oz += oz_top
+                        if c.gold_coin_oz < 1e-6:
+                            self.fed_gold_oz += c.gold_coin_oz
+                            c.gold_coin_oz = 0.0
+                        net_hoard -= need_top
+                        dep_c += need_top
+                        coin_c = max(0, coin_c - need_top)
+
+                # Target gold coin applies only to excess liquid savings above basic working transaction buffer
+                excess_liq = max(0, (dep_c - tx_keep) + coin_c)
+                if excess_liq <= 0 and coin_c <= 0:
+                    continue
+                target_coin_c = int(round(excess_liq * target_share))
+
+                if target_coin_c > coin_c + 25_00:
+                    run_spd = 0.40 if panic_target >= 0.18 else 0.22
+                    want_x = min(
+                        max(0, dep_c - tx_keep),
+                        int(round(run_spd * (target_coin_c - coin_c))),
+                    )
+                    if want_x >= 25_00:
+                        vault_avail_oz = max(0.0, self.fed_gold_oz - min_vault_oz)
+                        vault_avail_c = max(0, int(math.floor(vault_avail_oz * self.gold_mint_price_cents)))
+                        if vault_avail_c <= 0:
+                            unmet_tot += want_x
+                            continue
+                        try_x = min(want_x, vault_avail_c)
+                        self._settle_reserves(b, try_x + bank_till_floor)
+                        bank_res_avail = max(0, self.ledger.get(b, "reserves") - bank_till_floor)
+                        actual_x = min(try_x, max(0, dep_c - tx_keep), bank_res_avail, vault_avail_c)
+                        if actual_x < want_x:
+                            unmet_tot += (want_x - actual_x)
+                        if actual_x > 0:
+                            oz_x = min(vault_avail_oz, actual_x / float(self.gold_mint_price_cents))
+                            self.ledger.post([
+                                (c.hid, "deposit", -actual_x), (b, "deposit_liab", +actual_x),
+                                (b, "reserves", -actual_x), ("Fed", "reserve_liab", +actual_x),
+                            ])
+                            c.gold_coin_oz += oz_x
+                            self.fed_gold_oz = max(0.0, self.fed_gold_oz - oz_x)
+                            net_hoard += actual_x
+                elif coin_c > target_coin_c + 25_00:
+                    redep_spd = (
+                        min(0.42, 0.18 + 3.2 * max(0.0, r_dep_b))
+                        if panic_target < 0.08
+                        else min(0.22, 0.08 + 1.8 * max(0.0, r_dep_b))
+                    )
+                    want_r = int(round(redep_spd * (coin_c - target_coin_c)))
+                    if coin_c - want_r < 25_00:
+                        want_r = coin_c
+                    oz_r = min(c.gold_coin_oz, want_r / float(self.gold_mint_price_cents))
+                    actual_r = int(round(oz_r * self.gold_mint_price_cents))
+                    if actual_r > 0:
+                        oz_r_exact = min(c.gold_coin_oz, actual_r / float(self.gold_mint_price_cents))
+                        self.ledger.post([
+                            (c.hid, "deposit", +actual_r), (b, "deposit_liab", -actual_r),
+                            (b, "reserves", +actual_r), ("Fed", "reserve_liab", -actual_r),
+                        ])
+                        c.gold_coin_oz = max(0.0, c.gold_coin_oz - oz_r_exact)
+                        self.fed_gold_oz += oz_r_exact
+                        if c.gold_coin_oz < 1e-6:
+                            self.fed_gold_oz += c.gold_coin_oz
+                            c.gold_coin_oz = 0.0
+                        net_hoard -= actual_r
+
+            self.last_gold_hoard_net_cents += net_hoard
+            self.last_gold_run_unmet_cents = unmet_tot
+            if unmet_tot >= 100_00:
+                self.gold_convertibility_suspended_qtrs += 1
+
+        # 4. Gold-Cover Defense Open-Market Contraction (sell any Fed T-bills if below statutory cover)
+        if self._gold_cover_actual_ratio() < (self.gold_cover_pct / 100.0) and self.ledger.get("Fed", "tbills") > 0:
+            excess_liab = max(0, self._fed_monetary_liab_cents() - self._gold_max_fed_liab_cents())
+            if excess_liab >= 100_00:
+                self._fed_omo_sell_tbills(excess_liab)
+
     def step_town(self) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         prev_policy_rate = self.policy_rate
         prev_tax_mult = self.tax_mult
@@ -1504,6 +1700,16 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_ior_paid_cents = 0
         self.last_ior_sterilized_cents = 0
         self.last_fed_omo_cents = 0
+        self.last_gold_mined_oz = 0.0
+        self.last_gold_mint_cents = 0
+        self.last_gold_hoard_net_cents = 0
+        self.last_gold_run_unmet_cents = 0
+        self.last_gold_wall_hits = 0
+        self.last_gold_liquidity_shortfall_cents = 0
+        self._bank_gold_shortfall_q = {b: 0 for b in self.banks}
+        if self.monetary_regime == "gold_standard":
+            self.fed_backstop = False
+            self.market_clearing_treasury = True
         self.last_corp_bond_issued_cents = 0
         self.last_corp_bond_default_cents = 0
         self.last_corp_bond_coupon_cents = 0
@@ -1580,6 +1786,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     # Pay quarterly IOR on net unborrowed reserves (equals reserves whenever discount borrowing == 0)
                     res_b = max(0, self.ledger.get(b, "reserves") + self.ledger.get(b, "fed_borrowing"))
                     ior_c = int(round(res_b * (r_ior_ann / 4.0)))
+                    if self.monetary_regime == "gold_standard":
+                        ior_c = min(ior_c, self._gold_fed_headroom_cents())
                     if ior_c > 0:
                         self.ledger.post([
                             (b, "reserves", +ior_c), ("Fed", "reserve_liab", -ior_c),
@@ -1726,12 +1934,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             cur_eq_assess = -self.ledger.get(b, "bank_equity")
             if assess_q > 0 and cur_eq_assess > assess_q:
                 self._settle_reserves(b, assess_q)
-                self.ledger.post([
-                    (b, "reserves", -assess_q), ("Fed", "reserve_liab", +assess_q),
-                    ("FDIC", "tsa_fed", +assess_q), ("Fed", "tsa_liab", -assess_q),
-                    (b, "bank_equity", +assess_q), ("Shareholders", "bank_equity_asset", -assess_q),
-                ])
-                self.last_fdic_assessments_cents += assess_q
+                if self.monetary_regime == "gold_standard":
+                    assess_q = min(assess_q, max(0, self.ledger.get(b, "reserves")))
+                if assess_q > 0:
+                    self.ledger.post([
+                        (b, "reserves", -assess_q), ("Fed", "reserve_liab", +assess_q),
+                        ("FDIC", "tsa_fed", +assess_q), ("Fed", "tsa_liab", -assess_q),
+                        (b, "bank_equity", +assess_q), ("Shareholders", "bank_equity_asset", -assess_q),
+                    ])
+                    self.last_fdic_assessments_cents += assess_q
 
         # Reimburse Treasury dollar-for-dollar for any past emergency FDIC bridge deficit
         if self.fdic_deficit_cents > 0:
@@ -1799,6 +2010,63 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         ("Fed", "discount_loans", -repay_dw), (b, "fed_borrowing", +repay_dw),
                     ])
 
+        # Under Gold Standard: net bilateral clearinghouse IOUs, charge discount/clearinghouse interest & enforce recall
+        if self.monetary_regime == "gold_standard":
+            ib_a = max(0, self.ledger.get("BankA", "ib_asset"))
+            ib_b = max(0, self.ledger.get("BankB", "ib_asset"))
+            ib_net = min(ib_a, ib_b)
+            if ib_net > 0:
+                self.ledger.post([
+                    ("BankA", "ib_asset", -ib_net), ("BankB", "ib_liab", +ib_net),
+                    ("BankB", "ib_asset", -ib_net), ("BankA", "ib_liab", +ib_net),
+                ])
+            r_ib_q = (self.policy_rate + 0.015) / 4.0
+            r_dw_q = (self.policy_rate + 0.010) / 4.0
+            below_gold_cover = self._gold_cover_actual_ratio() < (self.gold_cover_pct / 100.0)
+            for b in self.banks:
+                other_b = "BankB" if b == "BankA" else "BankA"
+                ib_owe = -self.ledger.get(b, "ib_liab")
+                if ib_owe > 0:
+                    if self._bank_car(b) > 0.035 and self.bank_receivership_qtrs.get(b, 0) == 0:
+                        ib_int = int(round(ib_owe * min(0.06, r_ib_q)))
+                        if ib_int > 0:
+                            self.ledger.post([
+                                (b, "ib_liab", -ib_int), (other_b, "ib_asset", +ib_int),
+                                (b, "bank_equity", +ib_int), (other_b, "bank_equity", -ib_int),
+                            ])
+                            self.bank_q_losses_cents[b] = self.bank_q_losses_cents.get(b, 0) + ib_int
+                            ib_owe += ib_int
+                    dep_liab_ib = max(0, -self.ledger.get(b, "deposit_liab"))
+                    rrr_ib = getattr(self, "reserve_req_rate", 0.10)
+                    ib_floor = max(80_000_00, int(round(dep_liab_ib * max(0.12, min(1.0, rrr_ib + 0.02)))))
+                    repay_ib = min(ib_owe, max(0, self.ledger.get(b, "reserves") - ib_floor))
+                    if repay_ib > 0:
+                        self.ledger.post([
+                            (b, "reserves", -repay_ib), (other_b, "reserves", +repay_ib),
+                            (other_b, "ib_asset", -repay_ib), (b, "ib_liab", +repay_ib),
+                        ])
+                fed_owe_g = -self.ledger.get(b, "fed_borrowing")
+                if fed_owe_g > 0:
+                    dw_int = min(max(0, self.ledger.get(b, "reserves")), int(round(fed_owe_g * r_dw_q)))
+                    if dw_int > 0:
+                        self.ledger.post([
+                            (b, "reserves", -dw_int), ("Fed", "reserve_liab", +dw_int),
+                            ("Treasury", "tsa_fed", +dw_int), ("Fed", "tsa_liab", -dw_int),
+                            (b, "bank_equity", +dw_int), ("Shareholders", "bank_equity_asset", -dw_int),
+                        ])
+                        self.bank_q_losses_cents[b] = self.bank_q_losses_cents.get(b, 0) + dw_int
+                    if below_gold_cover:
+                        dep_liab_g = max(0, -self.ledger.get(b, "deposit_liab"))
+                        rrr_g = getattr(self, "reserve_req_rate", 0.10)
+                        tight_floor = max(40_000_00, int(round(dep_liab_g * rrr_g)))
+                        recall_dw = min(fed_owe_g, max(0, self.ledger.get(b, "reserves") - tight_floor))
+                        if recall_dw > 0:
+                            self.ledger.post([
+                                (b, "reserves", -recall_dw), ("Fed", "reserve_liab", +recall_dw),
+                                ("Fed", "discount_loans", -recall_dw), (b, "fed_borrowing", +recall_dw),
+                            ])
+                fdic_bailout_cents += self._resolve_bank_if_failed(b)
+
         if not self.market_clearing_treasury:
             # When pay_ior=True, only deploy excess reserves into Fed T-bills if spot yield > r_ior + 20bp
             if (not self.pay_ior) or (r_tbill_spot_ann > r_ior_ann + 0.002):
@@ -1856,8 +2124,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             self.ledger.post([
                                 (b, "bank_equity", +amt_sh),
                                 ("Shareholders", "bank_equity_asset", -amt_sh),
-                                (b, "reserves", -amt_sh),
-                                (bo.bank, "reserves", +amt_sh),
+                                *self._post_interbank_reserve_legs(b, bo.bank, amt_sh),
                                 (bo.bank, "deposit_liab", -amt_sh),
                                 (bo.hid, "deposit", +amt_sh),
                             ])
@@ -2467,6 +2734,13 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     for hid in f.workers
                 )
 
+            if (
+                self.monetary_regime == "gold_standard"
+                and self.gold_mining_mode == "elastic"
+                and self._gold_mining_labor_drag > 0.0
+            ):
+                eff_l *= (1.0 - self._gold_mining_labor_drag)
+
             tfp_out = self._firm_tfp_out(f, infra_mult)
             eff_k = self._effective_capital(f, leased_per_farm, avg_soil_q)
             cap_k = eff_k * SECTOR_CAPITAL_PROD[f.sector] * tfp_out
@@ -2765,8 +3039,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                     self.ledger.post([
                                         (reo_buyer.hid, "deposit", -reo_price),
                                         (reo_buyer.bank, "deposit_liab", +reo_price),
-                                        (reo_buyer.bank, "reserves", -reo_price),
-                                        (c.bank, "reserves", +reo_price),
+                                        *self._post_interbank_reserve_legs(reo_buyer.bank, c.bank, reo_price),
                                         (c.bank, "bank_equity", -reo_price),
                                         ("Shareholders", "bank_equity_asset", +reo_price),
                                     ])
@@ -2859,6 +3132,31 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         p_fin = _sec_mkt_price("FINANCE_BIZ")
         p_lux_used = max(1, int(round(p_lux * 0.65)))
         natural_wage_cents = int(round(1.45 * p_food + 1.45 * DEPR_WARDROBE * p_tex + self.rent_price_cents * 0.85))
+
+        # Under Gold Standard: households holding physical gold coins spend/redeposit just enough
+        # into bank deposits whenever cash falls below basic subsistence needs (never starve holding gold!)
+        if self.monetary_regime == "gold_standard":
+            subs_floor_g = int(round(1.65 * natural_wage_cents))
+            for c_g in self.citizens.values():
+                if not c_g.alive or c_g.gold_coin_oz <= 0.0:
+                    continue
+                dep_g = self.ledger.get(c_g.hid, "deposit")
+                if dep_g < subs_floor_g:
+                    need_g = subs_floor_g - dep_g
+                    coin_val_g = int(round(c_g.gold_coin_oz * self.gold_mint_price_cents))
+                    conv_g = min(need_g, coin_val_g)
+                    if conv_g > 0:
+                        oz_g = min(c_g.gold_coin_oz, conv_g / float(self.gold_mint_price_cents))
+                        self.ledger.post([
+                            (c_g.hid, "deposit", +conv_g), (c_g.bank, "deposit_liab", -conv_g),
+                            (c_g.bank, "reserves", +conv_g), ("Fed", "reserve_liab", -conv_g),
+                        ])
+                        c_g.gold_coin_oz = max(0.0, c_g.gold_coin_oz - oz_g)
+                        self.fed_gold_oz += oz_g
+                        if c_g.gold_coin_oz < 1e-6:
+                            self.fed_gold_oz += c_g.gold_coin_oz
+                            c_g.gold_coin_oz = 0.0
+                        self.last_gold_hoard_net_cents -= conv_g
 
         # Trailing 20-quarter real food price benchmark & FINANCE_BIZ commodity merchant ask schedule
         cur_rfp = p_food / max(1.0, float(avg_unskilled_w))
@@ -4398,6 +4696,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 want_qt = int(round(min(0.40, pi_gap_omo) * 0.25 * max(100_000_00, self._last_ngdp_ann_cents / 4.0)))
                 if want_qt >= 100_00:
                     self._fed_omo_sell_tbills(want_qt)
+        elif self.monetary_regime == "gold_standard":
+            self._step_gold_standard_operations(natural_wage_cents)
 
         # Statutory reserve-requirement compliance check (forces reserve-deficient banks to sell bonds at MTM or borrow at Fed window)
         rrr_chk = getattr(self, "reserve_req_rate", 0.10)
@@ -4405,6 +4705,18 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             req_res_b = int(round(max(0, -self.ledger.get(b_chk, "deposit_liab")) * rrr_chk))
             if self.ledger.get(b_chk, "reserves") < req_res_b:
                 self._settle_reserves(b_chk, req_res_b)
+                if self.monetary_regime == "gold_standard":
+                    rem_def = req_res_b - self.ledger.get(b_chk, "reserves")
+                    if rem_def > 0 and self._bank_car(b_chk) > 0.035 and self.bank_receivership_qtrs.get(b_chk, 0) == 0:
+                        other_b = "BankB" if b_chk == "BankA" else "BankA"
+                        pen_rate = min(0.035, max(0.010, (self.policy_rate + 0.02) / 4.0))
+                        def_pen = int(round(pen_rate * rem_def))
+                        if def_pen > 0:
+                            self.ledger.post([
+                                (b_chk, "ib_liab", -def_pen), (other_b, "ib_asset", +def_pen),
+                                (b_chk, "bank_equity", +def_pen), (other_b, "bank_equity", -def_pen),
+                            ])
+                            self.bank_q_losses_cents[b_chk] = self.bank_q_losses_cents.get(b_chk, 0) + def_pen
             fdic_bailout_cents += self._resolve_bank_if_failed(b_chk)
 
         # Emergent Order-Book House-Price Index Discovery (VWAP of cleared trades + unsold DOM ask pressure)
@@ -4641,10 +4953,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             if (self.enable_vice_markets and self.vice_legal)
             else 0
         )
+        gold_mint_va_cents = self.last_gold_mint_cents if self.monetary_regime == "gold_standard" else 0
         va_gdp_q_cents_exact = max(
             1_00,
-            gross_out_q_cents - non_rent_b2b_cents + gov_wages_q_cents + self.last_hh_service_cents + legal_vice_rev_cents,
+            gross_out_q_cents - non_rent_b2b_cents + gov_wages_q_cents + self.last_hh_service_cents + legal_vice_rev_cents + gold_mint_va_cents,
         )
+        if self.monetary_regime == "gold_standard" and self.gold_mining_mode == "elastic":
+            self._gold_mining_labor_drag = min(0.15, 0.85 * (gold_mint_va_cents / float(va_gdp_q_cents_exact)))
+        else:
+            self._gold_mining_labor_drag = 0.0
         va_gdp_q_cents = max(100_000_00, va_gdp_q_cents_exact)
         ann_gdp_cents = 4 * va_gdp_q_cents
         ann_gdp_cents_exact = 4 * va_gdp_q_cents_exact
@@ -5379,6 +5696,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             # Hold initial policy rate steady during Year-1 bootstrap hiring before automatic rule engages at Q5
             self._regime_next_rate = max(0.0, self.policy_rate)
             self._regime_i_star = max(0.02, self.monetary_target_pct / 100.0)
+            self._gold_clearing_rate = max(0.0, self.policy_rate)
         elif self.monetary_regime == "ngdp_level":
             if not (self.policy_rate <= 1e-6 and e_lvl < 0.0):
                 self._regime_i_star = max(0.0, self._regime_i_star + 0.015 * e_lvl)
@@ -5418,6 +5736,40 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             d_scarcity = scarcity_bm - self._last_reserve_scarcity
             self._last_reserve_scarcity = scarcity_bm
             self._regime_next_rate = max(0.0, self.policy_rate + 0.025 * scarcity_bm + 0.010 * d_scarcity)
+        elif self.monetary_regime == "gold_standard":
+            # Bank-of-England "Rules of the Game" Floating Gold-Defense Rate (NO arbitrary upper clamp!)
+            req_cov = max(0.01, self.gold_cover_pct / 100.0)
+            actual_cov = self._gold_cover_actual_ratio()
+            target_cov = req_cov * 1.15
+            cover_gap = (target_cov - actual_cov) / max(0.05, req_cov)
+            breach_gap = max(0.0, (req_cov - actual_cov) / max(0.05, req_cov))
+
+            tot_dep_g = sum(max(0, -self.ledger.get(b, "deposit_liab")) for b in self.banks)
+            rrr_g = getattr(self, "reserve_req_rate", 0.10)
+            buf_ratio_g = max(0.12, min(1.0, 1.35 * rrr_g))
+            res_dem_reg_g = int(round(buf_ratio_g * tot_dep_g))
+            k_gold = min(0.70, self._base_money_k0)
+            res_dem_trans_g = int(
+                round(k_gold * ngdp_ann_cents * math.exp(-3.0 * max(-0.20, min(0.50, self.policy_rate - 0.045))))
+            )
+            res_dem_g = max(200_000_00, res_dem_reg_g, res_dem_trans_g)
+            dw_borr_g = sum(max(0, -self.ledger.get(b, "fed_borrowing")) for b in self.banks)
+            ib_stress_g = sum(max(0, -self.ledger.get(b, "ib_liab")) for b in self.banks)
+            scarcity_g = ((res_dem_g - r_now_cents) + 0.50 * dw_borr_g + 0.35 * ib_stress_g) / max(100_000_00, float(res_dem_g))
+            d_scarcity_g = scarcity_g - self._last_reserve_scarcity
+            self._last_reserve_scarcity = scarcity_g
+
+            # Reserve-market clearing integrator (pins long-run NGDP to gold-backed monetary base)
+            self._gold_clearing_rate = max(0.0, self._gold_clearing_rate + 0.025 * scarcity_g + 0.010 * d_scarcity_g)
+            # Bank-of-England "Rules of the Game" gold-cover defense surcharge (NO arbitrary upper clamp!)
+            cover_adj = 0.05 * cover_gap + 0.22 * breach_gap
+            r_gold_tgt = max(0.0, self._gold_clearing_rate + cover_adj)
+            self._regime_next_rate = max(0.0, 0.72 * self.policy_rate + 0.28 * r_gold_tgt)
+
+        if self.last_bank_failures > 0 or self.last_bail_in_cents > 0:
+            self._recent_bank_crisis_qtrs = 4
+        elif self._recent_bank_crisis_qtrs > 0:
+            self._recent_bank_crisis_qtrs -= 1
 
         state = {
             "quarter": self.quarter,
@@ -5596,6 +5948,19 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "base_money_gap_pct": round((math.exp(max(-50.0, min(50.0, base_gap_log))) - 1.0) * 100.0, 3),
             "fed_omo_cents": int(self.last_fed_omo_cents),
             "fed_discount_borrow_k": round(self.ledger.get("Fed", "discount_loans") / 100_000.0, 2),
+            "gold_cover_pct": round(self.gold_cover_pct, 2),
+            "gold_cover_actual_pct": round(self._gold_cover_actual_ratio() * 100.0, 2),
+            "fed_gold_oz": round(self.fed_gold_oz, 2),
+            "hh_gold_coin_oz": round(sum(getattr(c, "gold_coin_oz", 0.0) for c in alive_all), 2),
+            "gold_mined_oz_q": round(self.last_gold_mined_oz, 3),
+            "gold_mining_gdp_pct": round(100.0 * self.last_gold_mint_cents / float(va_gdp_q_cents_exact), 3),
+            "gold_hoard_net_cents": int(self.last_gold_hoard_net_cents),
+            "gold_run_unmet_cents": int(self.last_gold_run_unmet_cents),
+            "gold_convertibility_suspended_qtrs": int(self.gold_convertibility_suspended_qtrs),
+            "gold_wall_hits": int(self.last_gold_wall_hits),
+            "gold_mining_mode": self.gold_mining_mode,
+            "gold_hoarding_runs": bool(self.gold_hoarding_runs),
+            "gold_shock_mode": self.gold_shock_mode,
             "corp_bonds_k": round(total_corp_bonds_cents / 100_000.0, 2),
             "corp_bond_yield_pct": round(self.corp_bond_yield * 100.0, 2),
             "corp_bond_loss_ann_pct": round(self.corp_bond_loss_ema * 400.0, 2),
@@ -5658,8 +6023,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 assert getattr(c, "pantry_perish", 0.0) == 0.0, f"Dead citizen {c.hid} holds perishable pantry!"
                 assert getattr(c, "pantry_staple", 0.0) == 0.0, f"Dead citizen {c.hid} holds staple pantry!"
                 assert getattr(c, "vice_habit", 0.0) == 0.0, f"Dead citizen {c.hid} holds vice_habit={c.vice_habit}!"
+                assert getattr(c, "gold_coin_oz", 0.0) == 0.0, f"Dead citizen {c.hid} holds gold_coin_oz={c.gold_coin_oz}!"
             else:
                 assert 0.0 <= getattr(c, "vice_habit", 0.0) <= 1.0 + 1e-9, f"Invalid vice_habit on {c.hid}: {c.vice_habit}!"
+                assert getattr(c, "gold_coin_oz", 0.0) >= -1e-9, f"Negative gold_coin_oz on {c.hid}!"
                 assert getattr(c, "pantry_perish", 0.0) >= -1e-9, f"Negative pantry_perish on {c.hid}!"
                 assert getattr(c, "pantry_staple", 0.0) >= -1e-9, f"Negative pantry_staple on {c.hid}!"
                 pid = getattr(c, "living_with_parent_id", None)
@@ -5677,3 +6044,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 assert f.grain_stock >= -1e-9, f"Negative grain_stock on {f.fid}!"
             else:
                 assert f.grain_stock == 0.0, f"Non-FINANCE_BIZ firm {f.fid} holds grain_stock={f.grain_stock}!"
+        assert getattr(self, "fed_gold_oz", 0.0) >= -1e-9, f"Negative fed_gold_oz={self.fed_gold_oz}!"
+        if self.monetary_regime == "gold_standard":
+            for b in self.banks:
+                assert self.ledger.get(b, "reserves") >= 0, (
+                    f"Gold Standard negative reserves on {b}: {self.ledger.get(b, 'reserves')}!"
+                )

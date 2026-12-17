@@ -19,7 +19,10 @@ VALID_MONETARY_REGIMES = (
     "ngdp_growth",
     "taylor_rule",
     "base_money_growth",
+    "gold_standard",
 )
+VALID_GOLD_MINING_MODES = ("elastic", "fixed")
+VALID_GOLD_SHOCK_MODES = ("none", "drain_1929", "discovery_boom")
 GUILDS = ("UNSKILLED", "MEDICAL", "ENG", "TRADES", "WHITE_COLLAR")
 
 SECTOR_GUILD = {
@@ -223,6 +226,7 @@ class CitizenV5:
     last_vice_serv_buy_u: float = 0.0
     last_vice_goods_prov_u: float = 0.0
     last_vice_serv_prov_u: float = 0.0
+    gold_coin_oz: float = 0.0
 
     @property
     def retired(self) -> bool:
@@ -362,10 +366,22 @@ class ClosedMacroEconomyV50:
         monetary_regime: str = "fixed_rate",
         monetary_target_pct: float = 4.0,
         sterilize_ior: bool = False,
+        gold_cover_pct: float = 40.0,
+        gold_mining_mode: str = "elastic",
+        gold_hoarding_runs: bool = True,
+        gold_shock_mode: str = "none",
     ) -> None:
         if monetary_regime not in VALID_MONETARY_REGIMES:
             raise ValueError(
                 f"Unknown monetary_regime={monetary_regime!r}; expected one of {VALID_MONETARY_REGIMES}"
+            )
+        if gold_mining_mode not in VALID_GOLD_MINING_MODES:
+            raise ValueError(
+                f"Unknown gold_mining_mode={gold_mining_mode!r}; expected one of {VALID_GOLD_MINING_MODES}"
+            )
+        if gold_shock_mode not in VALID_GOLD_SHOCK_MODES:
+            raise ValueError(
+                f"Unknown gold_shock_mode={gold_shock_mode!r}; expected one of {VALID_GOLD_SHOCK_MODES}"
             )
         self.rng = random.Random(world_seed)
         self.nat_rng = random.Random(nat_seed)
@@ -382,6 +398,30 @@ class ClosedMacroEconomyV50:
         self.monetary_regime: str = str(monetary_regime)
         self.monetary_target_pct: float = float(monetary_target_pct)
         self.sterilize_ior: bool = bool(sterilize_ior)
+        self.gold_cover_pct: float = max(1.0, float(gold_cover_pct))
+        self.gold_mining_mode: str = str(gold_mining_mode)
+        self.gold_hoarding_runs: bool = bool(gold_hoarding_runs)
+        self.gold_shock_mode: str = str(gold_shock_mode)
+        self.gold_mint_price_cents: int = 20_67
+        self.fed_gold_oz: float = 0.0
+        self._gold_init_vault_oz: float = 0.0
+        self._gold_base_cost_idx: float = 1.0
+        self._gold_mining_rate_ema: float = 0.015
+        self._gold_mining_labor_drag: float = 0.0
+        self._gold_clearing_rate: float = 0.045
+        self.last_gold_mined_oz: float = 0.0
+        self.last_gold_mint_cents: int = 0
+        self.last_gold_hoard_net_cents: int = 0
+        self.last_gold_run_unmet_cents: int = 0
+        self.gold_convertibility_suspended_qtrs: int = 0
+        self.last_gold_wall_hits: int = 0
+        self.last_gold_liquidity_shortfall_cents: int = 0
+        self._recent_bank_crisis_qtrs: int = 0
+        self._bank_gold_shortfall_q: Dict[str, int] = {}
+        if self.monetary_regime == "gold_standard":
+            # Gold physics strictly forbids Treasury monetization by the central bank
+            self.fed_backstop = False
+            self.market_clearing_treasury = True
         self.last_ior_sterilized_cents: int = 0
         self.last_fed_omo_cents: int = 0
         self.cum_fed_omo_cents: int = 0
@@ -654,6 +694,8 @@ class ClosedMacroEconomyV50:
                 )
                 self._create_loan(bank, fid, 5_500_00)
         self.next_fid_seq = fid_idx
+        if self.monetary_regime == "gold_standard":
+            self._init_gold_standard_vault()
 
         self.validate_sfc()
 
@@ -672,7 +714,104 @@ class ClosedMacroEconomyV50:
     def _allow_self_capex(self) -> bool:
         return False
 
+    def _fed_monetary_liab_cents(self) -> int:
+        """Total Fed monetary liabilities (commercial bank reserves + Treasury/FDIC TSA held at Fed)."""
+        return max(0, -self.ledger.get("Fed", "reserve_liab")) + max(0, -self.ledger.get("Fed", "tsa_liab"))
+
+    def _gold_cover_actual_ratio(self) -> float:
+        """Actual Fed gold bullion backing ratio (fed_gold_value / total_fed_monetary_liab)."""
+        if self.monetary_regime != "gold_standard":
+            return 0.0
+        liab = self._fed_monetary_liab_cents()
+        if liab <= 0:
+            return 10.0
+        return (self.fed_gold_oz * float(self.gold_mint_price_cents)) / float(liab)
+
+    def _gold_max_fed_liab_cents(self) -> int:
+        """Hard statutory ceiling on total Fed monetary liabilities implied by gold bullion & gold_cover_pct."""
+        if self.monetary_regime != "gold_standard":
+            return 10**18
+        gold_val = self.fed_gold_oz * float(self.gold_mint_price_cents)
+        cover = max(0.01, self.gold_cover_pct / 100.0)
+        return max(0, int(round(gold_val / cover)))
+
+    def _gold_fed_headroom_cents(self) -> int:
+        """Remaining Fed reserve-creation capacity before hitting the statutory gold-cover ceiling."""
+        if self.monetary_regime != "gold_standard":
+            return 10**18
+        return max(0, self._gold_max_fed_liab_cents() - self._fed_monetary_liab_cents())
+
+    def _gold_nominal_cost_index(self) -> float:
+        """Prevailing nominal gold-mining extraction cost index (50% CPI + 35% natural wage + 15% energy)."""
+        p_en = min((f.price_cents for f in self.firms.values() if f.sector == "ENERGY"), default=32_00)
+        w_nat = max(1_00, getattr(self, "_last_natural_wage_est", 120_00))
+        return max(0.01, 0.50 * (self.price_index / 100.0) + 0.35 * (w_nat / 120_00.0) + 0.15 * (p_en / 32_00.0))
+
+    def _init_gold_standard_vault(self) -> None:
+        """Initializes Fed gold bullion vault above statutory cover ratio & anchors baseline mining cost."""
+        self.fed_backstop = False
+        self.market_clearing_treasury = True
+        liab_now = max(100_000_00, self._fed_monetary_liab_cents())
+        cover_frac = max(0.01, self.gold_cover_pct / 100.0)
+        init_gold_val = max(
+            liab_now * cover_frac * 1.15,
+            float(liab_now) if self.gold_cover_pct >= 100.0 else 0.0,
+        )
+        self.fed_gold_oz = init_gold_val / float(self.gold_mint_price_cents)
+        self._gold_init_vault_oz = self.fed_gold_oz
+        self._gold_base_cost_idx = self._gold_nominal_cost_index()
+        self._gold_mining_rate_ema = 0.015
+        self._gold_mining_labor_drag = 0.0
+        self._gold_clearing_rate = max(0.0, self.policy_rate)
+
+    def _post_interbank_reserve_legs(self, from_b: str, to_b: str, amt: int) -> List[Tuple[str, str, int]]:
+        """
+        Interbank reserve settlement legs. Under gold_standard, if `from_b` exhausted its gold-backed
+        reserves at the gold wall, settle the shortfall via exact zero-sum Clearinghouse Loan Certificates
+        (`ib_asset` / `ib_liab`) without ever creating negative reserves or violating the gold ceiling.
+        """
+        if self.monetary_regime != "gold_standard":
+            return [(from_b, "reserves", -amt), (to_b, "reserves", +amt)]
+        have_res = max(0, self.ledger.get(from_b, "reserves"))
+        if have_res >= amt:
+            return [(from_b, "reserves", -amt), (to_b, "reserves", +amt)]
+        ib_iou = amt - have_res
+        legs: List[Tuple[str, str, int]] = [
+            (to_b, "ib_asset", +ib_iou),
+            (from_b, "ib_liab", -ib_iou),
+        ]
+        if have_res > 0:
+            legs.extend([(from_b, "reserves", -have_res), (to_b, "reserves", +have_res)])
+        return legs
+
+    def _gold_credit_cap(self, bank: str, cents: int) -> int:
+        """Caps endogenous bank credit expansion under gold_standard when reserves/gold backing bind."""
+        if self.monetary_regime != "gold_standard" or self.quarter <= 0 or cents <= 0:
+            return max(0, cents)
+        rrr = max(0.05, getattr(self, "reserve_req_rate", 0.10))
+        unborr_res = max(
+            0,
+            self.ledger.get(bank, "reserves")
+            + self.ledger.get(bank, "fed_borrowing")
+            + self.ledger.get(bank, "ib_liab"),
+        )
+        cur_dep = max(0, -self.ledger.get(bank, "deposit_liab"))
+        max_tot_dep = int(unborr_res / rrr)
+        headroom = max(0, max_tot_dep - cur_dep)
+        if headroom >= cents:
+            return cents
+        if (
+            self._gold_fed_headroom_cents() <= 0
+            or self.ledger.get(bank, "fed_borrowing") < 0
+            or self.ledger.get(bank, "ib_liab") < 0
+            or rrr >= 0.999
+        ):
+            return headroom
+        return headroom
+
     def _create_loan(self, bank: str, borrower: str, cents: int) -> int:
+        if self.monetary_regime == "gold_standard" and self.quarter > 0:
+            cents = self._gold_credit_cap(bank, cents)
         if cents <= 0:
             return 0
         self.ledger.post([
@@ -682,6 +821,8 @@ class ClosedMacroEconomyV50:
         return cents
 
     def _create_mortgage(self, bank: str, hid: str, cents: int) -> int:
+        if self.monetary_regime == "gold_standard" and self.quarter > 0:
+            cents = self._gold_credit_cap(bank, cents)
         if cents <= 0:
             return 0
         self.ledger.post([
@@ -796,8 +937,7 @@ class ClosedMacroEconomyV50:
             self.ledger.post([
                 (cur_bank, "deposit_liab", +dep),
                 (new_bank, "deposit_liab", -dep),
-                (cur_bank, "reserves", -dep),
-                (new_bank, "reserves", +dep),
+                *self._post_interbank_reserve_legs(cur_bank, new_bank, dep),
             ])
         return new_bank
 
@@ -829,6 +969,8 @@ class ClosedMacroEconomyV50:
                 + c.land_parcels * self.land_price_cents
             )
         )
+        if getattr(c, "gold_coin_oz", 0.0) > 0.0:
+            fin += int(round(c.gold_coin_oz * self.gold_mint_price_cents))
         return fin + real_est
 
     def _household_default_aversion(self, c: CitizenV5, natural_wage_cents: int | None = None) -> float:
@@ -963,12 +1105,72 @@ class ClosedMacroEconomyV50:
                 (other, "ib_asset", +ib), (needy, "ib_liab", -ib),
             ])
             short -= ib
-        # 3. Central Bank discount window
+        # 3. Central Bank discount window (strictly bounded by statutory gold ceiling under gold_standard!)
         if short > 0:
-            self.ledger.post([
-                ("Fed", "discount_loans", +short), (needy, "fed_borrowing", -short),
-                (needy, "reserves", +short), ("Fed", "reserve_liab", -short),
-            ])
+            if self.monetary_regime == "gold_standard":
+                gold_hr = self._gold_fed_headroom_cents()
+                dw_grant = min(short, gold_hr)
+                if dw_grant > 0:
+                    self.ledger.post([
+                        ("Fed", "discount_loans", +dw_grant), (needy, "fed_borrowing", -dw_grant),
+                        (needy, "reserves", +dw_grant), ("Fed", "reserve_liab", -dw_grant),
+                    ])
+                    short -= dw_grant
+                if short > 0:
+                    self._handle_gold_wall_shortfall(needy, other, short)
+            else:
+                self.ledger.post([
+                    ("Fed", "discount_loans", +short), (needy, "fed_borrowing", -short),
+                    (needy, "reserves", +short), ("Fed", "reserve_liab", -short),
+                ])
+
+    def _handle_gold_wall_shortfall(self, needy: str, other: str, short: int) -> None:
+        """
+        Handles genuine liquidity shortage when a commercial bank hits the statutory gold ceiling:
+          1. Fire-sale remaining T-bills at 15% distress discount to peer bank (realizing equity loss).
+          2. Tap peer bank's emergency reserves above a $10k floor at a 2.5% clearinghouse surcharge.
+          3. Leave any remaining shortfall unprinted (no fake central-bank overdrafts!).
+        """
+        if short <= 0:
+            return
+        self.last_gold_wall_hits += 1
+        self.last_gold_liquidity_shortfall_cents += short
+
+        # 1. Distress fire-sale of needy's remaining T-bills to peer bank at 12% fire-sale haircut
+        own_tb = self.ledger.get(needy, "tbills")
+        other_em = max(0, self.ledger.get(other, "reserves") - 15_000_00)
+        if own_tb > 0 and other_em > 0:
+            face = min(own_tb, int(math.ceil(short / 0.88)))
+            cash = max(0, min(other_em, face, int(round(face * 0.88))))
+            if face >= cash > 0:
+                mtm_fire = face - cash
+                legs_fs: List[Tuple[str, str, int]] = [
+                    (needy, "tbills", -face), (other, "tbills", +face),
+                    (other, "reserves", -cash), (needy, "reserves", +cash),
+                ]
+                if mtm_fire > 0:
+                    legs_fs.extend([
+                        (needy, "bank_equity", +mtm_fire),
+                        (other, "bank_equity", -mtm_fire),
+                    ])
+                    self.bank_q_losses_cents[needy] = self.bank_q_losses_cents.get(needy, 0) + mtm_fire
+                self.ledger.post(legs_fs)
+                short -= cash
+
+        # 2. Emergency interbank clearinghouse borrowing below peer's RRR floor
+        # (interest is charged once per quarter in Step 1, NOT compounded per individual payment transfer!)
+        if short > 0:
+            other_em2 = max(0, self.ledger.get(other, "reserves") - 15_000_00)
+            ib_em = min(short, other_em2)
+            if ib_em > 0:
+                self.ledger.post([
+                    (other, "reserves", -ib_em), (needy, "reserves", +ib_em),
+                    (other, "ib_asset", +ib_em), (needy, "ib_liab", -ib_em),
+                ])
+                short -= ib_em
+
+        if short > 0:
+            self._bank_gold_shortfall_q[needy] = self._bank_gold_shortfall_q.get(needy, 0) + short
 
     def _match_two_pointer_tbills_secondary(
         self,
@@ -1014,8 +1216,7 @@ class ClosedMacroEconomyV50:
                     legs = [
                         (b_id, "deposit", -amt),
                         (b_bank, "deposit_liab", +amt),
-                        (b_bank, "reserves", -amt),
-                        (s_bank, "reserves", +amt),
+                        *self._post_interbank_reserve_legs(b_bank, s_bank, amt),
                         (s_bank, "deposit_liab", -amt),
                         (s_id, "deposit", +amt),
                         (b_id, "tbills", +amt),
@@ -1104,7 +1305,7 @@ class ClosedMacroEconomyV50:
                     self._settle_reserves(c.bank, cash_paid)
                     self.ledger.post([
                         (hid, "deposit", -cash_paid), (c.bank, "deposit_liab", +cash_paid),
-                        (c.bank, "reserves", -cash_paid), (b, "reserves", +cash_paid),
+                        *self._post_interbank_reserve_legs(c.bank, b, cash_paid),
                         (b, "tbills", -face_amt), (hid, "tbills", +face_amt),
                         (b, "bank_equity", +mtm_loss), ("Shareholders", "bank_equity_asset", -mtm_loss),
                     ])
@@ -1207,6 +1408,10 @@ class ClosedMacroEconomyV50:
                     if act <= 0:
                         continue
                     self._settle_reserves(c.bank, act)
+                    if self.monetary_regime == "gold_standard":
+                        act = min(act, max(0, self.ledger.get(c.bank, "reserves")))
+                        if act <= 0:
+                            continue
                     self.ledger.post([
                         (hid, "deposit", -act), (c.bank, "deposit_liab", +act),
                         (c.bank, "reserves", -act), ("Fed", "reserve_liab", +act),
@@ -1758,7 +1963,7 @@ class ClosedMacroEconomyV50:
             self.ledger.post([
                 (payer, "deposit", -cents), (p_bank, "deposit_liab", +cents),
                 (payee, "deposit", +cents), (r_bank, "deposit_liab", -cents),
-                (p_bank, "reserves", -cents), (r_bank, "reserves", +cents),
+                *self._post_interbank_reserve_legs(p_bank, r_bank, cents),
             ])
         return True
 
@@ -1784,6 +1989,10 @@ class ClosedMacroEconomyV50:
             return 0
         b = self.citizens[hid].bank
         self._settle_reserves(b, avail)
+        if self.monetary_regime == "gold_standard":
+            avail = min(avail, max(0, self.ledger.get(b, "reserves")))
+            if avail <= 0:
+                return 0
         self.ledger.post([
             (hid, "deposit", -avail), (b, "deposit_liab", +avail),
             (b, "reserves", -avail), ("Fed", "reserve_liab", +avail),
@@ -1879,8 +2088,32 @@ class ClosedMacroEconomyV50:
         monetary_regime: str | None = None,
         monetary_target_pct: float | None = None,
         sterilize_ior: bool | None = None,
+        gold_cover_pct: float | None = None,
+        gold_mining_mode: str | None = None,
+        gold_hoarding_runs: bool | None = None,
+        gold_shock_mode: str | None = None,
     ) -> None:
         """Cleanly switches or updates the monetary policy regime without discontinuous target jumps."""
+        if gold_mining_mode is not None:
+            if gold_mining_mode not in VALID_GOLD_MINING_MODES:
+                raise ValueError(
+                    f"Unknown gold_mining_mode={gold_mining_mode!r}; expected one of {VALID_GOLD_MINING_MODES}"
+                )
+            self.gold_mining_mode = str(gold_mining_mode)
+        if gold_shock_mode is not None:
+            if gold_shock_mode not in VALID_GOLD_SHOCK_MODES:
+                raise ValueError(
+                    f"Unknown gold_shock_mode={gold_shock_mode!r}; expected one of {VALID_GOLD_SHOCK_MODES}"
+                )
+            self.gold_shock_mode = str(gold_shock_mode)
+        if gold_hoarding_runs is not None:
+            self.gold_hoarding_runs = bool(gold_hoarding_runs)
+        cover_changed = False
+        if gold_cover_pct is not None:
+            new_cov = max(1.0, float(gold_cover_pct))
+            if abs(new_cov - self.gold_cover_pct) > 1e-9:
+                cover_changed = True
+            self.gold_cover_pct = new_cov
         if monetary_regime is not None:
             if monetary_regime not in VALID_MONETARY_REGIMES:
                 raise ValueError(
@@ -1904,6 +2137,13 @@ class ClosedMacroEconomyV50:
                     self._ngdp_target_y0_cents = None
                     self._base_money_r0_cents = None
                     self._regime_next_rate = None
+                if self.monetary_regime == "gold_standard":
+                    self._init_gold_standard_vault()
+        if self.monetary_regime == "gold_standard":
+            self.fed_backstop = False
+            self.market_clearing_treasury = True
+            if (self.quarter == 0 and cover_changed) or self.fed_gold_oz <= 0.0 and self._gold_init_vault_oz <= 0.0:
+                self._init_gold_standard_vault()
         if monetary_target_pct is not None:
             new_t = float(monetary_target_pct)
             if self.quarter > 0 and abs(new_t - self.monetary_target_pct) > 1e-9:
@@ -1939,7 +2179,7 @@ class ClosedMacroEconomyV50:
             r_star = max(0.005, self._real_gdp_growth_ema)
             r_tgt = r_star + self.expected_infl + 0.75 * (self.expected_infl - pi_t)
             return max(0.0, 0.80 * self.policy_rate + 0.20 * r_tgt)
-        if reg == "base_money_growth":
+        if reg in ("base_money_growth", "gold_standard"):
             prev_r = self.policy_rate_history[-2] if len(self.policy_rate_history) >= 2 else self.policy_rate
             return max(0.0, self.policy_rate + 0.25 * (self.policy_rate - prev_r))
         return max(
@@ -2071,6 +2311,10 @@ class ClosedMacroEconomyV50:
                     if act <= 0:
                         continue
                     self._settle_reserves(c.bank, act)
+                    if self.monetary_regime == "gold_standard":
+                        act = min(act, max(0, self.ledger.get(c.bank, "reserves")))
+                        if act <= 0:
+                            continue
                     self.ledger.post([
                         (hid, "deposit", -act), (c.bank, "deposit_liab", +act),
                         (c.bank, "reserves", -act), ("Fed", "reserve_liab", +act),
@@ -2209,11 +2453,12 @@ class ClosedMacroEconomyV50:
                 low_h = min(heirs, key=lambda x: x.housing_stock)
                 low_h.housing_stock += dec.housing_stock
 
-            # Divide land parcels, rental housing, luxury goods, equity_shares, food pantries & minor dependents evenly
+            # Divide land parcels, rental housing, luxury goods, equity_shares, gold coins, food pantries & minor dependents evenly
             each_land = dec.land_parcels / n_heirs
             each_rental = getattr(dec, "rental_housing_stock", 0.0) / n_heirs
             each_lux = dec.luxury_goods_stock / n_heirs
             each_eq = dec.equity_shares / n_heirs
+            each_gold = getattr(dec, "gold_coin_oz", 0.0) / n_heirs
             each_pp = getattr(dec, "pantry_perish", 0.0) / n_heirs
             each_ps = getattr(dec, "pantry_staple", 0.0) / n_heirs
             for h in heirs:
@@ -2221,6 +2466,8 @@ class ClosedMacroEconomyV50:
                 h.rental_housing_stock = getattr(h, "rental_housing_stock", 0.0) + each_rental
                 h.luxury_goods_stock += each_lux
                 h.equity_shares += each_eq
+                if each_gold > 0.0:
+                    h.gold_coin_oz = getattr(h, "gold_coin_oz", 0.0) + each_gold
                 h.pantry_perish = getattr(h, "pantry_perish", 0.0) + each_pp
                 h.pantry_staple = getattr(h, "pantry_staple", 0.0) + each_ps
                 h.is_landlord = (h.land_parcels > 0.01 or h.rental_housing_stock > 0.25)
@@ -2251,6 +2498,8 @@ class ClosedMacroEconomyV50:
             rem_cash = self.ledger.get(dec.hid, "deposit")
             if rem_cash > 0:
                 self._collect_tax(dec.hid, rem_cash)
+            if getattr(dec, "gold_coin_oz", 0.0) > 0.0:
+                self.fed_gold_oz += dec.gold_coin_oz
 
         dec.housing_stock = 0.0
         dec.extra_whole_homes.clear()
@@ -2262,6 +2511,7 @@ class ClosedMacroEconomyV50:
         dec.pantry_staple = 0.0
         dec.land_parcels = 0.0
         dec.equity_shares = 0.0
+        dec.gold_coin_oz = 0.0
         dec.is_landlord = False
         dec.last_gross_cents = 0
         dec.vice_habit = 0.0

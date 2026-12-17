@@ -36,6 +36,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from clean_sfc_v5_0 import (
     SECTORS, GUILDS, GUILD_SECTORS, VALID_MONETARY_REGIMES,
+    VALID_GOLD_MINING_MODES, VALID_GOLD_SHOCK_MODES,
     MORT_ACCIDENT_Q, MORT_K_ILL, MORT_P_ILL, MORT_K_NUT,
     illness_age_params, med_cure_fraction,
 )
@@ -47,6 +48,7 @@ MONETARY_REGIME_LABELS: Dict[str, str] = {
     "ngdp_growth": "NGDP Growth Targeting",
     "taylor_rule": "Taylor Rule (Inflation)",
     "base_money_growth": "Base Money Growth (Friedman k%)",
+    "gold_standard": "Gold Standard (Convertible Bullion)",
 }
 
 
@@ -159,11 +161,26 @@ def _format_policy_desc(
     monetary_regime: Optional[str] = None,
     monetary_target_pct: Optional[float] = None,
     sterilize_ior: Optional[bool] = None,
+    gold_cover_pct: Optional[float] = None,
+    gold_mining_mode: Optional[str] = None,
+    gold_hoarding_runs: Optional[bool] = None,
+    gold_shock_mode: Optional[str] = None,
 ) -> str:
     parts: List[str] = []
     reg_eff = monetary_regime or "fixed_rate"
     tgt_eff = 4.0 if monetary_target_pct is None else float(monetary_target_pct)
-    if reg_eff != "fixed_rate":
+    if reg_eff == "gold_standard":
+        cov_eff = 40.0 if gold_cover_pct is None else float(gold_cover_pct)
+        gm_eff = gold_mining_mode or "elastic"
+        gh_eff = True if gold_hoarding_runs is None else bool(gold_hoarding_runs)
+        gs_eff = gold_shock_mode or "none"
+        g_bits = [f"{cov_eff:.0f}% cov", f"fixed {tgt_eff:.1f}%" if gm_eff == "fixed" else "elastic"]
+        if not gh_eff:
+            g_bits.append("no-runs")
+        if gs_eff != "none":
+            g_bits.append(gs_eff)
+        parts.append(f"Gold({', '.join(g_bits)})")
+    elif reg_eff != "fixed_rate":
         reg_short = {
             "ngdp_level": f"NGDP-Lvl({tgt_eff:.1f}%)",
             "ngdp_growth": f"NGDP-Gr({tgt_eff:.1f}%)",
@@ -227,6 +244,10 @@ def collect_simulation_telemetry(
     monetary_regime: Optional[str] = None,
     monetary_target_pct: Optional[float] = None,
     sterilize_ior: Optional[bool] = None,
+    gold_cover_pct: Optional[float] = None,
+    gold_mining_mode: Optional[str] = None,
+    gold_hoarding_runs: Optional[bool] = None,
+    gold_shock_mode: Optional[str] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -283,11 +304,21 @@ def collect_simulation_telemetry(
                 sim.vice_legal = bool(vice_legal)
             if pay_ior is not None:
                 sim.pay_ior = bool(pay_ior)
-            if monetary_regime is not None or monetary_target_pct is not None or sterilize_ior is not None:
+            if any(
+                v is not None
+                for v in (
+                    monetary_regime, monetary_target_pct, sterilize_ior,
+                    gold_cover_pct, gold_mining_mode, gold_hoarding_runs, gold_shock_mode,
+                )
+            ):
                 sim.set_monetary_regime(
                     monetary_regime=monetary_regime,
                     monetary_target_pct=monetary_target_pct,
                     sterilize_ior=sterilize_ior,
+                    gold_cover_pct=gold_cover_pct,
+                    gold_mining_mode=gold_mining_mode,
+                    gold_hoarding_runs=gold_hoarding_runs,
+                    gold_shock_mode=gold_shock_mode,
                 )
         elif any(
             v is not None
@@ -295,6 +326,7 @@ def collect_simulation_telemetry(
                 fed, tax_top, reserve_req, gov_spend, market_clearing_treasury, coupled_spending,
                 fed_backstop, enable_vice_markets, vice_legal, pay_ior,
                 monetary_regime, monetary_target_pct, sterilize_ior,
+                gold_cover_pct, gold_mining_mode, gold_hoarding_runs, gold_shock_mode,
             )
         ):
             sim.set_manual_policy(
@@ -311,6 +343,10 @@ def collect_simulation_telemetry(
                 monetary_regime=monetary_regime,
                 monetary_target_pct=monetary_target_pct,
                 sterilize_ior=sterilize_ior,
+                gold_cover_pct=gold_cover_pct,
+                gold_mining_mode=gold_mining_mode,
+                gold_hoarding_runs=gold_hoarding_runs,
+                gold_shock_mode=gold_shock_mode,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -329,6 +365,10 @@ def collect_simulation_telemetry(
             monetary_regime=monetary_regime if monetary_regime is not None else "fixed_rate",
             monetary_target_pct=float(monetary_target_pct) if monetary_target_pct is not None else 4.0,
             sterilize_ior=bool(sterilize_ior) if sterilize_ior is not None else False,
+            gold_cover_pct=float(gold_cover_pct) if gold_cover_pct is not None else 40.0,
+            gold_mining_mode=gold_mining_mode if gold_mining_mode is not None else "elastic",
+            gold_hoarding_runs=bool(gold_hoarding_runs) if gold_hoarding_runs is not None else True,
+            gold_shock_mode=gold_shock_mode if gold_shock_mode is not None else "none",
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -645,6 +685,19 @@ def collect_simulation_telemetry(
                 "base_money_gap_pct": diag.get("base_money_gap_pct", 0.0),
                 "fed_omo_k": round(diag.get("fed_omo_cents", 0) / 100_000.0, 2),
                 "cpi": round(float(sim.price_index), 2),
+                "gold_cover_pct": diag.get("gold_cover_pct", getattr(sim, "gold_cover_pct", 40.0)),
+                "gold_cover_actual_pct": diag.get("gold_cover_actual_pct", 0.0),
+                "fed_gold_oz": diag.get("fed_gold_oz", 0.0),
+                "hh_gold_coin_oz": diag.get("hh_gold_coin_oz", 0.0),
+                "gold_mined_oz_q": diag.get("gold_mined_oz_q", 0.0),
+                "gold_mining_gdp_pct": diag.get("gold_mining_gdp_pct", 0.0),
+                "gold_hoard_net_cents": diag.get("gold_hoard_net_cents", 0),
+                "gold_run_unmet_cents": diag.get("gold_run_unmet_cents", 0),
+                "gold_convertibility_suspended_qtrs": diag.get("gold_convertibility_suspended_qtrs", 0),
+                "gold_wall_hits": diag.get("gold_wall_hits", 0),
+                "gold_mining_mode": diag.get("gold_mining_mode", getattr(sim, "gold_mining_mode", "elastic")),
+                "gold_hoarding_runs": bool(diag.get("gold_hoarding_runs", getattr(sim, "gold_hoarding_runs", True))),
+                "gold_shock_mode": diag.get("gold_shock_mode", getattr(sim, "gold_shock_mode", "none")),
             },
             "sectors": sector_rows,
             "guilds": guild_rows,
@@ -692,6 +745,10 @@ def collect_simulation_telemetry(
         monetary_regime=sim.monetary_regime,
         monetary_target_pct=sim.monetary_target_pct,
         sterilize_ior=sim.sterilize_ior,
+        gold_cover_pct=sim.gold_cover_pct,
+        gold_mining_mode=sim.gold_mining_mode,
+        gold_hoarding_runs=sim.gold_hoarding_runs,
+        gold_shock_mode=sim.gold_shock_mode,
     )
     branch_meta = {
         "name": branch_name,
@@ -703,6 +760,10 @@ def collect_simulation_telemetry(
         "monetary_target_pct": round(sim.monetary_target_pct, 3),
         "pay_ior": bool(sim.pay_ior),
         "sterilize_ior": bool(sim.sterilize_ior),
+        "gold_cover_pct": round(sim.gold_cover_pct, 2),
+        "gold_mining_mode": sim.gold_mining_mode,
+        "gold_hoarding_runs": bool(sim.gold_hoarding_runs),
+        "gold_shock_mode": sim.gold_shock_mode,
     }
     summary = {
         "branch": branch_name,
@@ -771,6 +832,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               <option value="ngdp_growth">NGDP Growth Targeting</option>
               <option value="taylor_rule">Taylor Rule (Inflation)</option>
               <option value="base_money_growth">Base Money Growth (Friedman k%)</option>
+              <option value="gold_standard">Gold Standard (Convertible Bullion)</option>
             </select>
           </label>
           <label class="inline-flex items-center gap-1.5" id="monTargetWrap">
@@ -804,6 +866,36 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <button id="apiBranchBtn" class="px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]">Fork Branch</button>
             <button id="apiResetBtn" class="px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]">Reset</button>
           </div>
+        </div>
+        <!-- Contextual Gold Standard Controls (shown only when Gold Standard regime is selected) -->
+        <div class="hidden flex-wrap items-center gap-2.5 text-xs pt-1.5 border-t border-[var(--border)]/60" id="goldControlsBar">
+          <span class="font-semibold text-[var(--muted-foreground)]">Gold Standard Physics:</span>
+          <label class="inline-flex items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)]">Gold Cover %</span>
+            <select id="goldCoverSelect" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] text-xs font-mono">
+              <option value="40" selected>40% (Classical Fractional)</option>
+              <option value="100">100% (Full Backing)</option>
+            </select>
+          </label>
+          <label class="inline-flex items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)]">Mining</span>
+            <select id="goldMiningSelect" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] text-xs">
+              <option value="elastic" selected>Elastic (Price-Responsive)</option>
+              <option value="fixed">Fixed %/yr</option>
+            </select>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)]/60">
+            <input id="goldHoardingToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Coin Hoarding Runs</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)]">External Shock</span>
+            <select id="goldShockSelect" class="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] text-xs">
+              <option value="none" selected>None</option>
+              <option value="drain_1929">1929 External Drain (Q160–167)</option>
+              <option value="discovery_boom">Discovery Boom 3× (Q160–175)</option>
+            </select>
+          </label>
         </div>
       </div>
 
@@ -853,6 +945,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       ngdp_growth: 'NGDP Growth',
       taylor_rule: 'Taylor Rule',
       base_money_growth: 'Base Money k%',
+      gold_standard: 'Gold Standard',
     };
 
     function cssVar(name, fallback) {
@@ -1077,14 +1170,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const pol = (b.branch_meta && b.branch_meta.policy_desc) || '—';
         const isAct = bi === activeBranchIdx;
         const mon = d.monetary || {};
-        const regStr = REGIME_LABELS[mon.regime || (b.branch_meta && b.branch_meta.regime) || d.diag.monetary_regime || 'fixed_rate'] || 'Fixed Rate';
+        const regKeyR = mon.regime || (b.branch_meta && b.branch_meta.monetary_regime) || d.diag.monetary_regime || 'fixed_rate';
+        const regStr = REGIME_LABELS[regKeyR] || 'Fixed Rate';
         const tgtVal = mon.target_pct !== undefined ? mon.target_pct : (d.diag.monetary_target_pct || 4.0);
+        const regDetail = regKeyR === 'gold_standard'
+          ? ` (${fmtNum(mon.gold_cover_pct ?? d.diag.gold_cover_pct ?? 40, 0)}% cov, act ${fmtNum(mon.gold_cover_actual_pct ?? d.diag.gold_cover_actual_pct ?? 0, 1)}%)`
+          : (regKeyR !== 'fixed_rate' ? ` (${fmtNum(tgtVal, 1)}%)` : '');
         const gapVal = mon.ngdp_gap_pct !== undefined ? mon.ngdp_gap_pct : (d.diag.ngdp_gap_pct || 0.0);
         const fedVal = mon.policy_rate_pct !== undefined ? mon.policy_rate_pct : (d.diag.policy_rate_pct !== undefined ? d.diag.policy_rate_pct : d.state.fed_rate_pct);
         return `
           <tr data-bidx="${bi}" class="branch-row cursor-pointer border-b border-[var(--border)]/50 ${isAct ? 'bg-[var(--secondary)]/70 font-semibold' : ''}">
             <td class="py-1.5 pr-2 font-sans"><span class="inline-block w-2.5 h-2.5 rounded-full mr-1.5" style="background:${pal[bi % pal.length]}"></span>${nm}</td>
-            <td class="py-1.5 px-2 font-sans text-[var(--muted-foreground)] truncate max-w-[180px]" title="${pol}">${regStr}${(mon.regime || d.diag.monetary_regime || 'fixed_rate') !== 'fixed_rate' ? ` (${fmtNum(tgtVal, 1)}%)` : ''}</td>
+            <td class="py-1.5 px-2 font-sans text-[var(--muted-foreground)] truncate max-w-[200px]" title="${pol}">${regStr}${regDetail}</td>
             <td class="py-1.5 px-2 text-right">${fmtNum(fedVal, 2)}%</td>
             <td class="py-1.5 px-2 text-right">${gapVal >= 0 ? '+' : ''}${fmtNum(gapVal, 1)}%</td>
             <td class="py-1.5 px-2 text-right">${d.pop.total_souls}</td>
@@ -1108,6 +1205,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const dLe = dAct.pop.period_life_exp_yrs - dBase.pop.period_life_exp_yrs;
         const dFails = (dAct.diag.bank_failures_cum || 0) - (dBase.diag.bank_failures_cum || 0);
         const sgn = (v, d = 1) => `${v >= 0 ? '+' : ''}${fmtNum(v, d)}`;
+        const actGold = ((dAct.monetary && dAct.monetary.regime) || dAct.diag.monetary_regime) === 'gold_standard';
+        const baseGold = ((dBase.monetary && dBase.monetary.regime) || dBase.diag.monetary_regime) === 'gold_standard';
+        const goldDiffBits = (actGold || baseGold)
+          ? `<span>GoldCov ${fmtNum(dAct.diag.gold_cover_actual_pct || 0, 1)}%</span>
+             <span>Vault ${fmtNum(dAct.diag.fed_gold_oz || 0, 0)}oz</span>
+             <span>Hoard ${fmtNum(dAct.diag.hh_gold_coin_oz || 0, 0)}oz</span>
+             <span>SuspQ ${dAct.diag.gold_convertibility_suspended_qtrs || 0}</span>`
+          : '';
         diffStrip = `<div class="text-xs font-mono bg-[var(--secondary)]/60 rounded-lg px-2.5 py-1.5 flex flex-wrap gap-x-4 gap-y-1">
           <span class="font-sans font-semibold">Diff (${bName(actB, activeBranchIdx === 0 ? 1 : activeBranchIdx)} − ${bName(baseB, 0)}):</span>
           <span>ΔFed ${sgn(dFed, 2)}pp</span>
@@ -1116,6 +1221,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <span>ΔSouls ${sgn(dSouls, 0)}</span>
           <span>ΔLifeExp ${sgn(dLe, 1)}y</span>
           <span>ΔBankFails ${sgn(dFails, 0)}</span>
+          ${goldDiffBits}
         </div>`;
       }
 
@@ -1160,8 +1266,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const ngdpGap = mon.ngdp_gap_pct !== undefined ? mon.ngdp_gap_pct : (d.diag.ngdp_gap_pct || 0);
       const ngdpYoy = mon.ngdp_yoy_pct !== undefined ? mon.ngdp_yoy_pct : (d.diag.ngdp_yoy_pct || 0);
       const iorLbl = (mon.pay_ior || d.diag.pay_ior) ? ((mon.sterilize_ior || d.diag.sterilize_ior) ? 'IOR Steril.' : 'IOR On') : 'IOR Off';
+      const goldSub = regKey === 'gold_standard'
+        ? `Cov ${fmtNum(mon.gold_cover_actual_pct ?? d.diag.gold_cover_actual_pct ?? 0, 1)}%/${fmtNum(mon.gold_cover_pct ?? d.diag.gold_cover_pct ?? 40, 0)}% | Vault ${fmtNum(mon.fed_gold_oz ?? d.diag.fed_gold_oz ?? 0, 0)}oz | Hoard ${fmtNum(mon.hh_gold_coin_oz ?? d.diag.hh_gold_coin_oz ?? 0, 0)}oz | Mine ${fmtNum(mon.gold_mining_gdp_pct ?? d.diag.gold_mining_gdp_pct ?? 0, 2)}% GDP | Susp ${mon.gold_convertibility_suspended_qtrs ?? d.diag.gold_convertibility_suspended_qtrs ?? 0}q`
+        : `NGDP ${ngdpGap >= 0 ? '+' : ''}${fmtNum(ngdpGap, 1)}% (${fmtNum(ngdpYoy, 1)}% YoY) | ${iorLbl}`;
       const kpis = [
-        { label: `Monetary: ${regLbl}`, val: `${fmtNum(polRate, 2)}% Fed`, sub: `NGDP ${ngdpGap >= 0 ? '+' : ''}${fmtNum(ngdpGap, 1)}% (${fmtNum(ngdpYoy, 1)}% YoY) | ${iorLbl}` },
+        { label: `Monetary: ${regLbl}`, val: `${fmtNum(polRate, 2)}% Fed`, sub: goldSub },
         { label: 'Total Population', val: `${d.pop.total_souls.toLocaleString()}`, sub: `${d.pop.adults} adults + ${d.pop.kids} kids` },
         { label: 'Life Expectancy (e18)', val: `${fmtNum(d.pop.period_life_exp_yrs, 1)} yrs`, sub: `MedTFP ${fmtNum(d.state.med_frontier_tfp, 3)} | MedCov ${fmtNum(d.diag.med_coverage_pct || 100, 0)}%` },
         { label: 'Cultivated Land & Food', val: `${fmtNum(d.food.cultivated_land, 1)} p`, sub: `q_marg=${fmtNum(d.food.marginal_soil_q, 3)} | Food $${fmtNum(d.food.avg_price_usd, 2)}` },
@@ -1217,6 +1326,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               branchMetricFn: x => (x.monetary ? x.monetary.ngdp_gap_pct : (x.diag.ngdp_gap_pct || 0)),
               yFmt: v => overlayBranches && BRANCHES.length > 1 ? fmtNum(v, 1) + '%' : '$' + fmtNum(v, 0) + 'k'
             }), `Gap: ${(d.diag.ngdp_gap_pct || 0) >= 0 ? '+' : ''}${fmtNum(d.diag.ngdp_gap_pct || 0, 2)}% | YoY: ${fmtNum(d.diag.ngdp_yoy_pct || 0, 2)}% | Base: $${fmtNum(d.diag.base_money_k || 0, 0)}k (OMO $${fmtNum((d.diag.fed_omo_cents || 0) / 100000, 1)}k)`)}
+            ${Q.some(x => (x.diag && x.diag.monetary_regime) === 'gold_standard') ? card('Gold Standard: Vault Cover (%) & Physical Bullion vs. Hoarded Coin (oz)', makeSvgChart({
+              series: [
+                { label: 'Actual Cover %', values: Q.map(x => x.diag.gold_cover_actual_pct || 0), color: c3 },
+                { label: 'Statutory Min %', values: Q.map(x => x.diag.gold_cover_pct || 40), color: c4 }
+              ],
+              branchMetricFn: x => x.diag.gold_cover_actual_pct || 0,
+              yFmt: v => fmtNum(v, 1) + '%'
+            }), `Vault ${fmtNum(d.diag.fed_gold_oz || 0, 0)}oz | Hoard ${fmtNum(d.diag.hh_gold_coin_oz || 0, 0)}oz | Mine ${fmtNum(d.diag.gold_mining_gdp_pct || 0, 2)}% GDP | Susp ${d.diag.gold_convertibility_suspended_qtrs || 0}q`) : ''}
             ${card('Unclamped House Price vs. Agricultural Land ($ USD)', makeSvgChart({
               series: [
                 { label: 'House Price $', values: Q.map(x => x.state.house_price_usd), color: c2 },
@@ -1643,8 +1760,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const tgtPct = (d.diag && d.diag.monetary_target_pct !== undefined) ? d.diag.monetary_target_pct : 4.0;
       const iorFlag = Boolean(d.diag && d.diag.pay_ior);
       const siorFlag = Boolean(d.diag && d.diag.sterilize_ior);
+      const regBadgeExtra = regKey === 'gold_standard'
+        ? ` (${fmtNum(d.diag.gold_cover_pct || 40, 0)}% min • act ${fmtNum(d.diag.gold_cover_actual_pct || 0, 1)}% • ${d.diag.gold_mining_mode || 'elastic'})`
+        : (regKey !== 'fixed_rate' ? ` @ ${fmtNum(tgtPct, 1)}%` : '');
       document.getElementById('regimeLiveBadge').textContent =
-        `${REGIME_LABELS[regKey] || regKey}${regKey !== 'fixed_rate' ? ` @ ${fmtNum(tgtPct, 1)}%` : ''} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'}`;
+        `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'}`;
       updateForkHint(actName, selYear, activeB.summary.years);
 
       document.getElementById('branchBar').innerHTML = BRANCHES.map((b, bi) => {
@@ -1750,21 +1870,40 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const rrr = parseFloat(document.getElementById('rrrInput').value);
       const payIor = document.getElementById('payIorToggle').checked;
       const sterilizeIor = payIor && document.getElementById('sterilizeIorToggle').checked;
+      const goldCover = parseFloat(document.getElementById('goldCoverSelect').value);
+      const goldMining = document.getElementById('goldMiningSelect').value;
+      const goldHoarding = document.getElementById('goldHoardingToggle').checked;
+      const goldShock = document.getElementById('goldShockSelect').value;
+      const defTgt = reg === 'taylor_rule' ? 2.0 : (reg === 'gold_standard' ? 1.5 : 4.0);
       return {
         monetary_regime: reg,
-        monetary_target_pct: Number.isFinite(tgt) ? tgt : (reg === 'taylor_rule' ? 2.0 : 4.0),
+        monetary_target_pct: Number.isFinite(tgt) ? tgt : defTgt,
         fed: Number.isFinite(fed) ? fed : 4.5,
         tax_top: Number.isFinite(tax) ? tax : 35.0,
         reserve_req: Number.isFinite(rrr) ? rrr : 10.0,
         pay_ior: payIor,
         sterilize_ior: sterilizeIor,
+        gold_cover_pct: Number.isFinite(goldCover) ? goldCover : 40.0,
+        gold_mining_mode: goldMining || 'elastic',
+        gold_hoarding_runs: goldHoarding,
+        gold_shock_mode: goldShock || 'none',
       };
     }
 
     function syncMenuControlsUI() {
       const reg = document.getElementById('monRegimeSelect').value;
       const payIor = document.getElementById('payIorToggle').checked;
-      document.getElementById('monTargetWrap').style.opacity = reg === 'fixed_rate' ? '0.45' : '1.0';
+      const isGold = reg === 'gold_standard';
+      const goldMining = document.getElementById('goldMiningSelect').value;
+      const goldBar = document.getElementById('goldControlsBar');
+      if (isGold) {
+        goldBar.classList.remove('hidden');
+        goldBar.classList.add('flex');
+      } else {
+        goldBar.classList.add('hidden');
+        goldBar.classList.remove('flex');
+      }
+      document.getElementById('monTargetWrap').style.opacity = (reg === 'fixed_rate' || (isGold && goldMining === 'elastic')) ? '0.45' : '1.0';
       document.getElementById('fedRateWrap').style.opacity = reg === 'fixed_rate' ? '1.0' : '0.55';
       const sToggle = document.getElementById('sterilizeIorToggle');
       sToggle.disabled = !payIor;
@@ -1778,9 +1917,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     function updateForkHint(actName, selYear, years) {
       const p = getMenuPayload();
       const bOut = (document.getElementById('newBranchInput').value || '').trim() || `branch_y${selYear}`;
-      const regFlags = p.monetary_regime !== 'fixed_rate'
-        ? `--monetary-regime ${p.monetary_regime} --monetary-target-pct ${p.monetary_target_pct}`
-        : `--fed ${p.fed}`;
+      let regFlags = `--fed ${p.fed}`;
+      if (p.monetary_regime === 'gold_standard') {
+        const hoardFlag = p.gold_hoarding_runs ? '--gold-hoarding-runs' : '--no-gold-hoarding-runs';
+        const shockFlag = p.gold_shock_mode !== 'none' ? ` --gold-shock-mode ${p.gold_shock_mode}` : '';
+        const tgtFlag = p.gold_mining_mode === 'fixed' ? ` --monetary-target-pct ${p.monetary_target_pct}` : '';
+        regFlags = `--monetary-regime gold_standard --gold-cover-pct ${p.gold_cover_pct} --gold-mining-mode ${p.gold_mining_mode} ${hoardFlag}${shockFlag}${tgtFlag}`;
+      } else if (p.monetary_regime !== 'fixed_rate') {
+        regFlags = `--monetary-regime ${p.monetary_regime} --monetary-target-pct ${p.monetary_target_pct}`;
+      }
       const iorFlags = p.pay_ior ? (p.sterilize_ior ? ' --pay-ior --sterilize-ior' : ' --pay-ior') : '';
       document.getElementById('forkHint').textContent =
         `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top} --reserve-req ${p.reserve_req}${iorFlags}`;
@@ -1818,16 +1963,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const reg = ev.target.value;
       const tgtEl = document.getElementById('monTargetInput');
       if (!monTargetUserEdited) {
-        tgtEl.value = reg === 'taylor_rule' ? '2.0' : '4.0';
-      } else if (reg === 'taylor_rule' && parseFloat(tgtEl.value) === 4.0) {
+        tgtEl.value = reg === 'taylor_rule' ? '2.0' : (reg === 'gold_standard' ? '1.5' : '4.0');
+      } else if (reg === 'taylor_rule' && (parseFloat(tgtEl.value) === 4.0 || parseFloat(tgtEl.value) === 1.5)) {
         tgtEl.value = '2.0';
-      } else if (reg !== 'taylor_rule' && reg !== 'fixed_rate' && parseFloat(tgtEl.value) === 2.0) {
+      } else if (reg === 'gold_standard' && (parseFloat(tgtEl.value) === 4.0 || parseFloat(tgtEl.value) === 2.0)) {
+        tgtEl.value = '1.5';
+      } else if (reg !== 'taylor_rule' && reg !== 'fixed_rate' && reg !== 'gold_standard' && (parseFloat(tgtEl.value) === 2.0 || parseFloat(tgtEl.value) === 1.5)) {
         tgtEl.value = '4.0';
       }
       syncMenuControlsUI();
     });
     document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
-    ['fedRateInput', 'taxTopInput', 'rrrInput', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput'].forEach(id => {
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect'].forEach(id => {
       document.getElementById(id).addEventListener('change', syncMenuControlsUI);
       document.getElementById(id).addEventListener('input', syncMenuControlsUI);
     });
@@ -1987,6 +2134,32 @@ def main() -> None:
         default=None,
         help="Annual target %% for active automatic monetary regime (default: 4.0; Taylor Rule suggests 2.0)",
     )
+    parser.add_argument(
+        "--gold-cover-pct",
+        type=float,
+        default=None,
+        help="Minimum statutory gold reserve backing ratio %% under gold_standard (default: 40.0; 100.0 = full backing)",
+    )
+    parser.add_argument(
+        "--gold-mining-mode",
+        type=str,
+        choices=list(VALID_GOLD_MINING_MODES),
+        default=None,
+        help="Gold mining supply mode under gold_standard: elastic or fixed (default: elastic)",
+    )
+    parser.add_argument(
+        "--gold-hoarding-runs",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Toggle household physical gold-coin convertibility & hoarding runs under gold_standard (default: True)",
+    )
+    parser.add_argument(
+        "--gold-shock-mode",
+        type=str,
+        choices=list(VALID_GOLD_SHOCK_MODES),
+        default=None,
+        help="Optional historical external gold shock under gold_standard: none, drain_1929, discovery_boom",
+    )
     parser.add_argument("--auto-policy", action="store_true", help="Release any inherited manual policy overrides")
     parser.add_argument("--schedule", type=str, default="")
     parser.add_argument("--checkpoints-dir", type=str, default="results/checkpoints")
@@ -2073,6 +2246,10 @@ def main() -> None:
         monetary_regime=args.monetary_regime,
         monetary_target_pct=args.monetary_target_pct,
         sterilize_ior=args.sterilize_ior,
+        gold_cover_pct=args.gold_cover_pct,
+        gold_mining_mode=args.gold_mining_mode,
+        gold_hoarding_runs=args.gold_hoarding_runs,
+        gold_shock_mode=args.gold_shock_mode,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)
@@ -2164,6 +2341,10 @@ def main() -> None:
                             monetary_regime=req.get("monetary_regime"),
                             monetary_target_pct=req.get("monetary_target_pct"),
                             sterilize_ior=req.get("sterilize_ior"),
+                            gold_cover_pct=req.get("gold_cover_pct"),
+                            gold_mining_mode=req.get("gold_mining_mode"),
+                            gold_hoarding_runs=req.get("gold_hoarding_runs"),
+                            gold_shock_mode=req.get("gold_shock_mode"),
                         )
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
                         self._send_json(_bundle_response(b_name))
@@ -2190,6 +2371,10 @@ def main() -> None:
                             monetary_regime=req.get("monetary_regime"),
                             monetary_target_pct=req.get("monetary_target_pct"),
                             sterilize_ior=req.get("sterilize_ior"),
+                            gold_cover_pct=req.get("gold_cover_pct"),
+                            gold_mining_mode=req.get("gold_mining_mode"),
+                            gold_hoarding_runs=req.get("gold_hoarding_runs"),
+                            gold_shock_mode=req.get("gold_shock_mode"),
                         )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
@@ -2218,6 +2403,10 @@ def main() -> None:
                             monetary_regime=req.get("monetary_regime", "fixed_rate"),
                             monetary_target_pct=req.get("monetary_target_pct", 4.0),
                             sterilize_ior=req.get("sterilize_ior", False),
+                            gold_cover_pct=req.get("gold_cover_pct", 40.0),
+                            gold_mining_mode=req.get("gold_mining_mode", "elastic"),
+                            gold_hoarding_runs=req.get("gold_hoarding_runs", True),
+                            gold_shock_mode=req.get("gold_shock_mode", "none"),
                         )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")

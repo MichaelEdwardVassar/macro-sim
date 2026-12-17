@@ -15,7 +15,11 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from clean_sfc_v5_0 import VALID_MONETARY_REGIMES
+from clean_sfc_v5_0 import (
+    VALID_MONETARY_REGIMES,
+    VALID_GOLD_MINING_MODES,
+    VALID_GOLD_SHOCK_MODES,
+)
 from clean_sfc_v5_3 import MacroEconomyV53
 
 
@@ -43,6 +47,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         monetary_regime: str = "fixed_rate",
         monetary_target_pct: float = 4.0,
         sterilize_ior: bool = False,
+        gold_cover_pct: float = 40.0,
+        gold_mining_mode: str = "elastic",
+        gold_hoarding_runs: bool = True,
+        gold_shock_mode: str = "none",
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -61,6 +69,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             monetary_regime=monetary_regime,
             monetary_target_pct=monetary_target_pct,
             sterilize_ior=sterilize_ior,
+            gold_cover_pct=gold_cover_pct,
+            gold_mining_mode=gold_mining_mode,
+            gold_hoarding_runs=gold_hoarding_runs,
+            gold_shock_mode=gold_shock_mode,
         )
         self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
@@ -80,6 +92,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         monetary_regime: Optional[str] = None,
         monetary_target_pct: Optional[float] = None,
         sterilize_ior: Optional[bool] = None,
+        gold_cover_pct: Optional[float] = None,
+        gold_mining_mode: Optional[str] = None,
+        gold_hoarding_runs: Optional[bool] = None,
+        gold_shock_mode: Optional[str] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -109,12 +125,25 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.vice_legal = bool(vice_legal)
         if pay_ior is not None:
             self.pay_ior = bool(pay_ior)
-        if monetary_regime is not None or monetary_target_pct is not None or sterilize_ior is not None:
+        if any(
+            v is not None
+            for v in (
+                monetary_regime, monetary_target_pct, sterilize_ior,
+                gold_cover_pct, gold_mining_mode, gold_hoarding_runs, gold_shock_mode,
+            )
+        ):
             self.set_monetary_regime(
                 monetary_regime=monetary_regime,
                 monetary_target_pct=monetary_target_pct,
                 sterilize_ior=sterilize_ior,
+                gold_cover_pct=gold_cover_pct,
+                gold_mining_mode=gold_mining_mode,
+                gold_hoarding_runs=gold_hoarding_runs,
+                gold_shock_mode=gold_shock_mode,
             )
+        if self.monetary_regime == "gold_standard":
+            self.fed_backstop = False
+            self.market_clearing_treasury = True
         if self.monetary_regime != "fixed_rate" and self.quarter == 0 and self._manual_fed_pct is not None:
             self._regime_next_rate = self._manual_fed_pct / 100.0
 
@@ -159,10 +188,22 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             ])
             short -= ib
         if short > 0:
-            self.ledger.post([
-                ("Fed", "discount_loans", +short), (needy, "fed_borrowing", -short),
-                (needy, "reserves", +short), ("Fed", "reserve_liab", -short),
-            ])
+            if self.monetary_regime == "gold_standard":
+                gold_hr = self._gold_fed_headroom_cents()
+                dw_grant = min(short, gold_hr)
+                if dw_grant > 0:
+                    self.ledger.post([
+                        ("Fed", "discount_loans", +dw_grant), (needy, "fed_borrowing", -dw_grant),
+                        (needy, "reserves", +dw_grant), ("Fed", "reserve_liab", -dw_grant),
+                    ])
+                    short -= dw_grant
+                if short > 0:
+                    self._handle_gold_wall_shortfall(needy, other, short)
+            else:
+                self.ledger.post([
+                    ("Fed", "discount_loans", +short), (needy, "fed_borrowing", -short),
+                    (needy, "reserves", +short), ("Fed", "reserve_liab", -short),
+                ])
 
     def _loan_rate(self, bank: str) -> float:
         """Combines Fed policy rate + Basel CAR equity spread + Statutory Reserve-Requirement liquidity spread."""
@@ -185,13 +226,25 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         """
         if requested_cents <= 0 or self.reserve_req_rate <= 0.001:
             return max(0, requested_cents)
-        unborrowed_res = max(0, self.ledger.get(bank, "reserves") + self.ledger.get(bank, "fed_borrowing"))
+        if self.monetary_regime == "gold_standard":
+            unborrowed_res = max(
+                0,
+                self.ledger.get(bank, "reserves")
+                + self.ledger.get(bank, "fed_borrowing")
+                + self.ledger.get(bank, "ib_liab"),
+            )
+        else:
+            unborrowed_res = max(0, self.ledger.get(bank, "reserves") + self.ledger.get(bank, "fed_borrowing"))
         cur_dep = max(0, -self.ledger.get(bank, "deposit_liab"))
         max_total_dep = int(unborrowed_res / self.reserve_req_rate)
         headroom = max(0, max_total_dep - cur_dep)
         if headroom >= requested_cents:
             return requested_cents
         if self.reserve_req_rate >= 0.999 or self.ledger.get(bank, "fed_borrowing") < 0:
+            return headroom
+        if self.monetary_regime == "gold_standard" and (
+            self._gold_fed_headroom_cents() <= 0 or self.ledger.get(bank, "ib_liab") < 0
+        ):
             return headroom
         fb_frac = 0.25 * min(1.0, max(0.0, (1.0 - self.reserve_req_rate) / 0.50))
         fallback = int((requested_cents - headroom) * fb_frac) if self._bank_car(bank) > 0.095 else 0
@@ -341,6 +394,14 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["monetary_regime"] = str(v)  # type: ignore[assignment]
                     elif k in ("target", "monetary_target_pct"):
                         updates["monetary_target_pct"] = float(v)
+                    elif k in ("gold_cover", "gold_cover_pct"):
+                        updates["gold_cover_pct"] = float(v)
+                    elif k in ("gold_mining", "gold_mining_mode"):
+                        updates["gold_mining_mode"] = str(v)  # type: ignore[assignment]
+                    elif k in ("gold_hoarding", "gold_hoarding_runs"):
+                        updates["gold_hoarding_runs"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("gold_shock", "gold_shock_mode"):
+                        updates["gold_shock_mode"] = str(v)  # type: ignore[assignment]
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -432,6 +493,32 @@ def main() -> None:
         help="Annual target %% for active automatic monetary regime (default: 4.0)",
     )
     parser.add_argument(
+        "--gold-cover-pct",
+        type=float,
+        default=40.0,
+        help="Minimum statutory gold reserve backing ratio %% under gold_standard (default: 40.0; 100.0 = full backing)",
+    )
+    parser.add_argument(
+        "--gold-mining-mode",
+        type=str,
+        choices=list(VALID_GOLD_MINING_MODES),
+        default="elastic",
+        help="Gold mining supply mode under gold_standard: elastic (endogenous price-elastic) or fixed (default: elastic)",
+    )
+    parser.add_argument(
+        "--gold-hoarding-runs",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable household physical gold-coin convertibility & hoarding runs under gold_standard (default: True)",
+    )
+    parser.add_argument(
+        "--gold-shock-mode",
+        type=str,
+        choices=list(VALID_GOLD_SHOCK_MODES),
+        default="none",
+        help="Optional historical external gold shock under gold_standard: none, drain_1929, discovery_boom (default: none)",
+    )
+    parser.add_argument(
         "--schedule",
         type=str,
         default="",
@@ -457,6 +544,10 @@ def main() -> None:
         monetary_regime=str(args.monetary_regime),
         monetary_target_pct=float(args.monetary_target_pct),
         sterilize_ior=bool(args.sterilize_ior),
+        gold_cover_pct=float(args.gold_cover_pct),
+        gold_mining_mode=str(args.gold_mining_mode),
+        gold_hoarding_runs=bool(args.gold_hoarding_runs),
+        gold_shock_mode=str(args.gold_shock_mode),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:
