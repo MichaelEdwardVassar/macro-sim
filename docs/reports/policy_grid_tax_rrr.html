@@ -99,6 +99,9 @@
   }
   .fbox b { display: block; margin-bottom: 3px; font-size: 13.5px; }
 </style>
+<!-- MACRO_SIM_GLOSSARY_HEAD_START -->
+<link rel="stylesheet" href="../assets/glossary.css" />
+<!-- MACRO_SIM_GLOSSARY_HEAD_END -->
 </head>
 <body>
 <!-- MACRO_SIM_NAV_START -->
@@ -119,6 +122,12 @@
   .ms-topnav a.ms-home { color: #38bdf8; font-weight: 700; padding-left: 4px; }
   .ms-topnav .ms-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .ms-topnav .ms-sep { color: #475569; user-select: none; }
+  .ms-topnav .ms-gloss-btn {
+    background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.34);
+    border-radius: 6px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    font-family: inherit; transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .ms-topnav .ms-gloss-btn:hover { background: rgba(56, 189, 248, 0.22); color: #e0f2fe; border-color: #38bdf8; }
   .ms-topnav .ms-right { display: flex; align-items: center; gap: 8px; }
   .ms-topnav select {
     background: #172033; color: #f1f5f9; border: 1px solid #334155; border-radius: 6px;
@@ -132,12 +141,13 @@
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 43-term economics glossary">Glossary</button>
     <a href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
     <label for="ms-report-jump" style="color:#94a3b8;font-size:12px;">Jump to Report:</label>
     <select id="ms-report-jump" onchange="if(this.value) window.location.href=this.value;">
-      <option value="exp5_gold_standard.html">Exp 5: Gold Standard</option><option value="exp4_ngdp_century.html">Exp 4: 100-Yr NGDP</option><option value="exp3_fed_dominance.html">Exp 3: Fed Dominance</option><option value="exp2_v56_tax_rrr.html">Exp 2: v5.6 5×5 Grid</option><option value="exp1_ior_rrr.html">Exp 1: IOR × RRR</option><option value="vice_markets_60y.html">Vice &amp; Addiction</option><option value="fiscal_v55_explorer.html">v5.5 Fiscal &amp; UBI</option><option value="sovereign_century_2x2.html">Sovereign 100-Yr</option><option value="policy_grid_tax_rrr.html" selected>v5.4 Tax × RRR Grid</option><option value="macro_explorer_v53.html">Grain &amp; Malthus</option>
+      <option value="exp6_longevity_century.html">Exp 6: Longevity &amp; Pop</option><option value="exp5_gold_standard.html">Exp 5: Gold Standard</option><option value="exp4_ngdp_century.html">Exp 4: 100-Yr NGDP</option><option value="exp3_fed_dominance.html">Exp 3: Fed Dominance</option><option value="exp2_v56_tax_rrr.html">Exp 2: v5.6 5×5 Grid</option><option value="exp1_ior_rrr.html">Exp 1: IOR × RRR</option><option value="vice_markets_60y.html">Vice &amp; Addiction</option><option value="fiscal_v55_explorer.html">v5.5 Fiscal &amp; UBI</option><option value="sovereign_century_2x2.html">Sovereign 100-Yr</option><option value="policy_grid_tax_rrr.html" selected>v5.4 Tax × RRR Grid</option><option value="macro_explorer_v53.html">Grain &amp; Malthus</option>
     </select>
   </div>
 </nav>
@@ -358,5 +368,9 @@ function renderAll() {
 }
 renderAll();
 </script>
+<!-- MACRO_SIM_GLOSSARY_BODY_START -->
+<script>window.__MACRO_SIM_GLOSSARY_BASE__ = '../';</script>
+<script defer src="../assets/glossary.js"></script>
+<!-- MACRO_SIM_GLOSSARY_BODY_END -->
 </body>
 </html>

@@ -71,6 +71,11 @@ blockquote p:last-child { margin-bottom: 0; }
 }
 .nav-link:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
 .nav-link.active { background: rgba(56,189,248,0.14); color: var(--cyan); font-weight: 600; }
+.nav-gloss {
+  background: rgba(56,189,248,0.10); border: 1px solid rgba(56,189,248,0.34);
+  color: #7dd3fc; cursor: pointer; font-family: inherit; margin-left: 4px;
+}
+.nav-gloss:hover { background: rgba(56,189,248,0.20); color: #e0f2fe; border-color: var(--cyan); }
 .nav-gh { border: 1px solid var(--border); margin-left: 6px; color: var(--text); }
 
 /* Container & Layout */

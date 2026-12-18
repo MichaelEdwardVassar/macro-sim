@@ -45,6 +45,10 @@ PAGES_URL = "https://michaeledwardvassar.github.io/macro-sim/"
 
 NAV_START = "<!-- MACRO_SIM_NAV_START -->"
 NAV_END = "<!-- MACRO_SIM_NAV_END -->"
+GLOSS_HEAD_START = "<!-- MACRO_SIM_GLOSSARY_HEAD_START -->"
+GLOSS_HEAD_END = "<!-- MACRO_SIM_GLOSSARY_HEAD_END -->"
+GLOSS_BODY_START = "<!-- MACRO_SIM_GLOSSARY_BODY_START -->"
+GLOSS_BODY_END = "<!-- MACRO_SIM_GLOSSARY_BODY_END -->"
 
 
 @dataclass
@@ -64,6 +68,27 @@ class ReportMeta:
 
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
+    ReportMeta(
+        filename="exp6_longevity_century.html",
+        short_label="Exp 6: Longevity & Pop",
+        title="Experiment 6 — 100-Year Longevity & Population Century Study",
+        category="Longevity & Pop",
+        accent="green",
+        scale="21 paired century worlds (400q each) · 165.9M zero-sum tx · 0 crashes · $0.00 drift",
+        commit="482c4ed",
+        runner="run_longevity_century_experiment.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-citizens-demographics",
+        finding=(
+            "Maps the 100-year longevity vs. population frontier across 7 policy arrangements under NGDP "
+            "Level Targeting: uncovers the Great Century Reversal (high gov_spend 1.45–1.65 leads "
+            "Years 1–25, then pushes policy rates +2.3–4.4 pp higher, shrinks Zero-Debt UBI, and loses "
+            "−1,080 to −1,151 souls by Year 100, p=0.027–0.048); #6 Exp 4 UBI Control retains the "
+            "longevity/science crown (87.7y LE, Seed 202 peak 101.4y, 2.115 MedTFP, 5.503 FarmTFP), "
+            "while #3 High-Growth (2,335 souls) and #5 Low-Tax Free-Banking (2,333 souls, 98 famines, "
+            "9.3 bank fails) lead population and cut bank failures 3.8× via Sterilized IOR + 0% RRR."
+        ),
+    ),
     ReportMeta(
         filename="exp5_gold_standard.html",
         short_label="Exp 5: Gold Standard",
@@ -404,19 +429,20 @@ CHAPTERS: List[ChapterDef] = [
     ChapterDef(
         chapter_id="ch10-ngdp-gold-hub",
         number=10,
-        title="Experiments 4 & 5: 100-Year NGDP Targeting, Gold Standard, Unified Monetary Menu & Docs Hub",
-        short_title="10. Exp 4–5: NGDP, Gold & Hub",
+        title="Experiments 4–6: NGDP Targeting, Gold Standard, Longevity Century, Spending Coupling & Docs Hub",
+        short_title="10. Exp 4–6: NGDP, Gold & Longevity",
         start_step=1187,
         end_step=999999,
         summary=(
             "Building the unified 6-regime Monetary Policy Menu (fixed_rate, ngdp_level, ngdp_growth, "
-            "taylor_rule, base_money_growth, gold_standard) plus Treasury-sterilized IOR, running the "
-            "60-world 100-year NGDP Century Study (Exp 4) and 42-world Gold Standard vs. History Century "
-            "Study (Exp 5), and publishing this 10-report GitHub Pages Hub."
+            "taylor_rule, base_money_growth, gold_standard), Treasury-sterilized IOR, continuous "
+            "spending_coupling (0.0–3.0), and the interactive 43-term glossary; running the 60-world "
+            "NGDP Century Study (Exp 4), 42-world Gold Standard Century Study (Exp 5), and 21-world "
+            "Longevity & Population Century Study (Exp 6); and publishing this 11-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b", "d5cc5e0", "a1cfa12"],
-        reports=["exp5_gold_standard.html", "exp4_ngdp_century.html"],
-        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes")],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed"],
+        reports=["exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Illness Aging & Longevity", "sec-citizens-demographics")],
     ),
 ]
 
@@ -449,6 +475,8 @@ def get_tracked_files() -> set[str]:
             "run_fed_dominance_experiment.py",
             "run_ngdp_century_experiment.py",
             "run_gold_standard_experiment.py",
+            "run_longevity_century_experiment.py",
+            "build_exp6_html.py",
             "build_dataset_v51.py",
             "eval_v51_benchmarks.py",
             "eval_v51_rollout_80q.py",
@@ -460,6 +488,7 @@ def get_tracked_files() -> set[str]:
             "requirements.txt",
             "results/exp4_ngdp_century.json",
             "results/exp5_gold_standard.json",
+            "results/exp6_longevity_century.json",
         }
 
 
@@ -913,6 +942,11 @@ def build_topnav(active: str, prefix: str = "") -> str:
         cls = " active" if active == key else ""
         items_html.append(f'<a class="nav-link{cls}" href="{href}">{label}</a>')
     items_html.append(
+        '<button type="button" class="nav-link nav-gloss" '
+        'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
+        'title="Open interactive 43-term economics glossary">Glossary</button>'
+    )
+    items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
     )
     return f"""<header class="site-header">
@@ -953,6 +987,12 @@ def build_report_injected_nav(current_filename: str) -> str:
   .ms-topnav a.ms-home {{ color: #38bdf8; font-weight: 700; padding-left: 4px; }}
   .ms-topnav .ms-links {{ display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }}
   .ms-topnav .ms-sep {{ color: #475569; user-select: none; }}
+  .ms-topnav .ms-gloss-btn {{
+    background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.34);
+    border-radius: 6px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    font-family: inherit; transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }}
+  .ms-topnav .ms-gloss-btn:hover {{ background: rgba(56, 189, 248, 0.22); color: #e0f2fe; border-color: #38bdf8; }}
   .ms-topnav .ms-right {{ display: flex; align-items: center; gap: 8px; }}
   .ms-topnav select {{
     background: #172033; color: #f1f5f9; border: 1px solid #334155; border-radius: 6px;
@@ -966,6 +1006,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 43-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -999,6 +1040,7 @@ def page_shell(
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>{html.escape(title)} · Macro-Sim</title>
 <link rel="stylesheet" href="assets/style.css" />
+<link rel="stylesheet" href="assets/glossary.css" />
 {katex}
 </head>
 <body>
@@ -1031,6 +1073,8 @@ document.querySelectorAll('.copy-btn').forEach(btn => {{
 }});
 </script>
 {extra_js}
+<script>window.__MACRO_SIM_GLOSSARY_BASE__ = '';</script>
+<script defer src="assets/glossary.js"></script>
 </body>
 </html>
 """
@@ -1109,6 +1153,11 @@ blockquote p:last-child { margin-bottom: 0; }
 }
 .nav-link:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
 .nav-link.active { background: rgba(56,189,248,0.14); color: var(--cyan); font-weight: 600; }
+.nav-gloss {
+  background: rgba(56,189,248,0.10); border: 1px solid rgba(56,189,248,0.34);
+  color: #7dd3fc; cursor: pointer; font-family: inherit; margin-left: 4px;
+}
+.nav-gloss:hover { background: rgba(56,189,248,0.20); color: #e0f2fe; border-color: var(--cyan); }
 .nav-gh { border: 1px solid var(--border); margin-left: 6px; color: var(--text); }
 
 /* Container & Layout */
@@ -1309,11 +1358,2205 @@ tr:hover td { background: rgba(56,189,248,0.04); }
 
 
 # ---------------------------------------------------------------------------
-# 1. Reports enhancer (copies & injects top navbar + scrubs any local paths)
+# 0. Clickable Multi-Tab Abbreviation Glossary (docs/assets/glossary.css + .js)
+# ---------------------------------------------------------------------------
+GLOSSARY_CSS = """/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Scoped & Theme-Safe) */
+.abbr-chip {
+  display: inline;
+  padding: 0 2px;
+  border-radius: 4px;
+  border-bottom: 1.5px dotted rgba(56, 189, 248, 0.78);
+  background: rgba(56, 189, 248, 0.08);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.abbr-chip:hover,
+.abbr-chip:focus-visible {
+  background: rgba(56, 189, 248, 0.22);
+  border-bottom-color: #38bdf8;
+  border-bottom-style: solid;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
+}
+
+/* Floating Viewport-Clamped Hover/Focus Tooltip */
+#ms-glossary-tip {
+  position: fixed;
+  z-index: 100020;
+  max-width: 340px;
+  min-width: 220px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.97);
+  color: #f1f5f9;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(10px);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  box-sizing: border-box;
+  text-align: left;
+  white-space: normal;
+}
+#ms-glossary-tip.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+#ms-glossary-tip .ms-tip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+#ms-glossary-tip .ms-tip-abbr {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.36);
+}
+#ms-glossary-tip .ms-tip-cat {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  font-weight: 600;
+}
+#ms-glossary-tip .ms-tip-name {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: #f8fafc;
+  margin-bottom: 4px;
+}
+#ms-glossary-tip .ms-tip-def {
+  color: #cbd5e1;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+#ms-glossary-tip .ms-tip-cta {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #38bdf8;
+}
+
+/* Modal Backdrop & 4-Tab Drawer */
+#ms-glossary-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100050;
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  box-sizing: border-box;
+}
+#ms-glossary-backdrop.open {
+  display: flex;
+}
+#ms-glossary-modal {
+  width: 100%;
+  max-width: 780px;
+  max-height: min(86vh, 760px);
+  display: flex;
+  flex-direction: column;
+  background: #0f172a;
+  color: #f1f5f9;
+  border: 1px solid #263248;
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  box-sizing: border-box;
+  text-align: left;
+}
+#ms-glossary-modal * { box-sizing: border-box; }
+.msg-header {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid #263248;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.11), rgba(167, 139, 250, 0.08));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.msg-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.msg-abbr-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+.msg-cat-badge {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.msg-fullname {
+  margin: 0;
+  font-size: 1.16rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.25;
+}
+.msg-close {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #172033;
+  color: #cbd5e1;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.msg-close:hover {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+.msg-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 20px;
+  background: #0b1120;
+  border-bottom: 1px solid #263248;
+}
+.msg-tab {
+  border: 1px solid #263248;
+  background: #172033;
+  color: #94a3b8;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.msg-tab:hover {
+  color: #f1f5f9;
+  border-color: rgba(56, 189, 248, 0.5);
+}
+.msg-tab.active {
+  background: #38bdf8;
+  color: #06101f;
+  border-color: transparent;
+}
+
+.msg-body {
+  padding: 18px 20px 22px;
+  overflow-y: auto;
+  flex: 1;
+}
+.msg-section-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin: 0 0 6px;
+}
+.msg-p {
+  margin: 0 0 14px;
+  color: #e2e8f0;
+  font-size: 14px;
+}
+.msg-box {
+  background: #172033;
+  border: 1px solid #263248;
+  border-left: 3px solid #38bdf8;
+  border-radius: 0 10px 10px 0;
+  padding: 11px 14px;
+  margin: 0 0 14px;
+  color: #cbd5e1;
+  font-size: 13.5px;
+}
+.msg-box.green { border-left-color: #34d399; background: rgba(52, 211, 153, 0.07); }
+.msg-box.purple { border-left-color: #a78bfa; background: rgba(167, 139, 250, 0.08); }
+.msg-formula {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  background: #070b13;
+  border: 1px solid #263248;
+  border-radius: 9px;
+  padding: 11px 13px;
+  color: #7dd3fc;
+  margin: 0 0 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.msg-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 6px 0 14px;
+}
+.msg-rel-chip {
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.1);
+  color: #7dd3fc;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.msg-rel-chip:hover {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: #38bdf8;
+  color: #f0f9ff;
+}
+.msg-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none !important;
+  border: 1px solid #334155;
+  background: #172033;
+  color: #e2e8f0 !important;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+.msg-link-btn:hover {
+  border-color: #38bdf8;
+  background: #1e293b;
+  color: #38bdf8 !important;
+}
+.msg-link-btn.src {
+  border-color: rgba(56, 189, 248, 0.36);
+  background: rgba(56, 189, 248, 0.1);
+  color: #7dd3fc !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+}
+.msg-link-btn.exp {
+  border-color: rgba(52, 211, 153, 0.38);
+  background: rgba(52, 211, 153, 0.1);
+  color: #6ee7b7 !important;
+}
+.msg-link-btn.chat {
+  border-color: rgba(167, 139, 250, 0.38);
+  background: rgba(167, 139, 250, 0.1);
+  color: #c4b5fd !important;
+}
+.msg-code-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #070b13;
+  border: 1px solid #334155;
+  color: #e2e8f0;
+}
+.msg-findings-list {
+  margin: 0 0 14px;
+  padding-left: 19px;
+  color: #e2e8f0;
+}
+.msg-findings-list li {
+  margin: 6px 0;
+}
+
+/* Tab 4: Searchable A-Z Directory */
+.msg-search-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.msg-search-input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid #334155;
+  background: #070b13;
+  color: #f1f5f9;
+  font-size: 13.5px;
+  font-family: inherit;
+}
+.msg-search-input:focus {
+  outline: none;
+  border-color: #38bdf8;
+}
+.msg-cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.msg-cat-pill {
+  border: 1px solid #263248;
+  background: #172033;
+  color: #94a3b8;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.msg-cat-pill.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+.msg-dir-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.msg-dir-card {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #263248;
+  background: #172033;
+  color: #f1f5f9;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.14s, background 0.14s, transform 0.1s;
+}
+.msg-dir-card:hover {
+  border-color: #38bdf8;
+  background: #1e293b;
+  transform: translateY(-1px);
+}
+.msg-dir-card.current {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+}
+.msg-dir-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.msg-dir-abbr {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: #38bdf8;
+}
+.msg-dir-cat {
+  font-size: 10px;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.msg-dir-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+.msg-dir-short {
+  font-size: 11.5px;
+  color: #94a3b8;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  #ms-glossary-backdrop { padding: 8px; align-items: flex-end; }
+  #ms-glossary-modal { max-height: 90vh; border-radius: 14px 14px 8px 8px; }
+  .msg-header { padding: 13px 14px 10px; }
+  .msg-tabs { padding: 8px 14px; }
+  .msg-body { padding: 14px; }
+  .msg-dir-grid { grid-template-columns: 1fr; }
+}
+"""
+
+
+def build_glossary_terms() -> List[Dict[str, Any]]:
+    """Builds the curated 43-term glossary with dynamically resolved HEAD GitHub source line anchors."""
+    report_labels = {r.filename: r.short_label for r in REPORTS}
+    chapter_labels = {c.chapter_id: f"Ch. {c.number}: {c.short_title}" for c in CHAPTERS}
+
+    def src(relpath: str, pattern: str, label: str) -> Dict[str, str]:
+        ln = find_line(relpath, pattern)
+        if ln is None:
+            raise RuntimeError(f"Glossary source anchor failed to resolve: {relpath} :: {pattern}")
+        return {"label": f"{label} ({relpath}#L{ln})", "href": f"{GITHUB_BLOB}/{relpath}#L{ln}"}
+
+    def rep(filename: str) -> Dict[str, str]:
+        if filename not in report_labels:
+            raise RuntimeError(f"Glossary references unknown report: {filename}")
+        return {"label": report_labels[filename], "path": f"reports/{filename}"}
+
+    def ch(cid: str) -> Dict[str, str]:
+        if cid not in chapter_labels:
+            raise RuntimeError(f"Glossary references unknown chapter: {cid}")
+        return {"label": chapter_labels[cid], "path": f"conversation.html#{cid}"}
+
+    return [
+        {
+            "id": "SFC",
+            "abbr": "SFC",
+            "matches": ["SFC"],
+            "ci": False,
+            "full": "Stock-Flow Consistent Accounting",
+            "category": "Accounting",
+            "short": "Double-entry accounting discipline where every payment is an exact inflow to one agent and outflow from another, and every financial asset matches a counterparty liability penny-for-penny.",
+            "plain": "Stock-Flow Consistency means money can never appear out of thin air or vanish through a rounding error. Every dollar spent by a buyer is received by a seller, and every loan, deposit, or bond on one balance sheet is recorded as an equal opposite liability on another.",
+            "intuition": "Think of the entire economy as one giant spreadsheet where every single row (transaction) and every single column (asset/liability pair) must sum to exactly $0.00 at the end of every quarter.",
+            "model_rule": "MacroEconomyV53 enforces integer-cent double-entry postings (sum(legs) == 0 on every tx) and verifies all 10 exact bilateral pairs in validate_sfc() every quarter: deposits, bank loans, mortgages, reserves, interbank claims, Fed discount loans, Treasury TSA, T-bills, bank equity, and corporate bonds.",
+            "formula": "∀ tx: Σ legs_cents == 0   and   ∀ pair k ∈ {1..10}: Σ_entities balance(entity, asset_k) + balance(entity, liab_k) == 0",
+            "identifiers": ["validate_sfc()", "Ledger.post()", "sfc_net_cents"],
+            "rules_anchor": "sec-overview",
+            "rules_label": "Overview & 10-Pair Zero-Sum SFC",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"def validate_sfc", "validate_sfc()"),
+                src("clean_sfc_v5_0.py", r"class Ledger", "Ledger"),
+            ],
+            "findings": [
+                "Over 3.0 billion simulated zero-sum transactions across Experiments 1–6 and 50-seed stress gates maintain exact $0.00 global and bilateral drift.",
+                "Strict SFC discipline uncovered real macro mechanisms—like unsterilized IOR reserve creation (Exp 3) and sovereign haircut bank-equity transmission (v5.5)—that reduced-form models routinely miss.",
+            ],
+            "reports": [rep("exp6_longevity_century.html"), rep("exp5_gold_standard.html"), rep("fiscal_v55_explorer.html")],
+            "chapters": [ch("ch01-origin"), ch("ch04-first-principles")],
+            "related": ["AB-SFC", "TSA", "FDIC", "SovD"],
+        },
+        {
+            "id": "AB-SFC",
+            "abbr": "AB-SFC",
+            "matches": ["AB-SFC"],
+            "ci": False,
+            "full": "Agent-Based Stock-Flow Consistent Model",
+            "category": "Accounting",
+            "short": "A bottom-up macroeconomic simulation combining heterogeneous individual agents (citizens, firms, banks, Treasury, Central Bank) with penny-exact Stock-Flow Consistent balance sheets.",
+            "plain": "Instead of assuming one 'representative household' and one 'representative firm', an AB-SFC model simulates 1,000+ distinct people with different ages, skills, health, homes, and wealth interacting with competing firms and profit-seeking banks on an airtight double-entry ledger.",
+            "intuition": "It merges the realism of an individual-level video-game economy with the accounting rigor of a central bank's balance-sheet audit.",
+            "model_rule": "MacroEconomyV53 simulates 1,000+ overlapping-generations citizens across 5 skill guilds, 9 physical-capacity production sectors, 2 commercial banks, Treasury auctions, and a 6-regime Central Bank in quarterly time steps.",
+            "formula": "Macro outcomes = emergent aggregate of micro agent decisions subject to exact integer-cent SFC balance-sheet constraints",
+            "identifiers": ["MacroEconomyV53", "ClosedMacroEconomyV50", "step_town()"],
+            "rules_anchor": "sec-overview",
+            "rules_label": "Full Architecture Overview",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"class MacroEconomyV53", "MacroEconomyV53"),
+                src("clean_sfc_v5_0.py", r"class ClosedMacroEconomyV50", "ClosedMacroEconomyV50"),
+            ],
+            "findings": [
+                "Because every macro aggregate is built bottom-up, policy shocks propagate simultaneously through wages, housing order books, bank CAR, R&D incentives, fertility, and illness-driven mortality.",
+            ],
+            "reports": [rep("macro_explorer_v53.html"), rep("exp6_longevity_century.html"), rep("exp4_ngdp_century.html")],
+            "chapters": [ch("ch01-origin"), ch("ch04-first-principles")],
+            "related": ["SFC", "HANK", "GDP", "TFP"],
+        },
+        {
+            "id": "NGDP",
+            "abbr": "NGDP",
+            "matches": ["NGDP"],
+            "ci": False,
+            "full": "Nominal Gross Domestic Product",
+            "category": "Monetary",
+            "short": "Total dollar spending on final goods and services in current prices (Real Output × Price Level), measuring total nominal aggregate demand.",
+            "plain": "Nominal GDP measures the total dollar size of the economy—combining both how much real stuff is produced and what prices it sells for. Because wages, mortgages, and business debts are written in dollars, stable NGDP keeps debt burdens and payrolls predictable.",
+            "intuition": "If real output doubles while prices stay flat, NGDP doubles; if output stays flat while prices double (inflation), NGDP also doubles.",
+            "model_rule": "Computed every quarter as exact Value-Added nominal GDP (gross sales minus B2B intermediate inputs plus public payroll), summed over a 4-quarter rolling window as ngdp_ann_k for monetary targeting.",
+            "formula": "NGDP_q = GrossOutput_nom − B2B_inputs_nom + GovWages_nom   |   NGDP_ann = Σ_{j=0..3} NGDP_{t−j}",
+            "identifiers": ["va_gdp_q_cents", "ngdp_ann_k", "ngdp_yoy_pct", "ngdp_gap_pct"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "Monetary Policy Regimes",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"va_gdp_q_cents", "VA NGDP Accounting"),
+                src("clean_sfc_v5_3.py", r"# Monetary Regime Telemetry", "Monetary Telemetry"),
+            ],
+            "findings": [
+                "Anchoring NGDP along a 4%–6% level path prevents Fisher debt-deflation foreclosure spirals while allowing real supply shocks (like rising FarmTFP) to lower real prices without triggering monetary tightening.",
+            ],
+            "reports": [rep("exp4_ngdp_century.html"), rep("exp5_gold_standard.html"), rep("exp6_longevity_century.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["NGDPLT", "NGDPRT", "GDP", "VA", "CPI", "LogRMS"],
+        },
+        {
+            "id": "NGDPLT",
+            "abbr": "NGDPLT",
+            "matches": ["NGDPLT"],
+            "ci": False,
+            "full": "Nominal GDP Level Targeting",
+            "category": "Monetary",
+            "short": "A monetary rule that steers total dollar spending (NGDP) back onto a predetermined trend line—making up for past shortfalls or overshoots rather than letting base drift accumulate.",
+            "plain": "Under NGDP Level Targeting, the Central Bank commits to a fixed path growing at g% per year (e.g., 4% or 6%). If a recession knocks spending below the path, policy stays loose until nominal income catches back up—giving borrowers and firms confidence that deflation won't permanently crush revenues.",
+            "intuition": "Like cruise control synced to a timetable: if traffic slows you down, you speed up slightly afterward to get back on schedule rather than accepting permanent lateness.",
+            "model_rule": "Anchors Y*_t = Y_0 · (1 + g*)^((t − t_0)/4) at Year 1 (q == 4), adjusts policy_rate via smooth inertial PD + anti-windup integral control on log level gap e_lvl = ln(Y_t / Y*_t) and growth gap e_gr, sets regime-aware expectations, and runs zero-sum ZLB OMO/QE when policy_rate ≤ 0.25% and e_lvl < −1%.",
+            "formula": "Y*_t = Y_0 · (1 + g*)^((t − t_0)/4)   |   e_lvl = ln(Y_t / Y*_t)   |   policy_rate ≥ 0 (uncapped upside)",
+            "identifiers": ["monetary_regime='ngdp_level'", "ngdp_target_ann_k", "ngdp_gap_pct"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "NGDP Level Targeting Rule",
+            "sources": [
+                src("clean_sfc_v5_0.py", r'if reg == "ngdp_level":', "ngdp_level expectations"),
+                src("clean_sfc_v5_3.py", r"# Monetary Regime Telemetry", "NGDPLT rate controller"),
+            ],
+            "findings": [
+                "Experiment 4 winner: 4% NGDPLT achieved the tightest 100-year nominal anchor (LogRMS 28.7%), beating NGDP Growth by −86.1 pp and Fixed Rate by −85.8 pp.",
+                "Experiment 5: Beat the Gold Standard decisively on CPI stability (+3.22%/yr vs deflationary +0.70%/yr), 5.7× lower deflation foreclosure surges, and dramatically smoother policy rates.",
+                "Experiment 6: 6% NGDPLT with Tax 55% & gov_spend=1.00 delivered 87.7y century life expectancy (Seed 202 peak 101.4y).",
+            ],
+            "reports": [rep("exp4_ngdp_century.html"), rep("exp5_gold_standard.html"), rep("exp6_longevity_century.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["NGDP", "NGDPRT", "Taylor Rule", "Friedman k%", "LogRMS", "ZLB", "OMO"],
+        },
+        {
+            "id": "NGDPRT",
+            "abbr": "NGDPRT",
+            "matches": ["NGDPRT"],
+            "ci": False,
+            "full": "Nominal GDP Rate (Growth) Targeting",
+            "category": "Monetary",
+            "short": "A monetary rule targeting year-over-year NGDP growth rate rather than its cumulative level—letting 'bygones be bygones' after recessions or booms.",
+            "plain": "Unlike level targeting, NGDP Growth Targeting only cares about how fast nominal GDP grew over the past 12 months. If a crash cuts dollar spending by 10%, the Central Bank simply targets 4% growth from the new lower base, allowing permanent level drift over a century.",
+            "intuition": "Like cruise control on speed alone (60 mph) without trying to make up lost time after a traffic jam.",
+            "model_rule": "Uses the identical inertial controller as ngdp_level but sets level-error gain k_lvl = 0, responding strictly to the YoY NGDP growth gap e_gr with ZLB QE triggered only by growth shortfalls.",
+            "formula": "k_lvl = 0   |   e_gr = ln(Y_t / Y_{t−4}) − ln(1 + g*)",
+            "identifiers": ["monetary_regime='ngdp_growth'", "ngdp_yoy_pct"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "NGDP Growth Targeting Rule",
+            "sources": [
+                src("clean_sfc_v5_0.py", r'if reg == "ngdp_growth":', "ngdp_growth expectations"),
+                src("clean_sfc_v5_3.py", r"# Monetary Regime Telemetry", "NGDP controller"),
+            ],
+            "findings": [
+                "Experiment 4: Because base drift compounds over 100 years, NGDP Growth suffered 114.8% LogRMS path error—86.1 pp worse than NGDPLT (28.7%).",
+            ],
+            "reports": [rep("exp4_ngdp_century.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["NGDPLT", "NGDP", "LogRMS", "YoY", "Taylor Rule"],
+        },
+        {
+            "id": "IOR",
+            "abbr": "IOR",
+            "matches": ["IORB", "IOR"],
+            "ci": False,
+            "full": "Interest on Reserves (IORB)",
+            "category": "Banking",
+            "short": "Interest paid by the Central Bank to commercial banks on their reserve balances—protecting bank solvency at high reserve ratios, but creating Neo-Fisherian reserve printing unless sterilized by Treasury.",
+            "plain": "When banks hold cash reserves at the Central Bank, IOR pays them an interest rate close to the policy rate. Without IOR, forcing banks to hold large reserves acts like a punitive tax that crushes bank profits and causes failures. However, if the Central Bank pays IOR by printing new reserves at very high interest rates, it injects fresh money every quarter.",
+            "intuition": "Unsterilized IOR turns a high interest rate into a giant money faucet paid to banks; Treasury-sterilized IOR pays the exact same interest out of taxes/bond auctions with zero money printing.",
+            "model_rule": "In Step 1, pays quarterly r_ior = max(0, 0.90 × policy_rate) on net unborrowed reserves max(0, reserves + fed_borrowing). When sterilize_ior=False, Fed creates new reserves; when sterilize_ior=True, Treasury funds IOR strictly out of tsa_fed with zero net base-money creation.",
+            "formula": "r_ior = 0.90 · policy_rate   |   IOR_q = (r_ior / 4) · max(0, reserves + fed_borrowing)",
+            "identifiers": ["pay_ior", "sterilize_ior", "ior_paid_k", "ior_sterilized_cents"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Banks, IOR & Treasury Sterilization",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"# 1\. Quarterly Interest on Reserves", "Step 1: IOR Payment"),
+                src("clean_sfc_v5_0.py", r"def set_monetary_regime", "set_monetary_regime()"),
+            ],
+            "findings": [
+                "Experiment 1: Paying IOR eliminates the Reserve-Tax Paradox—dropping bank failures to 0.00 at 10% RRR and lifting real output across every reserve tier (p < 0.0001).",
+                "Experiment 3: Unsterilized IOR flips a 0.5%→16% Volcker rate hike from disinflation into +4.66 pp Neo-Fisherian inflation (DiD +7.38 pp, p = 0.005).",
+                "Experiment 4 & 6: Treasury-sterilized IOR eliminates the Neo-Fisherian channel while cutting century bank failures 3.8× (9.3–9.7 vs 36.7 in Exp 6).",
+            ],
+            "reports": [rep("exp1_ior_rrr.html"), rep("exp3_fed_dominance.html"), rep("exp4_ngdp_century.html"), rep("exp6_longevity_century.html")],
+            "chapters": [ch("ch09-exp1-3-ior-fed"), ch("ch10-ngdp-gold-hub")],
+            "related": ["RRR", "TSA", "CAR", "FDIC", "SVB"],
+        },
+        {
+            "id": "RRR",
+            "abbr": "RRR",
+            "matches": ["RRR"],
+            "ci": False,
+            "full": "Reserve Requirement Ratio",
+            "category": "Banking",
+            "short": "The minimum fraction (0%–100%) of customer deposits that commercial banks must hold as liquid Central Bank reserves rather than lending out.",
+            "plain": "A 10% reserve requirement means a bank with $100 in checking deposits must keep at least $10 in reserves at the Central Bank. Raising RRR toward 80%–100% ('narrow banking') restricts bank credit creation and pushes firm borrowing into direct household corporate bonds.",
+            "intuition": "Higher RRR makes banks more liquid, but if reserves earn 0% interest (IOR Off), forcing banks to lock up cash starves their net interest margin and actually makes them MORE fragile.",
+            "model_rule": "Supports the entire 0%–100% spectrum cleanly: protects required reserves in interbank settlement, widens loan spreads near the statutory floor, and gates unborrowed deposit expansion smoothly to 0 at 100% narrow banking.",
+            "formula": "ReqReserves = reserve_req_rate · (−deposit_liab)   |   reserve_req_pct ∈ [0%, 100%]",
+            "identifiers": ["reserve_req_rate", "_required_reserves_cents()", "actual_reserve_ratio_avg_pct"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Narrow Banking & High-RRR Mechanics",
+            "sources": [
+                src("manual_policy_sim_v53.py", r"def _required_reserves_cents", "_required_reserves_cents()"),
+                src("clean_sfc_v5_3.py", r"# 1\. Quarterly Interest on Reserves", "Step 1: Reserve Settlement"),
+            ],
+            "findings": [
+                "v5.4 Policy Grid: Uncovered the Unremunerated Reserve-Tax Paradox (t = +5.32)—raising 0%-yield RRR from 0%→50% increased bank failures 10× and FDIC bailouts 11×.",
+                "Experiment 1 & 2: Pairing 80% RRR with IOR On shifts 51.5% of corporate debt into household corporate bonds (BSh) with lower bank insolvency risk.",
+                "Experiment 6: 0% RRR + Sterilized IOR produced the lowest century bank failures (9.3–9.7 fails across 100 years).",
+            ],
+            "reports": [rep("policy_grid_tax_rrr.html"), rep("exp1_ior_rrr.html"), rep("exp2_v56_tax_rrr.html"), rep("exp6_longevity_century.html")],
+            "chapters": [ch("ch06-policy-grid-sovereign"), ch("ch09-exp1-3-ior-fed")],
+            "related": ["IOR", "BSh", "CAR", "FDIC", "Peel's Act"],
+        },
+        {
+            "id": "CAR",
+            "abbr": "CAR",
+            "matches": ["CAR"],
+            "ci": False,
+            "full": "Capital Adequacy Ratio (Basel CAR)",
+            "category": "Banking",
+            "short": "A bank's equity cushion divided by its risk-weighted assets (loans + 50% mortgages); breaching 3.0% triggers immediate FDIC bank failure and receivership.",
+            "plain": "CAR measures how much loss a bank's own shareholders can absorb before depositors get hurt. When loans default or bond prices fall during a rate spike, bank equity shrinks—pushing CAR down toward insolvency.",
+            "intuition": "Think of CAR as a bank's safety airbag: healthy banks sit above 8%–12%, widen loan spreads when capital gets scarce, and fail if losses punch CAR below 3.0%.",
+            "model_rule": "Computed as bank_equity / (loans + 0.50 × mortgages). Falling below 3.0% triggers _resolve_bank_if_failed(): 8-quarter FDIC receivership and the 4-tier zero-sum recapitalization waterfall up to 8.5% target CAR.",
+            "formula": "CAR = BankEquity / max($1, Loans + 0.50 · Mortgages)   |   Failure threshold: CAR < 3.0%",
+            "identifiers": ["_bank_car()", "bank_car_pct", "_resolve_bank_if_failed()"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Bank Solvency & FDIC Resolution",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def _bank_car", "_bank_car()"),
+                src("clean_sfc_v5_3.py", r"def _resolve_bank_if_failed", "_resolve_bank_if_failed()"),
+            ],
+            "findings": [
+                "During sharp Fed hikes or sovereign haircuts, mark-to-market bond losses erode CAR directly—replicating Silicon Valley Bank (SVB)-style duration insolvency.",
+                "Under the Gold Standard (Exp 5), low bank CAR directly triggers household physical gold-coin hoarding runs.",
+            ],
+            "reports": [rep("exp1_ior_rrr.html"), rep("exp3_fed_dominance.html"), rep("exp5_gold_standard.html")],
+            "chapters": [ch("ch03-explorer-banks"), ch("ch09-exp1-3-ior-fed")],
+            "related": ["FDIC", "SVB", "RRR", "IOR", "REO"],
+        },
+        {
+            "id": "TFP",
+            "abbr": "TFP",
+            "matches": ["TFP"],
+            "ci": False,
+            "full": "Total Factor Productivity",
+            "category": "Real Economy",
+            "short": "The technological efficiency multiplier converting physical labor and capital into output—driven endogenously by firm R&D paid directly to doctors and engineers.",
+            "plain": "TFP captures how smart and productive the economy's technology is. Two farms with the exact same acres, tractors, and workers produce far more food when TFP is 3.0 than when TFP is 1.0.",
+            "intuition": "TFP is the engine of real long-run prosperity: higher TFP lowers real prices, raises living standards, breaks Malthusian land limits, and cures aging illnesses.",
+            "model_rule": "Each firm combines intra-sector and cross-sector knowledge stocks into tfp(), multiplying both labor capacity (cap_L) and capital capacity (cap_K). Frontier breakthroughs follow Jones (1995) difficulty scaling with Cohen–Levinthal absorptive diffusion, funded 100% directly to MEDICAL and ENG specialists.",
+            "formula": "Y = min(cap_L, cap_K) where cap_L ∝ L · TFP_out and cap_K ∝ K_eff · TFP_out",
+            "identifiers": ["economy_mean_tfp", "med_frontier_tfp", "farm_frontier_tfp", "rd_active_firms"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Physical Capacity & Direct R&D",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"def _effective_capital", "_effective_capital()"),
+                src("clean_sfc_v5_3.py", r"rd_budget", "Direct R&D Budget"),
+            ],
+            "findings": [
+                "Experiment 6: Over 100 years, crowding out private R&D with gov_spend=1.50 cut economy mean TFP nearly in half (1.508 vs 2.943 in #6 Exp 4 UBI Control).",
+                "Sovereign 100-Yr Study: High chronic sovereign yields crowd out corporate bonds and slow century TFP compounding.",
+            ],
+            "reports": [rep("exp6_longevity_century.html"), rep("sovereign_century_2x2.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
+            "related": ["MedTFP", "FarmTFP", "R&D", "CapEx", "GDP"],
+        },
+        {
+            "id": "MedTFP",
+            "abbr": "MedTFP",
+            "matches": ["MedTFP"],
+            "ci": False,
+            "full": "Medicine Frontier Total Factor Productivity",
+            "category": "Demographics",
+            "short": "The leading-edge technological productivity of the MEDICINE sector—directly powering both the cure rate of age-driven illnesses and medical remission of vice addiction.",
+            "plain": "MedTFP measures how advanced medical technology is in the economy. As doctors perform medical R&D and push MedTFP upward from 1.0 toward 2.0–3.0+, medicine becomes dramatically better at curing both aging illnesses and substance addiction, extending human lifespan.",
+            "intuition": "Because people in Macro-Sim do not die of 'old age'—only from rising age-related illness—MedTFP is the single strongest lever driving century life expectancy past 85–100+ years.",
+            "model_rule": "Powers illness suppression via cure_frac = 1 − exp(−0.85 · med_frontier_tfp^0.85 · coverage) and vice addiction remission via cure_rate = min(0.65, 0.18 · med_frontier_tfp^0.90 · med_access).",
+            "formula": "cure_frac = 1 − exp(−0.85 · MedTFP^0.85 · med_coverage)",
+            "identifiers": ["med_frontier_tfp", "med_cure_fraction()", "med_coverage_pct"],
+            "rules_anchor": "sec-citizens-demographics",
+            "rules_label": "Illness-Driven Aging & Medicine",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def med_cure_fraction", "med_cure_fraction()"),
+                src("clean_sfc_v5_0.py", r"def illness_age_params", "illness_age_params()"),
+            ],
+            "findings": [
+                "Experiment 6: #6 Exp 4 UBI Control hit 2.115 mean MedTFP (Seed 202: 3.05 MedTFP → 101.4-year period life expectancy!), whereas crowded-out #7 stalled at 1.337 MedTFP.",
+                "Vice 60-Yr Study: Rising MedTFP organically accelerates addiction remission across decades.",
+            ],
+            "reports": [rep("exp6_longevity_century.html"), rep("vice_markets_60y.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch08-vice-markets"), ch("ch10-ngdp-gold-hub")],
+            "related": ["LE", "TFP", "FarmTFP", "R&D"],
+        },
+        {
+            "id": "FarmTFP",
+            "abbr": "FarmTFP",
+            "matches": ["FarmTFP"],
+            "ci": False,
+            "full": "Agricultural (FOOD) Frontier Total Factor Productivity",
+            "category": "Real Economy",
+            "short": "The leading-edge technological productivity of the FOOD sector—enabling farms to multiply harvest yields per acre and outrun Malthusian diminishing soil quality.",
+            "plain": "As population grows past the initial 1,000 prime valley parcels, new farmland cleared on the frontier has poorer soil quality. FarmTFP measures agricultural breakthroughs (mechanization, agronomy, seeds) that raise output per parcel so growing populations stay fed without famine.",
+            "intuition": "FarmTFP is the Green Revolution inside the simulator: without it, Malthusian diminishing soil fertility caps population growth.",
+            "model_rule": "Maximum frontier TFP among active FOOD firms; multiplies both farm labor capacity and effective farm capital K_eff = L_soil^0.45 · S^0.22 · M^0.33.",
+            "formula": "Y_farm = min(cap_L, cap_K) with K_eff = L_soil^0.45 · S^0.22 · M^0.33 and q_marg(L) = (1000 / L)^0.45",
+            "identifiers": ["farm_frontier_tfp_end", "cultivated_land", "marginal_soil_q"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Farm Capacity, Soil Quality & Grain",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"def _effective_capital", "_effective_capital()"),
+                src("run_longevity_century_experiment.py", r'"farm_frontier_tfp_end": farm_tfp_end', "Exp 6 FarmTFP tracking"),
+            ],
+            "findings": [
+                "Experiment 6: #6 Exp 4 UBI Control (5.503 FarmTFP) and #3 High-Growth (5.116 FarmTFP) achieved 2.7×–2.9× higher agricultural frontier productivity than #7 Nordic-Science Fusion (1.900), sustaining 2,150–3,400+ souls.",
+            ],
+            "reports": [rep("exp6_longevity_century.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["TFP", "MedTFP", "LE", "CapEx", "R&D"],
+        },
+        {
+            "id": "CPI",
+            "abbr": "CPI",
+            "matches": ["CPI"],
+            "ci": False,
+            "full": "Consumer Price Index (Inflation)",
+            "category": "Monetary",
+            "short": "A basket-weighted index tracking the average dollar cost of household consumer goods (food, energy, textiles, medicine, luxury), used to measure inflation and deflate real metrics.",
+            "plain": "CPI measures how expensive everyday living is compared to Year 1 (CPI = 100). Rising CPI means inflation (each dollar buys less); falling CPI means deflation (goods get cheaper, but fixed dollar debts get heavier in real terms).",
+            "intuition": "CPI is the yardstick converting 'nominal dollars' into 'real purchasing power'—and the target variable inside the Taylor Rule.",
+            "model_rule": "Updated quarterly from market-clearing consumer sector prices (self.price_index, base 100.0) with annualized inflation inflation_ann_pct = 100 · (CPI_t / CPI_{t−4} − 1); feeds expectations, gold-mining real profitability, and real UBI/output deflation.",
+            "formula": "CPI_YoY = 100 · (price_index_t / price_index_{t−4} − 1)",
+            "identifiers": ["price_index", "inflation_ann_pct", "cpi_inflation_cagr_pct"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "Inflation & Monetary Rules",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"self\.price_index", "CPI price_index"),
+                src("run_policy_grid.py", r"cpi_inflation_cagr_pct", "CPI CAGR calculation"),
+            ],
+            "findings": [
+                "Experiment 3: Raising Fed rate 0.5%→16% cut CPI from 7.08% to 4.36% (IOR Off), but raised CPI by +4.66 pp when unsterilized IOR was On.",
+                "Experiment 5: Gold Standard produced 179 deflation quarters (+0.70%/yr CPI vs NGDPLT +3.22%/yr, p = 0.043) and a +24.3 pp Klondike discovery inflation burst.",
+            ],
+            "reports": [rep("exp3_fed_dominance.html"), rep("exp5_gold_standard.html"), rep("exp4_ngdp_century.html")],
+            "chapters": [ch("ch09-exp1-3-ior-fed"), ch("ch10-ngdp-gold-hub")],
+            "related": ["NGDP", "Taylor Rule", "CAGR", "YoY", "Option C", "Golden Fetters"],
+        },
+        {
+            "id": "ZLB",
+            "abbr": "ZLB",
+            "matches": ["ZLB"],
+            "ci": False,
+            "full": "Zero Lower Bound",
+            "category": "Monetary",
+            "short": "The 0.0% floor on nominal Central Bank policy interest rates—where conventional rate cuts run out of room and unconventional Open-Market QE must take over.",
+            "plain": "Nominal interest rates cannot easily fall below 0% because people can simply hold zero-interest cash or deposits instead of lending at a guaranteed loss. When a recession pushes desired rates to 0%, the economy hits the Zero Lower Bound.",
+            "intuition": "Hitting the ZLB is like pressing the gas pedal all the way to the floorboard—if the car is still slowing down, you need a secondary boost (QE / Open Market Purchases).",
+            "model_rule": "All monetary rules enforce policy_rate >= 0.0 naturally (with no arbitrary upper cap). Under ngdp_level / ngdp_growth, when policy_rate ≤ 0.25% and nominal spending stays >1% below target, the Fed triggers zero-sum ZLB Open-Market QE purchases.",
+            "formula": "policy_rate = max(0.0, target_rate)   |   ZLB QE triggers when policy_rate ≤ 0.25% ∧ gap < −1%",
+            "identifiers": ["policy_rate", "_fed_omo_buy_tbills()"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "ZLB & Unconventional QE",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"# Automatic Monetary Policy Open-Market", "ZLB OMO / QE trigger"),
+                src("clean_sfc_v5_0.py", r"def _fed_omo_buy_tbills", "_fed_omo_buy_tbills()"),
+            ],
+            "findings": [
+                "50-seed adversarial stress gates test every mode across extreme 0.5% ZLB-to-16% Volcker rate swings with 0 crashes and $0.00 SFC drift.",
+                "Experiment 4: ZLB OMO + level-target expectations allow 4% NGDPLT to escape deflation traps cleanly without permanent base drift.",
+            ],
+            "reports": [rep("exp4_ngdp_century.html"), rep("exp3_fed_dominance.html")],
+            "chapters": [ch("ch09-exp1-3-ior-fed"), ch("ch10-ngdp-gold-hub")],
+            "related": ["QE", "OMO", "NGDPLT", "Taylor Rule"],
+        },
+        {
+            "id": "OMO",
+            "abbr": "OMO",
+            "matches": ["OMOs", "OMO"],
+            "ci": False,
+            "full": "Open Market Operations",
+            "category": "Monetary",
+            "short": "Central Bank purchases or sales of sovereign T-bills in exchange for commercial bank reserves—expanding or contracting the monetary base via exact zero-sum SFC asset swaps.",
+            "plain": "When the Central Bank wants to inject liquidity into the banking system, it buys Treasury bills from banks or households and pays with newly created reserves. To drain liquidity, it sells T-bills back and absorbs reserves.",
+            "intuition": "An OMO is a pure asset swap (swapping government bonds for central bank cash)—no private agent's net worth is conjured out of thin air, keeping double-entry accounting exact.",
+            "model_rule": "Executed in Step 8.5 via _fed_omo_buy_tbills() (buying private T-bills first, with a zero-debt Friedman monetary-dividend fallback if private T-bills are exhausted) and _fed_omo_sell_tbills() to unwind excess reserves under NGDPLT, Friedman k%, or Gold Standard cover defense.",
+            "formula": "OMO Buy: Fed.tbills += Δ, Bank.tbills −= Δ, Bank.reserves += Δ, Fed.reserve_liab −= Δ   (NetSum = 0)",
+            "identifiers": ["_fed_omo_buy_tbills()", "fed_omo_cents", "base_money_k"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "Step 8.5 Monetary Policy OMOs",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def _fed_omo_buy_tbills", "_fed_omo_buy_tbills()"),
+                src("clean_sfc_v5_3.py", r"# Automatic Monetary Policy Open-Market", "Step 8.5 OMO Execution"),
+            ],
+            "findings": [
+                "Experiment 4: Exact zero-sum OMOs power both ZLB QE under NGDPLT and steady base-money expansion under the Friedman k% rule with $0.00 SFC drift.",
+                "Experiment 5: Under the Gold Standard, breaching statutory cover triggers contractionary OMO T-bill sales and discount-window recalls.",
+            ],
+            "reports": [rep("exp4_ngdp_century.html"), rep("exp5_gold_standard.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["QE", "ZLB", "Friedman k%", "NGDPLT", "SFC"],
+        },
+        {
+            "id": "QE",
+            "abbr": "QE",
+            "matches": ["QE"],
+            "ci": False,
+            "full": "Quantitative Easing",
+            "category": "Monetary",
+            "short": "Large-scale Central Bank Open-Market asset purchases conducted at the Zero Lower Bound (0% interest rates) to inject bank reserves and restore nominal demand.",
+            "plain": "When interest rates hit 0% (the ZLB) and the economy is still depressed, the Central Bank uses QE—buying government bonds in exchange for bank reserves (or issuing a zero-debt monetary dividend when bonds are scarce) to keep credit and spending flowing.",
+            "intuition": "QE is monetary policy's backup engine once interest-rate cuts hit zero, automatically unwinding again once the economy recovers above target.",
+            "model_rule": "Under ngdp_level (when e_lvl < −1%) or ngdp_growth (when e_gr < −1%) at policy_rate ≤ 0.25%, the Fed buys private T-bills via _fed_omo_buy_tbills(allow_helicopter_fallback=True) and sells them back once e_lvl > +1%.",
+            "formula": "QE_target = proportional to NGDP shortfall when policy_rate ≤ 0.25%",
+            "identifiers": ["_fed_omo_buy_tbills()", "fed_omo_cents"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "ZLB QE & Automatic Unwind",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"# Automatic Monetary Policy Open-Market", "ZLB QE Trigger"),
+                src("clean_sfc_v5_0.py", r"def _fed_omo_buy_tbills", "_fed_omo_buy_tbills()"),
+            ],
+            "findings": [
+                "Experiment 4: Automatic ZLB QE + unwind under NGDPLT prevents prolonged deflationary slumps without creating permanent balance-sheet bloat.",
+            ],
+            "reports": [rep("exp4_ngdp_century.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["OMO", "ZLB", "NGDPLT", "Option C"],
+        },
+        {
+            "id": "UBI",
+            "abbr": "UBI",
+            "matches": ["UBI"],
+            "ci": False,
+            "full": "Universal Basic Income (Zero-Debt UBI Dividend)",
+            "category": "Fiscal",
+            "short": "A tax-free equal cash dividend paid automatically to every living adult citizen whenever Treasury has $0 public debt and excess cash above its lean working buffer.",
+            "plain": "In high-tax economies, if the government simply hoards budget surpluses forever, it drains cash out of the private sector like a vacuum cleaner. Instead, once Treasury pays off 100% of public debt, every extra surplus dollar is returned evenly to all living adults as a Zero-Debt UBI.",
+            "intuition": "Think of Alaska's Permanent Fund dividend funded strictly by genuine budget surpluses—never by borrowing or printing money.",
+            "model_rule": "After Step 6 taxes and transfers, Treasury first retires all outstanding T-bills. Once tbill_liab == 0 and tsa_fed > 0.85 × non_interest_outlays, the excess cash is divided evenly across all living adult citizens via zero-sum bank-reserve transfers.",
+            "formula": "If T-bills == $0 and TSA > 0.85 · Outlays:  UBI_adult = (TSA − 0.85 · Outlays) / N_adults",
+            "identifiers": ["ubi_per_adult_usd", "ubi_k", "real_ubi_per_adult_avg"],
+            "rules_anchor": "sec-fiscal-tax-ubi",
+            "rules_label": "Surplus Debt Retirement & Zero-Debt UBI",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"# Zero-Debt UBI Surplus Distribution", "Zero-Debt UBI Distribution"),
+                src("clean_sfc_v5_3.py", r"ubi_per_adult_usd", "UBI Telemetry"),
+            ],
+            "findings": [
+                "Vice 60-Yr Study: Zero-Debt UBI at Tax 55% slashes distressed hazardous vice-service supply by 78%–80% while lowering wealth inequality.",
+                "Experiment 6: #6 Exp 4 UBI Control ($53.8 real UBI/adult, Tax 55%, gov_spend=1.00) delivered the century's lowest Gini (0.3497) and highest longevity (87.7y LE); diverting that surplus into gov_spend=1.50 cut UBI 6× ($8.9) and lowered century TFP & population.",
+            ],
+            "reports": [rep("exp6_longevity_century.html"), rep("vice_markets_60y.html"), rep("fiscal_v55_explorer.html"), rep("exp2_v56_tax_rrr.html")],
+            "chapters": [ch("ch07-fiscal-ubi-optionc"), ch("ch08-vice-markets"), ch("ch10-ngdp-gold-hub")],
+            "related": ["TSA", "Gini", "Spending Coupling", "B2G"],
+        },
+        {
+            "id": "TSA",
+            "abbr": "TSA",
+            "matches": ["TSA"],
+            "ci": False,
+            "full": "Treasury Single Account (tsa_fed)",
+            "category": "Fiscal",
+            "short": "The government's checking account held at the Central Bank—receiving all tax revenues and bond auction proceeds, and paying all public payroll, B2G procurement, transfers, and debt service.",
+            "plain": "Just as citizens hold checking deposits at commercial banks, the Treasury holds its cash in the Treasury Single Account (TSA) at the Central Bank. Under a hard budget constraint (No Fed Backstop), Treasury can only spend what it actually has in its TSA.",
+            "intuition": "TSA is the government's real-time checkbook: taxes and T-bill sales refill it; teachers, police, pensions, T-bill coupons, UBI, and sterilized IOR draw from it.",
+            "model_rule": "Bilateral SFC pair ('Treasury', 'tsa_fed') ↔ ('Fed', 'tsa_liab'), starting at exactly $0 at t=0. When fed_backstop=False, mandatory outlays pro-rate to available TSA if private T-bill auctions fall short; when sterilize_ior=True, IOR is paid strictly out of TSA.",
+            "formula": "Ledger('Treasury', 'tsa_fed') + Ledger('Fed', 'tsa_liab') == 0   (exact penny identity)",
+            "identifiers": ["tsa_fed", "tsa_liab", "sterilize_ior"],
+            "rules_anchor": "sec-sovereign-bonds",
+            "rules_label": "Treasury TSA & Hard Budget Constraint",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"tsa_fed", "TSA Ledger Usage"),
+                src("clean_sfc_v5_0.py", r"def _auction_treasury_to_private", "Primary T-Bill Auction"),
+            ],
+            "findings": [
+                "Experiment 4: Routing IOR through Treasury TSA (sterilize_ior=True) guarantees zero net base-money creation, eliminating Neo-Fisherian inflation completely.",
+                "v5.5 Fiscal Study: Separating TSA cash solvency from Fed monetization cleanly distinguishes sovereign restructuring (No Backstop) from Option C inflation.",
+            ],
+            "reports": [rep("fiscal_v55_explorer.html"), rep("exp4_ngdp_century.html"), rep("sovereign_century_2x2.html")],
+            "chapters": [ch("ch07-fiscal-ubi-optionc"), ch("ch10-ngdp-gold-hub")],
+            "related": ["SFC", "IOR", "UBI", "SovD", "Option C", "B2G"],
+        },
+        {
+            "id": "FDIC",
+            "abbr": "FDIC",
+            "matches": ["FDIC"],
+            "ci": False,
+            "full": "Federal Deposit Insurance Corporation (4-Tier Resolution)",
+            "category": "Banking",
+            "short": "The industry-funded bank failure resolution agency protecting household deposits up to $12,000 while imposing costly shareholder wipeouts, uninsured bail-ins, and assessment surcharges.",
+            "plain": "When a commercial bank goes insolvent (CAR < 3%), the FDIC takes it into 8-quarter receivership so payments don't freeze, but resolution is genuinely costly: shareholders are wiped out, large uninsured depositors take haircuts above $12,000, the industry FDIC fund pays next, and any Treasury bridge loan must be repaid via higher bank fees.",
+            "intuition": "No magic free bailouts: every dollar used to recapitalize a failed bank comes from real agents on the double-entry ledger.",
+            "model_rule": "Triggered when CAR < 3.0% in _resolve_bank_if_failed(): (1) equity wipeout + insider equity_shares clawback (≤20% of gap), (2) uninsured depositor bail-in (≤18% above $12k cap), (3) FDIC insurance fund drawdown, (4) Treasury bridge credit (fdic_deficit_cents) freezing bank dividends until repaid.",
+            "formula": "RecapGap = max($25k, 8.5% · RWA) − BankEquity   →   Tier1(Shareholders) → Tier2(Uninsured) → Tier3(FDIC Fund) → Tier4(Bridge)",
+            "identifiers": ["_resolve_bank_if_failed()", "FDIC_INSURANCE_CAP_CENTS", "fdic_fund_k", "fdic_deficit_k"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "4-Tier Costly FDIC Resolution",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"def _resolve_bank_if_failed", "_resolve_bank_if_failed()"),
+            ],
+            "findings": [
+                "v5.4 Grid: Raising unremunerated RRR 0%→50% increased FDIC bailouts 11×.",
+                "Experiment 1: Turning IOR On dropped bank failures to 0.00 at 10% RRR and eliminated chronic FDIC deficits.",
+            ],
+            "reports": [rep("policy_grid_tax_rrr.html"), rep("exp1_ior_rrr.html"), rep("exp3_fed_dominance.html")],
+            "chapters": [ch("ch03-explorer-banks"), ch("ch09-exp1-3-ior-fed")],
+            "related": ["CAR", "SVB", "IOR", "RRR", "SFC"],
+        },
+        {
+            "id": "LE",
+            "abbr": "LE",
+            "matches": ["LE"],
+            "ci": False,
+            "full": "Period Life Expectancy (18 + e18)",
+            "category": "Demographics",
+            "short": "Actuarial expected total lifespan (in years) implied by current age-specific illness and malnutrition mortality hazards, computed via an exact Markov survival life table from age 18.",
+            "plain": "Period Life Expectancy asks: 'If a newly minted 18-year-old lived their entire life under this quarter's medical technology, health care coverage, and food availability, how old would they live on average?'",
+            "intuition": "Unlike raw average death age (which lags decades behind breakthroughs), Period LE responds immediately to medical TFP gains and drops sharply during famines.",
+            "model_rule": "Computed in compute_period_life_expectancy_yrs() by integrating exact quarterly survival probabilities across age brackets using illness_age_params() and current med_frontier_tfp / nutrition hazards—with zero hardcoded age-death cap.",
+            "formula": "LE = 18 + e_18 = 18 + (1/4) · Σ_{a=72..480} S(a),   S(a+1) = S(a) · exp(−h_q(a))",
+            "identifiers": ["period_life_exp_yrs", "le_end_yrs", "le_last5y_avg_yrs", "compute_period_life_expectancy_yrs()"],
+            "rules_anchor": "sec-citizens-demographics",
+            "rules_label": "Illness-Driven Aging & Mortality",
+            "sources": [
+                src("explorer_v53.py", r"def compute_period_life_expectancy_yrs", "compute_period_life_expectancy_yrs()"),
+                src("clean_sfc_v5_0.py", r"def illness_age_params", "illness_age_params()"),
+            ],
+            "findings": [
+                "Grain & Malthus Upgrade: Adding 50/50 grain storage, pantries, and merchant arbitrage cut famine LE dips (<70y) by 68%–77%.",
+                "Experiment 6: #6 Exp 4 UBI Control averaged 87.7y LE at Year 100 and reached 101.4y in Seed 202 (MedTFP 3.05).",
+            ],
+            "reports": [rep("exp6_longevity_century.html"), rep("macro_explorer_v53.html"), rep("vice_markets_60y.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["MedTFP", "FarmTFP", "CoRes", "UBI"],
+        },
+        {
+            "id": "Gini",
+            "abbr": "Gini",
+            "matches": ["Gini"],
+            "ci": False,
+            "full": "Wealth Gini Coefficient",
+            "category": "Metrics",
+            "short": "Standard 0-to-1 measure of household net-worth inequality, where 0.00 means every adult holds identical net worth and 1.00 means one person holds 100% of wealth.",
+            "plain": "The Gini coefficient summarizes the entire wealth ladder in one number. Values around 0.35–0.45 indicate a relatively broad middle class; values climbing above 0.65–0.80 signal heavy wealth concentration among top owners.",
+            "intuition": "Watch Gini alongside multi-heir inheritance, broad equity ownership, progressive taxes, and Zero-Debt UBI.",
+            "model_rule": "Computed across all living adult citizens' comprehensive net worth (deposits + T-bills + corporate bonds + housing + land + gold coins + equity shares minus loans/mortgages) in compute_gini().",
+            "formula": "Gini = Σ_i Σ_j |w_i − w_j| / (2 · N · Σ_i w_i) ∈ [0, 1]",
+            "identifiers": ["wealth_gini", "networth_gini", "top1_wealth_share_pct", "compute_gini()"],
+            "rules_anchor": "sec-citizens-demographics",
+            "rules_label": "Multi-Heir Estates & Broad Equity",
+            "sources": [
+                src("explorer_v53.py", r"def compute_gini", "compute_gini()"),
+                src("clean_sfc_v5_0.py", r"def _settle_estate_sfc", "_settle_estate_sfc()"),
+            ],
+            "findings": [
+                "First-Principles Overhaul (Ch. 4): Multi-heir estate splitting and broad equity_shares ended runaway landlord-caste concentration.",
+                "Experiment 6: #6 Exp 4 UBI Control achieved the century's lowest wealth inequality (Gini = 0.3497) while leading TFP and longevity.",
+            ],
+            "reports": [rep("exp6_longevity_century.html"), rep("exp2_v56_tax_rrr.html"), rep("fiscal_v55_explorer.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch07-fiscal-ubi-optionc")],
+            "related": ["UBI", "MPC", "CoRes", "LE"],
+        },
+        {
+            "id": "CoRes",
+            "abbr": "CoRes",
+            "matches": ["CoRes"],
+            "ci": False,
+            "full": "Parental Co-Residence Share",
+            "category": "Demographics",
+            "short": "The percentage of adults (specifically young adults ages 18–26) living rent-free in a parent's owned home while saving for rent or a 20% down payment.",
+            "plain": "When home prices or rents jump relative to entry-level wages, young adults can't immediately afford a 20%-down mortgage or standalone apartment—so more stay with their parents until they build savings.",
+            "intuition": "CoRes is a real-time housing-affordability thermometer: high CoRes signals tight starter-home supply or high mortgage barriers.",
+            "model_rule": "Young non-owners (18–26) climb a 3-stage housing ladder: (1) parental co-residence (living_with_parent_id), (2) renting from landlords, or (3) buying an indivisible ≥1.0-unit starter home once passing 20%-down, 40%-DTI, and Rent-vs.-Buy user-cost checks.",
+            "formula": "CoRes% = 100 · count(c.living_with_parent_id is not None) / N_adults",
+            "identifiers": ["living_with_parent_id", "co_residing_young_adults", "cores_end_pct"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "3-Stage Housing Ladder",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"living_with_parent_id", "Parental Co-Residence"),
+                src("clean_sfc_v5_3.py", r"def _buy_whole_resale_listing", "_buy_whole_resale_listing()"),
+            ],
+            "findings": [
+                "Experiment 6 tracks CoRes across 100 years alongside fertility and homeownership: faster credit & housing expansion (#3 High-Growth) eases household formation bottlenecks.",
+            ],
+            "reports": [rep("exp6_longevity_century.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch02-repo-upgrades")],
+            "related": ["DOM", "REO", "LE", "Gini"],
+        },
+        {
+            "id": "BSh",
+            "abbr": "BSh",
+            "matches": ["BSh"],
+            "ci": False,
+            "full": "Corporate Bond Share of Firm Debt",
+            "category": "Banking",
+            "short": "The percentage of total business debt funded directly by households via the corporate bond market rather than through commercial bank loans.",
+            "plain": "Firms can finance factories and tractors either by borrowing from commercial banks or by issuing corporate bonds directly to saving households. BSh measures how much corporate credit has 'disintermediated' out of the banking system into direct bond markets.",
+            "intuition": "When statutory reserve requirements (RRR) rise toward narrow banking (80%–100%), bank loans shrink and BSh rises naturally as households lend straight to firms.",
+            "model_rule": "Computed from the 10th bilateral SFC pair (corp_bonds / corp_bond_liab) vs. firm bank loans (loan_liab): primary and secondary bond clearing uses two-pointer matching and net-worth-rising household default aversion.",
+            "formula": "BSh% = 100 · CorpBonds / max($1, FirmBankLoans + CorpBonds)",
+            "identifiers": ["bond_share_of_firm_debt_end_pct", "corp_bonds_k", "corp_bond_yield_pct"],
+            "rules_anchor": "sec-corp-bonds-land",
+            "rules_label": "Corporate Bond Market (10th SFC Pair)",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def _match_two_pointer_corp_bonds", "_match_two_pointer_corp_bonds()"),
+                src("clean_sfc_v5_0.py", r"def _household_default_aversion", "_household_default_aversion()"),
+            ],
+            "findings": [
+                "Experiment 1: At 80% near-narrow banking + IOR On, BSh surged to 51.5%—proving household corporate bonds smoothly absorb credit disintermediation with lower bank failure risk.",
+                "Moderate-wealth households supply ~75%–90% of corporate bond credit due to net-worth-rising default aversion.",
+            ],
+            "reports": [rep("exp1_ior_rrr.html"), rep("exp2_v56_tax_rrr.html"), rep("policy_grid_tax_rrr.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch09-exp1-3-ior-fed")],
+            "related": ["RRR", "IOR", "SFC", "CapEx"],
+        },
+        {
+            "id": "DS/Tx",
+            "abbr": "DS/Tx",
+            "matches": ["DS/Tx"],
+            "ci": False,
+            "full": "Sovereign Debt Service / Tax Revenue Ratio",
+            "category": "Fiscal",
+            "short": "Quarterly government T-bill interest payments divided by total tax revenue—the sharpest early warning gauge of a sovereign debt spiral or fiscal dominance.",
+            "plain": "Debt-to-GDP alone doesn't tell you whether a government can pay its bills—interest rates matter too. DS/Tx asks: what slice of every tax dollar collected is immediately consumed just paying interest on existing government debt?",
+            "intuition": "At 5% DS/Tx, interest is a minor line item; past 40%–100%+ DS/Tx, bond vigilantes demand ever-higher yields and the Treasury approaches default or monetization.",
+            "model_rule": "Measured across experiments as 100 × (quarterly Treasury T-bill coupon interest) / (quarterly tax revenue collected).",
+            "formula": "DS/Tx% = 100 · TBillInterest_q / max($0.01, TaxRevenue_q)",
+            "identifiers": ["debt_service_to_tax_avg_pct", "debt_service_to_tax_end_pct", "tbills_total_k"],
+            "rules_anchor": "sec-sovereign-bonds",
+            "rules_label": "Sovereign Yields & Debt Sustainability",
+            "sources": [
+                src("run_sovereign_century.py", r"debt_service_to_tax_end_pct =", "DS/Tx Calculation"),
+                src("run_ngdp_century_experiment.py", r'"debt_service_to_tax_avg_pct"', "Exp 4 DS/Tx Metric"),
+            ],
+            "findings": [
+                "Sovereign 100-Yr Study: Low-tax chronic deficits under market-clearing auctions push sovereign yields above 20%–25%, driving DS/Tx into fiscal stress.",
+                "Experiment 4: Under Fed Backstop (Option C), spiking DS/Tx forces monetization and breaks NGDPLT (Sargent–Wallace unpleasant monetarist arithmetic).",
+            ],
+            "reports": [rep("sovereign_century_2x2.html"), rep("fiscal_v55_explorer.html"), rep("exp4_ngdp_century.html")],
+            "chapters": [ch("ch06-policy-grid-sovereign"), ch("ch07-fiscal-ubi-optionc")],
+            "related": ["SovD", "Option C", "TSA", "GDP"],
+        },
+        {
+            "id": "HANK",
+            "abbr": "HANK",
+            "matches": ["HANK"],
+            "ci": False,
+            "full": "Heterogeneous-Agent New Keynesian (Forward Guidance)",
+            "category": "Monetary",
+            "short": "Macroeconomic framework where rich vs. liquidity-constrained households respond differently to interest rates, fiscal transfers, and pre-announced future policy shifts.",
+            "plain": "In real economies, a paycheck-to-paycheck renter spends almost every extra dollar immediately, while a wealthy saver rebalances bonds and times home purchases around announced future rate hikes. HANK models capture these rich distributional transmission channels.",
+            "intuition": "Announcing a rate hike one quarter ahead makes aspiring homebuyers rush to lock in mortgages today (rate-lock urgency) while savers shift into higher-yield T-bills.",
+            "model_rule": "Citizens observe pre-announced next-quarter policy via announce_next_policy() / set_forward_guidance(), feeding directly into Rent-vs.-Buy mortgage rate-lock urgency, Stone–Geary intertemporal savings, and portfolio allocation across heterogeneous wealth tiers.",
+            "formula": "Forward rate gap Δr_fwd = E[r_{t+1}] − r_t shifts homebuying urgency & savings relative price rp_save",
+            "identifiers": ["announce_next_policy()", "exp_next_rate", "set_forward_guidance()"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "HANK Forward Guidance & Savings",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def announce_next_policy", "announce_next_policy()"),
+                src("clean_sfc_v5_0.py", r"def _household_portfolio_shares", "_household_portfolio_shares()"),
+            ],
+            "findings": [
+                "Experiment 4: Regime-aware forward expectations make NGDPLT dramatically more credible—agents anticipate counter-cyclical policy before inflation or deflation snowballs.",
+            ],
+            "reports": [rep("exp4_ngdp_century.html"), rep("fiscal_v55_explorer.html")],
+            "chapters": [ch("ch01-origin"), ch("ch07-fiscal-ubi-optionc")],
+            "related": ["AB-SFC", "MPC", "NGDPLT", "CPI"],
+        },
+        {
+            "id": "DOM",
+            "abbr": "DOM",
+            "matches": ["DOM"],
+            "ci": False,
+            "full": "Days / Quarters on Market (Housing Order Book)",
+            "category": "Real Economy",
+            "short": "How long an individual unsold whole-home listing has sat on the housing order book—driving progressive seller ask-price markdowns with zero artificial price floors.",
+            "plain": "Just like real estate listings on Zillow, a house that sits unsold quarter after quarter has to cut its asking price until an actual buyer clears the order book. Cash-distressed sellers mark down faster than patient empty-nesters.",
+            "intuition": "Rising average DOM signals a frozen or cooling housing market before headline transaction prices fully adjust.",
+            "model_rule": "Every listed whole home (inherited, empty-nester downsize, or BTL fire-sale) tracks persistent dom_qtrs and cuts its reservation ask price by −3.2%/qtr (−5.5% to −6.5%/qtr when distressed) with no hardcoded floor; cleared sales set VWAP house_price.",
+            "formula": "ask_{t+1} = ask_t · (1 − δ_markdown),   δ = 3.2%/qtr (5.5%–6.5%/qtr distressed)",
+            "identifiers": ["dom_qtrs", "avg_listing_dom_qtrs", "unsold_home_listings"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "Order-Book Whole-Home Resales",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"dom_qtrs", "DOM Markdowns"),
+                src("clean_sfc_v5_3.py", r"def _buy_whole_resale_listing", "_buy_whole_resale_listing()"),
+            ],
+            "findings": [
+                "Removing hardcoded house-price floors and using DOM-driven order books allowed genuine rate-hike housing corrections and BTL deleveraging waves.",
+            ],
+            "reports": [rep("macro_explorer_v53.html"), rep("exp5_gold_standard.html")],
+            "chapters": [ch("ch02-repo-upgrades"), ch("ch03-explorer-banks")],
+            "related": ["REO", "CoRes", "CAR"],
+        },
+        {
+            "id": "REO",
+            "abbr": "REO",
+            "matches": ["REO"],
+            "ci": False,
+            "full": "Real Estate Owned (Foreclosed Bank Collateral)",
+            "category": "Banking",
+            "short": "Foreclosed homes seized by commercial banks after borrower mortgage defaults—liquidated into the housing market to recover unpaid mortgage principal.",
+            "plain": "When a homeowner or leveraged landlord cannot pay their mortgage, the bank forecloses on the property. The home becomes 'Real Estate Owned' (REO) collateral that the bank sells off to recoup part of its loss, writing off any remaining shortfall directly against bank equity.",
+            "intuition": "During deflation or severe rate spikes, waves of REO foreclosures simultaneously depress home prices and eat into bank CAR.",
+            "model_rule": "In Step 6 mortgage servicing, insolvent borrowers default, transferring housing collateral into bank REO recovery at market clearing values while posting exact zero-sum mortgage write-offs against bank_equity.",
+            "formula": "BankLoss = max(0, MortgageLiab − REO_Recovery)   →   deducted directly from BankEquity",
+            "identifiers": ["foreclosures", "btl_foreclosures", "reo_recovery"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "Mortgage Defaults & REO Recovery",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"reo_", "REO Foreclosure Recovery"),
+                src("clean_sfc_v5_3.py", r"def _resolve_bank_if_failed", "Bank Equity Solvency"),
+            ],
+            "findings": [
+                "Experiment 5 (Gold Standard): Secular deflation triggered a 5.7× Fisher debt-deflation foreclosure surge in deflation quarters (976 vs 393 under NGDPLT, p = 0.041).",
+            ],
+            "reports": [rep("exp5_gold_standard.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch02-repo-upgrades"), ch("ch10-ngdp-gold-hub")],
+            "related": ["DOM", "CAR", "FDIC", "Golden Fetters"],
+        },
+        {
+            "id": "CapEx",
+            "abbr": "CapEx",
+            "matches": ["CapEx"],
+            "ci": False,
+            "full": "Capital Expenditure",
+            "category": "Real Economy",
+            "short": "Business spending to purchase physical structures (factories, barns) and machinery (tractors, equipment) that expand productive capacity.",
+            "plain": "CapEx is real investment in physical tools and buildings. Unlike payroll or raw materials consumed immediately, CapEx adds durable capital that produces output over many future quarters while gradually depreciating.",
+            "intuition": "High ROI and affordable credit spur CapEx booms; idle capital produces $0 output while still depreciating, naturally generating realistic boom-and-bust investment cycles.",
+            "model_rule": "Firms set desired structures and machinery in cost-minimizing proportions from profitable order gaps with zero hardcoded CapEx speed cap—bounded organically by cash, bank loans, corporate bonds, and physical CONSTRUCTION/MACHINERY inventory.",
+            "formula": "K_eff = S^0.40 · M^0.60 (non-farm)   |   Depreciates 4.0%/qtr (machinery), 1.25%/qtr (structures)",
+            "identifiers": ["capex_rd_k", "real_capex_rd_per_adult_avg", "_effective_capital()"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Uncapped Physical CapEx",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"# 5\. Physical-Capacity Production", "Physical Capacity & CapEx"),
+                src("clean_sfc_v5_3.py", r"def _effective_capital", "_effective_capital()"),
+            ],
+            "findings": [
+                "First-Principles Overhaul (Ch. 4): Replacing Cobb–Douglas with physical-capacity CapEx eliminated artificial 31% machinery ROI and drove realistic capital deepening.",
+            ],
+            "reports": [rep("macro_explorer_v53.html"), rep("policy_grid_tax_rrr.html")],
+            "chapters": [ch("ch04-first-principles")],
+            "related": ["TFP", "R&D", "BSh", "FarmTFP"],
+        },
+        {
+            "id": "R&D",
+            "abbr": "R&D",
+            "matches": ["R&D"],
+            "ci": False,
+            "full": "Research & Development",
+            "category": "Real Economy",
+            "short": "Firm investment paid 100% directly to doctors (MEDICAL) and engineers (ENG) to push out technological TFP frontiers and diffuse innovations.",
+            "plain": "Profitable firms allocate a share of revenues to R&D—paying doctors to discover better medical treatments (MedTFP) and engineers to invent better tractors, energy, and machines (FarmTFP & Mean TFP).",
+            "intuition": "Because R&D competes for the same skilled labor and financing pool as public payroll and sovereign borrowing, policies that crowd out private investment slow down century-long technological progress.",
+            "model_rule": "MEDICINE firms pay 100% of rd_budget directly to MEDICAL specialists; the other 8 sectors pay 100% directly to ENG specialists. Frontier gains follow Jones (1995) difficulty scaling with Cohen–Levinthal absorptive diffusion.",
+            "formula": "ΔTFP_frontier ∝ (R&D_effort)^λ / (TFP_frontier)^φ   (Jones 1995 + Cohen–Levinthal diffusion)",
+            "identifiers": ["rd_budget", "rd_active_firms", "economy_mean_tfp", "med_frontier_tfp"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "100% Direct Doctor & Engineer R&D",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"rd_budget", "Direct R&D Allocation"),
+            ],
+            "findings": [
+                "Experiment 6: Over-scaling gov_spend to 1.45–1.65 forced NGDP targeting to hold interest rates +2.3 to +4.4 pp higher and crowded out private R&D, stalling Mean TFP at 1.508 vs 2.943 in #6 Exp 4 UBI Control.",
+            ],
+            "reports": [rep("exp6_longevity_century.html"), rep("sovereign_century_2x2.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
+            "related": ["TFP", "MedTFP", "FarmTFP", "CapEx"],
+        },
+        {
+            "id": "LogRMS",
+            "abbr": "LogRMS",
+            "matches": ["LogRMS"],
+            "ci": False,
+            "full": "Log Root-Mean-Square Path Error",
+            "category": "Metrics",
+            "short": "Percentage root-mean-square deviation of log actual NGDP (or base money) from its deterministic target trajectory across an entire 100-year simulation—penalizing cumulative base drift.",
+            "plain": "If a Central Bank promises 4% nominal growth per year over a century, LogRMS measures how tightly actual dollar GDP actually hugged that target line across all 400 quarters. Smaller is strictly better.",
+            "intuition": "Using logs treats +50% overshoot and −33% undershoot symmetrically, exposing 'bygones-be-bygones' base drift that single-year YoY averages hide.",
+            "model_rule": "Computed over all post-Year-1 quarters (q = 5..400) in Experiment 4 and Experiment 6 from quarterly log gaps e_lvl = ln(NGDP_t / NGDP*_t).",
+            "formula": "LogRMS% = 100 · sqrt( (1/T) · Σ_t [ ln(Y_t / Y*_t) ]² )",
+            "identifiers": ["ngdp_log_gap_rms_pct", "base_money_log_gap_rms_pct"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "Nominal Anchor Performance Metric",
+            "sources": [
+                src("run_ngdp_century_experiment.py", r"ngdp_log_gap_rms =", "LogRMS Formula"),
+            ],
+            "findings": [
+                "Experiment 4: 4% NGDPLT achieved 28.7% century LogRMS, crushing NGDP Growth (114.8%, −86.1 pp), Fixed Rate (114.5%, −85.8 pp), Taylor Rule, and Friedman Base Growth.",
+            ],
+            "reports": [rep("exp4_ngdp_century.html"), rep("exp6_longevity_century.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["NGDPLT", "NGDPRT", "NGDP", "CAGR", "YoY"],
+        },
+        {
+            "id": "CAGR",
+            "abbr": "CAGR",
+            "matches": ["CAGR"],
+            "ci": False,
+            "full": "Compound Annual Growth Rate",
+            "category": "Metrics",
+            "short": "The smoothed constant annual percentage growth rate connecting a starting value to an ending value over a multi-year or 100-year horizon.",
+            "plain": "Instead of averaging bumpy quarter-to-quarter swings, CAGR tells you the exact steady yearly rate (like +3.2%/yr inflation or +4.0%/yr NGDP) that would take the economy from Year 1 to Year 100.",
+            "intuition": "A 2% difference in CAGR looks tiny in one year, but over a 100-year century run it compounds into a 7.2× difference in nominal scale!",
+            "model_rule": "Computed across 40-year, 60-year, and 100-year experiment horizons for CPI inflation, NGDP, real output, and base money.",
+            "formula": "CAGR% = 100 · ( (X_end / X_start)^(1 / Years) − 1 )",
+            "identifiers": ["cpi_inflation_cagr_pct", "ngdp_cagr_pct"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "Long-Run Growth & Inflation",
+            "sources": [
+                src("run_policy_grid.py", r"cpi_inflation_cagr_pct", "CPI CAGR"),
+                src("run_ngdp_century_experiment.py", r"ngdp_cagr_pct", "NGDP CAGR"),
+            ],
+            "findings": [
+                "Experiment 5: Gold Standard averaged +0.70%/yr century CPI CAGR vs. +3.22%/yr under 4% NGDPLT (p = 0.043).",
+            ],
+            "reports": [rep("exp4_ngdp_century.html"), rep("exp5_gold_standard.html"), rep("policy_grid_tax_rrr.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["YoY", "CPI", "NGDP", "LogRMS"],
+        },
+        {
+            "id": "YoY",
+            "abbr": "YoY",
+            "matches": ["YoY"],
+            "ci": False,
+            "full": "Year-over-Year (4-Quarter Change)",
+            "category": "Metrics",
+            "short": "Percentage change in a macro metric compared to the exact same quarter one year (4 quarters) earlier—eliminating single-quarter noise.",
+            "plain": "Because the simulator steps in quarters, comparing Quarter 40 to Quarter 36 gives the clean trailing 12-month ('Year-over-Year') rate of inflation or nominal GDP growth.",
+            "intuition": "Central banks look at YoY CPI and YoY NGDP growth so one noisy harvest quarter doesn't trigger whipsaw policy moves.",
+            "model_rule": "Used directly as the inflation input to the Taylor Rule (inflation_ann_pct) and the growth-gap input to NGDP Level / Growth Targeting (ngdp_yoy_pct).",
+            "formula": "YoY% = 100 · (X_t / X_{t−4} − 1)",
+            "identifiers": ["ngdp_yoy_pct", "inflation_ann_pct"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "Quarterly Monetary Feedback",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"ngdp_yoy_pct", "ngdp_yoy_pct"),
+            ],
+            "findings": [
+                "Experiment 4: Targeting YoY growth alone (NGDPRT) allows cumulative level drift, whereas pairing YoY feedback with a level anchor (NGDPLT) keeps century tracking tight.",
+            ],
+            "reports": [rep("exp4_ngdp_century.html"), rep("exp5_gold_standard.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["CAGR", "CPI", "NGDPRT", "Taylor Rule"],
+        },
+        {
+            "id": "MPC",
+            "abbr": "MPC",
+            "matches": ["MPC"],
+            "ci": False,
+            "full": "Marginal Propensity to Consume",
+            "category": "Real Economy",
+            "short": "The fraction of an additional dollar of income or liquid cash that a household spends on goods and services rather than saving—tapering smoothly as net worth rises.",
+            "plain": "Low- and middle-wealth households spend most of an extra dollar on food, clothes, medicine, and services (high MPC), while ultra-wealthy households save most of an extra dollar in financial assets or real estate (low goods MPC).",
+            "intuition": "Wealth-tapering MPC is why transferring cash broadly (UBI or Option C flight by moderate-wealth households) moves consumer goods demand far more than windfalls to the top 1%.",
+            "model_rule": "In Step 7 Stone–Geary / CES supernumerary allocation (σ = 1.55), spendable cash propensity tapers smoothly with household net worth while savings weight rises with best_real_return and falls under Option C monetization.",
+            "formula": "ΔConsumption = MPC(NetWorth, r_real) · ΔResources   (MPC declines smoothly with NW / w_nat)",
+            "identifiers": ["work_hours_frac", "best_real_return", "supernumerary"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "Stone–Geary / CES & Wealth-Tapering MPC",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"# Single-Pass Stone-Geary Subsistence", "Stone–Geary / CES Allocation"),
+            ],
+            "findings": [
+                "v5.5 Fiscal Study: Under Option C monetization, higher-MPC moderate-wealth households spend down nominal cash buffers into real goods—driving real CPI inflation that erodes Debt/GDP.",
+            ],
+            "reports": [rep("fiscal_v55_explorer.html"), rep("exp2_v56_tax_rrr.html")],
+            "chapters": [ch("ch07-fiscal-ubi-optionc")],
+            "related": ["HANK", "Gini", "UBI", "Option C"],
+        },
+        {
+            "id": "SVB",
+            "abbr": "SVB",
+            "matches": ["SVB"],
+            "ci": False,
+            "full": "Silicon Valley Bank (Duration-Mismatch Crisis Benchmark)",
+            "category": "Banking",
+            "short": "The March 2023 failure of Silicon Valley Bank—our canonical real-world benchmark for maturity-transformed bank bond books suffering mark-to-market losses during sharp rate hikes.",
+            "plain": "Banks borrow short-term deposits and invest in longer-term Treasury bonds and mortgages. When interest rates jump abruptly, legacy low-yield bonds lose market value; if depositors pull cash and the bank must sell underwater bonds at mark-to-market prices, equity evaporates—just like SVB in 2023.",
+            "intuition": "Holding long-duration bonds funded by runnable deposits creates hidden interest-rate risk even when the bonds themselves never default.",
+            "model_rule": "Commercial banks carry rolling sovereign bond (9%/qtr rollover) and mortgage (10%/qtr rollover) books; when reserves run tight, _liquidate_bank_tbills_mtm() realizes secondary-market MTM losses directly against bank_equity, potentially breaching 3.0% CAR.",
+            "formula": "MTM_Price ≈ 1 / (1 + dur · (y_spot − y_book))   |   Realized MTM loss hits BankEquity directly",
+            "identifiers": ["_liquidate_bank_tbills_mtm()", "bank_bond_yield", "_resolve_bank_if_failed()"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Bank Duration Mismatch & MTM Losses",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def _liquidate_bank_tbills_mtm", "_liquidate_bank_tbills_mtm()"),
+                src("clean_sfc_v5_3.py", r"def _resolve_bank_if_failed", "_resolve_bank_if_failed()"),
+            ],
+            "findings": [
+                "Experiment 1 & 3: Paying IOR protects banks from chasing low-spread bond duration—under pay_ior=True, banks only buy T-bills when spot_tbill_yield > r_ior + 20 bps, eliminating SVB-style forced MTM insolvencies.",
+            ],
+            "reports": [rep("exp1_ior_rrr.html"), rep("exp3_fed_dominance.html"), rep("policy_grid_tax_rrr.html")],
+            "chapters": [ch("ch03-explorer-banks"), ch("ch09-exp1-3-ior-fed")],
+            "related": ["CAR", "FDIC", "IOR", "RRR"],
+        },
+        {
+            "id": "Option C",
+            "abbr": "Option C",
+            "matches": ["Option C"],
+            "ci": False,
+            "full": "Emergency Fed Monetization & Real-Asset Flight Regime",
+            "category": "Fiscal",
+            "short": "The fed_backstop=True regime under market-clearing Treasury auctions: if private buyers refuse to fund deficits, the Fed monetizes the shortfall—triggering real-asset flight and inflation.",
+            "plain": "When a government runs chronic deficits that private bond markets won't finance, there are two exits: either default/restructure (No Backstop, default), or force the Central Bank to print money to pay the Treasury's bills ('Option C'). Monetization avoids nominal default, but households lose faith in paper money and flee into real goods, houses, and land—causing inflation.",
+            "intuition": "Option C is Sargent–Wallace 'fiscal dominance' in action: you pay every nominal bond dollar, but inflate away its real purchasing power.",
+            "model_rule": "When market_clearing_treasury=True and fed_backstop=True, mandatory TSA shortfalls are absorbed by the Fed (last_fed_monetized_cents > 0), raising _tbill_monet_ema, reducing household confidence in deposits/T-bills, and shifting moderate-wealth cash into real goods (CPI inflation) and wealthy capital into housing/land.",
+            "formula": "fed_backstop=True → Fed absorbs TSA shortfall → ↑_tbill_monet_ema → Real-Asset Flight & CPI Inflation",
+            "identifiers": ["fed_backstop", "_tbill_monet_ema", "last_fed_monetized_cents"],
+            "rules_anchor": "sec-sovereign-bonds",
+            "rules_label": "Sovereign Default vs. Option C",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"_tbill_monet_ema", "Option C Monetization EMA"),
+                src("clean_sfc_v5_3.py", r"def _execute_sovereign_default_haircut", "Contrast: No-Backstop Default"),
+            ],
+            "findings": [
+                "v5.5 Fiscal Study: Option C cleanly eliminates nominal sovereign haircuts while eroding real Debt/GDP via real-asset-flight CPI inflation.",
+                "Experiment 4: Confirmed Sargent–Wallace collision—when Tax=15% + Option C meets 4% NGDPLT, chronic monetization overwhelms monetary targeting.",
+            ],
+            "reports": [rep("fiscal_v55_explorer.html"), rep("exp4_ngdp_century.html")],
+            "chapters": [ch("ch07-fiscal-ubi-optionc"), ch("ch10-ngdp-gold-hub")],
+            "related": ["SovD", "TSA", "DS/Tx", "CPI", "MPC"],
+        },
+        {
+            "id": "Peel's Act",
+            "abbr": "Peel's Act",
+            "matches": ["Peel's Act", "Peel’s Act"],
+            "ci": False,
+            "full": "Bank Charter Act of 1844 (100% Gold Backing)",
+            "category": "Monetary",
+            "short": "Historical British monetary law requiring 100% marginal gold-bullion backing for bank notes—modeled in Macro-Sim via --monetary-regime gold_standard --gold-cover-pct 100.",
+            "plain": "Sir Robert Peel's Bank Charter Act of 1844 aimed to stop over-issuance of paper money by requiring the Bank of England to hold a pound of gold for every marginal pound of notes issued. It prevented inflation, but made banking panics violently illiquid—forcing Parliament to suspend the Act repeatedly (1847, 1857, 1866).",
+            "intuition": "Comparing 40% fractional cover (1913 Federal Reserve Act) vs. 100% Peel's Act cover tests how hard a bullion straitjacket amplifies financial stress.",
+            "model_rule": "Sets gold_cover_pct = 100.0 so maximum Central Bank monetary liabilities L_max = (fed_gold_oz · $20.67) / 1.00, leaving zero fractional-reserve elasticity for discount-window liquidity during runs.",
+            "formula": "L_max = (fed_gold_oz · $20.67) / (gold_cover_pct / 100)   |   Peel's Act: gold_cover_pct = 100%",
+            "identifiers": ["gold_cover_pct=100.0", "_gold_fed_headroom_cents()", "gold_wall_hits"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "Gold Standard Statutory Cover Ceiling",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def _gold_fed_headroom_cents", "_gold_fed_headroom_cents()"),
+                src("clean_sfc_v5_3.py", r"def _step_gold_standard_operations", "_step_gold_standard_operations()"),
+            ],
+            "findings": [
+                "Experiment 5: 100% Peel's Act cover intensified bullion-wall liquidity bottlenecks and severe Bank Rate spikes compared to 40% fractional cover, reproducing 19th-century British panics.",
+            ],
+            "reports": [rep("exp5_gold_standard.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Golden Fetters", "RRR", "CPI", "REO"],
+        },
+        {
+            "id": "Golden Fetters",
+            "abbr": "Golden Fetters",
+            "matches": ["Golden Fetters", "golden fetters"],
+            "ci": False,
+            "full": "Golden Fetters (Deflationary Gold-Standard Constraint)",
+            "category": "Monetary",
+            "short": "Barry Eichengreen's term for how rigid gold-cover rules forced central banks during 1929–33 to hike interest rates into a slump to defend bullion vaults—turning recessions into depressions.",
+            "plain": "Under a Gold Standard, if foreign drains or domestic coin-hoarding shrink the Central Bank's gold vault, the 'Rules of the Game' forbid cutting interest rates or printing emergency liquidity. Instead, the Central Bank must hike Bank Rate sky-high to defend gold convertibility—crushing credit and triggering debt-deflation foreclosures.",
+            "intuition": "Golden Fetters are literally handcuffs on the Central Bank: the worse a panic gets, the tighter policy is forced to squeeze.",
+            "model_rule": "Modeled directly under monetary_regime='gold_standard' (especially gold_shock_mode='drain_1929': −30% vault bullion drain over Q160–167), combining hard cover caps, household coin hoarding runs, and Bank-of-England defense rate surcharges (0.05·cover_gap + 0.22·breach_gap).",
+            "formula": "r_BoE = r_clear + 0.05·max(0, c*−c) + 0.22·max(0, c*−c)_breach   |   drain_1929: −30% vault oz Q160–167",
+            "identifiers": ["gold_shock_mode='drain_1929'", "gold_cover_actual_pct", "gold_convertibility_suspended_qtrs"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "Gold Standard Physics & 1929 Drain",
+            "sources": [
+                src("clean_sfc_v5_3.py", r'if self\.gold_shock_mode == "drain_1929"', "1929 External Drain Shock"),
+                src("clean_sfc_v5_3.py", r"def _step_gold_standard_operations", "_step_gold_standard_operations()"),
+            ],
+            "findings": [
+                "Experiment 5: Reproduces 1929–31 Golden Fetters from first principles—229 quarters of cover breach (p = 0.0013), violent 0%→41.8% Bank Rate whipsaws (Std 11.6%, p = 0.0065), and a 5.7× Fisher debt-deflation foreclosure surge.",
+            ],
+            "reports": [rep("exp5_gold_standard.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Peel's Act", "CPI", "REO", "NGDPLT"],
+        },
+        {
+            "id": "GDP",
+            "abbr": "GDP",
+            "matches": ["GDP"],
+            "ci": False,
+            "full": "Gross Domestic Product (Value-Added)",
+            "category": "Real Economy",
+            "short": "The total value of final goods and services produced inside the closed economy—measured cleanly on a Value-Added basis without double-counting B2B intermediate inputs.",
+            "plain": "GDP measures the total economic pie produced in a quarter or year. Real GDP adjusts for price changes (measuring physical stuff & services), while Nominal GDP (NGDP) measures the pie in current dollars.",
+            "intuition": "GDP is the denominator for Tax/GDP, Public Debt/GDP, Private Debt/GDP, and Gold Mining Resource Cost (% GDP).",
+            "model_rule": "Computed in exact Value-Added form: gross firm output minus B2B intermediate purchases (RAW_MAT, ENERGY, etc.) plus public civil-service payroll (GOV_POLICE + GOV_EDU) and formal legal services.",
+            "formula": "VA_GDP = Σ GrossSales − Σ B2B_Inputs + GovPayroll",
+            "identifiers": ["va_gdp_q_cents", "va_gdp_ann_k", "pub_debt_gdp_pct", "priv_debt_gdp_pct"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Production & Value-Added Accounting",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"va_gdp_q_cents", "VA GDP Calculation"),
+            ],
+            "findings": [
+                "v5.5 Calibration: Baseline public spending equals ~24%–26% of VA-GDP (Estonia/Switzerland scale), Tax/GDP spans ~10% (Tax 15%) to ~35% (Tax 55%), and private debt stays organically bounded at 50%–110% of GDP.",
+            ],
+            "reports": [rep("fiscal_v55_explorer.html"), rep("exp2_v56_tax_rrr.html"), rep("exp4_ngdp_century.html")],
+            "chapters": [ch("ch07-fiscal-ubi-optionc")],
+            "related": ["VA", "NGDP", "TFP", "B2G", "DS/Tx"],
+        },
+        {
+            "id": "VA",
+            "abbr": "VA",
+            "matches": ["VA"],
+            "ci": False,
+            "full": "Value-Added (GDP Accounting Basis)",
+            "category": "Accounting",
+            "short": "Output net of intermediate business-to-business (B2B) inputs—preventing double-counting of raw materials and energy embedded inside finished goods.",
+            "plain": "If a miner sells $10 of ore to a factory that turns it into a $40 tractor, total gross sales are $50, but actual Value-Added GDP is $40 ($10 mining + $30 manufacturing). Using VA avoids inflating GDP whenever supply chains lengthen.",
+            "intuition": "VA-GDP matches national accounts (BEA/Eurostat) so our Tax/GDP and Debt/GDP ratios compare apples-to-apples with real countries.",
+            "model_rule": "Every quarter, MacroEconomyV53 tracks exact gross sales, B2B intermediate input spending, and public wages to compute va_gdp_q_cents for tax calibration, debt ratios, and monetary targeting.",
+            "formula": "VA = GrossOutput − B2B_IntermediateInputs + GovWages",
+            "identifiers": ["va_gdp_q_cents", "va_gdp_ann_k", "tax_rev_gdp_pct"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Value-Added Production & Tax Base",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"va_gdp_q_cents", "va_gdp_q_cents"),
+            ],
+            "findings": [
+                "Broadening the taxable income base to capture Steps 7–8 capital, rent, R&D, and personal service earnings brought taxable income to 85%–95% of VA-GDP.",
+            ],
+            "reports": [rep("fiscal_v55_explorer.html"), rep("policy_grid_tax_rrr.html")],
+            "chapters": [ch("ch07-fiscal-ubi-optionc")],
+            "related": ["GDP", "NGDP", "SFC", "B2G"],
+        },
+        {
+            "id": "B2G",
+            "abbr": "B2G",
+            "matches": ["B2G"],
+            "ci": False,
+            "full": "Business-to-Government Procurement",
+            "category": "Fiscal",
+            "short": "Real goods and services purchased by the government directly from private firms across CONSTRUCTION (infrastructure), MEDICINE (public health), ENERGY, MACHINERY, and FINANCE_BIZ.",
+            "plain": "Governments don't just pay teachers, police, and pensions—they also buy roads, hospital supplies, electricity, equipment, and digital services from private businesses. Those public orders are B2G procurement.",
+            "intuition": "B2G builds real public_infra and funds public medicine, scaling directly with gov_spend_mult and Spending Coupling—and tightening automatically under hard-budget austerity if Treasury cash runs low.",
+            "model_rule": "In Step 5, Treasury purchases real physical units across 5 sectors proportional to pop_scale × fisc_scale_eff (capped by available TSA when market_clearing_treasury=True and fed_backstop=False).",
+            "formula": "B2G_target(sector) ∝ pop_scale · fisc_scale_eff   (feeds public_infra & public medical coverage)",
+            "identifiers": ["gov_buy_sector()", "public_infra", "effective_fisc_scale", "gov_outlays_k"],
+            "rules_anchor": "sec-fiscal-tax-ubi",
+            "rules_label": "Estonia-Scale Public Sector & B2G",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"got_pub_med = gov_buy_sector", "Step 5 B2G Procurement"),
+            ],
+            "findings": [
+                "Experiment 6: Pushing B2G + payroll to gov_spend=1.45–1.65 builds high Year 10–25 infrastructure and schools, but over a century drains Zero-Debt UBI and crowds out private R&D.",
+            ],
+            "reports": [rep("exp6_longevity_century.html"), rep("fiscal_v55_explorer.html"), rep("sovereign_century_2x2.html")],
+            "chapters": [ch("ch07-fiscal-ubi-optionc"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Spending Coupling", "TSA", "UBI", "GDP"],
+        },
+        {
+            "id": "SovD",
+            "abbr": "SovD",
+            "matches": ["SovD"],
+            "ci": False,
+            "full": "Sovereign Default / Pro-Rata Restructuring Haircut",
+            "category": "Fiscal",
+            "short": "An exact zero-sum debt restructuring under hard budget constraints (fed_backstop=False) when private T-bill auctions cannot cover maturing sovereign coupons or principal.",
+            "plain": "If a government with no central-bank printing press runs chronic deficits until private investors refuse to lend more, it eventually misses bond payments. Rather than crashing the simulator or printing fake money, Treasury executes a realistic sovereign restructuring—writing down T-bills pro-rata across bondholders and banks.",
+            "intuition": "Sovereign default is painful—it hits household savers and bank equity, and spikes sovereign risk premiums—yet solvent private credit can eventually decouple from junk sovereign yields.",
+            "model_rule": "In _execute_sovereign_default_haircut(), unpaid sovereign debt triggers a penny-exact pro-rata haircut across household and bank T-bill holdings, updates sovereign_loss_ema, and re-coupons restructured debt while Fed.tbills stays strictly $0.00.",
+            "formula": "Haircut_i = pro_rata(TBills_i)   |   Private benchmark = max(policy_rate, tbill_yield − 4·sovereign_loss_ema)",
+            "identifiers": ["_execute_sovereign_default_haircut()", "sovereign_default_qtrs", "sovereign_defaults_k", "sovereign_loss_ema"],
+            "rules_anchor": "sec-sovereign-bonds",
+            "rules_label": "No-Backstop Sovereign Default",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"def _execute_sovereign_default_haircut", "_execute_sovereign_default_haircut()"),
+            ],
+            "findings": [
+                "v5.5 Fiscal Study: Cleanly separates hard-budget restructuring (fed_backstop=False) from Option C monetization inflation.",
+                "Experiment 6: Early restructurings in #3 and #4 (6–8 qtrs around Y10) cleared debt cleanly to ~0% by Y100, whereas #6 Control and #7 Fusion ran 0.0 sovereign default quarters across the entire century.",
+            ],
+            "reports": [rep("fiscal_v55_explorer.html"), rep("exp6_longevity_century.html"), rep("sovereign_century_2x2.html")],
+            "chapters": [ch("ch07-fiscal-ubi-optionc")],
+            "related": ["Option C", "DS/Tx", "TSA", "CAR", "SFC"],
+        },
+        {
+            "id": "Spending Coupling",
+            "abbr": "Spending Coupling",
+            "matches": ["Spending Coupling", "spending coupling"],
+            "ci": True,
+            "full": "Continuous Tax-to-Public-Spending Coupling (0.0–3.0)",
+            "category": "Fiscal",
+            "short": "A continuous policy dial (0.0 to 3.0, default 1.0) controlling how strongly baseline public services, infrastructure B2G, and social transfers scale up or down with the top tax rate.",
+            "plain": "When you raise or lower taxes in an experiment, should government public services (schools, police, roads, pensions) automatically expand and shrink with tax rates, or stay fixed so you can isolate pure deficit vs. surplus effects? Spending Coupling lets you dial that link smoothly from 0.0× (fully fixed/decoupled) to 1.0× (standard baseline) up to 3.0× (strongly amplified).",
+            "intuition": "At 0.0×, changing taxes isolates pure tax-wedge & deficit mechanics; at 1.0×–3.0×, higher taxes progressively buy more teachers, schools, infrastructure, and transfers (reducing surplus UBI).",
+            "model_rule": "Sets base_fisc = 1.0 at c = 0.0, bit-exact 0.72 + 0.28 · tax_mult at c = 1.0, and max(0.10, 1.0 + c · 0.28 · (tax_mult − 1.0)) for any c ∈ [0.0, 3.0]; multiplied by gov_spend_mult and clamped to [0.35, 1.85]. Backwards-compatible with legacy coupled_spending=False/True.",
+            "formula": "base_fisc(c) = 1.0 (c=0) | 0.72 + 0.28·tax_mult (c=1) | max(0.10, 1 + c·0.28·(tax_mult − 1))",
+            "identifiers": ["spending_coupling", "--spending-coupling", "effective_fisc_scale", "coupled_spending"],
+            "rules_anchor": "sec-fiscal-tax-ubi",
+            "rules_label": "Continuous Spending Coupling Rule",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"c_sc = 0\.0 if not self\.coupled_spending", "Spending Coupling Formula"),
+                src("explorer_v53.py", r"spendingCouplingSlider", "Explorer Coupling Slider"),
+            ],
+            "findings": [
+                "Sovereign 100-Yr 2×2 Study compared 0.0× (Decoupled) vs. 1.0× (Standard) across 100 years, separating deficit crowding-out from public-goods scaling.",
+                "Generalized in v5.6+ to a continuous 0.0–3.0 slider with 6 quick presets (Off, Mild, Standard, Strong, High, Full) and 100% bit-exact backwards compatibility at 0.0 and 1.0.",
+            ],
+            "reports": [rep("sovereign_century_2x2.html"), rep("fiscal_v55_explorer.html"), rep("exp6_longevity_century.html")],
+            "chapters": [ch("ch06-policy-grid-sovereign"), ch("ch10-ngdp-gold-hub")],
+            "related": ["B2G", "UBI", "TSA", "GDP"],
+        },
+        {
+            "id": "Taylor Rule",
+            "abbr": "Taylor Rule",
+            "matches": ["Taylor Rule", "Taylor rule"],
+            "ci": False,
+            "full": "Taylor Rule (Inflation & Employment-Gap Targeting)",
+            "category": "Monetary",
+            "short": "An automatic interest-rate rule that raises the policy rate more than 1-for-1 when CPI inflation exceeds target (Taylor Principle) and cuts it when unemployment rises.",
+            "plain": "Proposed by John Taylor (1993), this classic central-bank rule sets interest rates by adding a neutral real rate plus target inflation, then adjusting upward if inflation runs hot and downward if workers are unemployed.",
+            "intuition": "Unlike NGDPLT, the Taylor Rule treats supply-driven deflation or inflation like a demand error and doesn't make up for past price-level misses.",
+            "model_rule": "Inertial Taylor rule targeting YoY CPI inflation (pi_target = monetary_target_pct / 100, e.g. 2.0%) and unemployment gap (u* − u), anchored to trailing real GDP growth EMA as neutral r* (policy_rate ≥ 0, uncapped upside).",
+            "formula": "r_target = r*_ema + π_t + 0.5·(π_t − π*) + 0.5·(u* − u_t)   |   smoothed inertially",
+            "identifiers": ["monetary_regime='taylor_rule'", "monetary_target_pct"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "Taylor Rule Specification",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"taylor_rule", "Taylor Rule Controller"),
+                src("clean_sfc_v5_0.py", r"def set_monetary_regime", "set_monetary_regime()"),
+            ],
+            "findings": [
+                "Experiment 4 & 5: Taylor 2% outperformed Fixed Rate and Gold Standard on rate smoothness, but lagged 4% NGDPLT on long-run nominal path stability (LogRMS).",
+            ],
+            "reports": [rep("exp4_ngdp_century.html"), rep("exp5_gold_standard.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["CPI", "NGDPLT", "NGDPRT", "Friedman k%", "ZLB"],
+        },
+        {
+            "id": "Friedman k%",
+            "abbr": "Friedman k%",
+            "matches": ["Friedman k%-Rule", "Friedman k%-rule", "Friedman k%"],
+            "ci": False,
+            "full": "Friedman k%-Rule (Constant Monetary-Base Growth)",
+            "category": "Monetary",
+            "short": "Milton Friedman's proposal to abolish discretionary interest-rate setting and instead grow the unborrowed monetary base at a fixed k% per year via Open Market Operations while letting interest rates float freely.",
+            "plain": "Instead of a committee guessing the 'right' interest rate every quarter, the Central Bank puts bank reserves on autopilot—growing unborrowed base money by a steady k% (e.g. 4%) every year while market supply and demand determine the interest rate.",
+            "intuition": "Simple and immune to discretionary politics, but vulnerable to shifts in money velocity (how fast people spend each dollar) compared to NGDP Level Targeting.",
+            "model_rule": "Under monetary_regime='base_money_growth', targets unborrowed bank reserves R*_t = R_0 · (1 + k)^((t − t_0)/4) via exact zero-sum Step 8.5 OMOs (buying private T-bills first, zero-debt monetary dividend fallback if T-bills are exhausted), while policy_rate floats endogenously to clear reserve demand.",
+            "formula": "R*_t = R_0 · (1 + k)^((t − t_0)/4)   |   OMO_t steers R_t → R*_t; policy_rate clears reserve demand",
+            "identifiers": ["monetary_regime='base_money_growth'", "base_money_k", "base_money_target_k", "base_money_gap_pct"],
+            "rules_anchor": "sec-monetary-regimes",
+            "rules_label": "Friedman k%-Rule Specification",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"base_money_growth", "Friedman k% OMO Rule"),
+                src("clean_sfc_v5_0.py", r"def _fed_omo_buy_tbills", "_fed_omo_buy_tbills()"),
+            ],
+            "findings": [
+                "Experiment 4: Grew unborrowed base money faithfully along the 4% path, but shifts in velocity caused wider NGDP drift than 4% NGDPLT.",
+                "Experiment 5: Served as a clean fiat-quantity benchmark against the convertible Gold Standard.",
+            ],
+            "reports": [rep("exp4_ngdp_century.html"), rep("exp5_gold_standard.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["OMO", "NGDPLT", "Taylor Rule", "Peel's Act", "Golden Fetters"],
+        },
+    ]
+
+
+GLOSSARY_JS_TEMPLATE = r"""/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Zero-Dependency, Offline & Pages Safe) */
+(function () {
+  if (window.__MACRO_SIM_GLOSSARY_LOADED__) return;
+  window.__MACRO_SIM_GLOSSARY_LOADED__ = true;
+
+  const TERMS = __GLOSSARY_TERMS_JSON__;
+  const BY_ID = Object.create(null);
+  const TOKEN_TO_ID = Object.create(null);
+  const TOKEN_CI_TO_ID = Object.create(null);
+  const RAW_TOKENS = [];
+
+  for (let i = 0; i < TERMS.length; i++) {
+    const t = TERMS[i];
+    BY_ID[t.id] = t;
+    const ms = t.matches || [t.abbr];
+    for (let j = 0; j < ms.length; j++) {
+      const tok = ms[j];
+      RAW_TOKENS.push({ tok: tok, ci: Boolean(t.ci), id: t.id });
+      if (t.ci) TOKEN_CI_TO_ID[tok.toLowerCase()] = t.id;
+      else TOKEN_TO_ID[tok] = t.id;
+    }
+  }
+
+  // Sort longest match first so AB-SFC matches before SFC, NGDPLT before NGDP before GDP, MedTFP before TFP
+  RAW_TOKENS.sort(function (a, b) { return b.tok.length - a.tok.length; });
+
+  function escRe(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  // Build single combined regex (case-insensitive flag so we check exact casing cleanly in JS!)
+  const UNIQUE_PAT = [];
+  const SEEN_PAT = Object.create(null);
+  for (let i = 0; i < RAW_TOKENS.length; i++) {
+    const lc = RAW_TOKENS[i].tok.toLowerCase();
+    if (!SEEN_PAT[lc]) {
+      SEEN_PAT[lc] = true;
+      UNIQUE_PAT.push(escRe(RAW_TOKENS[i].tok));
+    }
+  }
+  const MATCH_RE = new RegExp(UNIQUE_PAT.join('|'), 'gi');
+
+  function isWordChar(ch) {
+    if (!ch) return false;
+    const c = ch.charCodeAt(0);
+    return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95;
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getBasePrefix() {
+    if (typeof window.__MACRO_SIM_GLOSSARY_BASE__ === 'string') {
+      return window.__MACRO_SIM_GLOSSARY_BASE__;
+    }
+    try {
+      const p = String(window.location.pathname || '');
+      if (p.indexOf('/reports/') !== -1) return '../';
+    } catch (_) {}
+    return '';
+  }
+
+  function resolveHref(relPath) {
+    if (!relPath) return '#';
+    if (/^https?:\/\//i.test(relPath)) return relPath;
+    const base = getBasePrefix();
+    return base + relPath;
+  }
+
+  function isExternalHref(href) {
+    return /^https?:\/\//i.test(href);
+  }
+
+  const SKIP_TAGS = {
+    SCRIPT: 1, STYLE: 1, CODE: 1, PRE: 1, TEXTAREA: 1, INPUT: 1,
+    SELECT: 1, OPTION: 1, SVG: 1, MATH: 1, A: 1, BUTTON: 1,
+    NOSCRIPT: 1, IFRAME: 1, CANVAS: 1, TITLE: 1, HEAD: 1
+  };
+
+  function shouldSkipElement(el) {
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      if (SKIP_TAGS[cur.tagName]) return true;
+      const id = cur.id || '';
+      if (id === 'ms-glossary-modal' || id === 'ms-glossary-tip' || id === 'ms-glossary-backdrop') return true;
+      const cl = cur.classList;
+      if (cl && (
+        cl.contains('abbr-chip') ||
+        cl.contains('ms-gloss-skip') ||
+        cl.contains('katex') ||
+        cl.contains('katex-html') ||
+        cl.contains('math-inline') ||
+        cl.contains('math-block') ||
+        cl.contains('brand')
+      )) return true;
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  function annotateTextNode(node) {
+    const txt = node.nodeValue;
+    if (!txt || txt.length < 2) return false;
+    MATCH_RE.lastIndex = 0;
+    let m;
+    let lastEnd = 0;
+    let frag = null;
+
+    while ((m = MATCH_RE.exec(txt)) !== null) {
+      const matched = m[0];
+      const idx = m.index;
+      const end = idx + matched.length;
+
+      // Exact boundary guard (no lookbehind required -> 100% browser/WebView compatible)
+      const prevCh = idx > 0 ? txt.charAt(idx - 1) : '';
+      const nextCh = end < txt.length ? txt.charAt(end) : '';
+      if (isWordChar(prevCh) || isWordChar(nextCh)) continue;
+
+      // Resolve exact cased match or case-insensitive phrase match
+      let termId = TOKEN_TO_ID[matched];
+      if (!termId) termId = TOKEN_CI_TO_ID[matched.toLowerCase()];
+      if (!termId) continue;
+
+      if (!frag) frag = document.createDocumentFragment();
+      if (idx > lastEnd) {
+        frag.appendChild(document.createTextNode(txt.slice(lastEnd, idx)));
+      }
+      const chip = document.createElement('span');
+      chip.className = 'abbr-chip';
+      chip.setAttribute('role', 'button');
+      chip.setAttribute('tabindex', '0');
+      chip.setAttribute('data-term', termId);
+      chip.setAttribute('aria-label', BY_ID[termId].abbr + ': ' + BY_ID[termId].full + ' (click for glossary)');
+      chip.textContent = matched;
+      frag.appendChild(chip);
+      lastEnd = end;
+    }
+
+    if (!frag) return false;
+    if (lastEnd < txt.length) {
+      frag.appendChild(document.createTextNode(txt.slice(lastEnd)));
+    }
+    if (node.parentNode) {
+      node.parentNode.replaceChild(frag, node);
+      return true;
+    }
+    return false;
+  }
+
+  let isAnnotating = false;
+  function annotate(root) {
+    if (isAnnotating) return;
+    const target = root || document.body;
+    if (!target) return;
+    isAnnotating = true;
+    try {
+      const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT, {
+        acceptNode: function (node) {
+          if (!node.nodeValue || node.nodeValue.trim().length < 2) return NodeFilter.FILTER_REJECT;
+          if (!node.parentElement || shouldSkipElement(node.parentElement)) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      });
+      const nodes = [];
+      let n;
+      while ((n = walker.nextNode()) !== null) nodes.push(n);
+      for (let i = 0; i < nodes.length; i++) {
+        annotateTextNode(nodes[i]);
+      }
+    } finally {
+      isAnnotating = false;
+    }
+  }
+
+  // ---- Floating Viewport-Clamped Tooltip ----
+  let tipEl = null;
+  let tipHideTimer = null;
+
+  function ensureTip() {
+    if (tipEl) return tipEl;
+    tipEl = document.createElement('div');
+    tipEl.id = 'ms-glossary-tip';
+    tipEl.setAttribute('role', 'tooltip');
+    document.body.appendChild(tipEl);
+    return tipEl;
+  }
+
+  function showTip(chip) {
+    if (modalOpen) return;
+    const tid = chip.getAttribute('data-term');
+    const t = BY_ID[tid];
+    if (!t) return;
+    if (tipHideTimer) { clearTimeout(tipHideTimer); tipHideTimer = null; }
+    const tip = ensureTip();
+    tip.innerHTML =
+      '<div class="ms-tip-head">' +
+        '<span class="ms-tip-abbr">' + escHtml(t.abbr) + '</span>' +
+        '<span class="ms-tip-cat">' + escHtml(t.category) + '</span>' +
+      '</div>' +
+      '<div class="ms-tip-name">' + escHtml(t.full) + '</div>' +
+      '<div class="ms-tip-def">' + escHtml(t.short) + '</div>' +
+      '<div class="ms-tip-cta">Click for 4-tab deep dive &rarr;</div>';
+
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    tip.classList.add('visible');
+
+    const rect = chip.getBoundingClientRect();
+    const tw = tip.offsetWidth || 300;
+    const th = tip.offsetHeight || 110;
+    const pad = 10;
+    let left = rect.left + rect.width / 2 - tw / 2;
+    left = Math.max(pad, Math.min(window.innerWidth - tw - pad, left));
+    let top = rect.bottom + 8;
+    if (top + th + pad > window.innerHeight && rect.top - th - 8 >= pad) {
+      top = rect.top - th - 8;
+    } else {
+      top = Math.max(pad, Math.min(window.innerHeight - th - pad, top));
+    }
+    tip.style.left = Math.round(left) + 'px';
+    tip.style.top = Math.round(top) + 'px';
+  }
+
+  function hideTip(immediate) {
+    if (!tipEl) return;
+    if (tipHideTimer) { clearTimeout(tipHideTimer); tipHideTimer = null; }
+    if (immediate) {
+      tipEl.classList.remove('visible');
+    } else {
+      tipHideTimer = setTimeout(function () {
+        if (tipEl) tipEl.classList.remove('visible');
+      }, 90);
+    }
+  }
+
+  // ---- 4-Tab "Find Out More" Drawer / Modal ----
+  let backdropEl = null;
+  let modalOpen = false;
+  let currentTermId = TERMS[0] ? TERMS[0].id : 'SFC';
+  let currentTab = 'plain';
+  let dirQuery = '';
+  let dirCategory = 'All';
+
+  const CATEGORIES = ['All'];
+  (function () {
+    const seen = Object.create(null);
+    for (let i = 0; i < TERMS.length; i++) {
+      const c = TERMS[i].category;
+      if (!seen[c]) { seen[c] = true; CATEGORIES.push(c); }
+    }
+  })();
+
+  function ensureModal() {
+    if (backdropEl) return backdropEl;
+    backdropEl = document.createElement('div');
+    backdropEl.id = 'ms-glossary-backdrop';
+    backdropEl.innerHTML =
+      '<div id="ms-glossary-modal" role="dialog" aria-modal="true" aria-labelledby="msg-modal-title">' +
+        '<div class="msg-header">' +
+          '<div style="min-width:0;">' +
+            '<div class="msg-title-row">' +
+              '<span id="msg-abbr" class="msg-abbr-badge"></span>' +
+              '<span id="msg-cat" class="msg-cat-badge"></span>' +
+            '</div>' +
+            '<h2 id="msg-modal-title" class="msg-fullname"></h2>' +
+          '</div>' +
+          '<button type="button" id="msg-close-btn" class="msg-close" aria-label="Close glossary">&times;</button>' +
+        '</div>' +
+        '<div class="msg-tabs" role="tablist" aria-label="Glossary views">' +
+          '<button type="button" role="tab" class="msg-tab" data-gtab="plain">1. Plain English</button>' +
+          '<button type="button" role="tab" class="msg-tab" data-gtab="model">2. In This Model</button>' +
+          '<button type="button" role="tab" class="msg-tab" data-gtab="exp">3. Experiments &amp; Findings</button>' +
+          '<button type="button" role="tab" class="msg-tab" data-gtab="all">4. All Terms (' + TERMS.length + ')</button>' +
+        '</div>' +
+        '<div id="msg-body" class="msg-body"></div>' +
+      '</div>';
+
+    backdropEl.addEventListener('click', function (ev) {
+      if (ev.target === backdropEl) closeModal();
+    });
+    backdropEl.querySelector('#msg-close-btn').addEventListener('click', closeModal);
+    backdropEl.querySelectorAll('.msg-tab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        currentTab = btn.getAttribute('data-gtab') || 'plain';
+        renderModal();
+      });
+    });
+    document.body.appendChild(backdropEl);
+    return backdropEl;
+  }
+
+  function renderLinkBtn(label, href, extraCls) {
+    const ext = isExternalHref(href) ? ' target="_blank" rel="noopener noreferrer"' : '';
+    return '<a class="msg-link-btn ' + (extraCls || '') + '" href="' + escHtml(href) + '"' + ext + '>' + escHtml(label) + '</a>';
+  }
+
+  function renderModal() {
+    const bd = ensureModal();
+    const t = BY_ID[currentTermId] || TERMS[0];
+    bd.querySelector('#msg-abbr').textContent = currentTab === 'all' ? (TERMS.length + ' Terms') : t.abbr;
+    bd.querySelector('#msg-cat').textContent = currentTab === 'all' ? 'Macro-Sim Glossary' : t.category;
+    bd.querySelector('#msg-modal-title').textContent = currentTab === 'all'
+      ? 'Interactive Economics & Simulator Glossary'
+      : t.full;
+
+    bd.querySelectorAll('.msg-tab').forEach(function (btn) {
+      const on = btn.getAttribute('data-gtab') === currentTab;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+
+    const body = bd.querySelector('#msg-body');
+    if (currentTab === 'plain') {
+      const relHtml = (t.related || []).filter(function (rid) { return Boolean(BY_ID[rid]); }).map(function (rid) {
+        const rt = BY_ID[rid];
+        return '<button type="button" class="msg-rel-chip" data-jump="' + escHtml(rid) + '">' +
+          escHtml(rt.abbr) + ' &middot; ' + escHtml(rt.full) + '</button>';
+      }).join('');
+      body.innerHTML =
+        '<div class="msg-section-lbl">Plain-English Explanation</div>' +
+        '<p class="msg-p">' + escHtml(t.plain) + '</p>' +
+        '<div class="msg-box"><strong>Real-World Intuition:</strong> ' + escHtml(t.intuition) + '</div>' +
+        (relHtml ? '<div class="msg-section-lbl">Related Terms (Click to Jump)</div><div class="msg-chip-row">' + relHtml + '</div>' : '');
+    } else if (currentTab === 'model') {
+      const idHtml = (t.identifiers || []).map(function (code) {
+        return '<span class="msg-code-pill">' + escHtml(code) + '</span>';
+      }).join('');
+      const rulesHref = resolveHref('rules.html#' + t.rules_anchor);
+      const srcHtml = (t.sources || []).map(function (s) {
+        return renderLinkBtn('Source: ' + s.label + ' ↗', s.href, 'src');
+      }).join('');
+      body.innerHTML =
+        '<div class="msg-section-lbl">How It Works Inside MacroEconomyV53</div>' +
+        '<p class="msg-p">' + escHtml(t.model_rule) + '</p>' +
+        (t.formula ? '<div class="msg-section-lbl">Exact Formula / Accounting Identity</div><div class="msg-formula">' + escHtml(t.formula) + '</div>' : '') +
+        (idHtml ? '<div class="msg-section-lbl">Simulator Parameters &amp; Telemetry Keys</div><div class="msg-chip-row">' + idHtml + '</div>' : '') +
+        '<div class="msg-section-lbl">Decision Rules &amp; Live GitHub Source Code</div>' +
+        '<div class="msg-chip-row">' +
+          renderLinkBtn('Decision Rules: ' + t.rules_label + (isExternalHref(rulesHref) ? ' ↗' : ' →'), rulesHref, '') +
+          srcHtml +
+        '</div>';
+    } else if (currentTab === 'exp') {
+      const findsHtml = (t.findings || []).map(function (f) {
+        return '<li>' + escHtml(f) + '</li>';
+      }).join('');
+      const repHtml = (t.reports || []).map(function (r) {
+        const href = resolveHref(r.path);
+        return renderLinkBtn('Report: ' + r.label + (isExternalHref(href) ? ' ↗' : ' →'), href, 'exp');
+      }).join('');
+      const chHtml = (t.chapters || []).map(function (c) {
+        const href = resolveHref(c.path);
+        return renderLinkBtn('Discussion: ' + c.label + (isExternalHref(href) ? ' ↗' : ' →'), href, 'chat');
+      }).join('');
+      body.innerHTML =
+        '<div class="msg-section-lbl">Empirical Findings (Experiments 1–6)</div>' +
+        '<ul class="msg-findings-list">' + findsHtml + '</ul>' +
+        (repHtml ? '<div class="msg-section-lbl">Explore Live Interactive Reports</div><div class="msg-chip-row">' + repHtml + '</div>' : '') +
+        (chHtml ? '<div class="msg-section-lbl">Design Discussion in Conversation Archive</div><div class="msg-chip-row">' + chHtml + '</div>' : '');
+    } else {
+      const catHtml = CATEGORIES.map(function (c) {
+        return '<button type="button" class="msg-cat-pill' + (dirCategory === c ? ' active' : '') + '" data-gcat="' + escHtml(c) + '">' + escHtml(c) + '</button>';
+      }).join('');
+      body.innerHTML =
+        '<div class="msg-search-wrap">' +
+          '<input id="msg-dir-search" class="msg-search-input" type="search" value="' + escHtml(dirQuery) + '" placeholder="Search all ' + TERMS.length + ' terms (e.g. NGDPLT, IOR, MedTFP, Gold, UBI, Spending Coupling)..." />' +
+          '<div class="msg-cat-pills">' + catHtml + '</div>' +
+        '</div>' +
+        '<div id="msg-dir-grid" class="msg-dir-grid"></div>';
+      renderDirectoryCards();
+      const inp = body.querySelector('#msg-dir-search');
+      if (inp) {
+        inp.addEventListener('input', function () {
+          dirQuery = inp.value || '';
+          renderDirectoryCards();
+        });
+        setTimeout(function () { inp.focus(); }, 20);
+      }
+      body.querySelectorAll('.msg-cat-pill').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          dirCategory = btn.getAttribute('data-gcat') || 'All';
+          body.querySelectorAll('.msg-cat-pill').forEach(function (x) {
+            x.classList.toggle('active', x.getAttribute('data-gcat') === dirCategory);
+          });
+          renderDirectoryCards();
+        });
+      });
+    }
+
+    body.querySelectorAll('[data-jump]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const jid = btn.getAttribute('data-jump');
+        if (jid && BY_ID[jid]) {
+          currentTermId = jid;
+          currentTab = 'plain';
+          renderModal();
+        }
+      });
+    });
+  }
+
+  function renderDirectoryCards() {
+    const bd = ensureModal();
+    const grid = bd.querySelector('#msg-dir-grid');
+    if (!grid) return;
+    const q = (dirQuery || '').trim().toLowerCase();
+    const sorted = TERMS.slice().sort(function (a, b) { return a.abbr.localeCompare(b.abbr); });
+    const filtered = sorted.filter(function (t) {
+      if (dirCategory !== 'All' && t.category !== dirCategory) return false;
+      if (!q) return true;
+      const hay = (t.abbr + ' ' + t.full + ' ' + t.short + ' ' + t.category + ' ' + (t.identifiers || []).join(' ')).toLowerCase();
+      return hay.indexOf(q) !== -1;
+    });
+
+    if (!filtered.length) {
+      grid.innerHTML = '<div style="color:#94a3b8;font-size:13px;padding:10px 2px;">No glossary terms match "' + escHtml(dirQuery) + '".</div>';
+      return;
+    }
+
+    grid.innerHTML = filtered.map(function (t) {
+      return '<button type="button" class="msg-dir-card' + (t.id === currentTermId ? ' current' : '') + '" data-pick="' + escHtml(t.id) + '">' +
+        '<div class="msg-dir-top"><span class="msg-dir-abbr">' + escHtml(t.abbr) + '</span><span class="msg-dir-cat">' + escHtml(t.category) + '</span></div>' +
+        '<div class="msg-dir-name">' + escHtml(t.full) + '</div>' +
+        '<div class="msg-dir-short">' + escHtml(t.short) + '</div>' +
+      '</button>';
+    }).join('');
+
+    grid.querySelectorAll('[data-pick]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const pid = btn.getAttribute('data-pick');
+        if (pid && BY_ID[pid]) {
+          currentTermId = pid;
+          currentTab = 'plain';
+          renderModal();
+        }
+      });
+    });
+  }
+
+  function openModal(termId, tab) {
+    hideTip(true);
+    if (termId && BY_ID[termId]) {
+      currentTermId = termId;
+      currentTab = tab || 'plain';
+    } else {
+      currentTab = tab || 'all';
+    }
+    const bd = ensureModal();
+    modalOpen = true;
+    bd.classList.add('open');
+    renderModal();
+  }
+
+  function closeModal() {
+    if (!backdropEl) return;
+    modalOpen = false;
+    backdropEl.classList.remove('open');
+  }
+
+  // ---- Delegated Interaction Listeners ----
+  document.addEventListener('mouseover', function (ev) {
+    const chip = ev.target && ev.target.closest ? ev.target.closest('.abbr-chip') : null;
+    if (chip) showTip(chip);
+  });
+  document.addEventListener('mouseout', function (ev) {
+    const chip = ev.target && ev.target.closest ? ev.target.closest('.abbr-chip') : null;
+    if (chip) hideTip(false);
+  });
+  document.addEventListener('focusin', function (ev) {
+    const chip = ev.target && ev.target.closest ? ev.target.closest('.abbr-chip') : null;
+    if (chip) showTip(chip);
+  });
+  document.addEventListener('focusout', function (ev) {
+    const chip = ev.target && ev.target.closest ? ev.target.closest('.abbr-chip') : null;
+    if (chip) hideTip(true);
+  });
+  document.addEventListener('click', function (ev) {
+    const chip = ev.target && ev.target.closest ? ev.target.closest('.abbr-chip') : null;
+    if (chip) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openModal(chip.getAttribute('data-term'), 'plain');
+    }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') {
+      hideTip(true);
+      if (modalOpen) closeModal();
+      return;
+    }
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target && ev.target.classList && ev.target.classList.contains('abbr-chip')) {
+      ev.preventDefault();
+      openModal(ev.target.getAttribute('data-term'), 'plain');
+    }
+  });
+  window.addEventListener('scroll', function () { hideTip(true); }, { passive: true });
+
+  // Debounced MutationObserver so dynamically rendered tabs/tables in reports & explorer get chips automatically
+  let obsTimer = null;
+  function startObserver() {
+    if (typeof MutationObserver === 'undefined' || !document.body) return;
+    const obs = new MutationObserver(function (mutations) {
+      if (isAnnotating) return;
+      let shouldRun = false;
+      for (let i = 0; i < mutations.length; i++) {
+        const t = mutations[i].target;
+        if (!t) continue;
+        if (t.nodeType === 1 && (
+          t.id === 'ms-glossary-tip' ||
+          t.id === 'ms-glossary-modal' ||
+          t.id === 'ms-glossary-backdrop' ||
+          (t.closest && (t.closest('#ms-glossary-modal') || t.closest('#ms-glossary-tip')))
+        )) continue;
+        if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
+          shouldRun = true;
+          break;
+        }
+      }
+      if (!shouldRun) return;
+      if (obsTimer) clearTimeout(obsTimer);
+      obsTimer = setTimeout(function () { annotate(document.body); }, 55);
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
+  function boot() {
+    annotate(document.body);
+    startObserver();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+
+  window.MacroSimGlossary = {
+    terms: TERMS,
+    byId: BY_ID,
+    open: openModal,
+    close: closeModal,
+    annotate: annotate
+  };
+})();
+"""
+
+
+def build_glossary_assets() -> int:
+    """Writes docs/assets/glossary.css and docs/assets/glossary.js with verified HEAD source anchors."""
+    terms = build_glossary_terms()
+    # Sanity-check every related ID refers to a valid glossary term
+    valid_ids = {t["id"] for t in terms}
+    for t in terms:
+        for rid in t.get("related", []):
+            if rid not in valid_ids:
+                raise RuntimeError(f"Glossary term {t['id']} references unknown related term {rid!r}")
+
+    payload = json.dumps(terms, ensure_ascii=False, separators=(",", ":"))
+    js_out = GLOSSARY_JS_TEMPLATE.replace("__GLOSSARY_TERMS_JSON__", payload)
+    (ASSETS_OUT_DIR / "glossary.css").write_text(GLOSSARY_CSS, encoding="utf-8")
+    (ASSETS_OUT_DIR / "glossary.js").write_text(js_out, encoding="utf-8")
+    return len(terms)
+
+
+# ---------------------------------------------------------------------------
+# 1. Reports enhancer (copies & injects top navbar + glossary + scrubs local paths)
 # ---------------------------------------------------------------------------
 def process_reports(reports_src_dir: Optional[Path], tracked_files: set[str]) -> List[str]:
     REPORTS_OUT_DIR.mkdir(parents=True, exist_ok=True)
     processed: List[str] = []
+
+    gloss_head_snip = (
+        f"{GLOSS_HEAD_START}\n"
+        f'<link rel="stylesheet" href="../assets/glossary.css" />\n'
+        f"{GLOSS_HEAD_END}"
+    )
+    gloss_body_snip = (
+        f"{GLOSS_BODY_START}\n"
+        f"<script>window.__MACRO_SIM_GLOSSARY_BASE__ = '../';</script>\n"
+        f'<script defer src="../assets/glossary.js"></script>\n'
+        f"{GLOSS_BODY_END}"
+    )
 
     for meta in REPORTS:
         dst = REPORTS_OUT_DIR / meta.filename
@@ -1321,32 +3564,54 @@ def process_reports(reports_src_dir: Optional[Path], tracked_files: set[str]) ->
         if not src.exists():
             if dst.exists():
                 src = dst
+            elif (REPO_ROOT / "results" / meta.filename).exists():
+                src = REPO_ROOT / "results" / meta.filename
             else:
                 raise FileNotFoundError(f"Missing report HTML: {src}")
 
         raw = src.read_text(encoding="utf-8")
 
-        # Strip any previous injected navbar so this step is 100% idempotent
-        raw = re.sub(
-            re.escape(NAV_START) + r".*?" + re.escape(NAV_END) + r"\s*",
-            "",
-            raw,
-            flags=re.S,
-        )
+        # Strip any previous injected navbar or glossary tags so this step is 100% idempotent
+        for s_tag, e_tag in (
+            (NAV_START, NAV_END),
+            (GLOSS_HEAD_START, GLOSS_HEAD_END),
+            (GLOSS_BODY_START, GLOSS_BODY_END),
+        ):
+            raw = re.sub(
+                re.escape(s_tag) + r".*?" + re.escape(e_tag) + r"\s*",
+                "",
+                raw,
+                flags=re.S,
+            )
 
         # Scrub any local /Users/ paths if any ever appear
         raw = re.sub(r"file:///Users/[^\s\"'<>]+", "[local-path]", raw, flags=re.IGNORECASE)
         raw = re.sub(r"/Users/[A-Za-z0-9._-]+(?:/[^\s\"'<>]*)?", "[local-path]", raw)
 
+        # Inject glossary CSS into <head>
+        m_head = re.search(r"</head>", raw, flags=re.I)
+        if m_head:
+            raw = raw[: m_head.start()] + gloss_head_snip + "\n" + raw[m_head.start() :]
+        else:
+            raw = gloss_head_snip + "\n" + raw
+
+        # Inject scoped top navbar right after <body>
         nav = build_report_injected_nav(meta.filename)
         m_body = re.search(r"<body[^>]*>", raw, flags=re.I)
         if m_body:
             insert_at = m_body.end()
-            enhanced = raw[:insert_at] + "\n" + nav + "\n" + raw[insert_at:]
+            raw = raw[:insert_at] + "\n" + nav + "\n" + raw[insert_at:]
         else:
-            enhanced = nav + "\n" + raw
+            raw = nav + "\n" + raw
 
-        dst.write_text(enhanced, encoding="utf-8")
+        # Inject glossary JS right before </body>
+        m_end_body = re.search(r"</body>", raw, flags=re.I)
+        if m_end_body:
+            raw = raw[: m_end_body.start()] + gloss_body_snip + "\n" + raw[m_end_body.start() :]
+        else:
+            raw = raw + "\n" + gloss_body_snip
+
+        dst.write_text(raw, encoding="utf-8")
         processed.append(meta.filename)
 
     return processed
@@ -1564,7 +3829,7 @@ def build_conversation_pages(turns: List[Dict[str, Any]]) -> Tuple[int, int]:
     <div class="doc-section" style="margin-bottom:16px;">
       <h1>Annotated Research Conversation Archive</h1>
       <p>Complete chronological dialogue documenting the design, bug diagnostics, first-principles
-      overhauls, and 10 systematic experiments behind <strong>Macro-Sim (AB-SFC v5.6+)</strong>.</p>
+      overhauls, and 11 systematic experiments behind <strong>Macro-Sim (AB-SFC v5.6+)</strong>.</p>
       <div class="callout amber" style="margin-bottom:0;">
         <strong>Privacy &amp; Archival Note:</strong> Six brief opening messages locating the source PDF
         in Google Drive have been omitted to avoid publishing private Drive metadata or unrelated
@@ -1693,8 +3958,8 @@ def build_rules_page() -> None:
                 ("clean_sfc_v5_3.py", r"illness_age_params\(", "Illness Aging Hazard"),
                 ("clean_sfc_v5_3.py", r"def _graduate_child", "_graduate_child()"),
             ],
-            [("Ch. 4: Illness-Only Aging & Multi-Heir Estates", "ch04-first-principles")],
-            ["macro_explorer_v53.html"],
+            [("Ch. 4: Illness-Only Aging & Multi-Heir Estates", "ch04-first-principles"), ("Ch. 10: Exp 6 Longevity Century", "ch10-ngdp-gold-hub")],
+            ["exp6_longevity_century.html", "macro_explorer_v53.html"],
         ),
         (
             "### D. Toggleable Adult-Only Hazardous / Vice Luxury Markets",
@@ -1750,14 +4015,15 @@ def build_rules_page() -> None:
                 ("clean_sfc_v5_3.py", r"def _step_gold_standard_operations", "_step_gold_standard_operations()"),
                 ("clean_sfc_v5_0.py", r"def _auction_treasury_to_private", "_auction_treasury_to_private()"),
                 ("clean_sfc_v5_3.py", r"def _execute_sovereign_default_haircut", "_execute_sovereign_default_haircut()"),
+                ("clean_sfc_v5_3.py", r"c_sc = 0\.0 if not self\.coupled_spending", "Spending Coupling (0.0–3.0)"),
             ],
             [
                 ("Ch. 6: Sovereign Bond Market", "ch06-policy-grid-sovereign"),
                 ("Ch. 7: Zero-Debt UBI & Option C", "ch07-fiscal-ubi-optionc"),
                 ("Ch. 9: Exp 1–3 IOR & Fed Dominance", "ch09-exp1-3-ior-fed"),
-                ("Ch. 10: Exp 4–5 NGDP & Gold Standard", "ch10-ngdp-gold-hub"),
+                ("Ch. 10: Exp 4–6 NGDP, Gold & Longevity", "ch10-ngdp-gold-hub"),
             ],
-            ["exp5_gold_standard.html", "exp4_ngdp_century.html", "exp3_fed_dominance.html", "exp1_ior_rrr.html", "fiscal_v55_explorer.html"],
+            ["exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html", "exp3_fed_dominance.html", "exp1_ior_rrr.html", "fiscal_v55_explorer.html"],
         ),
     ]
 
@@ -1836,7 +4102,8 @@ def build_rules_page() -> None:
         ("Step 1 · IOR, Coupons & FDIC", "Pays IOR (unsterilized or Treasury-sterilized), T-bill coupons, deposit interest, FDIC assessments", "clean_sfc_v5_3.py", r"# 1\. Quarterly Interest on Reserves"),
         ("Step 2 · Sector Switching", "Retools unprofitable firms; sells up to 60% of excess machinery to peers with zero destruction", "clean_sfc_v5_3.py", r"# 2\. Sector Switching"),
         ("Step 3 · Guild Apprenticeships", "Multi-sector GUILD_SECTORS retraining weighted by wages + direct R&D earnings", "clean_sfc_v5_3.py", r"# 3\. Multi-Sector Guild"),
-        ("Step 4 · Labor & CES Leisure", "No-caste hiring, return-sensitive CES work hours, public services & physical-capacity orders", "clean_sfc_v5_3.py", r"# 4\. Labor Market"),
+        ("Step 4 · Labor & CES Leisure", "No-caste hiring, return-sensitive CES work hours, continuous spending_coupling (0.0–3.0) public services & physical-capacity orders", "clean_sfc_v5_3.py", r"# 4\. Labor Market"),
+        ("Continuous Spending Coupling", "Scales baseline real public services & transfers smoothly across [0.0, 3.0] (0.0=fixed, 1.0=bit-exact 0.72+0.28*tax_mult, 3.0=full)", "clean_sfc_v5_3.py", r"c_sc = 0\.0 if not self\.coupled_spending"),
         ("Step 5 · Physical Production & B2G", "output = min(cap_l, cap_k), B2B supply chains, pro-rata farm land rent, Estonia-scale B2G", "clean_sfc_v5_3.py", r"# 5\. Physical-Capacity Production"),
         ("Step 6 · Taxes, Transfers & Debt", "Wage-indexed 10–35% income tax on complete income base, pensions/UI, mortgage servicing", "clean_sfc_v5_3.py", r"# 6\. Pensions, Child/Family Allowance"),
         ("Step 7 · Housing, CES & Pantries", "Order-book whole-home resales, rent-vs.-buy, Stone–Geary CES, 50/50 pantries & grain merchants", "clean_sfc_v5_3.py", r"# 7\. Order-Book Housing"),
@@ -1969,7 +4236,7 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 10 Interactive Reports</a>
+      <a href="index.html#experiments">→ 11 Interactive Reports</a>
     </div>
   </aside>
 
@@ -1984,9 +4251,10 @@ def build_guide_page() -> None:
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Latest: Exp 5 Gold Standard Study</a>
+        <a class="pill exp" href="reports/exp6_longevity_century.html">📊 Latest: Exp 6 Longevity &amp; Pop</a>
+        <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Exp 5 Gold Standard Study</a>
         <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4 NGDP Century Study</a>
-        <a class="pill chat" href="conversation.html#ch10-ngdp-gold-hub">💬 Unified Menu &amp; Gold Design</a>
+        <a class="pill chat" href="conversation.html#ch10-ngdp-gold-hub">💬 Unified Menu, Gold &amp; Exp 6</a>
       </div>
     </div>
 
@@ -2068,7 +4336,8 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <h3>What You Can Do Inside the Live Browser Explorer</h3>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
-        <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, RRR, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
+        <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
+        <li><strong>Interactive 43-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Option C</code>, or <code>Spending Coupling</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
         <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu.</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
@@ -2185,10 +4454,10 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="reports/fiscal_v55_explorer.html">v5.5 Study</a> · <a href="reports/exp4_ngdp_century.html">Exp 4 Collision</a></td>
             </tr>
             <tr>
-              <td><strong>Coupled vs. Fixed Spending</strong></td>
-              <td><code>--coupled-spending</code> (default)<br/><code>--decoupled-spending</code></td>
-              <td>Coupled scales baseline public spending smoothly via <code>0.72 + 0.28 * tax_mult</code>; Decoupled pins baseline real spending at <code>1.0 * gov_spend</code>.</td>
-              <td><a href="reports/sovereign_century_2x2.html">Sovereign 2×2</a></td>
+              <td><strong>Continuous Spending Coupling</strong></td>
+              <td><code>--spending-coupling &lt;0.0..3.0&gt;</code> (default <code>1.0</code>)<br/><em>Legacy aliases:</em> <code>--coupled-spending</code> (1.0) · <code>--decoupled-spending</code> (0.0)</td>
+              <td>Controls how strongly baseline public services, B2G procurement, and transfers scale with tax rates: <code>1.0</code> at <code>0.0</code> (Off/Fixed), bit-exact <code>0.72 + 0.28 * tax_mult</code> at <code>1.0</code> (Standard), and <code>max(0.10, 1 + c * 0.28 * (tax_mult - 1))</code> for any continuous strength <code>c ∈ [0.0, 3.0]</code> (slider + presets <code>0.0 Off</code>, <code>0.5 Mild</code>, <code>1.0 Standard</code>, <code>1.5 Strong</code>, <code>2.0 High</code>, <code>3.0 Full</code> in <code>explorer_v53.py</code>).</td>
+              <td><a href="rules.html#sec-fiscal-tax-ubi">Rules</a> · <a href="reports/sovereign_century_2x2.html">Sovereign 2×2</a> · <a href="reports/exp6_longevity_century.html">Exp 6</a></td>
             </tr>
             <tr>
               <td><strong>Vice Markets &amp; Legality</strong></td>
@@ -2209,13 +4478,17 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">10-Report Atlas</a> has a standalone
-      multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–5 for a
+      <p>Every experiment in our <a href="index.html#experiments">11-Report Atlas</a> has a standalone
+      multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–6 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 5: 42-world 100-year Gold Standard vs. Fiat &amp; Historical Shocks Study
+<pre><code># Experiment 6: 21-world 100-year Longevity &amp; Population Century Study (7 arrangements)
+python run_longevity_century_experiment.py --smoke
+python run_longevity_century_experiment.py --workers 12 --out-json results/exp6_longevity_century.json
+
+# Experiment 5: 42-world 100-year Gold Standard vs. Fiat &amp; Historical Shocks Study
 python run_gold_standard_experiment.py --smoke
 python run_gold_standard_experiment.py --workers 12 --out-json results/exp5_gold_standard.json
 
@@ -2329,23 +4602,26 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">10 Interactive Browser Reports</span>
-      <span class="badge">Zero Crashes · &gt;2.8B Verified Tx</span>
+      <span class="badge amber">11 Interactive Browser Reports</span>
+      <span class="badge cyan">43-Term Interactive Glossary</span>
+      <span class="badge">Zero Crashes · &gt;3.0B Verified Tx</span>
     </div>
     <h1>Macro-Sim (AB-SFC v5.6+)</h1>
     <p class="lead">
       A penny-exact, bottom-up <strong>Agent-Based Stock-Flow Consistent (AB-SFC)</strong> closed
       macroeconomy—1,000+ overlapping-generations citizens, 9 physical-capacity production sectors,
       profit-seeking commercial banks with costly FDIC resolution, corporate &amp; market-clearing
-      sovereign bond markets, adult-only vice &amp; addiction medicine markets, and a unified
-      6-regime Monetary Policy Menu (including NGDP Level/Growth Targeting, Taylor Rule, Friedman Base
-      Growth, a first-principles Convertible Gold Standard, and Treasury-sterilized IOR)—paired with
-      a 24B RLVR world-model pipeline.
+      sovereign bond markets, continuous Spending Coupling (<code>0.0–3.0</code>), adult-only vice &amp;
+      addiction medicine markets, and a unified 6-regime Monetary Policy Menu (NGDP Level/Growth
+      Targeting, Taylor Rule, Friedman Base Growth, first-principles Convertible Gold Standard, and
+      Treasury-sterilized IOR)—paired with a 24B RLVR world-model pipeline. Hover or click any
+      underlined economic abbreviation anywhere on this hub for an instant tooltip &amp; 4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/exp5_gold_standard.html">New: Exp 5 Gold Standard vs. History →</a>
+      <a class="btn primary" href="reports/exp6_longevity_century.html">New: Exp 6 Longevity &amp; Pop Century →</a>
+      <a class="btn" href="reports/exp5_gold_standard.html">Exp 5 Gold Standard vs. History</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 10 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 11 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
@@ -2369,9 +4645,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>10 Interactive Explorers</h3>
+      <h3>11 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      Gold Standard vs. History, NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -2399,19 +4675,18 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (10 Live Browser Dashboards)</h2>
-    <span class="sub">Zero installation required · Every report includes interactive charts, tables &amp; exact stats</span>
+    <h2>Interactive Experiment Atlas (11 Live Browser Dashboards)</h2>
+    <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
     {''.join(report_cards)}
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Experiment 5 (100-Year Gold Standard Century Study) Is Live:</strong> Explore the
-    5-tab <a href="reports/exp5_gold_standard.html"><strong>Gold Standard vs. History Scorecard &amp; Shock Lab</strong></a>
-    comparing 40% classical cover, 100% Peel's Act full backing, hoarding runs, price-elastic vs. fixed
-    mining, 1929–31 external drain &amp; Klondike discovery shocks, and fiscal collisions directly against
-    NGDP Level 4%, Friedman Base 4%, Taylor 2%, and Fixed 4.5% across 42 century worlds (283.2M exact zero-sum tx).
+    <strong>New — Experiment 6 (100-Year Longevity &amp; Population Century Study), Continuous Spending Coupling &amp; 43-Term Interactive Glossary Are Live:</strong>
+    Explore the 4-tab <a href="reports/exp6_longevity_century.html"><strong>Longevity &amp; Population Century Dashboard</strong></a>
+    comparing 7 policy arrangements across 21 century worlds (165.9M exact zero-sum tx, uncovering the Y10–25 vs. Y50–100 Great Century Reversal),
+    dial continuous <strong>Spending Coupling (<code>0.0–3.0</code>)</strong> in <code>explorer_v53.py</code>, and hover or click any underlined abbreviation across the entire Hub &amp; all 11 reports for instant tooltips and 4-tab deep dives.
   </div>
 </div>"""
 
@@ -2448,12 +4723,13 @@ def main() -> None:
     # 1. Disable Jekyll processing on GitHub Pages
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 2. Shared stylesheet
+    # 2. Shared stylesheet + interactive 43-term abbreviation glossary assets
     (ASSETS_OUT_DIR / "style.css").write_text(SHARED_CSS, encoding="utf-8")
+    glossary_count = build_glossary_assets()
 
     tracked = get_tracked_files()
 
-    # 3. Copy & enhance all 9 interactive reports
+    # 3. Copy & enhance all 11 interactive reports (navbar + glossary)
     processed_reports = process_reports(args.reports_dir, tracked)
 
     # 4. Extract / load & build conversation archive
@@ -2467,6 +4743,7 @@ def main() -> None:
 
     print(
         f"Built docs/ successfully: {len(processed_reports)} reports, "
+        f"{glossary_count} interactive glossary terms, "
         f"{turn_count} conversation turns in {chapter_count} chapters, "
         f"index.html, guide.html, rules.html, conversation.html, conversation.md."
     )

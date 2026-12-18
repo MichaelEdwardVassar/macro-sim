@@ -17,7 +17,7 @@
 - [7. Fiscal Calibration, Zero Initial Debt, UBI & Option C vs. Sovereign Default](#ch07-fiscal-ubi-optionc) *(10 turns)*
 - [8. Hazardous / Vice Markets, Addiction (vice_habit) & Improving Medicine](#ch08-vice-markets) *(3 turns)*
 - [9. Experiments 1–3: IOR × Narrow Banking, v5.6 5×5 Map & Fed Dominance](#ch09-exp1-3-ior-fed) *(7 turns)*
-- [10. Experiments 4 & 5: 100-Year NGDP Targeting, Gold Standard, Unified Monetary Menu & Docs Hub](#ch10-ngdp-gold-hub) *(11 turns)*
+- [10. Experiments 4–6: NGDP Targeting, Gold Standard, Longevity Century, Spending Coupling & Docs Hub](#ch10-ngdp-gold-hub) *(11 turns)*
 
 ---
 
@@ -1707,11 +1707,11 @@ That unsterilized-IOR reversal is a genuine accounting discovery—in real centr
 ---
 
 <a id="ch10-ngdp-gold-hub"></a>
-## Chapter 10: Experiments 4 & 5: 100-Year NGDP Targeting, Gold Standard, Unified Monetary Menu & Docs Hub
+## Chapter 10: Experiments 4–6: NGDP Targeting, Gold Standard, Longevity Century, Spending Coupling & Docs Hub
 
-*Building the unified 6-regime Monetary Policy Menu (fixed_rate, ngdp_level, ngdp_growth, taylor_rule, base_money_growth, gold_standard) plus Treasury-sterilized IOR, running the 60-world 100-year NGDP Century Study (Exp 4) and 42-world Gold Standard vs. History Century Study (Exp 5), and publishing this 10-report GitHub Pages Hub.*
+*Building the unified 6-regime Monetary Policy Menu (fixed_rate, ngdp_level, ngdp_growth, taylor_rule, base_money_growth, gold_standard), Treasury-sterilized IOR, continuous spending_coupling (0.0–3.0), and the interactive 43-term glossary; running the 60-world NGDP Century Study (Exp 4), 42-world Gold Standard Century Study (Exp 5), and 21-world Longevity & Population Century Study (Exp 6); and publishing this 11-report GitHub Pages Hub.*
 
-**Cross-links:** [Interactive Report: `exp5_gold_standard.html`](reports/exp5_gold_standard.html) · [Interactive Report: `exp4_ngdp_century.html`](reports/exp4_ngdp_century.html) · [Commit `9e8b03b`](https://github.com/MichaelEdwardVassar/macro-sim/commit/9e8b03b) · [Commit `d5cc5e0`](https://github.com/MichaelEdwardVassar/macro-sim/commit/d5cc5e0) · [Commit `a1cfa12`](https://github.com/MichaelEdwardVassar/macro-sim/commit/a1cfa12) · [Decision Rules: Unified Monetary Regimes & Gold Standard](rules.html#sec-monetary-regimes)
+**Cross-links:** [Interactive Report: `exp6_longevity_century.html`](reports/exp6_longevity_century.html) · [Interactive Report: `exp5_gold_standard.html`](reports/exp5_gold_standard.html) · [Interactive Report: `exp4_ngdp_century.html`](reports/exp4_ngdp_century.html) · [Commit `9e8b03b`](https://github.com/MichaelEdwardVassar/macro-sim/commit/9e8b03b) · [Commit `d5cc5e0`](https://github.com/MichaelEdwardVassar/macro-sim/commit/d5cc5e0) · [Commit `a1cfa12`](https://github.com/MichaelEdwardVassar/macro-sim/commit/a1cfa12) · [Commit `482c4ed`](https://github.com/MichaelEdwardVassar/macro-sim/commit/482c4ed) · [Decision Rules: Unified Monetary Regimes & Gold Standard](rules.html#sec-monetary-regimes) · [Decision Rules: Illness Aging & Longevity](rules.html#sec-citizens-demographics)
 
 ### User · `t126` · 2026-12-17 00:04 UTC
 
