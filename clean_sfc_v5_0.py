@@ -5,7 +5,7 @@ Exposes modular underwriting, FDIC-check, and self-tooling hooks for v5.1/v5.2/v
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import math
 import random
 
@@ -359,6 +359,7 @@ class ClosedMacroEconomyV50:
         nat_seed: int = 90042,
         market_clearing_treasury: bool = False,
         coupled_spending: bool = True,
+        spending_coupling: Optional[float] = None,
         fed_backstop: bool = False,
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
@@ -389,7 +390,11 @@ class ClosedMacroEconomyV50:
         self.quarter = 0
         self.cultivated_land: float = self.TOTAL_LAND
         self.market_clearing_treasury: bool = bool(market_clearing_treasury)
-        self.coupled_spending: bool = bool(coupled_spending)
+        if spending_coupling is None:
+            self.spending_coupling: float = 1.0 if bool(coupled_spending) else 0.0
+        else:
+            self.spending_coupling = max(0.0, float(spending_coupling))
+        self.coupled_spending: bool = (self.spending_coupling > 0.0)
         self.fed_backstop: bool = bool(fed_backstop)
         self.enable_vice_markets: bool = bool(enable_vice_markets)
         self.vice_legal: bool = bool(vice_legal)

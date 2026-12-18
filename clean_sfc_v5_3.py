@@ -10,7 +10,7 @@ Canonical MacroEconomyV53 Engine (First-Principles Overhaul):
     100% direct R&D to doctors & engineers; machinery sales on sector switch; multi-sector guild education.
 """
 from __future__ import annotations
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import math
 
 from clean_sfc_v5_0 import (
@@ -298,6 +298,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         nat_seed: int = 90042,
         market_clearing_treasury: bool = False,
         coupled_spending: bool = True,
+        spending_coupling: Optional[float] = None,
         fed_backstop: bool = False,
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
@@ -316,6 +317,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             nat_seed=nat_seed,
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
+            spending_coupling=spending_coupling,
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
@@ -2219,7 +2221,13 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         alive_adults = [c for c in self.citizens.values() if c.alive and not c.retired]
         pop_scale = max(0.75, len(alive_adults) / 830.0)
-        base_fisc = (0.72 + 0.28 * self.tax_mult) if self.coupled_spending else 1.0
+        c_sc = 0.0 if not self.coupled_spending else max(0.0, float(getattr(self, "spending_coupling", 1.0)))
+        if c_sc == 0.0:
+            base_fisc = 1.0
+        elif c_sc == 1.0:
+            base_fisc = 0.72 + 0.28 * self.tax_mult
+        else:
+            base_fisc = max(0.10, 1.0 + c_sc * 0.28 * (self.tax_mult - 1.0))
         fisc_scale = max(0.35, min(1.85, base_fisc * getattr(self, "gov_spend_mult", 1.0)))
         fisc_scale_eff = (
             max(0.25, fisc_scale * self.last_treasury_austerity_mult)
@@ -2890,7 +2898,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         pensions_ui_cents = 0
         transfer_scale = (
             fisc_scale_eff
-            if self.coupled_spending
+            if c_sc > 0.0
             else max(0.35, min(1.85, getattr(self, "gov_spend_mult", 1.0)))
         )
 
@@ -5931,6 +5939,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "effective_fisc_scale": round(fisc_scale_eff, 3),
             "market_clearing_treasury": self.market_clearing_treasury,
             "coupled_spending": self.coupled_spending,
+            "spending_coupling": round(c_sc, 3),
             "fed_backstop": self.fed_backstop,
             "pay_ior": self.pay_ior,
             "sterilize_ior": self.sterilize_ior,

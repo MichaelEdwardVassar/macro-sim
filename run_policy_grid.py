@@ -66,6 +66,7 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         init_gov_spend_mult: float = 1.0,
         market_clearing_treasury: bool = False,
         coupled_spending: bool = True,
+        spending_coupling: Optional[float] = None,
         fed_backstop: bool = False,
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
@@ -86,6 +87,7 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             init_gov_spend_mult=init_gov_spend_mult,
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
+            spending_coupling=spending_coupling,
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
@@ -233,7 +235,13 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     regime_type = str(spec.get("regime_type", "coupled"))
     gov_spend_mult = float(spec.get("gov_spend_mult", 1.0))
     market_clearing_treasury = bool(spec.get("market_clearing_treasury", False))
-    coupled_spending = bool(spec.get("coupled_spending", regime_type != "fixed_spend"))
+    raw_sc = spec.get("spending_coupling", None)
+    if raw_sc is not None:
+        spending_coupling = max(0.0, float(raw_sc))
+        coupled_spending = spending_coupling > 0.0
+    else:
+        coupled_spending = bool(spec.get("coupled_spending", regime_type != "fixed_spend"))
+        spending_coupling = 1.0 if coupled_spending else 0.0
     fed_backstop = bool(spec.get("fed_backstop", False))
     enable_vice_markets = bool(spec.get("enable_vice_markets", True))
     vice_legal = bool(spec.get("vice_legal", False))
@@ -251,6 +259,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             init_gov_spend_mult=gov_spend_mult,
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
+            spending_coupling=spending_coupling,
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
@@ -263,6 +272,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             gov_spend_mult=gov_spend_mult,
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
+            spending_coupling=spending_coupling,
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
@@ -528,9 +538,20 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             "gov_spend_mult": round(sim.gov_spend_mult, 4),
             "market_clearing_treasury": market_clearing_treasury,
             "coupled_spending": coupled_spending,
+            "spending_coupling": round(spending_coupling, 3),
             "fed_backstop": fed_backstop,
             "effective_fisc_scale": round(
-                ((0.72 + 0.28 * (top_tax_pct / 38.0)) if coupled_spending else 1.0) * sim.gov_spend_mult, 4
+                (
+                    1.0
+                    if spending_coupling == 0.0
+                    else (
+                        (0.72 + 0.28 * (top_tax_pct / 38.0))
+                        if spending_coupling == 1.0
+                        else max(0.10, 1.0 + spending_coupling * 0.28 * ((top_tax_pct / 38.0) - 1.0))
+                    )
+                )
+                * sim.gov_spend_mult,
+                4,
             ),
             "world_seed": world_seed,
             "nat_seed": nat_seed,
@@ -719,17 +740,19 @@ def aggregate_cell(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
 def build_smoke_specs(
     market_clearing_treasury: bool = False,
     coupled_spending: bool = True,
+    spending_coupling: Optional[float] = None,
     fed_backstop: bool = False,
     enable_vice_markets: bool = True,
     vice_legal: bool = False,
     pay_ior: bool = False,
 ) -> List[Dict[str, Any]]:
+    sc_eff = max(0.0, float(spending_coupling)) if spending_coupling is not None else (1.0 if coupled_spending else 0.0)
     corners = [
-        ("coupled", 10.0, 0.0, 1.0, coupled_spending),
-        ("coupled", 10.0, 50.0, 1.0, coupled_spending),
-        ("coupled", 65.0, 0.0, 1.0, coupled_spending),
-        ("coupled", 65.0, 50.0, 1.0, coupled_spending),
-        ("fixed_spend", 10.0, 10.0, 1.0, False),
+        ("coupled", 10.0, 0.0, 1.0, sc_eff > 0.0, sc_eff),
+        ("coupled", 10.0, 50.0, 1.0, sc_eff > 0.0, sc_eff),
+        ("coupled", 65.0, 0.0, 1.0, sc_eff > 0.0, sc_eff),
+        ("coupled", 65.0, 50.0, 1.0, sc_eff > 0.0, sc_eff),
+        ("fixed_spend", 10.0, 10.0, 1.0, False, 0.0),
     ]
     return [
         {
@@ -740,6 +763,7 @@ def build_smoke_specs(
             "gov_spend_mult": gsm,
             "market_clearing_treasury": market_clearing_treasury,
             "coupled_spending": c_flag,
+            "spending_coupling": sc_c,
             "fed_backstop": fed_backstop,
             "enable_vice_markets": enable_vice_markets,
             "vice_legal": vice_legal,
@@ -748,18 +772,20 @@ def build_smoke_specs(
             "nat_seed": 90_042,
             "quarters": HORIZON_QUARTERS,
         }
-        for reg, tax, rrr, gsm, c_flag in corners
+        for reg, tax, rrr, gsm, c_flag, sc_c in corners
     ]
 
 
 def build_full_specs(
     market_clearing_treasury: bool = False,
     coupled_spending: bool = True,
+    spending_coupling: Optional[float] = None,
     fed_backstop: bool = False,
     enable_vice_markets: bool = True,
     vice_legal: bool = False,
     pay_ior: bool = False,
 ) -> List[Dict[str, Any]]:
+    sc_eff = max(0.0, float(spending_coupling)) if spending_coupling is not None else (1.0 if coupled_spending else 0.0)
     specs: List[Dict[str, Any]] = []
     # 1. Primary 5 x 5 Coupled Factorial Grid (125 runs)
     for tax in TAX_LEVELS:
@@ -772,7 +798,8 @@ def build_full_specs(
                     "fed_rate_pct": FED_RATE_PCT,
                     "gov_spend_mult": 1.0,
                     "market_clearing_treasury": market_clearing_treasury,
-                    "coupled_spending": coupled_spending,
+                    "coupled_spending": sc_eff > 0.0,
+                    "spending_coupling": sc_eff,
                     "fed_backstop": fed_backstop,
                     "enable_vice_markets": enable_vice_markets,
                     "vice_legal": vice_legal,
@@ -792,6 +819,7 @@ def build_full_specs(
                 "gov_spend_mult": 1.0,
                 "market_clearing_treasury": market_clearing_treasury,
                 "coupled_spending": False,
+                "spending_coupling": 0.0,
                 "fed_backstop": fed_backstop,
                 "enable_vice_markets": enable_vice_markets,
                 "vice_legal": vice_legal,
@@ -1164,6 +1192,12 @@ def main() -> None:
         help="Alias for --no-coupled-spending",
     )
     parser.add_argument(
+        "--spending-coupling",
+        type=float,
+        default=None,
+        help="Continuous tax->spending coupling strength in [0.0, 3.0] (0.0=Off, 1.0=Standard, 3.0=Full)",
+    )
+    parser.add_argument(
         "--vice-markets",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -1195,7 +1229,12 @@ def main() -> None:
     args = parser.parse_args()
 
     max_workers = max(1, min(args.workers, os.cpu_count() or 10))
-    coupled_flag = False if args.decoupled_spending else bool(args.coupled_spending)
+    if args.spending_coupling is not None:
+        sc_arg = max(0.0, float(args.spending_coupling))
+        coupled_flag = sc_arg > 0.0
+    else:
+        coupled_flag = False if args.decoupled_spending else bool(args.coupled_spending)
+        sc_arg = 1.0 if coupled_flag else 0.0
     mkt_flag = bool(args.market_clearing_treasury)
     bs_flag = bool(args.fed_backstop)
     vm_flag = bool(args.vice_markets)
@@ -1205,6 +1244,7 @@ def main() -> None:
         build_smoke_specs(
             market_clearing_treasury=mkt_flag,
             coupled_spending=coupled_flag,
+            spending_coupling=sc_arg,
             fed_backstop=bs_flag,
             enable_vice_markets=vm_flag,
             vice_legal=vl_flag,
@@ -1214,6 +1254,7 @@ def main() -> None:
         else build_full_specs(
             market_clearing_treasury=mkt_flag,
             coupled_spending=coupled_flag,
+            spending_coupling=sc_arg,
             fed_backstop=bs_flag,
             enable_vice_markets=vm_flag,
             vice_legal=vl_flag,

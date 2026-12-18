@@ -154,6 +154,7 @@ def _format_policy_desc(
     schedule_spec: str,
     market_clearing_treasury: Optional[bool] = None,
     coupled_spending: Optional[bool] = None,
+    spending_coupling: Optional[float] = None,
     fed_backstop: Optional[bool] = None,
     enable_vice_markets: Optional[bool] = None,
     vice_legal: Optional[bool] = None,
@@ -203,8 +204,14 @@ def _format_policy_desc(
         parts.append("MktTreasury(OptC)" if fed_backstop else "MktTreasury(NoBackstop)")
     elif market_clearing_treasury is False:
         parts.append("FedTreasury")
-    if coupled_spending is False:
-        parts.append("DecoupledSpend")
+    if spending_coupling is not None:
+        sc_eff = max(0.0, float(spending_coupling))
+        if sc_eff == 0.0:
+            parts.append("Coupling=0.0×(Off)")
+        elif abs(sc_eff - 1.0) > 1e-6:
+            parts.append(f"Coupling={sc_eff:.2f}×")
+    elif coupled_spending is False:
+        parts.append("Coupling=0.0×(Off)")
     if enable_vice_markets is False:
         parts.append("Vice(Off)")
     elif vice_legal is True:
@@ -237,6 +244,7 @@ def collect_simulation_telemetry(
     checkpoints_root: Optional[Path] = None,
     market_clearing_treasury: Optional[bool] = None,
     coupled_spending: Optional[bool] = None,
+    spending_coupling: Optional[float] = None,
     fed_backstop: Optional[bool] = None,
     enable_vice_markets: Optional[bool] = None,
     vice_legal: Optional[bool] = None,
@@ -294,8 +302,12 @@ def collect_simulation_telemetry(
             sim.clear_manual_policy()
             if market_clearing_treasury is not None:
                 sim.market_clearing_treasury = bool(market_clearing_treasury)
-            if coupled_spending is not None:
+            if spending_coupling is not None:
+                sim.spending_coupling = max(0.0, float(spending_coupling))
+                sim.coupled_spending = sim.spending_coupling > 0.0
+            elif coupled_spending is not None:
                 sim.coupled_spending = bool(coupled_spending)
+                sim.spending_coupling = 1.0 if sim.coupled_spending else 0.0
             if fed_backstop is not None:
                 sim.fed_backstop = bool(fed_backstop)
             if enable_vice_markets is not None:
@@ -324,7 +336,7 @@ def collect_simulation_telemetry(
             v is not None
             for v in (
                 fed, tax_top, reserve_req, gov_spend, market_clearing_treasury, coupled_spending,
-                fed_backstop, enable_vice_markets, vice_legal, pay_ior,
+                spending_coupling, fed_backstop, enable_vice_markets, vice_legal, pay_ior,
                 monetary_regime, monetary_target_pct, sterilize_ior,
                 gold_cover_pct, gold_mining_mode, gold_hoarding_runs, gold_shock_mode,
             )
@@ -336,6 +348,7 @@ def collect_simulation_telemetry(
                 gov_spend_mult=gov_spend,
                 market_clearing_treasury=market_clearing_treasury,
                 coupled_spending=coupled_spending,
+                spending_coupling=spending_coupling,
                 fed_backstop=fed_backstop,
                 enable_vice_markets=enable_vice_markets,
                 vice_legal=vice_legal,
@@ -358,6 +371,7 @@ def collect_simulation_telemetry(
             init_gov_spend_mult=init_gov,
             market_clearing_treasury=bool(market_clearing_treasury) if market_clearing_treasury is not None else False,
             coupled_spending=bool(coupled_spending) if coupled_spending is not None else True,
+            spending_coupling=spending_coupling,
             fed_backstop=bool(fed_backstop) if fed_backstop is not None else False,
             enable_vice_markets=bool(enable_vice_markets) if enable_vice_markets is not None else True,
             vice_legal=bool(vice_legal) if vice_legal is not None else False,
@@ -648,6 +662,11 @@ def collect_simulation_telemetry(
                 "ubi_per_adult_usd": diag.get("ubi_per_adult_usd", 0.0),
                 "sovereign_defaults_k": diag.get("sovereign_defaults_k", 0.0),
                 "hh_service_rev_k": diag.get("hh_service_rev_k", 0.0),
+                "spending_coupling": diag.get(
+                    "spending_coupling",
+                    round(float(getattr(sim, "spending_coupling", 1.0 if sim.coupled_spending else 0.0)), 3),
+                ),
+                "effective_fisc_scale": diag.get("effective_fisc_scale", 1.0),
             },
             "vice": {
                 "enable_vice_markets": diag.get("enable_vice_markets", True),
@@ -727,6 +746,7 @@ def collect_simulation_telemetry(
                 )
 
     all_d_sorted = sorted(all_death_ages)
+    sc_live = round(float(getattr(sim, "spending_coupling", 1.0 if sim.coupled_spending else 0.0)), 3)
     policy_desc = _format_policy_desc(
         parent_branch,
         fork_year,
@@ -737,7 +757,8 @@ def collect_simulation_telemetry(
         auto_policy,
         schedule_spec,
         market_clearing_treasury=market_clearing_treasury,
-        coupled_spending=coupled_spending,
+        coupled_spending=sim.coupled_spending,
+        spending_coupling=sc_live,
         fed_backstop=fed_backstop,
         enable_vice_markets=enable_vice_markets,
         vice_legal=vice_legal,
@@ -756,6 +777,8 @@ def collect_simulation_telemetry(
         "fork_year": fork_year,
         "fork_quarter": start_q,
         "policy_desc": policy_desc,
+        "coupled_spending": bool(sim.coupled_spending),
+        "spending_coupling": sc_live,
         "monetary_regime": sim.monetary_regime,
         "monetary_target_pct": round(sim.monetary_target_pct, 3),
         "pay_ior": bool(sim.pay_ior),
@@ -792,6 +815,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AB-SFC v5.3+ Multi-Branch Macro & Micro Explorer</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  __GLOSSARY_CSS__
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-3 sm:p-5 m-0">
   <div class="max-w-7xl mx-auto space-y-3.5 min-w-0">
@@ -802,6 +826,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base sm:text-lg font-semibold tracking-tight">AB-SFC v5.3+ Multi-Branch Explorer</h1>
             <span id="sfcBadge" class="text-xs px-2 py-0.5 rounded-full font-mono bg-[var(--secondary)] text-[var(--success)]">SFC $0.00</span>
+            <button id="explorerGlossaryBtn" type="button" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" class="text-xs px-2.5 py-0.5 rounded-full font-medium border border-[var(--border)] bg-[var(--secondary)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition-colors" title="Browse & search interactive economics glossary (43 terms)">Glossary</button>
           </div>
           <p id="subHeader" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
         </div>
@@ -866,6 +891,21 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <button id="apiBranchBtn" class="px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]">Fork Branch</button>
             <button id="apiResetBtn" class="px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]">Reset</button>
           </div>
+        </div>
+        <!-- Continuous Spending Coupling Slider (0.00 to 3.00) + Quick-Preset Pills + Live Formula Preview -->
+        <div class="flex flex-wrap items-center gap-2.5 text-xs pt-1.5 border-t border-[var(--border)]/60" id="spendingCouplingBar">
+          <span class="font-semibold text-[var(--muted-foreground)] shrink-0">Spending Coupling:</span>
+          <input id="spendingCouplingSlider" type="range" min="0" max="3" step="0.25" value="1.00" class="w-32 sm:w-40 accent-[var(--primary)] cursor-pointer" />
+          <span id="spendingCouplingVal" class="font-mono font-semibold tabular-nums px-2 py-0.5 rounded-md bg-[var(--secondary)] border border-[var(--border)]">1.00×</span>
+          <div class="inline-flex flex-wrap items-center gap-1" id="spendingCouplingPresets">
+            <button type="button" data-sc="0" class="sc-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">0.0 Off</button>
+            <button type="button" data-sc="0.5" class="sc-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">0.5 Mild</button>
+            <button type="button" data-sc="1" class="sc-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">1.0 Standard</button>
+            <button type="button" data-sc="1.5" class="sc-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">1.5 Strong</button>
+            <button type="button" data-sc="2" class="sc-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">2.0 High</button>
+            <button type="button" data-sc="3" class="sc-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">3.0 Full</button>
+          </div>
+          <span id="spendingCouplingFormula" class="font-mono text-[11px] text-[var(--muted-foreground)] ml-auto">1.00× → 0.72 + 0.28·tax_mult</span>
         </div>
         <!-- Contextual Gold Standard Controls (shown only when Gold Standard regime is selected) -->
         <div class="hidden flex-wrap items-center gap-2.5 text-xs pt-1.5 border-t border-[var(--border)]/60" id="goldControlsBar">
@@ -1204,9 +1244,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const dSouls = dAct.pop.total_souls - dBase.pop.total_souls;
         const dLe = dAct.pop.period_life_exp_yrs - dBase.pop.period_life_exp_yrs;
         const dFails = (dAct.diag.bank_failures_cum || 0) - (dBase.diag.bank_failures_cum || 0);
+        const dFisc = (dAct.diag.effective_fisc_scale ?? 1.0) - (dBase.diag.effective_fisc_scale ?? 1.0);
+        const actSc = dAct.diag.spending_coupling !== undefined ? dAct.diag.spending_coupling : ((actB.branch_meta && actB.branch_meta.spending_coupling !== undefined) ? actB.branch_meta.spending_coupling : 1.0);
+        const baseSc = dBase.diag.spending_coupling !== undefined ? dBase.diag.spending_coupling : ((baseB.branch_meta && baseB.branch_meta.spending_coupling !== undefined) ? baseB.branch_meta.spending_coupling : 1.0);
         const sgn = (v, d = 1) => `${v >= 0 ? '+' : ''}${fmtNum(v, d)}`;
         const actGold = ((dAct.monetary && dAct.monetary.regime) || dAct.diag.monetary_regime) === 'gold_standard';
         const baseGold = ((dBase.monetary && dBase.monetary.regime) || dBase.diag.monetary_regime) === 'gold_standard';
+        const scDiffBit = (Math.abs(actSc - baseSc) > 1e-6 || Math.abs(dFisc) > 1e-4)
+          ? `<span>Coupling ${fmtNum(actSc, 2)}× vs ${fmtNum(baseSc, 2)}× (ΔFisc ${sgn(dFisc, 3)})</span>`
+          : '';
         const goldDiffBits = (actGold || baseGold)
           ? `<span>GoldCov ${fmtNum(dAct.diag.gold_cover_actual_pct || 0, 1)}%</span>
              <span>Vault ${fmtNum(dAct.diag.fed_gold_oz || 0, 0)}oz</span>
@@ -1221,6 +1267,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <span>ΔSouls ${sgn(dSouls, 0)}</span>
           <span>ΔLifeExp ${sgn(dLe, 1)}y</span>
           <span>ΔBankFails ${sgn(dFails, 0)}</span>
+          ${scDiffBit}
           ${goldDiffBits}
         </div>`;
       }
@@ -1763,8 +1810,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const regBadgeExtra = regKey === 'gold_standard'
         ? ` (${fmtNum(d.diag.gold_cover_pct || 40, 0)}% min • act ${fmtNum(d.diag.gold_cover_actual_pct || 0, 1)}% • ${d.diag.gold_mining_mode || 'elastic'})`
         : (regKey !== 'fixed_rate' ? ` @ ${fmtNum(tgtPct, 1)}%` : '');
+      const scDisp = d.diag && d.diag.spending_coupling !== undefined
+        ? d.diag.spending_coupling
+        : (activeB.branch_meta && activeB.branch_meta.spending_coupling !== undefined ? activeB.branch_meta.spending_coupling : (d.diag && d.diag.coupled_spending === false ? 0.0 : 1.0));
       document.getElementById('regimeLiveBadge').textContent =
-        `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'}`;
+        `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}×`;
       updateForkHint(actName, selYear, activeB.summary.years);
 
       document.getElementById('branchBar').innerHTML = BRANCHES.map((b, bi) => {
@@ -1804,6 +1854,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       renderBranchCompare();
       renderKpis(d);
       renderTabContent(activeB, d);
+      if (window.MacroSimGlossary && typeof window.MacroSimGlossary.annotate === 'function') {
+        window.MacroSimGlossary.annotate(document.body);
+      }
     }
 
     document.getElementById('qSlider').addEventListener('input', (ev) => {
@@ -1868,6 +1921,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const fed = parseFloat(document.getElementById('fedRateInput').value);
       const tax = parseFloat(document.getElementById('taxTopInput').value);
       const rrr = parseFloat(document.getElementById('rrrInput').value);
+      const scRaw = parseFloat(document.getElementById('spendingCouplingSlider').value);
+      const scVal = Number.isFinite(scRaw) ? Math.max(0.0, scRaw) : 1.0;
       const payIor = document.getElementById('payIorToggle').checked;
       const sterilizeIor = payIor && document.getElementById('sterilizeIorToggle').checked;
       const goldCover = parseFloat(document.getElementById('goldCoverSelect').value);
@@ -1881,6 +1936,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         fed: Number.isFinite(fed) ? fed : 4.5,
         tax_top: Number.isFinite(tax) ? tax : 35.0,
         reserve_req: Number.isFinite(rrr) ? rrr : 10.0,
+        spending_coupling: scVal,
+        coupled_spending: scVal > 0.0,
         pay_ior: payIor,
         sterilize_ior: sterilizeIor,
         gold_cover_pct: Number.isFinite(goldCover) ? goldCover : 40.0,
@@ -1888,6 +1945,37 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         gold_hoarding_runs: goldHoarding,
         gold_shock_mode: goldShock || 'none',
       };
+    }
+
+    function updateSpendingCouplingUI() {
+      const slider = document.getElementById('spendingCouplingSlider');
+      const sc = Math.max(0.0, parseFloat(slider.value) || 0.0);
+      const taxTop = parseFloat(document.getElementById('taxTopInput').value);
+      const taxEff = Number.isFinite(taxTop) ? taxTop : 35.0;
+      const taxMult = taxEff / 38.0;
+      let baseFisc = 1.0;
+      let formulaStr = '';
+      if (sc === 0.0) {
+        baseFisc = 1.0;
+        formulaStr = `0.00× → base_fisc = 1.00 (Decoupled)`;
+      } else if (Math.abs(sc - 1.0) < 1e-6) {
+        baseFisc = 0.72 + 0.28 * taxMult;
+        formulaStr = `1.00× → 0.72 + 0.28·tax_mult (base_fisc ${baseFisc.toFixed(2)}× @ Tax ${taxEff.toFixed(0)}%)`;
+      } else {
+        baseFisc = Math.max(0.10, 1.0 + sc * 0.28 * (taxMult - 1.0));
+        formulaStr = `${sc.toFixed(2)}× → 1 + ${sc.toFixed(2)}·0.28·(tax_mult−1) (base_fisc ${baseFisc.toFixed(2)}× @ Tax ${taxEff.toFixed(0)}%)`;
+      }
+      document.getElementById('spendingCouplingVal').textContent = `${sc.toFixed(2)}×`;
+      document.getElementById('spendingCouplingFormula').textContent = formulaStr;
+      document.querySelectorAll('.sc-preset').forEach(btn => {
+        const pv = parseFloat(btn.dataset.sc);
+        const isOn = Math.abs(pv - sc) < 1e-6;
+        btn.className = 'sc-preset px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer ' + (
+          isOn
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
+            : 'border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]'
+        );
+      });
     }
 
     function syncMenuControlsUI() {
@@ -1909,6 +1997,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       sToggle.disabled = !payIor;
       if (!payIor) sToggle.checked = false;
       document.getElementById('sterilizeIorWrap').style.opacity = payIor ? '1.0' : '0.45';
+      updateSpendingCouplingUI();
       const activeB = BRANCHES[activeBranchIdx];
       const actName = bName(activeB, activeBranchIdx);
       updateForkHint(actName, Math.max(1, Math.floor(curQ / 4)), activeB.summary.years);
@@ -1927,8 +2016,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         regFlags = `--monetary-regime ${p.monetary_regime} --monetary-target-pct ${p.monetary_target_pct}`;
       }
       const iorFlags = p.pay_ior ? (p.sterilize_ior ? ' --pay-ior --sterilize-ior' : ' --pay-ior') : '';
+      const scFlag = Math.abs(p.spending_coupling - 1.0) > 1e-6 ? ` --spending-coupling ${p.spending_coupling.toFixed(2)}` : '';
       document.getElementById('forkHint').textContent =
-        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top} --reserve-req ${p.reserve_req}${iorFlags}`;
+        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}`;
     }
 
     async function callLiveApi(endpoint, body) {
@@ -1974,10 +2064,25 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       syncMenuControlsUI();
     });
     document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
-    ['fedRateInput', 'taxTopInput', 'rrrInput', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect'].forEach(id => {
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect'].forEach(id => {
       document.getElementById(id).addEventListener('change', syncMenuControlsUI);
       document.getElementById(id).addEventListener('input', syncMenuControlsUI);
     });
+    document.querySelectorAll('.sc-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('spendingCouplingSlider').value = btn.dataset.sc;
+        syncMenuControlsUI();
+      });
+    });
+    (() => {
+      const initB = BRANCHES[activeBranchIdx];
+      const initSc = (initB && initB.branch_meta && initB.branch_meta.spending_coupling !== undefined)
+        ? initB.branch_meta.spending_coupling
+        : (initB && initB.quarters && initB.quarters.length && initB.quarters[initB.quarters.length - 1].diag && initB.quarters[initB.quarters.length - 1].diag.spending_coupling !== undefined
+          ? initB.quarters[initB.quarters.length - 1].diag.spending_coupling
+          : 1.0);
+      document.getElementById('spendingCouplingSlider').value = String(initSc);
+    })();
     document.getElementById('apiStepBtn').addEventListener('click', () => {
       const activeB = BRANCHES[activeBranchIdx];
       const qStep = Math.max(1, parseInt(document.getElementById('stepQInput').value || '4', 10));
@@ -2010,6 +2115,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     syncMenuControlsUI();
     renderAll();
   </script>
+  __GLOSSARY_JS__
 </body>
 </html>
 """
@@ -2039,7 +2145,25 @@ def load_all_saved_branches(branches_dir: Path) -> List[Dict[str, Any]]:
 def build_explorer_html(bundle: Dict[str, Any], out_html: Path) -> None:
     out_html.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(bundle, separators=(",", ":"))
-    html = HTML_TEMPLATE.replace("__TELEMETRY_JSON__", payload)
+    repo_root = Path(__file__).resolve().parent
+    gloss_css_p = repo_root / "docs" / "assets" / "glossary.css"
+    gloss_js_p = repo_root / "docs" / "assets" / "glossary.js"
+    gloss_css_tag = (
+        f"<style>\n{gloss_css_p.read_text(encoding='utf-8')}\n</style>"
+        if gloss_css_p.exists()
+        else ""
+    )
+    gloss_js_tag = (
+        "<script>window.__MACRO_SIM_GLOSSARY_BASE__='https://michaeledwardvassar.github.io/macro-sim/';</script>\n"
+        f"<script>\n{gloss_js_p.read_text(encoding='utf-8')}\n</script>"
+        if gloss_js_p.exists()
+        else ""
+    )
+    html = (
+        HTML_TEMPLATE.replace("__TELEMETRY_JSON__", payload)
+        .replace("__GLOSSARY_CSS__", gloss_css_tag)
+        .replace("__GLOSSARY_JS__", gloss_js_tag)
+    )
     out_html.write_text(html, encoding="utf-8")
 
 
@@ -2081,12 +2205,18 @@ def main() -> None:
         "--coupled-spending",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="Toggle coupled (0.5+0.5*tax_mult) vs decoupled (1.0) real government spending",
+        help="Toggle coupled (0.72+0.28*tax_mult) vs decoupled (1.0) real government spending",
     )
     parser.add_argument(
         "--decoupled-spending",
         action="store_true",
         help="Alias for --no-coupled-spending (fixes base_fisc=1.0 independent of tax_mult)",
+    )
+    parser.add_argument(
+        "--spending-coupling",
+        type=float,
+        default=None,
+        help="Continuous tax->spending coupling strength in [0.0, 3.0] (0.0=Off, 1.0=Standard, 3.0=Full)",
     )
     parser.add_argument(
         "--vice-markets",
@@ -2224,7 +2354,18 @@ def main() -> None:
             f"Simulating branch '{args.branch}' for {args.years} years ({args.years * 4} quarters, seed={args.seed}) with yearly checkpoints..."
         )
 
-    coupled_arg = False if args.decoupled_spending else args.coupled_spending
+    if args.spending_coupling is not None:
+        sc_arg: Optional[float] = max(0.0, float(args.spending_coupling))
+        coupled_arg: Optional[bool] = sc_arg > 0.0
+    elif args.decoupled_spending:
+        sc_arg = 0.0
+        coupled_arg = False
+    elif args.coupled_spending is not None:
+        coupled_arg = bool(args.coupled_spending)
+        sc_arg = 1.0 if coupled_arg else 0.0
+    else:
+        coupled_arg = None
+        sc_arg = None
     telemetry = collect_simulation_telemetry(
         branch_name=args.branch,
         years=args.years,
@@ -2239,6 +2380,7 @@ def main() -> None:
         checkpoints_root=ckpt_root,
         market_clearing_treasury=args.market_clearing_treasury,
         coupled_spending=coupled_arg,
+        spending_coupling=sc_arg,
         fed_backstop=args.fed_backstop,
         enable_vice_markets=args.vice_markets,
         vice_legal=args.vice_legal,
@@ -2304,6 +2446,17 @@ def main() -> None:
                     return
                 super().do_GET()
 
+            def _req_sc(self, req: Dict[str, Any], default: Optional[float] = None) -> Tuple[Optional[bool], Optional[float]]:
+                if req.get("spending_coupling") is not None:
+                    sc_v = max(0.0, float(req["spending_coupling"]))
+                    return (sc_v > 0.0), sc_v
+                if req.get("coupled_spending") is not None:
+                    cs_b = bool(req["coupled_spending"])
+                    return cs_b, (1.0 if cs_b else 0.0)
+                if default is not None:
+                    return (default > 0.0), default
+                return None, None
+
             def do_POST(self) -> None:
                 length = int(self.headers.get("Content-Length", "0"))
                 raw_body = self.rfile.read(length) if length > 0 else b"{}"
@@ -2323,6 +2476,7 @@ def main() -> None:
                             raise FileNotFoundError(f"No yearly checkpoint for branch '{b_name}'")
                         last_yr = int(ckpts[-1].stem.split("_")[1])
                         add_yrs = max(1, math.ceil(q_step / 4.0))
+                        cs_req, sc_req = self._req_sc(req, default=None)
                         tel = collect_simulation_telemetry(
                             branch_name=b_name,
                             years=last_yr + add_yrs,
@@ -2333,7 +2487,8 @@ def main() -> None:
                             fork_from=(b_name, last_yr),
                             checkpoints_root=ckpt_root,
                             market_clearing_treasury=req.get("market_clearing_treasury"),
-                            coupled_spending=req.get("coupled_spending"),
+                            coupled_spending=cs_req,
+                            spending_coupling=sc_req,
                             fed_backstop=req.get("fed_backstop"),
                             enable_vice_markets=req.get("enable_vice_markets"),
                             vice_legal=req.get("vice_legal"),
@@ -2353,6 +2508,7 @@ def main() -> None:
                         parent_b = str(req.get("fork_from_branch") or args.branch)
                         fork_yr = max(1, int(req.get("fork_year", 1)))
                         target_yrs = max(fork_yr + 1, int(req.get("years", fork_yr + 10)))
+                        cs_req, sc_req = self._req_sc(req, default=None)
                         tel = collect_simulation_telemetry(
                             branch_name=b_name,
                             years=target_yrs,
@@ -2363,7 +2519,8 @@ def main() -> None:
                             fork_from=(parent_b, fork_yr),
                             checkpoints_root=ckpt_root,
                             market_clearing_treasury=req.get("market_clearing_treasury"),
-                            coupled_spending=req.get("coupled_spending"),
+                            coupled_spending=cs_req,
+                            spending_coupling=sc_req,
                             fed_backstop=req.get("fed_backstop"),
                             enable_vice_markets=req.get("enable_vice_markets"),
                             vice_legal=req.get("vice_legal"),
@@ -2385,6 +2542,7 @@ def main() -> None:
                         if ckpt_root.exists():
                             shutil.rmtree(ckpt_root)
                         b_name = str(req.get("branch") or "baseline")
+                        cs_req, sc_req = self._req_sc(req, default=1.0)
                         tel = collect_simulation_telemetry(
                             branch_name=b_name,
                             years=max(1, int(req.get("years", 10))),
@@ -2395,7 +2553,8 @@ def main() -> None:
                             gov_spend=req.get("gov_spend"),
                             checkpoints_root=ckpt_root,
                             market_clearing_treasury=req.get("market_clearing_treasury", True),
-                            coupled_spending=req.get("coupled_spending", True),
+                            coupled_spending=cs_req,
+                            spending_coupling=sc_req,
                             fed_backstop=req.get("fed_backstop", False),
                             enable_vice_markets=req.get("enable_vice_markets", True),
                             vice_legal=req.get("vice_legal", False),

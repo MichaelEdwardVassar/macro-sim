@@ -40,6 +40,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         init_gov_spend_mult: float = 1.0,
         market_clearing_treasury: bool = False,
         coupled_spending: bool = True,
+        spending_coupling: Optional[float] = None,
         fed_backstop: bool = False,
         enable_vice_markets: bool = True,
         vice_legal: bool = False,
@@ -62,6 +63,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             nat_seed=nat_seed,
             market_clearing_treasury=market_clearing_treasury,
             coupled_spending=coupled_spending,
+            spending_coupling=spending_coupling,
             fed_backstop=fed_backstop,
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
@@ -85,6 +87,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         gov_spend_mult: Optional[float] = None,
         market_clearing_treasury: Optional[bool] = None,
         coupled_spending: Optional[bool] = None,
+        spending_coupling: Optional[float] = None,
         fed_backstop: Optional[bool] = None,
         enable_vice_markets: Optional[bool] = None,
         vice_legal: Optional[bool] = None,
@@ -115,8 +118,12 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.gov_spend_mult = self._manual_gov_spend_mult
         if market_clearing_treasury is not None:
             self.market_clearing_treasury = bool(market_clearing_treasury)
-        if coupled_spending is not None:
+        if spending_coupling is not None:
+            self.spending_coupling = max(0.0, float(spending_coupling))
+            self.coupled_spending = self.spending_coupling > 0.0
+        elif coupled_spending is not None:
             self.coupled_spending = bool(coupled_spending)
+            self.spending_coupling = 1.0 if self.coupled_spending else 0.0
         if fed_backstop is not None:
             self.fed_backstop = bool(fed_backstop)
         if enable_vice_markets is not None:
@@ -380,6 +387,8 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["market_clearing_treasury"] = bool(int(v))  # type: ignore[assignment]
                     elif k in ("coupled", "coupled_spending"):
                         updates["coupled_spending"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("coupling", "spending_coupling"):
+                        updates["spending_coupling"] = max(0.0, float(v))
                     elif k in ("backstop", "fed_backstop"):
                         updates["fed_backstop"] = bool(int(v))  # type: ignore[assignment]
                     elif k in ("vice", "vice_markets", "enable_vice_markets"):
@@ -439,12 +448,18 @@ def main() -> None:
         "--coupled-spending",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Couple real government spending to tax_mult (0.6+0.4*tax_mult); use --no-coupled-spending for fixed base_fisc=1.0",
+        help="Couple real government spending to tax_mult (0.72+0.28*tax_mult); use --no-coupled-spending for fixed base_fisc=1.0",
     )
     parser.add_argument(
         "--decoupled-spending",
         action="store_true",
         help="Alias for --no-coupled-spending (fixes base_fisc=1.0 independent of tax_mult)",
+    )
+    parser.add_argument(
+        "--spending-coupling",
+        type=float,
+        default=None,
+        help="Continuous tax->spending coupling strength in [0.0, 3.0] (0.0=Off, 1.0=Standard 0.72+0.28*tax_mult, 3.0=Full); overrides --coupled-spending/--decoupled-spending",
     )
     parser.add_argument(
         "--vice-markets",
@@ -528,7 +543,12 @@ def main() -> None:
     parser.add_argument("--out-json", type=str, default="results/manual_10yr_run.json")
     args = parser.parse_args()
 
-    coupled_flag = False if args.decoupled_spending else bool(args.coupled_spending)
+    if args.spending_coupling is not None:
+        sc_val = max(0.0, float(args.spending_coupling))
+        coupled_flag = sc_val > 0.0
+    else:
+        coupled_flag = False if args.decoupled_spending else bool(args.coupled_spending)
+        sc_val = 1.0 if coupled_flag else 0.0
     total_quarters = args.years * 4
     sim = ControllableMacroEconomyV53(
         world_seed=args.seed,
@@ -537,6 +557,7 @@ def main() -> None:
         init_gov_spend_mult=args.gov_spend,
         market_clearing_treasury=bool(args.market_clearing_treasury),
         coupled_spending=coupled_flag,
+        spending_coupling=sc_val,
         fed_backstop=bool(args.fed_backstop),
         enable_vice_markets=bool(args.vice_markets),
         vice_legal=bool(args.vice_legal),
