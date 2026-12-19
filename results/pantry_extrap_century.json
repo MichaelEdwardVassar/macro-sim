@@ -1,0 +1,1315 @@
+{
+  "experiment": "2x2 Non-Perishable Staple Pantry (1x vs 2x) x 1-Quarter Food-Price Extrapolation (Off vs On)",
+  "policy": {
+    "monetary_regime": "ngdp_level",
+    "monetary_target_pct": 4.0,
+    "top_tax_pct": 35.0,
+    "reserve_req_pct": 10.0,
+    "market_clearing_treasury": true,
+    "coupled_spending": true,
+    "fed_backstop": false,
+    "pay_ior": false,
+    "quarters": 400,
+    "seeds": [
+      101,
+      202,
+      303
+    ]
+  },
+  "integrity": {
+    "worlds_total": 12,
+    "crashes": 0,
+    "max_sfc_drift_cents": 0,
+    "nan_inf_total": 0
+  },
+  "cell_summary": {
+    "1x_off": {
+      "label": "(1x, Extrap Off) \u2014 Legacy",
+      "staple_pantry_mult": 1.0,
+      "food_price_extrapolation": false,
+      "n_worlds": 3,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_total": 0,
+      "famine_quarters": {
+        "mean": 110.3333,
+        "std": 11.2398,
+        "vals": [
+          120.0,
+          113.0,
+          98.0
+        ]
+      },
+      "mean_pantry_staple_u": {
+        "mean": 0.3663,
+        "std": 0.0347,
+        "vals": [
+          0.3269,
+          0.3799,
+          0.3922
+        ]
+      },
+      "mean_pantry_perish_u": {
+        "mean": 0.1786,
+        "std": 0.013,
+        "vals": [
+          0.1642,
+          0.1893,
+          0.1824
+        ]
+      },
+      "food_price_yoy_std_pct": {
+        "mean": 13.8507,
+        "std": 1.1931,
+        "vals": [
+          14.316,
+          14.741,
+          12.495
+        ]
+      },
+      "food_price_qoq_std_pct": {
+        "mean": 5.3573,
+        "std": 1.0232,
+        "vals": [
+          5.75,
+          6.126,
+          4.196
+        ]
+      },
+      "cpi_cagr_pct": {
+        "mean": 3.2247,
+        "std": 0.5718,
+        "vals": [
+          2.744,
+          3.073,
+          3.857
+        ]
+      },
+      "le_end_yrs": {
+        "mean": 69.6,
+        "std": 8.8118,
+        "vals": [
+          65.26,
+          63.8,
+          79.74
+        ]
+      },
+      "le_median_yrs": {
+        "mean": 74.9333,
+        "std": 1.0981,
+        "vals": [
+          74.35,
+          74.25,
+          76.2
+        ]
+      },
+      "souls_end": {
+        "mean": 1976.6667,
+        "std": 309.5389,
+        "vals": [
+          1805.0,
+          2334.0,
+          1791.0
+        ]
+      },
+      "real_gdp_essentials_pa": {
+        "mean": 1948.39,
+        "std": 601.8235,
+        "vals": [
+          1411.9,
+          2599.16,
+          1834.11
+        ]
+      },
+      "gdp_in_staple_food_pa": {
+        "mean": 23.66,
+        "std": 14.8239,
+        "vals": [
+          11.12,
+          40.02,
+          19.84
+        ]
+      },
+      "bank_failures_total": {
+        "mean": 20.0,
+        "std": 4.3589,
+        "vals": [
+          15.0,
+          23.0,
+          22.0
+        ]
+      },
+      "merchant_grain_avg_u": {
+        "mean": 296.7533,
+        "std": 89.7221,
+        "vals": [
+          248.64,
+          400.27,
+          241.35
+        ]
+      }
+    },
+    "2x_off": {
+      "label": "(2x, Extrap Off) \u2014 New Default",
+      "staple_pantry_mult": 2.0,
+      "food_price_extrapolation": false,
+      "n_worlds": 3,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_total": 0,
+      "famine_quarters": {
+        "mean": 82.6667,
+        "std": 17.3877,
+        "vals": [
+          63.0,
+          96.0,
+          89.0
+        ]
+      },
+      "mean_pantry_staple_u": {
+        "mean": 0.743,
+        "std": 0.0416,
+        "vals": [
+          0.7904,
+          0.7259,
+          0.7126
+        ]
+      },
+      "mean_pantry_perish_u": {
+        "mean": 0.2031,
+        "std": 0.0042,
+        "vals": [
+          0.1998,
+          0.2079,
+          0.2017
+        ]
+      },
+      "food_price_yoy_std_pct": {
+        "mean": 13.5357,
+        "std": 1.1879,
+        "vals": [
+          12.166,
+          14.157,
+          14.284
+        ]
+      },
+      "food_price_qoq_std_pct": {
+        "mean": 5.9393,
+        "std": 0.6242,
+        "vals": [
+          5.299,
+          6.546,
+          5.973
+        ]
+      },
+      "cpi_cagr_pct": {
+        "mean": 3.105,
+        "std": 0.3143,
+        "vals": [
+          3.144,
+          2.773,
+          3.398
+        ]
+      },
+      "le_end_yrs": {
+        "mean": 72.8733,
+        "std": 5.2826,
+        "vals": [
+          68.02,
+          78.5,
+          72.1
+        ]
+      },
+      "le_median_yrs": {
+        "mean": 75.2,
+        "std": 0.7263,
+        "vals": [
+          74.45,
+          75.25,
+          75.9
+        ]
+      },
+      "souls_end": {
+        "mean": 2409.0,
+        "std": 195.8469,
+        "vals": [
+          2303.0,
+          2289.0,
+          2635.0
+        ]
+      },
+      "real_gdp_essentials_pa": {
+        "mean": 2011.52,
+        "std": 1036.5333,
+        "vals": [
+          3203.47,
+          1509.58,
+          1321.51
+        ]
+      },
+      "gdp_in_staple_food_pa": {
+        "mean": 20.59,
+        "std": 8.1125,
+        "vals": [
+          14.21,
+          29.72,
+          17.84
+        ]
+      },
+      "bank_failures_total": {
+        "mean": 21.6667,
+        "std": 9.0185,
+        "vals": [
+          13.0,
+          21.0,
+          31.0
+        ]
+      },
+      "merchant_grain_avg_u": {
+        "mean": 447.4367,
+        "std": 215.6195,
+        "vals": [
+          255.22,
+          680.59,
+          406.5
+        ]
+      }
+    },
+    "1x_on": {
+      "label": "(1x, Extrap On) \u2014 Extrap Only",
+      "staple_pantry_mult": 1.0,
+      "food_price_extrapolation": true,
+      "n_worlds": 3,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_total": 0,
+      "famine_quarters": {
+        "mean": 105.3333,
+        "std": 22.0303,
+        "vals": [
+          116.0,
+          120.0,
+          80.0
+        ]
+      },
+      "mean_pantry_staple_u": {
+        "mean": 0.3563,
+        "std": 0.0326,
+        "vals": [
+          0.3377,
+          0.3373,
+          0.3939
+        ]
+      },
+      "mean_pantry_perish_u": {
+        "mean": 0.1881,
+        "std": 0.0166,
+        "vals": [
+          0.178,
+          0.179,
+          0.2073
+        ]
+      },
+      "food_price_yoy_std_pct": {
+        "mean": 11.884,
+        "std": 0.4274,
+        "vals": [
+          12.217,
+          12.033,
+          11.402
+        ]
+      },
+      "food_price_qoq_std_pct": {
+        "mean": 4.5657,
+        "std": 0.5113,
+        "vals": [
+          4.532,
+          5.093,
+          4.072
+        ]
+      },
+      "cpi_cagr_pct": {
+        "mean": 3.3587,
+        "std": 0.144,
+        "vals": [
+          3.487,
+          3.203,
+          3.386
+        ]
+      },
+      "le_end_yrs": {
+        "mean": 72.6133,
+        "std": 1.8841,
+        "vals": [
+          71.7,
+          74.78,
+          71.36
+        ]
+      },
+      "le_median_yrs": {
+        "mean": 74.7,
+        "std": 0.2646,
+        "vals": [
+          74.5,
+          74.6,
+          75.0
+        ]
+      },
+      "souls_end": {
+        "mean": 2085.3333,
+        "std": 334.1277,
+        "vals": [
+          1746.0,
+          2096.0,
+          2414.0
+        ]
+      },
+      "real_gdp_essentials_pa": {
+        "mean": 1838.3067,
+        "std": 561.4756,
+        "vals": [
+          2481.72,
+          1447.54,
+          1585.66
+        ]
+      },
+      "gdp_in_staple_food_pa": {
+        "mean": 17.0633,
+        "std": 7.7308,
+        "vals": [
+          10.38,
+          25.53,
+          15.28
+        ]
+      },
+      "bank_failures_total": {
+        "mean": 22.0,
+        "std": 7.8102,
+        "vals": [
+          31.0,
+          18.0,
+          17.0
+        ]
+      },
+      "merchant_grain_avg_u": {
+        "mean": 467.15,
+        "std": 89.7636,
+        "vals": [
+          470.56,
+          375.73,
+          555.16
+        ]
+      }
+    },
+    "2x_on": {
+      "label": "(2x, Extrap On) \u2014 2x + Extrap",
+      "staple_pantry_mult": 2.0,
+      "food_price_extrapolation": true,
+      "n_worlds": 3,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_total": 0,
+      "famine_quarters": {
+        "mean": 97.3333,
+        "std": 19.3477,
+        "vals": [
+          108.0,
+          109.0,
+          75.0
+        ]
+      },
+      "mean_pantry_staple_u": {
+        "mean": 0.5927,
+        "std": 0.0284,
+        "vals": [
+          0.6128,
+          0.5602,
+          0.605
+        ]
+      },
+      "mean_pantry_perish_u": {
+        "mean": 0.1847,
+        "std": 0.0103,
+        "vals": [
+          0.185,
+          0.1743,
+          0.1949
+        ]
+      },
+      "food_price_yoy_std_pct": {
+        "mean": 14.7053,
+        "std": 1.8272,
+        "vals": [
+          12.754,
+          16.376,
+          14.986
+        ]
+      },
+      "food_price_qoq_std_pct": {
+        "mean": 6.044,
+        "std": 1.2534,
+        "vals": [
+          4.661,
+          7.105,
+          6.366
+        ]
+      },
+      "cpi_cagr_pct": {
+        "mean": 3.2083,
+        "std": 0.4553,
+        "vals": [
+          3.734,
+          2.937,
+          2.954
+        ]
+      },
+      "le_end_yrs": {
+        "mean": 60.1667,
+        "std": 10.9992,
+        "vals": [
+          63.68,
+          47.84,
+          68.98
+        ]
+      },
+      "le_median_yrs": {
+        "mean": 75.5833,
+        "std": 2.2217,
+        "vals": [
+          73.05,
+          77.2,
+          76.5
+        ]
+      },
+      "souls_end": {
+        "mean": 2109.0,
+        "std": 535.0617,
+        "vals": [
+          1698.0,
+          2714.0,
+          1915.0
+        ]
+      },
+      "real_gdp_essentials_pa": {
+        "mean": 2013.3067,
+        "std": 891.7649,
+        "vals": [
+          1523.44,
+          1473.85,
+          3042.63
+        ]
+      },
+      "gdp_in_staple_food_pa": {
+        "mean": 12.1833,
+        "std": 3.0885,
+        "vals": [
+          12.93,
+          8.79,
+          14.83
+        ]
+      },
+      "bank_failures_total": {
+        "mean": 17.6667,
+        "std": 7.0946,
+        "vals": [
+          24.0,
+          10.0,
+          19.0
+        ]
+      },
+      "merchant_grain_avg_u": {
+        "mean": 204.2,
+        "std": 79.7613,
+        "vals": [
+          285.22,
+          125.76,
+          201.62
+        ]
+      }
+    }
+  },
+  "paired_tests": {
+    "2x_off_vs_1x_off": {
+      "famine_quarters": {
+        "n": 3,
+        "mean_diff": -27.6667,
+        "std_diff": 25.7164,
+        "t_stat": -1.863,
+        "df": 2,
+        "p_value": 0.20343
+      },
+      "mean_pantry_staple_u": {
+        "n": 3,
+        "mean_diff": 0.3766,
+        "std_diff": 0.0763,
+        "t_stat": 8.549,
+        "df": 2,
+        "p_value": 0.01341
+      },
+      "mean_pantry_perish_u": {
+        "n": 3,
+        "mean_diff": 0.0245,
+        "std_diff": 0.0096,
+        "t_stat": 4.411,
+        "df": 2,
+        "p_value": 0.04773
+      },
+      "food_price_yoy_std_pct": {
+        "n": 3,
+        "mean_diff": -0.315,
+        "std_diff": 1.9832,
+        "t_stat": -0.275,
+        "df": 2,
+        "p_value": 0.80905
+      },
+      "food_price_qoq_std_pct": {
+        "n": 3,
+        "mean_diff": 0.582,
+        "std_diff": 1.1228,
+        "t_stat": 0.898,
+        "df": 2,
+        "p_value": 0.46404
+      },
+      "cpi_cagr_pct": {
+        "n": 3,
+        "mean_diff": -0.1197,
+        "std_diff": 0.457,
+        "t_stat": -0.454,
+        "df": 2,
+        "p_value": 0.69462
+      },
+      "le_end_yrs": {
+        "n": 3,
+        "mean_diff": 3.2733,
+        "std_diff": 11.1788,
+        "t_stat": 0.507,
+        "df": 2,
+        "p_value": 0.66243
+      },
+      "le_median_yrs": {
+        "n": 3,
+        "mean_diff": 0.2667,
+        "std_diff": 0.6658,
+        "t_stat": 0.694,
+        "df": 2,
+        "p_value": 0.55961
+      },
+      "souls_end": {
+        "n": 3,
+        "mean_diff": 432.3333,
+        "std_diff": 448.1231,
+        "t_stat": 1.671,
+        "df": 2,
+        "p_value": 0.23668
+      },
+      "real_gdp_essentials_pa": {
+        "n": 3,
+        "mean_diff": 63.13,
+        "std_diff": 1524.4196,
+        "t_stat": 0.072,
+        "df": 2,
+        "p_value": 0.94935
+      },
+      "gdp_in_staple_food_pa": {
+        "n": 3,
+        "mean_diff": -3.07,
+        "std_diff": 6.7588,
+        "t_stat": -0.787,
+        "df": 2,
+        "p_value": 0.51386
+      },
+      "bank_failures_total": {
+        "n": 3,
+        "mean_diff": 1.6667,
+        "std_diff": 6.3509,
+        "t_stat": 0.455,
+        "df": 2,
+        "p_value": 0.694
+      },
+      "merchant_grain_avg_u": {
+        "n": 3,
+        "mean_diff": 150.6833,
+        "std_diff": 137.4422,
+        "t_stat": 1.899,
+        "df": 2,
+        "p_value": 0.19798
+      }
+    },
+    "1x_on_vs_1x_off": {
+      "famine_quarters": {
+        "n": 3,
+        "mean_diff": -5.0,
+        "std_diff": 12.53,
+        "t_stat": -0.691,
+        "df": 2,
+        "p_value": 0.56091
+      },
+      "mean_pantry_staple_u": {
+        "n": 3,
+        "mean_diff": -0.01,
+        "std_diff": 0.0286,
+        "t_stat": -0.608,
+        "df": 2,
+        "p_value": 0.60487
+      },
+      "mean_pantry_perish_u": {
+        "n": 3,
+        "mean_diff": 0.0095,
+        "std_diff": 0.018,
+        "t_stat": 0.911,
+        "df": 2,
+        "p_value": 0.4584
+      },
+      "food_price_yoy_std_pct": {
+        "n": 3,
+        "mean_diff": -1.9667,
+        "std_diff": 0.8156,
+        "t_stat": -4.177,
+        "df": 2,
+        "p_value": 0.05283
+      },
+      "food_price_qoq_std_pct": {
+        "n": 3,
+        "mean_diff": -0.7917,
+        "std_diff": 0.5856,
+        "t_stat": -2.342,
+        "df": 2,
+        "p_value": 0.144
+      },
+      "cpi_cagr_pct": {
+        "n": 3,
+        "mean_diff": 0.134,
+        "std_diff": 0.607,
+        "t_stat": 0.382,
+        "df": 2,
+        "p_value": 0.739
+      },
+      "le_end_yrs": {
+        "n": 3,
+        "mean_diff": 3.0133,
+        "std_diff": 10.1247,
+        "t_stat": 0.515,
+        "df": 2,
+        "p_value": 0.65753
+      },
+      "le_median_yrs": {
+        "n": 3,
+        "mean_diff": -0.2333,
+        "std_diff": 0.8431,
+        "t_stat": -0.479,
+        "df": 2,
+        "p_value": 0.67899
+      },
+      "souls_end": {
+        "n": 3,
+        "mean_diff": 108.6667,
+        "std_diff": 454.3284,
+        "t_stat": 0.414,
+        "df": 2,
+        "p_value": 0.71888
+      },
+      "real_gdp_essentials_pa": {
+        "n": 3,
+        "mean_diff": -110.0833,
+        "std_diff": 1117.1651,
+        "t_stat": -0.171,
+        "df": 2,
+        "p_value": 0.88019
+      },
+      "gdp_in_staple_food_pa": {
+        "n": 3,
+        "mean_diff": -6.5967,
+        "std_diff": 7.0976,
+        "t_stat": -1.61,
+        "df": 2,
+        "p_value": 0.24873
+      },
+      "bank_failures_total": {
+        "n": 3,
+        "mean_diff": 2.0,
+        "std_diff": 12.1244,
+        "t_stat": 0.286,
+        "df": 2,
+        "p_value": 0.80197
+      },
+      "merchant_grain_avg_u": {
+        "n": 3,
+        "mean_diff": 170.3967,
+        "std_diff": 174.9605,
+        "t_stat": 1.687,
+        "df": 2,
+        "p_value": 0.23368
+      }
+    },
+    "2x_on_vs_2x_off": {
+      "famine_quarters": {
+        "n": 3,
+        "mean_diff": 14.6667,
+        "std_diff": 29.5353,
+        "t_stat": 0.86,
+        "df": 2,
+        "p_value": 0.48037
+      },
+      "mean_pantry_staple_u": {
+        "n": 3,
+        "mean_diff": -0.1503,
+        "std_diff": 0.0375,
+        "t_stat": -6.95,
+        "df": 2,
+        "p_value": 0.02008
+      },
+      "mean_pantry_perish_u": {
+        "n": 3,
+        "mean_diff": -0.0184,
+        "std_diff": 0.0138,
+        "t_stat": -2.316,
+        "df": 2,
+        "p_value": 0.14649
+      },
+      "food_price_yoy_std_pct": {
+        "n": 3,
+        "mean_diff": 1.1697,
+        "std_diff": 0.9105,
+        "t_stat": 2.225,
+        "df": 2,
+        "p_value": 0.15605
+      },
+      "food_price_qoq_std_pct": {
+        "n": 3,
+        "mean_diff": 0.1047,
+        "std_diff": 0.6485,
+        "t_stat": 0.28,
+        "df": 2,
+        "p_value": 0.80608
+      },
+      "cpi_cagr_pct": {
+        "n": 3,
+        "mean_diff": 0.1033,
+        "std_diff": 0.5197,
+        "t_stat": 0.344,
+        "df": 2,
+        "p_value": 0.76338
+      },
+      "le_end_yrs": {
+        "n": 3,
+        "mean_diff": -12.7067,
+        "std_diff": 15.56,
+        "t_stat": -1.414,
+        "df": 2,
+        "p_value": 0.29284
+      },
+      "le_median_yrs": {
+        "n": 3,
+        "mean_diff": 0.3833,
+        "std_diff": 1.6855,
+        "t_stat": 0.394,
+        "df": 2,
+        "p_value": 0.73167
+      },
+      "souls_end": {
+        "n": 3,
+        "mean_diff": -300.0,
+        "std_diff": 630.4958,
+        "t_stat": -0.824,
+        "df": 2,
+        "p_value": 0.4965
+      },
+      "real_gdp_essentials_pa": {
+        "n": 3,
+        "mean_diff": 1.7867,
+        "std_diff": 1700.8853,
+        "t_stat": 0.002,
+        "df": 2,
+        "p_value": 0.99871
+      },
+      "gdp_in_staple_food_pa": {
+        "n": 3,
+        "mean_diff": -8.4067,
+        "std_diff": 10.88,
+        "t_stat": -1.338,
+        "df": 2,
+        "p_value": 0.31265
+      },
+      "bank_failures_total": {
+        "n": 3,
+        "mean_diff": -4.0,
+        "std_diff": 13.0,
+        "t_stat": -0.533,
+        "df": 2,
+        "p_value": 0.64736
+      },
+      "merchant_grain_avg_u": {
+        "n": 3,
+        "mean_diff": -243.2367,
+        "std_diff": 294.2957,
+        "t_stat": -1.432,
+        "df": 2,
+        "p_value": 0.2886
+      }
+    },
+    "2x_on_vs_1x_off": {
+      "famine_quarters": {
+        "n": 3,
+        "mean_diff": -13.0,
+        "std_diff": 9.5394,
+        "t_stat": -2.36,
+        "df": 2,
+        "p_value": 0.14218
+      },
+      "mean_pantry_staple_u": {
+        "n": 3,
+        "mean_diff": 0.2263,
+        "std_diff": 0.0541,
+        "t_stat": 7.248,
+        "df": 2,
+        "p_value": 0.01851
+      },
+      "mean_pantry_perish_u": {
+        "n": 3,
+        "mean_diff": 0.0061,
+        "std_diff": 0.0187,
+        "t_stat": 0.564,
+        "df": 2,
+        "p_value": 0.62965
+      },
+      "food_price_yoy_std_pct": {
+        "n": 3,
+        "mean_diff": 0.8547,
+        "std_diff": 2.1362,
+        "t_stat": 0.693,
+        "df": 2,
+        "p_value": 0.55998
+      },
+      "food_price_qoq_std_pct": {
+        "n": 3,
+        "mean_diff": 0.6867,
+        "std_diff": 1.649,
+        "t_stat": 0.721,
+        "df": 2,
+        "p_value": 0.54568
+      },
+      "cpi_cagr_pct": {
+        "n": 3,
+        "mean_diff": -0.0163,
+        "std_diff": 0.9522,
+        "t_stat": -0.03,
+        "df": 2,
+        "p_value": 0.979
+      },
+      "le_end_yrs": {
+        "n": 3,
+        "mean_diff": -9.4333,
+        "std_diff": 7.2812,
+        "t_stat": -2.244,
+        "df": 2,
+        "p_value": 0.15399
+      },
+      "le_median_yrs": {
+        "n": 3,
+        "mean_diff": 0.65,
+        "std_diff": 2.1465,
+        "t_stat": 0.524,
+        "df": 2,
+        "p_value": 0.65227
+      },
+      "souls_end": {
+        "n": 3,
+        "mean_diff": 132.3333,
+        "std_diff": 243.6069,
+        "t_stat": 0.941,
+        "df": 2,
+        "p_value": 0.44608
+      },
+      "real_gdp_essentials_pa": {
+        "n": 3,
+        "mean_diff": 64.9167,
+        "std_diff": 1167.6133,
+        "t_stat": 0.096,
+        "df": 2,
+        "p_value": 0.93206
+      },
+      "gdp_in_staple_food_pa": {
+        "n": 3,
+        "mean_diff": -11.4767,
+        "std_diff": 17.4434,
+        "t_stat": -1.14,
+        "df": 2,
+        "p_value": 0.37255
+      },
+      "bank_failures_total": {
+        "n": 3,
+        "mean_diff": -2.3333,
+        "std_diff": 11.0151,
+        "t_stat": -0.367,
+        "df": 2,
+        "p_value": 0.74888
+      },
+      "merchant_grain_avg_u": {
+        "n": 3,
+        "mean_diff": -92.5533,
+        "std_diff": 162.1326,
+        "t_stat": -0.989,
+        "df": 2,
+        "p_value": 0.42701
+      }
+    }
+  },
+  "worlds": [
+    {
+      "ok": true,
+      "cell_id": "1x_off",
+      "seed": 101,
+      "staple_pantry_mult": 1.0,
+      "food_price_extrapolation": false,
+      "elapsed_s": 104.75,
+      "total_tx": 8121068,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 120,
+      "mean_pantry_staple_u": 0.3269,
+      "mean_pantry_staple_tail_u": 0.3633,
+      "mean_pantry_perish_u": 0.1642,
+      "pantry_drawn_avg_u": 313.87,
+      "pantry_restocked_avg_u": 387.23,
+      "merchant_grain_avg_u": 248.64,
+      "food_price_yoy_std_pct": 14.316,
+      "food_price_qoq_std_pct": 5.75,
+      "cpi_cagr_pct": 2.744,
+      "le_end_yrs": 65.26,
+      "le_q400_yrs": 27.3,
+      "le_median_yrs": 74.35,
+      "souls_end": 1805,
+      "real_gdp_essentials_pa": 1411.9,
+      "real_gdp_essentials_avg_pa": 2122.71,
+      "gdp_in_staple_food_pa": 11.12,
+      "gdp_in_staple_food_avg_pa": 14.11,
+      "bank_failures_total": 15
+    },
+    {
+      "ok": true,
+      "cell_id": "1x_off",
+      "seed": 202,
+      "staple_pantry_mult": 1.0,
+      "food_price_extrapolation": false,
+      "elapsed_s": 109.96,
+      "total_tx": 8555131,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 113,
+      "mean_pantry_staple_u": 0.3799,
+      "mean_pantry_staple_tail_u": 0.7102,
+      "mean_pantry_perish_u": 0.1893,
+      "pantry_drawn_avg_u": 339.82,
+      "pantry_restocked_avg_u": 430.81,
+      "merchant_grain_avg_u": 400.27,
+      "food_price_yoy_std_pct": 14.741,
+      "food_price_qoq_std_pct": 6.126,
+      "cpi_cagr_pct": 3.073,
+      "le_end_yrs": 63.8,
+      "le_q400_yrs": 66.2,
+      "le_median_yrs": 74.25,
+      "souls_end": 2334,
+      "real_gdp_essentials_pa": 2599.16,
+      "real_gdp_essentials_avg_pa": 1813.7,
+      "gdp_in_staple_food_pa": 40.02,
+      "gdp_in_staple_food_avg_pa": 15.86,
+      "bank_failures_total": 23
+    },
+    {
+      "ok": true,
+      "cell_id": "1x_off",
+      "seed": 303,
+      "staple_pantry_mult": 1.0,
+      "food_price_extrapolation": false,
+      "elapsed_s": 82.34,
+      "total_tx": 6338333,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 98,
+      "mean_pantry_staple_u": 0.3922,
+      "mean_pantry_staple_tail_u": 0.6669,
+      "mean_pantry_perish_u": 0.1824,
+      "pantry_drawn_avg_u": 224.26,
+      "pantry_restocked_avg_u": 287.59,
+      "merchant_grain_avg_u": 241.35,
+      "food_price_yoy_std_pct": 12.495,
+      "food_price_qoq_std_pct": 4.196,
+      "cpi_cagr_pct": 3.857,
+      "le_end_yrs": 79.74,
+      "le_q400_yrs": 80.0,
+      "le_median_yrs": 76.2,
+      "souls_end": 1791,
+      "real_gdp_essentials_pa": 1834.11,
+      "real_gdp_essentials_avg_pa": 2593.49,
+      "gdp_in_staple_food_pa": 19.84,
+      "gdp_in_staple_food_avg_pa": 17.73,
+      "bank_failures_total": 22
+    },
+    {
+      "ok": true,
+      "cell_id": "2x_off",
+      "seed": 101,
+      "staple_pantry_mult": 2.0,
+      "food_price_extrapolation": false,
+      "elapsed_s": 123.95,
+      "total_tx": 10454921,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 63,
+      "mean_pantry_staple_u": 0.7904,
+      "mean_pantry_staple_tail_u": 0.5162,
+      "mean_pantry_perish_u": 0.1998,
+      "pantry_drawn_avg_u": 446.48,
+      "pantry_restocked_avg_u": 574.04,
+      "merchant_grain_avg_u": 255.22,
+      "food_price_yoy_std_pct": 12.166,
+      "food_price_qoq_std_pct": 5.299,
+      "cpi_cagr_pct": 3.144,
+      "le_end_yrs": 68.02,
+      "le_q400_yrs": 74.0,
+      "le_median_yrs": 74.45,
+      "souls_end": 2303,
+      "real_gdp_essentials_pa": 3203.47,
+      "real_gdp_essentials_avg_pa": 2005.75,
+      "gdp_in_staple_food_pa": 14.21,
+      "gdp_in_staple_food_avg_pa": 16.29,
+      "bank_failures_total": 13
+    },
+    {
+      "ok": true,
+      "cell_id": "2x_off",
+      "seed": 202,
+      "staple_pantry_mult": 2.0,
+      "food_price_extrapolation": false,
+      "elapsed_s": 113.82,
+      "total_tx": 8721161,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 96,
+      "mean_pantry_staple_u": 0.7259,
+      "mean_pantry_staple_tail_u": 0.9793,
+      "mean_pantry_perish_u": 0.2079,
+      "pantry_drawn_avg_u": 424.09,
+      "pantry_restocked_avg_u": 543.46,
+      "merchant_grain_avg_u": 680.59,
+      "food_price_yoy_std_pct": 14.157,
+      "food_price_qoq_std_pct": 6.546,
+      "cpi_cagr_pct": 2.773,
+      "le_end_yrs": 78.5,
+      "le_q400_yrs": 82.8,
+      "le_median_yrs": 75.25,
+      "souls_end": 2289,
+      "real_gdp_essentials_pa": 1509.58,
+      "real_gdp_essentials_avg_pa": 2462.36,
+      "gdp_in_staple_food_pa": 29.72,
+      "gdp_in_staple_food_avg_pa": 16.96,
+      "bank_failures_total": 21
+    },
+    {
+      "ok": true,
+      "cell_id": "2x_off",
+      "seed": 303,
+      "staple_pantry_mult": 2.0,
+      "food_price_extrapolation": false,
+      "elapsed_s": 102.62,
+      "total_tx": 7911585,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 89,
+      "mean_pantry_staple_u": 0.7126,
+      "mean_pantry_staple_tail_u": 0.6915,
+      "mean_pantry_perish_u": 0.2017,
+      "pantry_drawn_avg_u": 356.15,
+      "pantry_restocked_avg_u": 456.34,
+      "merchant_grain_avg_u": 406.5,
+      "food_price_yoy_std_pct": 14.284,
+      "food_price_qoq_std_pct": 5.973,
+      "cpi_cagr_pct": 3.398,
+      "le_end_yrs": 72.1,
+      "le_q400_yrs": 74.5,
+      "le_median_yrs": 75.9,
+      "souls_end": 2635,
+      "real_gdp_essentials_pa": 1321.51,
+      "real_gdp_essentials_avg_pa": 2022.86,
+      "gdp_in_staple_food_pa": 17.84,
+      "gdp_in_staple_food_avg_pa": 17.66,
+      "bank_failures_total": 31
+    },
+    {
+      "ok": true,
+      "cell_id": "1x_on",
+      "seed": 101,
+      "staple_pantry_mult": 1.0,
+      "food_price_extrapolation": true,
+      "elapsed_s": 95.96,
+      "total_tx": 7197169,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 116,
+      "mean_pantry_staple_u": 0.3377,
+      "mean_pantry_staple_tail_u": 0.2118,
+      "mean_pantry_perish_u": 0.178,
+      "pantry_drawn_avg_u": 277.31,
+      "pantry_restocked_avg_u": 349.41,
+      "merchant_grain_avg_u": 470.56,
+      "food_price_yoy_std_pct": 12.217,
+      "food_price_qoq_std_pct": 4.532,
+      "cpi_cagr_pct": 3.487,
+      "le_end_yrs": 71.7,
+      "le_q400_yrs": 38.6,
+      "le_median_yrs": 74.5,
+      "souls_end": 1746,
+      "real_gdp_essentials_pa": 2481.72,
+      "real_gdp_essentials_avg_pa": 3226.76,
+      "gdp_in_staple_food_pa": 10.38,
+      "gdp_in_staple_food_avg_pa": 16.81,
+      "bank_failures_total": 31
+    },
+    {
+      "ok": true,
+      "cell_id": "1x_on",
+      "seed": 202,
+      "staple_pantry_mult": 1.0,
+      "food_price_extrapolation": true,
+      "elapsed_s": 114.3,
+      "total_tx": 8970436,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 120,
+      "mean_pantry_staple_u": 0.3373,
+      "mean_pantry_staple_tail_u": 0.3508,
+      "mean_pantry_perish_u": 0.179,
+      "pantry_drawn_avg_u": 367.15,
+      "pantry_restocked_avg_u": 457.94,
+      "merchant_grain_avg_u": 375.73,
+      "food_price_yoy_std_pct": 12.033,
+      "food_price_qoq_std_pct": 5.093,
+      "cpi_cagr_pct": 3.203,
+      "le_end_yrs": 74.78,
+      "le_q400_yrs": 79.9,
+      "le_median_yrs": 74.6,
+      "souls_end": 2096,
+      "real_gdp_essentials_pa": 1447.54,
+      "real_gdp_essentials_avg_pa": 1791.91,
+      "gdp_in_staple_food_pa": 25.53,
+      "gdp_in_staple_food_avg_pa": 16.35,
+      "bank_failures_total": 18
+    },
+    {
+      "ok": true,
+      "cell_id": "1x_on",
+      "seed": 303,
+      "staple_pantry_mult": 1.0,
+      "food_price_extrapolation": true,
+      "elapsed_s": 104.24,
+      "total_tx": 8066051,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 80,
+      "mean_pantry_staple_u": 0.3939,
+      "mean_pantry_staple_tail_u": 0.3668,
+      "mean_pantry_perish_u": 0.2073,
+      "pantry_drawn_avg_u": 318.99,
+      "pantry_restocked_avg_u": 406.77,
+      "merchant_grain_avg_u": 555.16,
+      "food_price_yoy_std_pct": 11.402,
+      "food_price_qoq_std_pct": 4.072,
+      "cpi_cagr_pct": 3.386,
+      "le_end_yrs": 71.36,
+      "le_q400_yrs": 79.7,
+      "le_median_yrs": 75.0,
+      "souls_end": 2414,
+      "real_gdp_essentials_pa": 1585.66,
+      "real_gdp_essentials_avg_pa": 2576.47,
+      "gdp_in_staple_food_pa": 15.28,
+      "gdp_in_staple_food_avg_pa": 18.46,
+      "bank_failures_total": 17
+    },
+    {
+      "ok": true,
+      "cell_id": "2x_on",
+      "seed": 101,
+      "staple_pantry_mult": 2.0,
+      "food_price_extrapolation": true,
+      "elapsed_s": 100.78,
+      "total_tx": 7425368,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 108,
+      "mean_pantry_staple_u": 0.6128,
+      "mean_pantry_staple_tail_u": 0.3327,
+      "mean_pantry_perish_u": 0.185,
+      "pantry_drawn_avg_u": 334.09,
+      "pantry_restocked_avg_u": 420.93,
+      "merchant_grain_avg_u": 285.22,
+      "food_price_yoy_std_pct": 12.754,
+      "food_price_qoq_std_pct": 4.661,
+      "cpi_cagr_pct": 3.734,
+      "le_end_yrs": 63.68,
+      "le_q400_yrs": 71.2,
+      "le_median_yrs": 73.05,
+      "souls_end": 1698,
+      "real_gdp_essentials_pa": 1523.44,
+      "real_gdp_essentials_avg_pa": 2189.79,
+      "gdp_in_staple_food_pa": 12.93,
+      "gdp_in_staple_food_avg_pa": 16.21,
+      "bank_failures_total": 24
+    },
+    {
+      "ok": true,
+      "cell_id": "2x_on",
+      "seed": 202,
+      "staple_pantry_mult": 2.0,
+      "food_price_extrapolation": true,
+      "elapsed_s": 113.31,
+      "total_tx": 9048811,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 109,
+      "mean_pantry_staple_u": 0.5602,
+      "mean_pantry_staple_tail_u": 0.001,
+      "mean_pantry_perish_u": 0.1743,
+      "pantry_drawn_avg_u": 383.27,
+      "pantry_restocked_avg_u": 472.51,
+      "merchant_grain_avg_u": 125.76,
+      "food_price_yoy_std_pct": 16.376,
+      "food_price_qoq_std_pct": 7.105,
+      "cpi_cagr_pct": 2.937,
+      "le_end_yrs": 47.84,
+      "le_q400_yrs": 42.1,
+      "le_median_yrs": 77.2,
+      "souls_end": 2714,
+      "real_gdp_essentials_pa": 1473.85,
+      "real_gdp_essentials_avg_pa": 1783.43,
+      "gdp_in_staple_food_pa": 8.79,
+      "gdp_in_staple_food_avg_pa": 15.31,
+      "bank_failures_total": 10
+    },
+    {
+      "ok": true,
+      "cell_id": "2x_on",
+      "seed": 303,
+      "staple_pantry_mult": 2.0,
+      "food_price_extrapolation": true,
+      "elapsed_s": 111.12,
+      "total_tx": 8696272,
+      "max_sfc_drift_cents": 0,
+      "nan_inf_count": 0,
+      "famine_quarters": 75,
+      "mean_pantry_staple_u": 0.605,
+      "mean_pantry_staple_tail_u": 1.1317,
+      "mean_pantry_perish_u": 0.1949,
+      "pantry_drawn_avg_u": 430.5,
+      "pantry_restocked_avg_u": 531.9,
+      "merchant_grain_avg_u": 201.62,
+      "food_price_yoy_std_pct": 14.986,
+      "food_price_qoq_std_pct": 6.366,
+      "cpi_cagr_pct": 2.954,
+      "le_end_yrs": 68.98,
+      "le_q400_yrs": 73.6,
+      "le_median_yrs": 76.5,
+      "souls_end": 1915,
+      "real_gdp_essentials_pa": 3042.63,
+      "real_gdp_essentials_avg_pa": 1752.48,
+      "gdp_in_staple_food_pa": 14.83,
+      "gdp_in_staple_food_avg_pa": 14.01,
+      "bank_failures_total": 19
+    }
+  ]
+}

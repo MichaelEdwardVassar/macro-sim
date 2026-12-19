@@ -17,7 +17,7 @@
       <span class="brand-tag">AB-SFC v5.6+</span>
     </a>
     <nav class="site-nav" aria-label="Main navigation">
-      <a class="nav-link active" href="index.html">Hub & Atlas</a><a class="nav-link" href="guide.html">Instruction Guide</a><a class="nav-link" href="rules.html">Decision Rules</a><a class="nav-link" href="conversation.html">Conversation</a><button type="button" class="nav-link nav-gloss" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 46-term economics glossary">Glossary</button><a class="nav-link nav-gh" href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+      <a class="nav-link active" href="index.html">Hub & Atlas</a><a class="nav-link" href="guide.html">Instruction Guide</a><a class="nav-link" href="rules.html">Decision Rules</a><a class="nav-link" href="conversation.html">Conversation</a><button type="button" class="nav-link nav-gloss" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 48-term economics glossary">Glossary</button><a class="nav-link nav-gh" href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
     </nav>
   </div>
 </header>
@@ -27,8 +27,8 @@
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">11 Interactive Browser Reports</span>
-      <span class="badge cyan">46-Term Interactive Glossary</span>
+      <span class="badge amber">12 Interactive Browser Reports</span>
+      <span class="badge cyan">48-Term Interactive Glossary</span>
       <span class="badge">Zero Crashes · &gt;3.0B Verified Tx</span>
     </div>
     <h1>Macro-Sim (AB-SFC v5.6+)</h1>
@@ -43,10 +43,10 @@
       underlined economic abbreviation anywhere on this hub for an instant tooltip &amp; 4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/exp6_longevity_century.html">New: Exp 6 Longevity &amp; Pop Century →</a>
-      <a class="btn" href="reports/exp5_gold_standard.html">Exp 5 Gold Standard vs. History</a>
+      <a class="btn primary" href="reports/ngdp_vs_le_trajectories.html">New: NGDP vs. LE Trajectories (35 Models) →</a>
+      <a class="btn" href="reports/exp6_longevity_century.html">Exp 6 Longevity &amp; Pop Century</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 11 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 12 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation (10 Ch.)</a>
     </div>
@@ -70,9 +70,9 @@
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>11 Interactive Explorers</h3>
+      <h3>12 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -100,11 +100,25 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (11 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (12 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
     <article class="card report-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span class="badge cyan">Century Synthesis</span>
+    <span class="report-meta">#12 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/5114c6a" target="_blank" rel="noopener noreferrer">5114c6a</a></span>
+  </div>
+  <h3><a href="reports/ngdp_vs_le_trajectories.html" style="color:var(--text);">Nominal GDP vs. Life Expectancy Over a Century — 35-Model Trajectory Explorer</a></h3>
+  <div class="report-meta">51 paired century worlds (20,400 quarters) · 17 flagship trajectories + 35 unique models · $0.00 drift</div>
+  <p>Unifies 100-year (Y1→Y100) Nominal GDP vs. Life Expectancy phase-space trajectories, synchronized dual time-series (with Log/Linear/Indexed toggles, 3-seed mean or individual seeds 101/202/303, and 4-yr smoothing), and the complete 35-model cross-section across Experiments 4, 5 &amp; 6—contrasting healthy NGDPLT, Taylor, Gold Standard, and Longevity frontiers against Sargent–Wallace hyperinflationary collapses.</p>
+  <div class="report-actions">
+    <a class="btn primary" style="padding:6px 12px;font-size:12.5px;" href="reports/ngdp_vs_le_trajectories.html">Open Interactive Report →</a>
+    <a class="pill chat" href="conversation.html#ch10-ngdp-gold-hub">💬 Chapter</a>
+    <a class="pill src" href="rules.html#sec-citizens-demographics">📐 Rules</a>
+    <a class="pill" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/run_longevity_century_experiment.py" target="_blank" rel="noopener noreferrer">⌥ run_longevity_century_experiment.py</a>
+  </div>
+</article><article class="card report-card">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
     <span class="badge green">Longevity &amp; Pop</span>
     <span class="report-meta">#11 · <a href="https://github.com/MichaelEdwardVassar/macro-sim/commit/482c4ed" target="_blank" rel="noopener noreferrer">482c4ed</a></span>
@@ -262,10 +276,11 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Realistic Starting Age Pyramid (<code>t=0</code>), Non-Perishable Food &amp; Housing Real GDP/Income Numéraires &amp; 46-Term Interactive Glossary Are Live:</strong>
-    Explore the 4-tab <a href="reports/exp6_longevity_century.html"><strong>Longevity &amp; Population Century Dashboard</strong></a>
-    comparing 7 policy arrangements across 21 century worlds (165.9M exact zero-sum tx, uncovering the Y10–25 vs. Y50–100 Great Century Reversal),
-    dial continuous <strong>Spending Coupling (<code>0.0–3.0</code>)</strong> or toggle the optional <strong>Realistic Age Pyramid (<code>t=0</code>)</strong> in <code>explorer_v53.py</code> alongside new <strong>50/50 Staple Food + Housing Essentials Index</strong> purchasing-power charts, and hover or click any underlined abbreviation across the entire Hub &amp; all 11 reports for instant tooltips and 4-tab deep dives.
+    <strong>New — NGDP vs. Life Expectancy Trajectory Explorer (Report #12), <code>2×</code> Non-Perishable Staple Pantry Default, Toggleable 1-Quarter Food-Price Extrapolation &amp; 48-Term Interactive Glossary Are Live:</strong>
+    Explore the 3-tab <a href="reports/ngdp_vs_le_trajectories.html"><strong>NGDP vs. Life Expectancy Century Trajectory Explorer</strong></a>
+    synthesizing 51 century worlds (20,400 quarters, 35 unique models across Exp 4–6) alongside the 4-tab
+    <a href="reports/exp6_longevity_century.html"><strong>Longevity &amp; Population Century Dashboard</strong></a>;
+    tune the new <strong>Staple Pantry Mult (<code>0.5×–4.0×</code>, default <code>2.0×</code>)</strong> slider &amp; <strong>Food Price Extrapolation (1q)</strong> toggle (default OFF) alongside <strong>Spending Coupling (<code>0.0–3.0</code>)</strong> and <strong>Realistic Age Pyramid (<code>t=0</code>)</strong> in <code>explorer_v53.py</code>; and hover or click any underlined abbreviation across the entire Hub &amp; all 12 reports for instant tooltips and 4-tab deep dives.
   </div>
 </div>
 <footer class="site-footer">

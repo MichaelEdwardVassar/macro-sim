@@ -69,6 +69,25 @@ class ReportMeta:
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
     ReportMeta(
+        filename="ngdp_vs_le_trajectories.html",
+        short_label="NGDP vs. LE Trajectories",
+        title="Nominal GDP vs. Life Expectancy Over a Century — 35-Model Trajectory Explorer",
+        category="Century Synthesis",
+        accent="cyan",
+        scale="51 paired century worlds (20,400 quarters) · 17 flagship trajectories + 35 unique models · $0.00 drift",
+        commit="5114c6a",
+        runner="run_longevity_century_experiment.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-citizens-demographics",
+        finding=(
+            "Unifies 100-year (Y1→Y100) Nominal GDP vs. Life Expectancy phase-space trajectories, "
+            "synchronized dual time-series (with Log/Linear/Indexed toggles, 3-seed mean or individual "
+            "seeds 101/202/303, and 4-yr smoothing), and the complete 35-model cross-section across "
+            "Experiments 4, 5 & 6—contrasting healthy NGDPLT, Taylor, Gold Standard, and Longevity "
+            "frontiers against Sargent–Wallace hyperinflationary collapses."
+        ),
+    ),
+    ReportMeta(
         filename="exp6_longevity_century.html",
         short_label="Exp 6: Longevity & Pop",
         title="Experiment 6 — 100-Year Longevity & Population Century Study",
@@ -437,12 +456,14 @@ CHAPTERS: List[ChapterDef] = [
             "Building the unified 6-regime Monetary Policy Menu (fixed_rate, ngdp_level, ngdp_growth, "
             "taylor_rule, base_money_growth, gold_standard), Treasury-sterilized IOR, continuous "
             "spending_coupling (0.0–3.0), toggleable realistic_init_demographics, Non-Perishable Food & Housing "
-            "real GDP/income numéraires, and the interactive 46-term glossary; running the 60-world "
-            "NGDP Century Study (Exp 4), 42-world Gold Standard Century Study (Exp 5), and 21-world "
-            "Longevity & Population Century Study (Exp 6); and publishing this 11-report GitHub Pages Hub."
+            "real GDP/income numéraires, 2× default non-perishable staple_pantry_mult, toggleable 1-quarter "
+            "food_price_extrapolation, and the interactive 48-term glossary; running the 60-world "
+            "NGDP Century Study (Exp 4), 42-world Gold Standard Century Study (Exp 5), 21-world "
+            "Longevity & Population Century Study (Exp 6), and 35-model NGDP vs. LE Trajectory Synthesis; "
+            "and publishing this 12-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed"],
-        reports=["exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6"],
+        reports=["ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
         rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Illness Aging & Longevity", "sec-citizens-demographics")],
     ),
 ]
@@ -945,7 +966,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     items_html.append(
         '<button type="button" class="nav-link nav-gloss" '
         'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
-        'title="Open interactive 46-term economics glossary">Glossary</button>'
+        'title="Open interactive 48-term economics glossary">Glossary</button>'
     )
     items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
@@ -1007,7 +1028,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
-    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 46-term economics glossary">Glossary</button>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 48-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -1815,7 +1836,7 @@ GLOSSARY_CSS = """/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Scop
 
 
 def build_glossary_terms() -> List[Dict[str, Any]]:
-    """Builds the curated 46-term glossary with dynamically resolved HEAD GitHub source line anchors."""
+    """Builds the curated 48-term glossary with dynamically resolved HEAD GitHub source line anchors."""
     report_labels = {r.filename: r.short_label for r in REPORTS}
     chapter_labels = {c.chapter_id: f"Ch. {c.number}: {c.short_title}" for c in CHAPTERS}
 
@@ -3021,7 +3042,63 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             ],
             "reports": [rep("macro_explorer_v53.html"), rep("exp6_longevity_century.html")],
             "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
-            "related": ["Essentials Index", "FarmTFP", "CPI", "GDP"],
+            "related": ["Essentials Index", "Staple Pantry", "Food-Price Extrapolation", "FarmTFP", "CPI", "GDP"],
+        },
+        {
+            "id": "Staple Pantry",
+            "abbr": "Staple Pantry",
+            "matches": ["Staple Pantry", "staple_pantry_mult", "pantry_staple", "Staple Pantry Mult"],
+            "ci": False,
+            "full": "Household Non-Perishable Staple Food Pantry (Default 2.0× Holdings)",
+            "category": "Real Economy",
+            "short": "Household home reserves of low-spoilage (3%/qtr) grain and staples, scaled by staple_pantry_mult (default 2.0×; 1.0× reproduces legacy bit-for-bit) to buffer nutrition through harvest dips and food-price spikes.",
+            "plain": "Every household splits home food storage into a fresh fridge (perishables spoiling at 25%/qtr) and a dry pantry of non-perishable staples like grain (spoiling at just 3%/qtr). Doubling the default non-perishable staple target (staple_pantry_mult = 2.0) lets families hold deeper dry-goods cushions without bloating high-spoilage fridge waste—dramatically reducing famine quarters and lifting long-run population.",
+            "intuition": "Because dry grain loses only 3% per quarter versus 25% for fresh produce, holding a 2× non-perishable staple reserve is cheap insurance against multi-quarter droughts or agricultural price spikes.",
+            "model_rule": "At t=0, _bootstrap() scales initial pantry_staple by staple_pantry_mult (keeping pantry_perish unchanged). Each quarter in Step 7.2 (after all households finish immediate Step 7.1 consumption), liquid households top up toward tgt_staple = 0.50 * staple_pantry_mult * pantry_mult * r_sub_food from farms' food_staple_inv and selling FINANCE_BIZ merchants, with pantry_bgt_frac scaling smoothly from 0.45 (at 1×) up to 0.70. Setting staple_pantry_mult=1.0 with food_price_extrapolation=False reproduces pre-change legacy runs 100% bit-for-bit.",
+            "formula": "tgt_staple = 0.50 · staple_pantry_mult · pantry_mult · (0.78 · fam_eq)   |   spoilage = 3%/qtr",
+            "identifiers": ["staple_pantry_mult", "pantry_staple", "mean_pantry_staple_u", "mean_pantry_perish_u", "--staple-pantry-mult"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "Household Food Pantries & Restocking",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"init_pantry_staple =", "t=0 Staple Pantry Scaling"),
+                src("clean_sfc_v5_3.py", r"staple_mult_cfg =", "Step 7.2 Staple Pantry Restocking"),
+                src("explorer_v53.py", r"staplePantrySlider", "Explorer Staple Pantry Slider"),
+            ],
+            "findings": [
+                "12-world 100-year paired 2×2 study (NGDP Level 4%, Tax 35%, $0.00 drift): default 2.0× non-perishable pantries (Extrap Off) double realized holdings cleanly (0.366u → 0.743u/adult, p=0.0134), cut famine quarters −25% (110.3 → 82.7q, lower in all 3 seeds), and lift Year-100 population +432 souls (1,977 → 2,409) with higher terminal LE (69.6 → 72.9y).",
+                "Setting staple_pantry_mult=1.0 and food_price_extrapolation=False matches legacy HEAD bit-for-bit across every transaction, ledger balance, and pre-existing diagnostic key.",
+            ],
+            "reports": [rep("macro_explorer_v53.html"), rep("exp6_longevity_century.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Staple Food", "Food-Price Extrapolation", "Essentials Index", "FarmTFP"],
+        },
+        {
+            "id": "Food-Price Extrapolation",
+            "abbr": "Food-Price Extrapolation",
+            "matches": ["Food-Price Extrapolation", "Food Price Extrapolation", "food_price_extrapolation", "FoodExtrap"],
+            "ci": False,
+            "full": "Toggleable 1-Quarter AR(1) Food-Price Trend Extrapolation (Default Off)",
+            "category": "Expectations",
+            "short": "An optional toggle (food_price_extrapolation, default False) allowing households to extrapolate 1-quarter-ahead food-price log growth via 8Q AR(1) learning and compare it against non-perishable storage carry (~4%/qtr).",
+            "plain": "By default, households restock non-perishable pantries using value shopping against a 20-quarter real benchmark (buying more when food is cheap, holding off when prices spike). Turning on Food-Price Extrapolation makes households chase 1-quarter food-price momentum: if food prices are projected to rise faster than storage carry (~3% spoilage + ~1% deposit interest), families conserve stored grain and stockpile extra staples now; if prices are falling, they eat down their pantry and wait for cheaper food next quarter.",
+            "intuition": "Trend extrapolation tests a classic macro question: does speculative household stockpiling stabilize food prices or trigger pro-cyclical hoarding waves that crowd out professional grain merchants?",
+            "model_rule": "Tracks 8-quarter rolling log food-price growth (food_price_growth_history) and forecasts 1-quarter-ahead growth exp_food_p_growth_q via sac_ar1_forecast() (bounded to [-0.50, +0.80]). When food_price_extrapolation=True, households compare exp_food_p_growth_q against carry_q = SPOIL_FOOD_STAPLE + r_dep / 4: if net_food_signal > 0, they skip voluntary Step 7.1 staple drawdown (preserving survival fallback) and scale Step 7.2 tgt_staple by exp(min(1.10, 3.5 * net_food_signal)); if exp_food_p_growth_q < 0, they draw down staple pantry faster in Step 7.1 (below −2%/qtr) and scale tgt_staple by exp(max(-1.20, 3.5 * exp_food_p_growth_q)) while leaving perishables untouched.",
+            "formula": "carry_q = 0.03 + r_dep/4   |   net = E[Δln p_food] − carry_q   |   extrap_mult = exp(3.5 · signal)",
+            "identifiers": ["food_price_extrapolation", "food_price_growth_history", "exp_food_p_growth_q_pct", "--food-price-extrapolation"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "1-Quarter Food-Price Trend Extrapolation",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"food_price_growth_history\.append", "8Q Food-Price Log Growth & AR(1) Signal"),
+                src("clean_sfc_v5_3.py", r"net_food_signal =", "Step 7.2 Extrapolative Staple Restocking"),
+                src("explorer_v53.py", r"foodExtrapToggle", "Explorer Food-Price Extrapolation Toggle"),
+            ],
+            "findings": [
+                "12-world 100-year paired 2×2 study uncovers a sharp pantry-depth interaction: at 1× depth, trend extrapolation mildly dampens YoY food-price volatility (13.85% → 11.88%, −1.97 pp, p=0.053).",
+                "At deeper 2× pantries, however, trend extrapolation turns pro-cyclical: synchronized pantry drawdowns and hoarding waves significantly reduce average household staple holdings (0.743u → 0.593u, p=0.0201), crowd out FINANCE_BIZ merchant grain stocks by −54% (447u → 204u), raise YoY food-price volatility (+1.17 pp), and worsen famines (82.7 → 97.3q)—validating default Off.",
+            ],
+            "reports": [rep("macro_explorer_v53.html"), rep("exp6_longevity_century.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Staple Pantry", "Staple Food", "Essentials Index", "HANK", "CPI", "FarmTFP"],
         },
         {
             "id": "Realistic Init Demographics",
@@ -4022,6 +4099,7 @@ def build_rules_page() -> None:
             True,
             [
                 ("clean_sfc_v5_3.py", r"# 7\. Order-Book Housing", "step_town: Housing & CES"),
+                ("clean_sfc_v5_3.py", r"staple_mult_cfg =", "2× Staple Pantry & Extrap"),
                 ("clean_sfc_v5_3.py", r"def _buy_whole_resale_listing", "_buy_whole_resale_listing()"),
                 ("clean_sfc_v5_0.py", r"def _household_default_aversion", "_household_default_aversion()"),
                 ("clean_sfc_v5_0.py", r"def _household_portfolio_shares", "_household_portfolio_shares()"),
@@ -4042,7 +4120,7 @@ def build_rules_page() -> None:
                 ("clean_sfc_v5_3.py", r"def _graduate_child", "_graduate_child()"),
             ],
             [("Ch. 4: Illness-Only Aging & Multi-Heir Estates", "ch04-first-principles"), ("Ch. 10: Exp 6 Longevity Century", "ch10-ngdp-gold-hub")],
-            ["exp6_longevity_century.html", "macro_explorer_v53.html"],
+            ["ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "macro_explorer_v53.html"],
         ),
         (
             "### D. Toggleable Adult-Only Hazardous / Vice Luxury Markets",
@@ -4322,7 +4400,7 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 11 Interactive Reports</a>
+      <a href="index.html#experiments">→ 12 Interactive Reports</a>
     </div>
   </aside>
 
@@ -4337,7 +4415,8 @@ def build_guide_page() -> None:
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/exp6_longevity_century.html">📊 Latest: Exp 6 Longevity &amp; Pop</a>
+        <a class="pill exp" href="reports/ngdp_vs_le_trajectories.html">📊 New: NGDP vs. LE Trajectories</a>
+        <a class="pill exp" href="reports/exp6_longevity_century.html">📊 Exp 6 Longevity &amp; Pop</a>
         <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Exp 5 Gold Standard Study</a>
         <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4 NGDP Century Study</a>
         <a class="pill chat" href="conversation.html#ch10-ngdp-gold-hub">💬 Unified Menu, Gold &amp; Exp 6</a>
@@ -4423,7 +4502,7 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
         <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
-        <li><strong>Interactive 46-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Essentials Index</code>, or <code>Staple Food</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
+        <li><strong>Interactive 48-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Essentials Index</code>, <code>Staple Pantry</code>, or <code>Food-Price Extrapolation</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
         <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu (including the optional <strong>Realistic Age Pyramid (t=0)</strong> toggle, default OFF).</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
@@ -4558,6 +4637,18 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
+              <td><strong>Non-Perishable Staple Pantry Mult</strong></td>
+              <td><code>--staple-pantry-mult &lt;0.5..4.0&gt;</code><br/><em>(default: <code>2.0</code>; <code>1.0</code> = legacy)</em></td>
+              <td>Scales household initial <code>t=0</code> and Step 7.2 target non-perishable staple food reserves (<code>3%/qtr</code> spoilage, leaving high-spoilage <code>25%/qtr</code> perishables unchanged). Default <code>2.0×</code> doubles realized staple holdings (<code>0.366u → 0.743u/ad</code>, <code>p=0.0134</code>), cuts century famine quarters <code>−25%</code>, and lifts Year-100 population <code>+432</code> souls; setting <code>1.0</code> with extrapolation OFF reproduces legacy runs 100% bit-for-bit.</td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">Explorer Slider</a></td>
+            </tr>
+            <tr>
+              <td><strong>Food-Price Extrapolation (1q)</strong></td>
+              <td><code>--food-price-extrapolation</code><br/><em>(default: False / Off)</em></td>
+              <td>When ON, households forecast 1-quarter food-price log growth via 8Q AR(1) against storage carry (<code>~4%/qtr</code>): conserving &amp; stockpiling non-perishable staples when expected price growth beats carry, and drawing down &amp; deferring restocking when prices fall. Dampens volatility at <code>1×</code> (<code>−1.97 pp</code>, <code>p=0.053</code>), but turns pro-cyclical at <code>2×</code> (crowding out merchant grain <code>−54%</code> and cutting mean staple holdings <code>−0.150u</code>, <code>p=0.020</code>).</td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
+            </tr>
+            <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
               <td><code>--tax-top 35 --reserve-req 10 --gov-spend 1.0</code><br/><code>--schedule "21:fed=14.0,tax_top=24,rrr=20,gov=0.55"</code></td>
               <td>Pin top tax bracket (~10%/23%/35% Tax/GDP at 15/35/55), statutory RRR (<code>0%–100%</code> narrow banking), government scale, or schedule mid-run regime shifts. Use <code>--interactive</code> in <code>manual_policy_sim_v53.py</code> for a live quarter-by-quarter REPL.</td>
@@ -4570,7 +4661,7 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">11-Report Atlas</a> has a standalone
+      <p>Every experiment in our <a href="index.html#experiments">12-Report Atlas</a> has a standalone
       multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–6 for a
       fast sanity test before launching a full multi-core run:</p>
 
@@ -4694,8 +4785,8 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">11 Interactive Browser Reports</span>
-      <span class="badge cyan">46-Term Interactive Glossary</span>
+      <span class="badge amber">12 Interactive Browser Reports</span>
+      <span class="badge cyan">48-Term Interactive Glossary</span>
       <span class="badge">Zero Crashes · &gt;3.0B Verified Tx</span>
     </div>
     <h1>Macro-Sim (AB-SFC v5.6+)</h1>
@@ -4710,10 +4801,10 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       underlined economic abbreviation anywhere on this hub for an instant tooltip &amp; 4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/exp6_longevity_century.html">New: Exp 6 Longevity &amp; Pop Century →</a>
-      <a class="btn" href="reports/exp5_gold_standard.html">Exp 5 Gold Standard vs. History</a>
+      <a class="btn primary" href="reports/ngdp_vs_le_trajectories.html">New: NGDP vs. LE Trajectories (35 Models) →</a>
+      <a class="btn" href="reports/exp6_longevity_century.html">Exp 6 Longevity &amp; Pop Century</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 11 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 12 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
@@ -4737,9 +4828,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>11 Interactive Explorers</h3>
+      <h3>12 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -4767,7 +4858,7 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (11 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (12 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
@@ -4775,10 +4866,11 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Realistic Starting Age Pyramid (<code>t=0</code>), Non-Perishable Food &amp; Housing Real GDP/Income Numéraires &amp; 46-Term Interactive Glossary Are Live:</strong>
-    Explore the 4-tab <a href="reports/exp6_longevity_century.html"><strong>Longevity &amp; Population Century Dashboard</strong></a>
-    comparing 7 policy arrangements across 21 century worlds (165.9M exact zero-sum tx, uncovering the Y10–25 vs. Y50–100 Great Century Reversal),
-    dial continuous <strong>Spending Coupling (<code>0.0–3.0</code>)</strong> or toggle the optional <strong>Realistic Age Pyramid (<code>t=0</code>)</strong> in <code>explorer_v53.py</code> alongside new <strong>50/50 Staple Food + Housing Essentials Index</strong> purchasing-power charts, and hover or click any underlined abbreviation across the entire Hub &amp; all 11 reports for instant tooltips and 4-tab deep dives.
+    <strong>New — NGDP vs. Life Expectancy Trajectory Explorer (Report #12), <code>2×</code> Non-Perishable Staple Pantry Default, Toggleable 1-Quarter Food-Price Extrapolation &amp; 48-Term Interactive Glossary Are Live:</strong>
+    Explore the 3-tab <a href="reports/ngdp_vs_le_trajectories.html"><strong>NGDP vs. Life Expectancy Century Trajectory Explorer</strong></a>
+    synthesizing 51 century worlds (20,400 quarters, 35 unique models across Exp 4–6) alongside the 4-tab
+    <a href="reports/exp6_longevity_century.html"><strong>Longevity &amp; Population Century Dashboard</strong></a>;
+    tune the new <strong>Staple Pantry Mult (<code>0.5×–4.0×</code>, default <code>2.0×</code>)</strong> slider &amp; <strong>Food Price Extrapolation (1q)</strong> toggle (default OFF) alongside <strong>Spending Coupling (<code>0.0–3.0</code>)</strong> and <strong>Realistic Age Pyramid (<code>t=0</code>)</strong> in <code>explorer_v53.py</code>; and hover or click any underlined abbreviation across the entire Hub &amp; all 12 reports for instant tooltips and 4-tab deep dives.
   </div>
 </div>"""
 
@@ -4815,13 +4907,13 @@ def main() -> None:
     # 1. Disable Jekyll processing on GitHub Pages
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 2. Shared stylesheet + interactive 46-term abbreviation glossary assets
+    # 2. Shared stylesheet + interactive 48-term abbreviation glossary assets
     (ASSETS_OUT_DIR / "style.css").write_text(SHARED_CSS, encoding="utf-8")
     glossary_count = build_glossary_assets()
 
     tracked = get_tracked_files()
 
-    # 3. Copy & enhance all 11 interactive reports (navbar + glossary)
+    # 3. Copy & enhance all 12 interactive reports (navbar + glossary)
     processed_reports = process_reports(args.reports_dir, tracked)
 
     # 4. Extract / load & build conversation archive
