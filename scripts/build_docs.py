@@ -436,7 +436,8 @@ CHAPTERS: List[ChapterDef] = [
         summary=(
             "Building the unified 6-regime Monetary Policy Menu (fixed_rate, ngdp_level, ngdp_growth, "
             "taylor_rule, base_money_growth, gold_standard), Treasury-sterilized IOR, continuous "
-            "spending_coupling (0.0–3.0), and the interactive 43-term glossary; running the 60-world "
+            "spending_coupling (0.0–3.0), toggleable realistic_init_demographics, Non-Perishable Food & Housing "
+            "real GDP/income numéraires, and the interactive 46-term glossary; running the 60-world "
             "NGDP Century Study (Exp 4), 42-world Gold Standard Century Study (Exp 5), and 21-world "
             "Longevity & Population Century Study (Exp 6); and publishing this 11-report GitHub Pages Hub."
         ),
@@ -944,7 +945,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     items_html.append(
         '<button type="button" class="nav-link nav-gloss" '
         'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
-        'title="Open interactive 43-term economics glossary">Glossary</button>'
+        'title="Open interactive 46-term economics glossary">Glossary</button>'
     )
     items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
@@ -1006,7 +1007,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
-    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 43-term economics glossary">Glossary</button>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 46-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -1814,7 +1815,7 @@ GLOSSARY_CSS = """/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Scop
 
 
 def build_glossary_terms() -> List[Dict[str, Any]]:
-    """Builds the curated 43-term glossary with dynamically resolved HEAD GitHub source line anchors."""
+    """Builds the curated 46-term glossary with dynamically resolved HEAD GitHub source line anchors."""
     report_labels = {r.filename: r.short_label for r in REPORTS}
     chapter_labels = {c.chapter_id: f"Ch. {c.number}: {c.short_title}" for c in CHAPTERS}
 
@@ -2968,6 +2969,87 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "chapters": [ch("ch10-ngdp-gold-hub")],
             "related": ["OMO", "NGDPLT", "Taylor Rule", "Peel's Act", "Golden Fetters"],
         },
+        {
+            "id": "Essentials Index",
+            "abbr": "Essentials Index",
+            "matches": ["Essentials Index", "Essentials-Real", "EssIdx"],
+            "ci": False,
+            "full": "50/50 Non-Perishable Food & Housing Essentials Price Index",
+            "category": "Metrics",
+            "short": "A geometric 50/50 price deflator combining low-spoilage Staple Food prices with Housing (Home Purchase or Annual Rent) to measure real GDP and household income purchasing power in physical essentials.",
+            "plain": "Headline CPI blends luxury goods, energy, textiles, and services alongside food and shelter. The Essentials Index isolates the two irreducible physical pillars of household security—non-perishable staple food and housing (tracked both by whole-home purchase price and annual rent)—so you can see how many staple meals, whole homes, and rent-years per adult an economy actually delivers.",
+            "intuition": "If nominal wages double while luxury gadgets stay cheap (low CPI), yet staple food and homes triple in price, the Essentials Index immediately exposes the real living-standard squeeze.",
+            "model_rule": "Pure read-only telemetry computed at the end of step_town() with zero RNG calls or behavioral mutations: anchors Quarter-1 staple food, whole-home, and rent prices at 100.0, computes geometric 50/50 indices essentials_price_idx (Staple Food + Home) and essentials_rent_idx (Staple Food + Rent), and deflates annualized per-adult nominal GDP and household gross income alongside physical units (gdp_in_staple_food_pa, gdp_in_homes_pa, gdp_in_rent_yrs_pa).",
+            "formula": "EssIdx_home = 100 · √((p_staple / p_staple,0) · (p_house / p_house,0))   |   Real_Ess = Nominal / (EssIdx / 100)",
+            "identifiers": ["essentials_price_idx", "essentials_rent_idx", "real_gdp_essentials_pa", "real_inc_essentials_pa", "gdp_in_homes_pa", "gdp_in_rent_yrs_pa"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Non-Perishable Food & Housing Real Numéraires",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"essentials_price_idx_raw =", "Essentials Index Computation"),
+                src("explorer_v53.py", r"Purchasing Power: Non-Perishable Food", "Explorer Purchasing Power Charts"),
+            ],
+            "findings": [
+                "Separating Staple Food units/adult, Whole Homes/adult/yr, and Rent-Years/adult distinguishes real housing abundance (rising homes/adult as construction TFP grows) from acute agricultural shortages during Malthusian stress.",
+                "Adds zero RNG calls or ledger changes—preserving 100% bit-for-bit reproducibility across every historical experiment.",
+            ],
+            "reports": [rep("macro_explorer_v53.html"), rep("exp6_longevity_century.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Staple Food", "CPI", "GDP", "NGDP", "DOM"],
+        },
+        {
+            "id": "Staple Food",
+            "abbr": "Staple Food",
+            "matches": ["Staple Food", "Non-Perishable Food", "food_staple_inv"],
+            "ci": False,
+            "full": "Non-Perishable (Low-Spoilage) Staple Food & Grain Numéraire",
+            "category": "Real Economy",
+            "short": "The low-spoilage (3%/qtr) grain/staple half of every FOOD harvest—storable in household pantries and FINANCE_BIZ merchant granaries—used as a direct physical purchasing-power numéraire.",
+            "plain": "Every farm harvest splits 50/50 between fragile fresh perishables (25%/qtr spoilage) and storable non-perishable staples like grain (3%/qtr spoilage). Because non-perishable staples can be stored across seasons by both families and commodity merchants, their market clearing price provides a clean real-calorie yardstick for GDP and household income.",
+            "intuition": "Dividing annual per-adult GDP or household income by the non-perishable staple food price tells you directly how many storable food units one adult's annual output or earnings can buy.",
+            "model_rule": "At the end of each quarter, staple_food_price_usd computes the inventory-weighted clearing price across active FOOD firms holding food_staple_inv > 0 and active selling FINANCE_BIZ commodity merchants holding grain_stock > 0 (falling back cleanly to market FOOD price if shelves clear), powering gdp_in_staple_food_pa, inc_in_staple_food_pa, and both 50/50 Essentials Indices.",
+            "formula": "p_staple = (Σ_farms inv_staple · p_farm + Σ_merchants grain_stock · ask_m) / (Σ inv_staple + Σ grain_stock)",
+            "identifiers": ["staple_food_price_usd", "gdp_in_staple_food_pa", "inc_in_staple_food_pa", "food_staple_inv", "grain_stock"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "50/50 Perishable vs. Staple Food & Grain Arbitrage",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"staple_food_price_cents =", "Staple Food Clearing Price"),
+                src("clean_sfc_v5_0.py", r"SPOIL_FOOD_STAPLE =", "SPOIL_FOOD_STAPLE (3%/qtr)"),
+            ],
+            "findings": [
+                "Splitting harvests 50/50 and enabling FINANCE_BIZ grain arbitrage plus household staple pantries cut famine life-expectancy dips (<70y) by 68%–77%.",
+                "Tracking gdp_in_staple_food_pa alongside CPI immediately flags real agricultural bottlenecks even when broad CPI stays moderate.",
+            ],
+            "reports": [rep("macro_explorer_v53.html"), rep("exp6_longevity_century.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Essentials Index", "FarmTFP", "CPI", "GDP"],
+        },
+        {
+            "id": "Realistic Init Demographics",
+            "abbr": "Realistic Init Demographics",
+            "matches": ["Realistic Init Demographics", "Realistic Age Pyramid", "realistic_init_demographics"],
+            "ci": False,
+            "full": "Toggleable Stationary Starting Population Pyramid (t=0, Default Off)",
+            "category": "Demographics",
+            "short": "An optional t=0 initialization toggle (default OFF for 100% bit-exact legacy compatibility) that samples starting adults (18–98) and initial illness directly from the model's exact stationary illness-mortality survival curve.",
+            "plain": "The original t=0 bootstrap started adults uniformly up to age 63, skipped ages 63–65, packed retirees into ages 65–80 with zero initial illness, and created a large 0–17 child bulge—causing an artificial Decade-1 death-wave transient. Turning on Realistic Init Demographics starts Year 0 on a smooth, realistic stationary age pyramid (ages 0–98) with matching child cohort density and age-appropriate baseline illness.",
+            "intuition": "Starting from the model's own stationary survival curve eliminates artificial Year 1–10 demographic wobble so early-decade trajectories reflect real economic policy instead of bootstrap artifacts.",
+            "model_rule": "When realistic_init_demographics=False (default), _bootstrap() and MacroEconomyV53.__init__() execute identically to legacy runs (0 RNG changes). When True (--realistic-init-demographics or the Explorer UI toggle), stationary_adult_age_illness_model() integrates the exact Markov chain over quarters [72..392] (ages 18–98, baseline MedTFP=1.0, med_coverage=0.90), draws 1,000 adult ages & age-conditional illness_severity, matches 0–17 dependent cohort density to age-18 density across parents aged 20–45, weights 50 landlords toward established older adults, and verifies $0.00 exact SFC.",
+            "formula": "Adult ages a ∈ [72..392] ~ S(a)   |   illness | a ~ stationary Markov PMF   |   N_kids(0–17) ≈ 72 · (1000 / Σ S(a))",
+            "identifiers": ["realistic_init_demographics", "--realistic-init-demographics", "stationary_adult_age_illness_model()"],
+            "rules_anchor": "sec-citizens-demographics",
+            "rules_label": "Realistic Starting Age Pyramid & Illness Aging",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def stationary_adult_age_illness_model", "stationary_adult_age_illness_model()"),
+                src("explorer_v53.py", r"realisticDemoToggle", "Explorer Realistic Age Pyramid Toggle"),
+            ],
+            "findings": [
+                "Eliminates the legacy 63–65 age gap (0 → 28 adults) and removes the artificial Decade-1 death surge (Q1–8 vs Q21–40 deaths drift drops from +124% to +5.6%), while cutting age-18 graduation volatility 3.4×.",
+                "Default False remains 100% bit-for-bit identical across every ledger balance, transaction count, and diagnostic series.",
+            ],
+            "reports": [rep("exp6_longevity_century.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
+            "related": ["LE", "MedTFP", "CoRes", "SFC"],
+        },
     ]
 
 
@@ -3955,6 +4037,7 @@ def build_rules_page() -> None:
             [
                 ("clean_sfc_v5_0.py", r"def _settle_estate_sfc", "_settle_estate_sfc()"),
                 ("clean_sfc_v5_0.py", r"def illness_age_params", "illness_age_params()"),
+                ("clean_sfc_v5_0.py", r"def stationary_adult_age_illness_model", "stationary_adult_age_illness_model()"),
                 ("clean_sfc_v5_3.py", r"illness_age_params\(", "Illness Aging Hazard"),
                 ("clean_sfc_v5_3.py", r"def _graduate_child", "_graduate_child()"),
             ],
@@ -4016,6 +4099,7 @@ def build_rules_page() -> None:
                 ("clean_sfc_v5_0.py", r"def _auction_treasury_to_private", "_auction_treasury_to_private()"),
                 ("clean_sfc_v5_3.py", r"def _execute_sovereign_default_haircut", "_execute_sovereign_default_haircut()"),
                 ("clean_sfc_v5_3.py", r"c_sc = 0\.0 if not self\.coupled_spending", "Spending Coupling (0.0–3.0)"),
+                ("clean_sfc_v5_3.py", r"essentials_price_idx_raw =", "Food & Housing Real Numéraires"),
             ],
             [
                 ("Ch. 6: Sovereign Bond Market", "ch06-policy-grid-sovereign"),
@@ -4114,6 +4198,8 @@ def build_rules_page() -> None:
         ("Step 9 · Sovereign Yield & Default", "Walrasian sovereign yield discovery, No-Backstop restructuring haircuts vs. Option C flight", "clean_sfc_v5_3.py", r"# Endogenous Market-Clearing Sovereign"),
         ("Step 10 · Monetary Rate Update", "Inertial PD+integral NGDP Level/Growth, Taylor Rule, Friedman Base-Money, or Gold Standard Bank-of-England defense rate", "clean_sfc_v5_3.py", r"# Monetary Regime Telemetry"),
         ("Bank Resolution & FDIC Waterfall", "CAR < 3% triggers 8-quarter receivership, insider clawback, uninsured bail-in, FDIC & bridge", "clean_sfc_v5_3.py", r"def _resolve_bank_if_failed"),
+        ("Realistic Starting Age Pyramid", "Optional t=0 stationary illness-mortality survival curve (ages 18–98), age-conditional illness & matched 0–17 cohort density (default OFF)", "clean_sfc_v5_0.py", r"def stationary_adult_age_illness_model"),
+        ("Food & Housing Real Numéraires", "Read-only Staple Food clearing price, Whole-Home / Rent-Year purchasing power & 50/50 Essentials Indices for GDP & HH income", "clean_sfc_v5_3.py", r"essentials_price_idx_raw ="),
         ("Multi-Heir Estate Settlement", "Splits all financial assets, land, rentals, pantries & equity_shares evenly across adult heirs", "clean_sfc_v5_0.py", r"def _settle_estate_sfc"),
     ]
     map_tr = []
@@ -4337,11 +4423,11 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
         <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
-        <li><strong>Interactive 43-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Option C</code>, or <code>Spending Coupling</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
-        <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu.</li>
+        <li><strong>Interactive 46-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Essentials Index</code>, or <code>Staple Food</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
+        <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu (including the optional <strong>Realistic Age Pyramid (t=0)</strong> toggle, default OFF).</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
-            <li><em>Macro &amp; Prices:</em> Real &amp; Nominal GDP, CPI inflation, unemployment, wages, TFP frontier, and real life expectancy.</li>
+            <li><em>Purchasing Power (Non-Perishable Food &amp; Housing) &amp; Macro:</em> Nominal vs. CPI-Real vs. <strong>50/50 Staple Food + Housing Essentials-Real</strong> GDP &amp; household income per adult, physical <strong>Staple Food units/adult</strong>, <strong>Whole Homes/adult/yr</strong>, and <strong>Rent-Years/adult</strong>, plus CPI inflation, unemployment, wages, TFP frontier, and real life expectancy.</li>
             <li><em>Government vs. Private Debt (% of GDP &amp; $k):</em> Side-by-side tracking of sovereign T-bills against the 3 private debt pillars—<strong>Firm Bank Loans</strong>, <strong>Household Mortgages</strong>, and <strong>Corporate Bonds</strong>—plus sovereign yields, defaults, and Zero-Debt UBI.</li>
             <li><em>Bank Solvency &amp; FDIC Resolution:</em> Individual bank Basel CAR, reserves vs. statutory requirements, IOR payouts, and 4-tier FDIC receivership events.</li>
             <li><em>Real Economy, Pantries &amp; Vice:</em> Cultivated Malthusian land parcels, <code>FINANCE_BIZ</code> grain storage arbitrage, household food pantries, vice street prices, addiction prevalence (<code>vice_habit</code>), and medical recovery.</li>
@@ -4464,6 +4550,12 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><code>--vice-markets</code> (default On)<br/><code>--vice-illegal</code> (default 5×) vs.<br/><code>--vice-legal</code> (2×)</td>
               <td>Adult-only Walrasian intoxicants &amp; hazardous services. Legal adds 10% excise + income tax with 0 seizures; Illegal is untaxed with police seizures/fines &amp; <code>~2.25×</code> street premium.</td>
               <td><a href="rules.html#sec-vice-markets">Rules</a> · <a href="reports/vice_markets_60y.html">Vice 60-Yr</a></td>
+            </tr>
+            <tr>
+              <td><strong>Realistic Init Demographics</strong></td>
+              <td><code>--realistic-init-demographics</code><br/><em>(default: False / Off)</em></td>
+              <td>Samples starting <code>t=0</code> adults (ages 18–98) &amp; initial <code>illness_severity</code> directly from the model's exact stationary illness-mortality Markov chain with matching <code>0–17</code> child cohort density and older established landlords—eliminating the legacy 63–65 gap &amp; Decade-1 death wave while preserving exact <code>$0.00</code> SFC (default OFF is 100% bit-for-bit identical).</td>
+              <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
@@ -4603,7 +4695,7 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
       <span class="badge amber">11 Interactive Browser Reports</span>
-      <span class="badge cyan">43-Term Interactive Glossary</span>
+      <span class="badge cyan">46-Term Interactive Glossary</span>
       <span class="badge">Zero Crashes · &gt;3.0B Verified Tx</span>
     </div>
     <h1>Macro-Sim (AB-SFC v5.6+)</h1>
@@ -4683,10 +4775,10 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Experiment 6 (100-Year Longevity &amp; Population Century Study), Continuous Spending Coupling &amp; 43-Term Interactive Glossary Are Live:</strong>
+    <strong>New — Realistic Starting Age Pyramid (<code>t=0</code>), Non-Perishable Food &amp; Housing Real GDP/Income Numéraires &amp; 46-Term Interactive Glossary Are Live:</strong>
     Explore the 4-tab <a href="reports/exp6_longevity_century.html"><strong>Longevity &amp; Population Century Dashboard</strong></a>
     comparing 7 policy arrangements across 21 century worlds (165.9M exact zero-sum tx, uncovering the Y10–25 vs. Y50–100 Great Century Reversal),
-    dial continuous <strong>Spending Coupling (<code>0.0–3.0</code>)</strong> in <code>explorer_v53.py</code>, and hover or click any underlined abbreviation across the entire Hub &amp; all 11 reports for instant tooltips and 4-tab deep dives.
+    dial continuous <strong>Spending Coupling (<code>0.0–3.0</code>)</strong> or toggle the optional <strong>Realistic Age Pyramid (<code>t=0</code>)</strong> in <code>explorer_v53.py</code> alongside new <strong>50/50 Staple Food + Housing Essentials Index</strong> purchasing-power charts, and hover or click any underlined abbreviation across the entire Hub &amp; all 11 reports for instant tooltips and 4-tab deep dives.
   </div>
 </div>"""
 
@@ -4723,7 +4815,7 @@ def main() -> None:
     # 1. Disable Jekyll processing on GitHub Pages
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 2. Shared stylesheet + interactive 43-term abbreviation glossary assets
+    # 2. Shared stylesheet + interactive 46-term abbreviation glossary assets
     (ASSETS_OUT_DIR / "style.css").write_text(SHARED_CSS, encoding="utf-8")
     glossary_count = build_glossary_assets()
 
