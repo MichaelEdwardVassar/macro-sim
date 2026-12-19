@@ -471,6 +471,8 @@ class ClosedMacroEconomyV50:
         gold_hoarding_runs: bool = True,
         gold_shock_mode: str = "none",
         realistic_init_demographics: bool = False,
+        staple_pantry_mult: float = 2.0,
+        food_price_extrapolation: bool = False,
     ) -> None:
         if monetary_regime not in VALID_MONETARY_REGIMES:
             raise ValueError(
@@ -508,6 +510,8 @@ class ClosedMacroEconomyV50:
         self.gold_hoarding_runs: bool = bool(gold_hoarding_runs)
         self.gold_shock_mode: str = str(gold_shock_mode)
         self.realistic_init_demographics: bool = bool(realistic_init_demographics)
+        self.staple_pantry_mult: float = max(0.0, float(staple_pantry_mult))
+        self.food_price_extrapolation: bool = bool(food_price_extrapolation)
         self.gold_mint_price_cents: int = 20_67
         self.fed_gold_oz: float = 0.0
         self._gold_init_vault_oz: float = 0.0
@@ -658,6 +662,9 @@ class ClosedMacroEconomyV50:
 
         # Commodity Storage, Real Food Price Benchmark, Pantry & Malthus Land-Clearing Telemetry State
         self.real_food_price_hist: List[float] = []
+        self.food_price_growth_history: List[float] = []
+        self._prev_food_price_cents: int | None = None
+        self.last_exp_food_p_growth_q: float = 0.0
         self.last_merchant_grain_bought_u: float = 0.0
         self.last_merchant_grain_sold_u: float = 0.0
         self.last_merchant_grain_rev_cents: int = 0
@@ -724,11 +731,16 @@ class ClosedMacroEconomyV50:
                 )
                 init_fam_eq = 1.0 + 0.45 * len(kids)
                 init_pantry_half = round(0.50 * 0.40 * 0.78 * init_fam_eq, 4)
+                init_pantry_staple = (
+                    init_pantry_half
+                    if self.staple_pantry_mult == 1.0
+                    else round(init_pantry_half * self.staple_pantry_mult, 4)
+                )
                 c = CitizenV5(
                     hid=hid, bank=bank, age_qtrs=age_q, is_landlord=is_ll,
                     land_parcels=parcels, housing_stock=init_house,
                     luxury_goods_stock=init_lux,
-                    pantry_perish=init_pantry_half, pantry_staple=init_pantry_half,
+                    pantry_perish=init_pantry_half, pantry_staple=init_pantry_staple,
                     literacy=self.rng.uniform(0.60, 0.95), guild=g, dependents_qtrs=kids,
                     last_net_cents=180_00,
                     vice_habit=0.0,
@@ -839,11 +851,16 @@ class ClosedMacroEconomyV50:
                 )
                 init_fam_eq = 1.0 + 0.45 * len(kids)
                 init_pantry_half = round(0.50 * 0.40 * 0.78 * init_fam_eq, 4)
+                init_pantry_staple = (
+                    init_pantry_half
+                    if self.staple_pantry_mult == 1.0
+                    else round(init_pantry_half * self.staple_pantry_mult, 4)
+                )
                 c = CitizenV5(
                     hid=hid, bank=bank, age_qtrs=age_q, is_landlord=is_ll,
                     land_parcels=parcels, housing_stock=init_house,
                     luxury_goods_stock=init_lux,
-                    pantry_perish=init_pantry_half, pantry_staple=init_pantry_half,
+                    pantry_perish=init_pantry_half, pantry_staple=init_pantry_staple,
                     literacy=self.rng.uniform(0.60, 0.95), guild=g, dependents_qtrs=kids,
                     health=init_health,
                     illness_severity=init_ill,

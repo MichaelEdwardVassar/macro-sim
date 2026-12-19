@@ -311,6 +311,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         gold_hoarding_runs: bool = True,
         gold_shock_mode: str = "none",
         realistic_init_demographics: bool = False,
+        staple_pantry_mult: float = 2.0,
+        food_price_extrapolation: bool = False,
     ) -> None:
         self.rent_price_cents: int = 50_00
         super().__init__(
@@ -331,6 +333,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             gold_hoarding_runs=gold_hoarding_runs,
             gold_shock_mode=gold_shock_mode,
             realistic_init_demographics=realistic_init_demographics,
+            staple_pantry_mult=staple_pantry_mult,
+            food_price_extrapolation=food_price_extrapolation,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -3201,6 +3205,24 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         food_price_spike = (len(self.real_food_price_hist) >= 3) and (cur_rfp > 1.06 * bench_rfp)
         food_price_cheap = (len(self.real_food_price_hist) >= 3) and (cur_rfp < 0.94 * bench_rfp)
 
+        # Quarterly log food-price growth history (8Q window) & 1-quarter-ahead AR(1) extrapolation signal
+        # Zero behavioral effect when food_price_extrapolation=False (logged for telemetry only).
+        prev_fp_c = getattr(self, "_prev_food_price_cents", None)
+        if prev_fp_c is not None and prev_fp_c > 0:
+            food_p_growth_q = math.log(max(1, p_food) / float(prev_fp_c))
+            self.food_price_growth_history.append(food_p_growth_q)
+            if len(self.food_price_growth_history) > 8:
+                del self.food_price_growth_history[:-8]
+        self._prev_food_price_cents = max(1, int(p_food))
+        if len(self.food_price_growth_history) >= 3:
+            raw_exp_fp = sac_ar1_forecast(self.food_price_growth_history, 0.0, window=8)
+        elif self.food_price_growth_history:
+            raw_exp_fp = self.food_price_growth_history[-1]
+        else:
+            raw_exp_fp = 0.0
+        exp_food_p_growth_q = max(-0.50, min(0.80, raw_exp_fp))
+        self.last_exp_food_p_growth_q = exp_food_p_growth_q
+
         merchant_ask_cents: Dict[str, int] = {}
         for mf in self.firms.values():
             if mf.sector == "FINANCE_BIZ" and mf.grain_stock > 0.05:
@@ -3682,17 +3704,48 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 c.pantry_perish = max(0.0, c.pantry_perish - draw_p1)
                 eaten += draw_p1
                 pantry_used_hh += draw_p1
-            # 2) During food price spikes or bare-shelf farm shortages, stocked households draw on staple pantry instead of crowding market shelves
-            if (food_price_spike or farm_shortage_mkt) and eaten < want_food_tot and c.pantry_staple > 1e-4:
-                spike_frac = (
-                    min(0.75, 0.30 + 2.5 * max(0.0, (cur_rfp / max(1e-6, bench_rfp)) - 1.06))
-                    if food_price_spike
-                    else 0.45
-                )
-                draw_s1 = min(c.pantry_staple, (want_food_tot - eaten) * spike_frac)
-                c.pantry_staple = max(0.0, c.pantry_staple - draw_s1)
-                eaten += draw_s1
-                pantry_used_hh += draw_s1
+            # 2) During food price spikes or bare-shelf farm shortages, stocked households draw on staple pantry instead of crowding market shelves.
+            # When food_price_extrapolation=True: conserve staple pantry if expected price growth beats storage carry cost (~4%/qtr),
+            # and draw down more readily if food prices are extrapolated to fall next quarter (< -2%/qtr).
+            if eaten < want_food_tot and c.pantry_staple > 1e-4:
+                if getattr(self, "food_price_extrapolation", False):
+                    carry_q_c = SPOIL_FOOD_STAPLE + (self._deposit_rate(c.bank) / 4.0)
+                    if exp_food_p_growth_q > carry_q_c:
+                        pre_draw_frac = 0.0
+                    elif exp_food_p_growth_q < -0.02:
+                        fall_frac = min(0.75, 0.25 + 3.0 * max(0.0, -exp_food_p_growth_q - 0.02))
+                        if food_price_spike or farm_shortage_mkt:
+                            spike_f = (
+                                min(0.75, 0.30 + 2.5 * max(0.0, (cur_rfp / max(1e-6, bench_rfp)) - 1.06))
+                                if food_price_spike
+                                else 0.45
+                            )
+                            pre_draw_frac = max(spike_f, fall_frac)
+                        else:
+                            pre_draw_frac = fall_frac
+                    elif food_price_spike or farm_shortage_mkt:
+                        pre_draw_frac = (
+                            min(0.75, 0.30 + 2.5 * max(0.0, (cur_rfp / max(1e-6, bench_rfp)) - 1.06))
+                            if food_price_spike
+                            else 0.45
+                        )
+                    else:
+                        pre_draw_frac = 0.0
+                    if pre_draw_frac > 0.0:
+                        draw_s1 = min(c.pantry_staple, (want_food_tot - eaten) * pre_draw_frac)
+                        c.pantry_staple = max(0.0, c.pantry_staple - draw_s1)
+                        eaten += draw_s1
+                        pantry_used_hh += draw_s1
+                elif food_price_spike or farm_shortage_mkt:
+                    spike_frac = (
+                        min(0.75, 0.30 + 2.5 * max(0.0, (cur_rfp / max(1e-6, bench_rfp)) - 1.06))
+                        if food_price_spike
+                        else 0.45
+                    )
+                    draw_s1 = min(c.pantry_staple, (want_food_tot - eaten) * spike_frac)
+                    c.pantry_staple = max(0.0, c.pantry_staple - draw_s1)
+                    eaten += draw_s1
+                    pantry_used_hh += draw_s1
             # 3) Buy remaining immediate consumption from farms & active selling FINANCE_BIZ commodity merchants
             rem_food_want = max(0.0, want_food_tot - eaten)
             if rem_food_want > 1e-4 and bgt_food_tot > 0:
@@ -4168,6 +4221,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         else:
             pantry_mult = 1.25
 
+        staple_mult_cfg = max(0.0, float(getattr(self, "staple_pantry_mult", 2.0)))
+        use_fp_extrap = bool(getattr(self, "food_price_extrapolation", False))
         for r_hid in restock_hids:
             rc = self.citizens[r_hid]
             if not rc.alive:
@@ -4178,12 +4233,32 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             r_fam_eq = 1.0 + 0.45 * len(rc.dependents_qtrs)
             r_sub_food = 0.78 * r_fam_eq
             tgt_perish = 0.50 * pantry_mult * r_sub_food
-            tgt_staple = 0.50 * pantry_mult * r_sub_food
+            if use_fp_extrap:
+                carry_q_r = SPOIL_FOOD_STAPLE + (self._deposit_rate(rc.bank) / 4.0)
+                net_food_signal = exp_food_p_growth_q - carry_q_r
+                if net_food_signal > 0.0:
+                    extrap_mult = math.exp(min(1.10, 3.5 * net_food_signal))
+                    staple_base_mult = max(pantry_mult, 1.25)
+                elif exp_food_p_growth_q < 0.0:
+                    extrap_mult = math.exp(max(-1.20, 3.5 * exp_food_p_growth_q))
+                    staple_base_mult = min(pantry_mult, 1.25)
+                else:
+                    extrap_mult = 1.0
+                    staple_base_mult = pantry_mult
+                tgt_staple = 0.50 * staple_mult_cfg * staple_base_mult * extrap_mult * r_sub_food
+                eff_staple_scale = max(1.0, staple_mult_cfg * extrap_mult)
+                pantry_bgt_frac = min(0.70, 0.45 + 0.10 * max(0.0, eff_staple_scale - 1.0))
+            elif staple_mult_cfg == 1.0:
+                tgt_staple = 0.50 * pantry_mult * r_sub_food
+                pantry_bgt_frac = 0.45
+            else:
+                tgt_staple = 0.50 * staple_mult_cfg * pantry_mult * r_sub_food
+                pantry_bgt_frac = min(0.70, 0.45 + 0.10 * max(0.0, staple_mult_cfg - 1.0))
             gap_p = max(0.0, tgt_perish - rc.pantry_perish)
             gap_s = max(0.0, tgt_staple - rc.pantry_staple)
             if gap_p <= 0.02 and gap_s <= 0.02:
                 continue
-            max_pantry_bgt = int((rc_dep - pantry_prec_floor) * 0.45)
+            max_pantry_bgt = int((rc_dep - pantry_prec_floor) * pantry_bgt_frac)
             if max_pantry_bgt < 5_00:
                 continue
             tot_gap = gap_p + gap_s
@@ -6092,6 +6167,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "household_pantry_total": round(sum(c.pantry_perish + c.pantry_staple for c in alive_all), 2),
             "pantry_drawn_u": round(self.last_pantry_drawn_u, 2),
             "pantry_restocked_u": round(self.last_pantry_restocked_u, 2),
+            "staple_pantry_mult": round(float(getattr(self, "staple_pantry_mult", 2.0)), 3),
+            "food_price_extrapolation": bool(getattr(self, "food_price_extrapolation", False)),
+            "mean_pantry_staple_u": round(sum(c.pantry_staple for c in alive_all) / max(1, len(alive_all)), 4),
+            "mean_pantry_perish_u": round(sum(c.pantry_perish for c in alive_all) / max(1, len(alive_all)), 4),
+            "exp_food_p_growth_q_pct": round(exp_food_p_growth_q * 100.0, 3),
             "realistic_init_demographics": bool(getattr(self, "realistic_init_demographics", False)),
             "staple_food_price_usd": round(staple_food_price_cents / 100.0, 2),
             "house_price_usd": round(self.house_price_cents / 100.0, 2),

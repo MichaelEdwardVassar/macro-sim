@@ -53,6 +53,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         gold_hoarding_runs: bool = True,
         gold_shock_mode: str = "none",
         realistic_init_demographics: bool = False,
+        staple_pantry_mult: float = 2.0,
+        food_price_extrapolation: bool = False,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -77,6 +79,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             gold_hoarding_runs=gold_hoarding_runs,
             gold_shock_mode=gold_shock_mode,
             realistic_init_demographics=realistic_init_demographics,
+            staple_pantry_mult=staple_pantry_mult,
+            food_price_extrapolation=food_price_extrapolation,
         )
         self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
@@ -101,6 +105,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         gold_mining_mode: Optional[str] = None,
         gold_hoarding_runs: Optional[bool] = None,
         gold_shock_mode: Optional[str] = None,
+        staple_pantry_mult: Optional[float] = None,
+        food_price_extrapolation: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -134,6 +140,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.vice_legal = bool(vice_legal)
         if pay_ior is not None:
             self.pay_ior = bool(pay_ior)
+        if staple_pantry_mult is not None:
+            self.staple_pantry_mult = max(0.0, float(staple_pantry_mult))
+        if food_price_extrapolation is not None:
+            self.food_price_extrapolation = bool(food_price_extrapolation)
         if any(
             v is not None
             for v in (
@@ -413,6 +423,10 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["gold_hoarding_runs"] = bool(int(v))  # type: ignore[assignment]
                     elif k in ("gold_shock", "gold_shock_mode"):
                         updates["gold_shock_mode"] = str(v)  # type: ignore[assignment]
+                    elif k in ("pantry", "staple_pantry", "staple_pantry_mult"):
+                        updates["staple_pantry_mult"] = max(0.0, float(v))
+                    elif k in ("extrap", "food_extrap", "food_price_extrapolation"):
+                        updates["food_price_extrapolation"] = bool(int(v))  # type: ignore[assignment]
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -542,6 +556,18 @@ def main() -> None:
         help="Start t=0 adults on exact stationary illness-mortality survival curve (ages 18-98) with matching 0-17 cohort density (default: False)",
     )
     parser.add_argument(
+        "--staple-pantry-mult",
+        type=float,
+        default=2.0,
+        help="Multiplier on household non-perishable staple food pantry holdings & restocking target (default: 2.0; 1.0 = legacy)",
+    )
+    parser.add_argument(
+        "--food-price-extrapolation",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Enable 1-quarter food-price AR(1) trend extrapolation for household staple pantry drawdown & restocking (default: False)",
+    )
+    parser.add_argument(
         "--schedule",
         type=str,
         default="",
@@ -578,6 +604,8 @@ def main() -> None:
         gold_hoarding_runs=bool(args.gold_hoarding_runs),
         gold_shock_mode=str(args.gold_shock_mode),
         realistic_init_demographics=bool(args.realistic_init_demographics),
+        staple_pantry_mult=float(args.staple_pantry_mult),
+        food_price_extrapolation=bool(args.food_price_extrapolation),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:

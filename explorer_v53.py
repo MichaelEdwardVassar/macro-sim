@@ -167,6 +167,8 @@ def _format_policy_desc(
     gold_hoarding_runs: Optional[bool] = None,
     gold_shock_mode: Optional[str] = None,
     realistic_init_demographics: Optional[bool] = None,
+    staple_pantry_mult: Optional[float] = None,
+    food_price_extrapolation: Optional[bool] = None,
 ) -> str:
     parts: List[str] = []
     reg_eff = monetary_regime or "fixed_rate"
@@ -225,6 +227,10 @@ def _format_policy_desc(
         parts.append("IOR(Off)")
     if realistic_init_demographics is True:
         parts.append("RealPop(t=0)")
+    if staple_pantry_mult is not None and abs(float(staple_pantry_mult) - 2.0) > 1e-6:
+        parts.append(f"Pantry={float(staple_pantry_mult):.1f}×")
+    if food_price_extrapolation is True:
+        parts.append("FoodExtrap(1q)")
     if schedule_spec:
         parts.append(f"Sched({schedule_spec})")
     pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
@@ -260,6 +266,8 @@ def collect_simulation_telemetry(
     gold_hoarding_runs: Optional[bool] = None,
     gold_shock_mode: Optional[str] = None,
     realistic_init_demographics: Optional[bool] = None,
+    staple_pantry_mult: Optional[float] = None,
+    food_price_extrapolation: Optional[bool] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -320,6 +328,10 @@ def collect_simulation_telemetry(
                 sim.vice_legal = bool(vice_legal)
             if pay_ior is not None:
                 sim.pay_ior = bool(pay_ior)
+            if staple_pantry_mult is not None:
+                sim.staple_pantry_mult = max(0.0, float(staple_pantry_mult))
+            if food_price_extrapolation is not None:
+                sim.food_price_extrapolation = bool(food_price_extrapolation)
             if any(
                 v is not None
                 for v in (
@@ -343,6 +355,7 @@ def collect_simulation_telemetry(
                 spending_coupling, fed_backstop, enable_vice_markets, vice_legal, pay_ior,
                 monetary_regime, monetary_target_pct, sterilize_ior,
                 gold_cover_pct, gold_mining_mode, gold_hoarding_runs, gold_shock_mode,
+                staple_pantry_mult, food_price_extrapolation,
             )
         ):
             sim.set_manual_policy(
@@ -364,6 +377,8 @@ def collect_simulation_telemetry(
                 gold_mining_mode=gold_mining_mode,
                 gold_hoarding_runs=gold_hoarding_runs,
                 gold_shock_mode=gold_shock_mode,
+                staple_pantry_mult=staple_pantry_mult,
+                food_price_extrapolation=food_price_extrapolation,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -388,6 +403,8 @@ def collect_simulation_telemetry(
             gold_hoarding_runs=bool(gold_hoarding_runs) if gold_hoarding_runs is not None else True,
             gold_shock_mode=gold_shock_mode if gold_shock_mode is not None else "none",
             realistic_init_demographics=bool(realistic_init_demographics) if realistic_init_demographics is not None else False,
+            staple_pantry_mult=max(0.0, float(staple_pantry_mult)) if staple_pantry_mult is not None else 2.0,
+            food_price_extrapolation=bool(food_price_extrapolation) if food_price_extrapolation is not None else False,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -611,6 +628,11 @@ def collect_simulation_telemetry(
                 "household_pantry_staple": diag.get("household_pantry_staple", hh_pantry_staple),
                 "pantry_drawn_u": diag.get("pantry_drawn_u", 0.0),
                 "pantry_restocked_u": diag.get("pantry_restocked_u", 0.0),
+                "staple_pantry_mult": diag.get("staple_pantry_mult", round(float(getattr(sim, "staple_pantry_mult", 2.0)), 3)),
+                "food_price_extrapolation": bool(diag.get("food_price_extrapolation", getattr(sim, "food_price_extrapolation", False))),
+                "mean_pantry_staple_u": diag.get("mean_pantry_staple_u", round(hh_pantry_staple / max(1, n_adults), 4)),
+                "mean_pantry_perish_u": diag.get("mean_pantry_perish_u", round(hh_pantry_perish / max(1, n_adults), 4)),
+                "exp_food_p_growth_q_pct": diag.get("exp_food_p_growth_q_pct", 0.0),
                 "max_land_clear_q": diag.get("max_land_clear_q", round(math.sqrt(max(1.0, sim.cultivated_land)), 2)),
                 "mean_nutrition": round(sum(nutr_vals) / max(1, len(nutr_vals)), 3),
                 "cultivated_land": diag.get("cultivated_land_parcels", round(sim.cultivated_land, 2)),
@@ -798,6 +820,8 @@ def collect_simulation_telemetry(
         gold_hoarding_runs=sim.gold_hoarding_runs,
         gold_shock_mode=sim.gold_shock_mode,
         realistic_init_demographics=bool(getattr(sim, "realistic_init_demographics", False)),
+        staple_pantry_mult=round(float(getattr(sim, "staple_pantry_mult", 2.0)), 3),
+        food_price_extrapolation=bool(getattr(sim, "food_price_extrapolation", False)),
     )
     branch_meta = {
         "name": branch_name,
@@ -816,6 +840,8 @@ def collect_simulation_telemetry(
         "gold_hoarding_runs": bool(sim.gold_hoarding_runs),
         "gold_shock_mode": sim.gold_shock_mode,
         "realistic_init_demographics": bool(getattr(sim, "realistic_init_demographics", False)),
+        "staple_pantry_mult": round(float(getattr(sim, "staple_pantry_mult", 2.0)), 3),
+        "food_price_extrapolation": bool(getattr(sim, "food_price_extrapolation", False)),
     }
     summary = {
         "branch": branch_name,
@@ -855,7 +881,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base sm:text-lg font-semibold tracking-tight">AB-SFC v5.3+ Multi-Branch Explorer</h1>
             <span id="sfcBadge" class="text-xs px-2 py-0.5 rounded-full font-mono bg-[var(--secondary)] text-[var(--success)]">SFC $0.00</span>
-            <button id="explorerGlossaryBtn" type="button" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" class="text-xs px-2.5 py-0.5 rounded-full font-medium border border-[var(--border)] bg-[var(--secondary)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition-colors" title="Browse & search interactive economics glossary (46 terms)">Glossary</button>
+            <button id="explorerGlossaryBtn" type="button" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" class="text-xs px-2.5 py-0.5 rounded-full font-medium border border-[var(--border)] bg-[var(--secondary)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition-colors" title="Browse & search interactive economics glossary (48 terms)">Glossary</button>
           </div>
           <p id="subHeader" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
         </div>
@@ -938,6 +964,21 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Initialize t=0 adults along the model's exact stationary illness-mortality survival curve (ages 18-98) with matching 0-17 cohort density; applies on Reset or t=0 branch fork (default OFF)">
             <input id="realisticDemoToggle" type="checkbox" class="accent-[var(--primary)]" />
             <span>Realistic Age Pyramid (t=0)</span>
+          </label>
+        </div>
+        <!-- Household Non-Perishable Pantry Holdings (default 2.0×) & Toggleable 1-Quarter Food-Price Trend Extrapolation -->
+        <div class="flex flex-wrap items-center gap-2.5 text-xs pt-1.5 border-t border-[var(--border)]/60" id="foodPantryBar">
+          <span class="font-semibold text-[var(--muted-foreground)] shrink-0">Staple Pantry Mult:</span>
+          <input id="staplePantrySlider" type="range" min="0.5" max="4.0" step="0.5" value="2.0" class="w-28 sm:w-36 accent-[var(--primary)] cursor-pointer" />
+          <span id="staplePantryVal" class="font-mono font-semibold tabular-nums px-2 py-0.5 rounded-md bg-[var(--secondary)] border border-[var(--border)]">2.0×</span>
+          <div class="inline-flex flex-wrap items-center gap-1" id="staplePantryPresets">
+            <button type="button" data-sp="1" class="sp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">1.0× Legacy</button>
+            <button type="button" data-sp="2" class="sp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">2.0× Default</button>
+            <button type="button" data-sp="3" class="sp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">3.0× Deep</button>
+          </div>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60 ml-auto" title="Extrapolate 1-quarter food-price AR(1) log growth vs. storage carry cost (~4%/qtr): conserve & stockpile non-perishable staples when expected growth beats carry, draw down & defer restocking when food prices are falling (default OFF)">
+            <input id="foodExtrapToggle" type="checkbox" class="accent-[var(--primary)]" />
+            <span>Food Price Extrapolation (1q)</span>
           </label>
         </div>
         <!-- Contextual Gold Standard Controls (shown only when Gold Standard regime is selected) -->
@@ -1285,11 +1326,21 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const baseGold = ((dBase.monetary && dBase.monetary.regime) || dBase.diag.monetary_regime) === 'gold_standard';
         const actRealDemo = Boolean((dAct.diag && dAct.diag.realistic_init_demographics) || (actB.branch_meta && actB.branch_meta.realistic_init_demographics));
         const baseRealDemo = Boolean((dBase.diag && dBase.diag.realistic_init_demographics) || (baseB.branch_meta && baseB.branch_meta.realistic_init_demographics));
+        const actSp = (dAct.diag && dAct.diag.staple_pantry_mult !== undefined) ? dAct.diag.staple_pantry_mult : ((actB.branch_meta && actB.branch_meta.staple_pantry_mult !== undefined) ? actB.branch_meta.staple_pantry_mult : 2.0);
+        const baseSp = (dBase.diag && dBase.diag.staple_pantry_mult !== undefined) ? dBase.diag.staple_pantry_mult : ((baseB.branch_meta && baseB.branch_meta.staple_pantry_mult !== undefined) ? baseB.branch_meta.staple_pantry_mult : 2.0);
+        const actFe = Boolean((dAct.diag && dAct.diag.food_price_extrapolation) || (actB.branch_meta && actB.branch_meta.food_price_extrapolation));
+        const baseFe = Boolean((dBase.diag && dBase.diag.food_price_extrapolation) || (baseB.branch_meta && baseB.branch_meta.food_price_extrapolation));
+        const actMeanSp = (dAct.food && dAct.food.mean_pantry_staple_u !== undefined) ? dAct.food.mean_pantry_staple_u : ((dAct.diag && dAct.diag.mean_pantry_staple_u) || 0);
+        const baseMeanSp = (dBase.food && dBase.food.mean_pantry_staple_u !== undefined) ? dBase.food.mean_pantry_staple_u : ((dBase.diag && dBase.diag.mean_pantry_staple_u) || 0);
+        const dMeanSp = actMeanSp - baseMeanSp;
         const actEssGdp = (dAct.purchasing_power && dAct.purchasing_power.real_gdp_essentials_pa) ?? (dAct.diag && dAct.diag.real_gdp_essentials_pa) ?? 0;
         const baseEssGdp = (dBase.purchasing_power && dBase.purchasing_power.real_gdp_essentials_pa) ?? (dBase.diag && dBase.diag.real_gdp_essentials_pa) ?? 0;
         const dEssGdp = actEssGdp - baseEssGdp;
         const demoDiffBit = (actRealDemo !== baseRealDemo)
           ? `<span>PopInit ${actRealDemo ? 'Realistic(t=0)' : 'Legacy(t=0)'} vs ${baseRealDemo ? 'Realistic(t=0)' : 'Legacy(t=0)'}</span>`
+          : '';
+        const pantryDiffBit = (Math.abs(actSp - baseSp) > 1e-6 || actFe !== baseFe)
+          ? `<span>Pantry ${fmtNum(actSp, 1)}× vs ${fmtNum(baseSp, 1)}× (ΔStaple/ad ${sgn(dMeanSp, 2)}u${actFe !== baseFe ? `, Extrap1q ${actFe ? 'ON' : 'OFF'} vs ${baseFe ? 'ON' : 'OFF'}` : ''})</span>`
           : '';
         const essDiffBit = (actEssGdp > 0 || baseEssGdp > 0)
           ? `<span>ΔRealGDP(Food+Home) ${dEssGdp >= 0 ? '+$' : '-$'}${fmtNum(Math.abs(dEssGdp), 0)}/ad</span>`
@@ -1313,6 +1364,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <span>ΔBankFails ${sgn(dFails, 0)}</span>
           ${essDiffBit}
           ${demoDiffBit}
+          ${pantryDiffBit}
           ${scDiffBit}
           ${goldDiffBits}
         </div>`;
@@ -1649,7 +1701,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               ],
               branchMetricFn: x => (x.food.merchant_grain_stock || 0) + (x.food.household_pantry_total || 0),
               yFmt: v => fmtNum(v, 0)
-            }), `Q${d.q}: Merchant=${fmtNum(d.food.merchant_grain_stock || 0, 1)}u | Pantry=${fmtNum(d.food.household_pantry_total || 0, 1)}u (P:${fmtNum(d.food.household_pantry_perish || 0, 0)} / S:${fmtNum(d.food.household_pantry_staple || 0, 0)})`)}
+            }), `Q${d.q}: Merchant=${fmtNum(d.food.merchant_grain_stock || 0, 1)}u | Pantry=${fmtNum(d.food.household_pantry_total || 0, 1)}u (P:${fmtNum(d.food.household_pantry_perish || 0, 0)} / S:${fmtNum(d.food.household_pantry_staple || 0, 0)}, ${fmtNum(d.food.mean_pantry_staple_u ?? (d.diag && d.diag.mean_pantry_staple_u) ?? 0, 2)}u/ad @ ${fmtNum(d.food.staple_pantry_mult ?? (d.diag && d.diag.staple_pantry_mult) ?? 2.0, 1)}×)`)}
             ${card('Merchant Grain Arbitrage & Pantry Cushion Flows (u/qtr)', makeSvgChart({
               series: [
                 { label: 'Merchant Bought (Staple)', values: Q.map(x => x.food.merchant_grain_bought || 0), color: c1 },
@@ -1659,7 +1711,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               ],
               branchMetricFn: x => x.food.merchant_grain_sold || 0,
               yFmt: v => fmtNum(v, 0)
-            }), `Q${d.q}: Buy=${fmtNum(d.food.merchant_grain_bought || 0, 1)}u | Sell=${fmtNum(d.food.merchant_grain_sold || 0, 1)}u | FIN ROI=${fmtNum(d.sectors.FINANCE_BIZ.mean_roi_pct, 1)}%`)}
+            }), `Q${d.q}: Buy=${fmtNum(d.food.merchant_grain_bought || 0, 1)}u | Sell=${fmtNum(d.food.merchant_grain_sold || 0, 1)}u | Extrap1q=${(d.food.food_price_extrapolation || (d.diag && d.diag.food_price_extrapolation)) ? 'ON' : 'OFF'} (E[Δp]=${((d.food.exp_food_p_growth_q_pct ?? (d.diag && d.diag.exp_food_p_growth_q_pct) ?? 0) >= 0 ? '+' : '')}${fmtNum(d.food.exp_food_p_growth_q_pct ?? (d.diag && d.diag.exp_food_p_growth_q_pct) ?? 0, 2)}%/q)`)}
             ${card(`Nutrition Distribution at Q${d.q} (${d.pop.adults} Adults)`, `<div class="space-y-2.5">${nutrBars}</div>`, `${d.food.farms} active farms | Farm Inv P:${fmtNum(d.food.farm_perish_inv || 0, 0)} / S:${fmtNum(d.food.farm_staple_inv || 0, 0)}`)}
             ${card('Farm Labor, Food Buffer Inventory & Farm Count', makeSvgChart({
               series: [
@@ -1932,8 +1984,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         ? d.diag.spending_coupling
         : (activeB.branch_meta && activeB.branch_meta.spending_coupling !== undefined ? activeB.branch_meta.spending_coupling : (d.diag && d.diag.coupled_spending === false ? 0.0 : 1.0));
       const realDemoDisp = Boolean((d.diag && d.diag.realistic_init_demographics) || (activeB.branch_meta && activeB.branch_meta.realistic_init_demographics));
+      const spDisp = (d.diag && d.diag.staple_pantry_mult !== undefined)
+        ? d.diag.staple_pantry_mult
+        : (activeB.branch_meta && activeB.branch_meta.staple_pantry_mult !== undefined ? activeB.branch_meta.staple_pantry_mult : 2.0);
+      const feDisp = Boolean((d.diag && d.diag.food_price_extrapolation) || (activeB.branch_meta && activeB.branch_meta.food_price_extrapolation));
       document.getElementById('regimeLiveBadge').textContent =
-        `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}×${realDemoDisp ? ' • RealPop(t=0)' : ''}`;
+        `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}× • Pantry ${fmtNum(spDisp, 1)}×${feDisp ? ' • FoodExtrap(1q)' : ''}${realDemoDisp ? ' • RealPop(t=0)' : ''}`;
       updateForkHint(actName, selYear, activeB.summary.years);
 
       document.getElementById('branchBar').innerHTML = BRANCHES.map((b, bi) => {
@@ -2049,6 +2105,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const goldHoarding = document.getElementById('goldHoardingToggle').checked;
       const goldShock = document.getElementById('goldShockSelect').value;
       const realisticDemo = document.getElementById('realisticDemoToggle').checked;
+      const spRaw = parseFloat(document.getElementById('staplePantrySlider').value);
+      const spVal = Number.isFinite(spRaw) ? Math.max(0.0, spRaw) : 2.0;
+      const foodExtrap = document.getElementById('foodExtrapToggle').checked;
       const defTgt = reg === 'taylor_rule' ? 2.0 : (reg === 'gold_standard' ? 1.5 : 4.0);
       return {
         monetary_regime: reg,
@@ -2065,6 +2124,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         gold_hoarding_runs: goldHoarding,
         gold_shock_mode: goldShock || 'none',
         realistic_init_demographics: realisticDemo,
+        staple_pantry_mult: spVal,
+        food_price_extrapolation: foodExtrap,
       };
     }
 
@@ -2099,6 +2160,21 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       });
     }
 
+    function updateStaplePantryUI() {
+      const spSlider = document.getElementById('staplePantrySlider');
+      const sp = Math.max(0.0, parseFloat(spSlider.value) || 2.0);
+      document.getElementById('staplePantryVal').textContent = `${sp.toFixed(1)}×`;
+      document.querySelectorAll('.sp-preset').forEach(btn => {
+        const pv = parseFloat(btn.dataset.sp);
+        const isOn = Math.abs(pv - sp) < 1e-6;
+        btn.className = 'sp-preset px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer ' + (
+          isOn
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
+            : 'border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]'
+        );
+      });
+    }
+
     function syncMenuControlsUI() {
       const reg = document.getElementById('monRegimeSelect').value;
       const payIor = document.getElementById('payIorToggle').checked;
@@ -2119,6 +2195,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (!payIor) sToggle.checked = false;
       document.getElementById('sterilizeIorWrap').style.opacity = payIor ? '1.0' : '0.45';
       updateSpendingCouplingUI();
+      updateStaplePantryUI();
       const activeB = BRANCHES[activeBranchIdx];
       const actName = bName(activeB, activeBranchIdx);
       updateForkHint(actName, Math.max(1, Math.floor(curQ / 4)), activeB.summary.years);
@@ -2139,8 +2216,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const iorFlags = p.pay_ior ? (p.sterilize_ior ? ' --pay-ior --sterilize-ior' : ' --pay-ior') : '';
       const scFlag = Math.abs(p.spending_coupling - 1.0) > 1e-6 ? ` --spending-coupling ${p.spending_coupling.toFixed(2)}` : '';
       const demoFlag = p.realistic_init_demographics ? ' --realistic-init-demographics' : '';
+      const spFlag = Math.abs(p.staple_pantry_mult - 2.0) > 1e-6 ? ` --staple-pantry-mult ${p.staple_pantry_mult.toFixed(1)}` : '';
+      const feFlag = p.food_price_extrapolation ? ' --food-price-extrapolation' : '';
       document.getElementById('forkHint').textContent =
-        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}`;
+        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}`;
     }
 
     async function callLiveApi(endpoint, body) {
@@ -2186,13 +2265,19 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       syncMenuControlsUI();
     });
     document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
-    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle'].forEach(id => {
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle'].forEach(id => {
       document.getElementById(id).addEventListener('change', syncMenuControlsUI);
       document.getElementById(id).addEventListener('input', syncMenuControlsUI);
     });
     document.querySelectorAll('.sc-preset').forEach(btn => {
       btn.addEventListener('click', () => {
         document.getElementById('spendingCouplingSlider').value = btn.dataset.sc;
+        syncMenuControlsUI();
+      });
+    });
+    document.querySelectorAll('.sp-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('staplePantrySlider').value = btn.dataset.sp;
         syncMenuControlsUI();
       });
     });
@@ -2209,6 +2294,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         || (initB && initB.quarters && initB.quarters.length && initB.quarters[initB.quarters.length - 1].diag && initB.quarters[initB.quarters.length - 1].diag.realistic_init_demographics)
       );
       document.getElementById('realisticDemoToggle').checked = initRealDemo;
+      const initSp = (initB && initB.branch_meta && initB.branch_meta.staple_pantry_mult !== undefined)
+        ? initB.branch_meta.staple_pantry_mult
+        : (initB && initB.quarters && initB.quarters.length && initB.quarters[initB.quarters.length - 1].diag && initB.quarters[initB.quarters.length - 1].diag.staple_pantry_mult !== undefined
+          ? initB.quarters[initB.quarters.length - 1].diag.staple_pantry_mult
+          : 2.0);
+      document.getElementById('staplePantrySlider').value = String(initSp);
+      const initFe = Boolean(
+        (initB && initB.branch_meta && initB.branch_meta.food_price_extrapolation)
+        || (initB && initB.quarters && initB.quarters.length && initB.quarters[initB.quarters.length - 1].diag && initB.quarters[initB.quarters.length - 1].diag.food_price_extrapolation)
+      );
+      document.getElementById('foodExtrapToggle').checked = initFe;
     })();
     document.getElementById('apiStepBtn').addEventListener('click', () => {
       const activeB = BRANCHES[activeBranchIdx];
@@ -2423,6 +2519,18 @@ def main() -> None:
         default=None,
         help="Start t=0 adults on exact stationary illness-mortality survival curve (ages 18-98) with matching 0-17 cohort density (default: False)",
     )
+    parser.add_argument(
+        "--staple-pantry-mult",
+        type=float,
+        default=None,
+        help="Multiplier on household non-perishable staple food pantry holdings & restocking target (default: 2.0 on fresh runs; inherited on fork)",
+    )
+    parser.add_argument(
+        "--food-price-extrapolation",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable 1-quarter food-price AR(1) trend extrapolation for household staple pantry drawdown & restocking (default: False on fresh runs; inherited on fork)",
+    )
     parser.add_argument("--auto-policy", action="store_true", help="Release any inherited manual policy overrides")
     parser.add_argument("--schedule", type=str, default="")
     parser.add_argument("--checkpoints-dir", type=str, default="results/checkpoints")
@@ -2526,6 +2634,8 @@ def main() -> None:
         gold_hoarding_runs=args.gold_hoarding_runs,
         gold_shock_mode=args.gold_shock_mode,
         realistic_init_demographics=args.realistic_init_demographics,
+        staple_pantry_mult=args.staple_pantry_mult,
+        food_price_extrapolation=args.food_price_extrapolation,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)
@@ -2635,6 +2745,8 @@ def main() -> None:
                             gold_hoarding_runs=req.get("gold_hoarding_runs"),
                             gold_shock_mode=req.get("gold_shock_mode"),
                             realistic_init_demographics=req.get("realistic_init_demographics"),
+                            staple_pantry_mult=req.get("staple_pantry_mult"),
+                            food_price_extrapolation=req.get("food_price_extrapolation"),
                         )
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
                         self._send_json(_bundle_response(b_name))
@@ -2693,6 +2805,8 @@ def main() -> None:
                                 gold_hoarding_runs=req.get("gold_hoarding_runs"),
                                 gold_shock_mode=req.get("gold_shock_mode"),
                                 realistic_init_demographics=bool(req_real_demo) if req_real_demo is not None else False,
+                                staple_pantry_mult=req.get("staple_pantry_mult"),
+                                food_price_extrapolation=req.get("food_price_extrapolation"),
                             )
                         else:
                             fork_yr = max(1, raw_fork_yr)
@@ -2721,6 +2835,8 @@ def main() -> None:
                                 gold_hoarding_runs=req.get("gold_hoarding_runs"),
                                 gold_shock_mode=req.get("gold_shock_mode"),
                                 realistic_init_demographics=req_real_demo,
+                                staple_pantry_mult=req.get("staple_pantry_mult"),
+                                food_price_extrapolation=req.get("food_price_extrapolation"),
                             )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
@@ -2756,6 +2872,8 @@ def main() -> None:
                             gold_hoarding_runs=req.get("gold_hoarding_runs", True),
                             gold_shock_mode=req.get("gold_shock_mode", "none"),
                             realistic_init_demographics=bool(req.get("realistic_init_demographics", False)),
+                            staple_pantry_mult=float(req.get("staple_pantry_mult", 2.0)) if req.get("staple_pantry_mult") is not None else 2.0,
+                            food_price_extrapolation=bool(req.get("food_price_extrapolation", False)),
                         )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
