@@ -74,6 +74,7 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         monetary_regime: str = "fixed_rate",
         monetary_target_pct: float = 4.0,
         sterilize_ior: bool = False,
+        realistic_init_demographics: bool = False,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -95,6 +96,7 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             monetary_regime=monetary_regime,
             monetary_target_pct=monetary_target_pct,
             sterilize_ior=sterilize_ior,
+            realistic_init_demographics=realistic_init_demographics,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -246,6 +248,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     enable_vice_markets = bool(spec.get("enable_vice_markets", True))
     vice_legal = bool(spec.get("vice_legal", False))
     pay_ior = bool(spec.get("pay_ior", False))
+    realistic_init_demographics = bool(spec.get("realistic_init_demographics", False))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
     quarters = int(spec.get("quarters", HORIZON_QUARTERS))
@@ -264,6 +267,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             enable_vice_markets=enable_vice_markets,
             vice_legal=vice_legal,
             pay_ior=pay_ior,
+            realistic_init_demographics=realistic_init_demographics,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,

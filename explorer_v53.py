@@ -166,6 +166,7 @@ def _format_policy_desc(
     gold_mining_mode: Optional[str] = None,
     gold_hoarding_runs: Optional[bool] = None,
     gold_shock_mode: Optional[str] = None,
+    realistic_init_demographics: Optional[bool] = None,
 ) -> str:
     parts: List[str] = []
     reg_eff = monetary_regime or "fixed_rate"
@@ -222,6 +223,8 @@ def _format_policy_desc(
         parts.append("IOR(Sterilized)" if sterilize_ior else "IOR(On)")
     elif pay_ior is False:
         parts.append("IOR(Off)")
+    if realistic_init_demographics is True:
+        parts.append("RealPop(t=0)")
     if schedule_spec:
         parts.append(f"Sched({schedule_spec})")
     pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
@@ -256,6 +259,7 @@ def collect_simulation_telemetry(
     gold_mining_mode: Optional[str] = None,
     gold_hoarding_runs: Optional[bool] = None,
     gold_shock_mode: Optional[str] = None,
+    realistic_init_demographics: Optional[bool] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -383,6 +387,7 @@ def collect_simulation_telemetry(
             gold_mining_mode=gold_mining_mode if gold_mining_mode is not None else "elastic",
             gold_hoarding_runs=bool(gold_hoarding_runs) if gold_hoarding_runs is not None else True,
             gold_shock_mode=gold_shock_mode if gold_shock_mode is not None else "none",
+            realistic_init_demographics=bool(realistic_init_demographics) if realistic_init_demographics is not None else False,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -718,6 +723,28 @@ def collect_simulation_telemetry(
                 "gold_hoarding_runs": bool(diag.get("gold_hoarding_runs", getattr(sim, "gold_hoarding_runs", True))),
                 "gold_shock_mode": diag.get("gold_shock_mode", getattr(sim, "gold_shock_mode", "none")),
             },
+            "purchasing_power": {
+                "staple_food_price_usd": diag.get("staple_food_price_usd", p_food_avg),
+                "house_price_usd": diag.get("house_price_usd", state.get("house_price_usd", 0.0)),
+                "rent_price_ann_usd": diag.get("rent_price_ann_usd", round(4.0 * diag.get("market_rent_usd", 50.0), 2)),
+                "nom_gdp_ann_k": diag.get("nom_gdp_ann_k", diag.get("va_gdp_ann_k", 0.0)),
+                "nom_gdp_per_adult_usd": diag.get("nom_gdp_per_adult_usd", 0.0),
+                "nom_inc_per_adult_usd": diag.get("nom_inc_per_adult_usd", 0.0),
+                "cpi_real_gdp_per_adult_usd": diag.get("cpi_real_gdp_per_adult_usd", 0.0),
+                "cpi_real_inc_per_adult_usd": diag.get("cpi_real_inc_per_adult_usd", 0.0),
+                "gdp_in_staple_food_pa": diag.get("gdp_in_staple_food_pa", 0.0),
+                "inc_in_staple_food_pa": diag.get("inc_in_staple_food_pa", 0.0),
+                "gdp_in_homes_pa": diag.get("gdp_in_homes_pa", 0.0),
+                "inc_in_homes_pa": diag.get("inc_in_homes_pa", 0.0),
+                "gdp_in_rent_yrs_pa": diag.get("gdp_in_rent_yrs_pa", 0.0),
+                "inc_in_rent_yrs_pa": diag.get("inc_in_rent_yrs_pa", 0.0),
+                "essentials_price_idx": diag.get("essentials_price_idx", 100.0),
+                "essentials_rent_idx": diag.get("essentials_rent_idx", 100.0),
+                "real_gdp_essentials_pa": diag.get("real_gdp_essentials_pa", 0.0),
+                "real_inc_essentials_pa": diag.get("real_inc_essentials_pa", 0.0),
+                "real_gdp_essentials_rent_pa": diag.get("real_gdp_essentials_rent_pa", 0.0),
+                "real_inc_essentials_rent_pa": diag.get("real_inc_essentials_rent_pa", 0.0),
+            },
             "sectors": sector_rows,
             "guilds": guild_rows,
             "banks": banks_snap,
@@ -770,6 +797,7 @@ def collect_simulation_telemetry(
         gold_mining_mode=sim.gold_mining_mode,
         gold_hoarding_runs=sim.gold_hoarding_runs,
         gold_shock_mode=sim.gold_shock_mode,
+        realistic_init_demographics=bool(getattr(sim, "realistic_init_demographics", False)),
     )
     branch_meta = {
         "name": branch_name,
@@ -787,6 +815,7 @@ def collect_simulation_telemetry(
         "gold_mining_mode": sim.gold_mining_mode,
         "gold_hoarding_runs": bool(sim.gold_hoarding_runs),
         "gold_shock_mode": sim.gold_shock_mode,
+        "realistic_init_demographics": bool(getattr(sim, "realistic_init_demographics", False)),
     }
     summary = {
         "branch": branch_name,
@@ -826,7 +855,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base sm:text-lg font-semibold tracking-tight">AB-SFC v5.3+ Multi-Branch Explorer</h1>
             <span id="sfcBadge" class="text-xs px-2 py-0.5 rounded-full font-mono bg-[var(--secondary)] text-[var(--success)]">SFC $0.00</span>
-            <button id="explorerGlossaryBtn" type="button" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" class="text-xs px-2.5 py-0.5 rounded-full font-medium border border-[var(--border)] bg-[var(--secondary)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition-colors" title="Browse & search interactive economics glossary (43 terms)">Glossary</button>
+            <button id="explorerGlossaryBtn" type="button" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" class="text-xs px-2.5 py-0.5 rounded-full font-medium border border-[var(--border)] bg-[var(--secondary)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition-colors" title="Browse & search interactive economics glossary (46 terms)">Glossary</button>
           </div>
           <p id="subHeader" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
         </div>
@@ -906,6 +935,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <button type="button" data-sc="3" class="sc-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">3.0 Full</button>
           </div>
           <span id="spendingCouplingFormula" class="font-mono text-[11px] text-[var(--muted-foreground)] ml-auto">1.00× → 0.72 + 0.28·tax_mult</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Initialize t=0 adults along the model's exact stationary illness-mortality survival curve (ages 18-98) with matching 0-17 cohort density; applies on Reset or t=0 branch fork (default OFF)">
+            <input id="realisticDemoToggle" type="checkbox" class="accent-[var(--primary)]" />
+            <span>Realistic Age Pyramid (t=0)</span>
+          </label>
         </div>
         <!-- Contextual Gold Standard Controls (shown only when Gold Standard regime is selected) -->
         <div class="hidden flex-wrap items-center gap-2.5 text-xs pt-1.5 border-t border-[var(--border)]/60" id="goldControlsBar">
@@ -952,7 +985,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <div id="branchCompareBox"></div>
 
     <!-- Top KPI Strip for Active Branch & Selected Quarter -->
-    <div id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5"></div>
+    <div id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
 
     <!-- Navigation Tabs -->
     <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 border-b border-[var(--border)] text-xs font-medium" id="tabBar">
@@ -1250,6 +1283,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const sgn = (v, d = 1) => `${v >= 0 ? '+' : ''}${fmtNum(v, d)}`;
         const actGold = ((dAct.monetary && dAct.monetary.regime) || dAct.diag.monetary_regime) === 'gold_standard';
         const baseGold = ((dBase.monetary && dBase.monetary.regime) || dBase.diag.monetary_regime) === 'gold_standard';
+        const actRealDemo = Boolean((dAct.diag && dAct.diag.realistic_init_demographics) || (actB.branch_meta && actB.branch_meta.realistic_init_demographics));
+        const baseRealDemo = Boolean((dBase.diag && dBase.diag.realistic_init_demographics) || (baseB.branch_meta && baseB.branch_meta.realistic_init_demographics));
+        const actEssGdp = (dAct.purchasing_power && dAct.purchasing_power.real_gdp_essentials_pa) ?? (dAct.diag && dAct.diag.real_gdp_essentials_pa) ?? 0;
+        const baseEssGdp = (dBase.purchasing_power && dBase.purchasing_power.real_gdp_essentials_pa) ?? (dBase.diag && dBase.diag.real_gdp_essentials_pa) ?? 0;
+        const dEssGdp = actEssGdp - baseEssGdp;
+        const demoDiffBit = (actRealDemo !== baseRealDemo)
+          ? `<span>PopInit ${actRealDemo ? 'Realistic(t=0)' : 'Legacy(t=0)'} vs ${baseRealDemo ? 'Realistic(t=0)' : 'Legacy(t=0)'}</span>`
+          : '';
+        const essDiffBit = (actEssGdp > 0 || baseEssGdp > 0)
+          ? `<span>ΔRealGDP(Food+Home) ${dEssGdp >= 0 ? '+$' : '-$'}${fmtNum(Math.abs(dEssGdp), 0)}/ad</span>`
+          : '';
         const scDiffBit = (Math.abs(actSc - baseSc) > 1e-6 || Math.abs(dFisc) > 1e-4)
           ? `<span>Coupling ${fmtNum(actSc, 2)}× vs ${fmtNum(baseSc, 2)}× (ΔFisc ${sgn(dFisc, 3)})</span>`
           : '';
@@ -1267,6 +1311,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <span>ΔSouls ${sgn(dSouls, 0)}</span>
           <span>ΔLifeExp ${sgn(dLe, 1)}y</span>
           <span>ΔBankFails ${sgn(dFails, 0)}</span>
+          ${essDiffBit}
+          ${demoDiffBit}
           ${scDiffBit}
           ${goldDiffBits}
         </div>`;
@@ -1316,11 +1362,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const goldSub = regKey === 'gold_standard'
         ? `Cov ${fmtNum(mon.gold_cover_actual_pct ?? d.diag.gold_cover_actual_pct ?? 0, 1)}%/${fmtNum(mon.gold_cover_pct ?? d.diag.gold_cover_pct ?? 40, 0)}% | Vault ${fmtNum(mon.fed_gold_oz ?? d.diag.fed_gold_oz ?? 0, 0)}oz | Hoard ${fmtNum(mon.hh_gold_coin_oz ?? d.diag.hh_gold_coin_oz ?? 0, 0)}oz | Mine ${fmtNum(mon.gold_mining_gdp_pct ?? d.diag.gold_mining_gdp_pct ?? 0, 2)}% GDP | Susp ${mon.gold_convertibility_suspended_qtrs ?? d.diag.gold_convertibility_suspended_qtrs ?? 0}q`
         : `NGDP ${ngdpGap >= 0 ? '+' : ''}${fmtNum(ngdpGap, 1)}% (${fmtNum(ngdpYoy, 1)}% YoY) | ${iorLbl}`;
+      const pp = d.purchasing_power || d.diag || {};
+      const essGdp = pp.real_gdp_essentials_pa ?? d.diag.real_gdp_essentials_pa ?? 0;
+      const essInc = pp.real_inc_essentials_pa ?? d.diag.real_inc_essentials_pa ?? 0;
+      const stFoodU = pp.gdp_in_staple_food_pa ?? d.diag.gdp_in_staple_food_pa ?? 0;
+      const homesPa = pp.gdp_in_homes_pa ?? d.diag.gdp_in_homes_pa ?? 0;
+      const rentYrsPa = pp.gdp_in_rent_yrs_pa ?? d.diag.gdp_in_rent_yrs_pa ?? 0;
       const kpis = [
         { label: `Monetary: ${regLbl}`, val: `${fmtNum(polRate, 2)}% Fed`, sub: goldSub },
+        { label: 'Real GDP / Inc (Food+Home)', val: `$${fmtNum(essGdp, 0)} / $${fmtNum(essInc, 0)}`, sub: `Staple ${fmtNum(stFoodU, 1)}u | ${fmtNum(homesPa, 2)} homes | ${fmtNum(rentYrsPa, 1)} rent-yr` },
         { label: 'Total Population', val: `${d.pop.total_souls.toLocaleString()}`, sub: `${d.pop.adults} adults + ${d.pop.kids} kids` },
         { label: 'Life Expectancy (e18)', val: `${fmtNum(d.pop.period_life_exp_yrs, 1)} yrs`, sub: `MedTFP ${fmtNum(d.state.med_frontier_tfp, 3)} | MedCov ${fmtNum(d.diag.med_coverage_pct || 100, 0)}%` },
-        { label: 'Cultivated Land & Food', val: `${fmtNum(d.food.cultivated_land, 1)} p`, sub: `q_marg=${fmtNum(d.food.marginal_soil_q, 3)} | Food $${fmtNum(d.food.avg_price_usd, 2)}` },
+        { label: 'Cultivated Land & Food', val: `${fmtNum(d.food.cultivated_land, 1)} p`, sub: `q_marg=${fmtNum(d.food.marginal_soil_q, 3)} | Staple $${fmtNum(pp.staple_food_price_usd ?? d.food.avg_price_usd, 2)}` },
         { label: 'House Price / Rent', val: `$${fmtNum(d.state.house_price_usd, 0)}`, sub: `Rent $${fmtNum(d.diag.market_rent_usd, 2)}/q | Own ${d.diag.homeownership_pct}%` },
         { label: 'MACHINERY ROI & TFP', val: `${fmtNum(d.sectors.MACHINERY.mean_roi_pct, 1)}%`, sub: `TFP ${fmtNum(d.state.economy_mean_tfp, 4)} (${d.diag.rd_active_firms} R&D firms)` },
         { label: 'Banks & FDIC Fund', val: `${fails} fails`, sub: fdicDef > 0 ? `FDIC Deficit -$${fmtNum(fdicDef, 1)}k` : `FDIC Fund $${fmtNum(fdicFund, 1)}k | CAR ${fmtNum(d.state.bank_car_pct, 1)}%` },
@@ -1354,8 +1407,73 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const el = document.getElementById('tabContent');
 
       if (activeTab === 'overview') {
+        const ppVal = (row, k) => ((row.purchasing_power && row.purchasing_power[k] !== undefined) ? row.purchasing_power[k] : (row.diag && row.diag[k] !== undefined ? row.diag[k] : 0));
+        const ppStripHtml = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono tabular-nums">
+            <div class="rounded-lg bg-[var(--secondary)]/70 border border-[var(--border)] px-2.5 py-1.5">
+              <div class="font-sans text-[11px] text-[var(--muted-foreground)]">Nominal GDP / Inc</div>
+              <div class="font-semibold">$${fmtNum(ppVal(d, 'nom_gdp_per_adult_usd'), 0)} / $${fmtNum(ppVal(d, 'nom_inc_per_adult_usd'), 0)}</div>
+            </div>
+            <div class="rounded-lg bg-[var(--secondary)]/70 border border-[var(--border)] px-2.5 py-1.5">
+              <div class="font-sans text-[11px] text-[var(--muted-foreground)]">CPI-Real GDP / Inc</div>
+              <div class="font-semibold">$${fmtNum(ppVal(d, 'cpi_real_gdp_per_adult_usd'), 0)} / $${fmtNum(ppVal(d, 'cpi_real_inc_per_adult_usd'), 0)}</div>
+            </div>
+            <div class="rounded-lg bg-[var(--secondary)]/70 border border-[var(--border)] px-2.5 py-1.5">
+              <div class="font-sans text-[11px] text-[var(--muted-foreground)]">50/50 Food+Home Real</div>
+              <div class="font-semibold">$${fmtNum(ppVal(d, 'real_gdp_essentials_pa'), 0)} / $${fmtNum(ppVal(d, 'real_inc_essentials_pa'), 0)}</div>
+            </div>
+            <div class="rounded-lg bg-[var(--secondary)]/70 border border-[var(--border)] px-2.5 py-1.5">
+              <div class="font-sans text-[11px] text-[var(--muted-foreground)]">50/50 Food+Rent Real</div>
+              <div class="font-semibold">$${fmtNum(ppVal(d, 'real_gdp_essentials_rent_pa'), 0)} / $${fmtNum(ppVal(d, 'real_inc_essentials_rent_pa'), 0)}</div>
+            </div>
+          </div>`;
+        const physPpBody = `
+          <div class="space-y-2.5">
+            ${makeSvgChart({
+              height: 125,
+              series: [
+                { label: 'GDP in Staple Food (u/ad)', values: Q.map(x => ppVal(x, 'gdp_in_staple_food_pa')), color: c2 },
+                { label: 'HH Income in Staple Food (u/ad)', values: Q.map(x => ppVal(x, 'inc_in_staple_food_pa')), color: c1 }
+              ],
+              branchMetricFn: x => ppVal(x, 'gdp_in_staple_food_pa'),
+              yFmt: v => fmtNum(v, 1) + 'u'
+            })}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-[var(--border)]/60">
+              ${makeSvgChart({
+                height: 118,
+                series: [
+                  { label: 'GDP Homes/ad/yr', values: Q.map(x => ppVal(x, 'gdp_in_homes_pa')), color: c5 },
+                  { label: 'Inc Homes/ad/yr', values: Q.map(x => ppVal(x, 'inc_in_homes_pa')), color: c3 }
+                ],
+                branchMetricFn: x => ppVal(x, 'gdp_in_homes_pa'),
+                yFmt: v => fmtNum(v, 2)
+              })}
+              ${makeSvgChart({
+                height: 118,
+                series: [
+                  { label: 'GDP Rent-Yrs/ad', values: Q.map(x => ppVal(x, 'gdp_in_rent_yrs_pa')), color: c6 },
+                  { label: 'Inc Rent-Yrs/ad', values: Q.map(x => ppVal(x, 'inc_in_rent_yrs_pa')), color: c4 }
+                ],
+                branchMetricFn: x => ppVal(x, 'gdp_in_rent_yrs_pa'),
+                yFmt: v => fmtNum(v, 1) + 'y'
+              })}
+            </div>
+          </div>`;
         el.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+            ${card('Purchasing Power: Non-Perishable Food & Housing Real vs. Nominal GDP & Income ($/adult/yr)', `${ppStripHtml}${makeSvgChart({
+              series: [
+                { label: 'Nominal GDP/ad', values: Q.map(x => ppVal(x, 'nom_gdp_per_adult_usd')), color: c1 },
+                { label: 'CPI-Real GDP/ad', values: Q.map(x => ppVal(x, 'cpi_real_gdp_per_adult_usd')), color: c6 },
+                { label: '50/50 Food+Home Real GDP', values: Q.map(x => ppVal(x, 'real_gdp_essentials_pa')), color: c2 },
+                { label: '50/50 Food+Rent Real GDP', values: Q.map(x => ppVal(x, 'real_gdp_essentials_rent_pa')), color: c5 },
+                { label: '50/50 Food+Home Real Inc', values: Q.map(x => ppVal(x, 'real_inc_essentials_pa')), color: c3 },
+                { label: 'Nominal HH Inc/ad', values: Q.map(x => ppVal(x, 'nom_inc_per_adult_usd')), color: c4 }
+              ],
+              branchMetricFn: x => ppVal(x, 'real_gdp_essentials_pa'),
+              yFmt: v => '$' + fmtNum(v, 0)
+            })}`, `EssIdx(Home) ${fmtNum(ppVal(d, 'essentials_price_idx'), 1)} | EssIdx(Rent) ${fmtNum(ppVal(d, 'essentials_rent_idx'), 1)} | Staple $${fmtNum(ppVal(d, 'staple_food_price_usd'), 2)}`)}
+            ${card('Physical Purchasing Power: Staple Food Units, Whole Homes & Rent-Years per Adult', physPpBody, `Staple $${fmtNum(ppVal(d, 'staple_food_price_usd'), 2)} | Home $${fmtNum(ppVal(d, 'house_price_usd'), 0)} | Rent $${fmtNum(ppVal(d, 'rent_price_ann_usd'), 0)}/yr`)}
             ${card('Monetary & Fiscal Policy Path (Fed Rate %)', makeSvgChart({
               series: [
                 { label: 'Fed Rate %', values: Q.map(x => x.diag.policy_rate_pct !== undefined ? x.diag.policy_rate_pct : x.state.fed_rate_pct), color: c1 },
@@ -1813,8 +1931,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const scDisp = d.diag && d.diag.spending_coupling !== undefined
         ? d.diag.spending_coupling
         : (activeB.branch_meta && activeB.branch_meta.spending_coupling !== undefined ? activeB.branch_meta.spending_coupling : (d.diag && d.diag.coupled_spending === false ? 0.0 : 1.0));
+      const realDemoDisp = Boolean((d.diag && d.diag.realistic_init_demographics) || (activeB.branch_meta && activeB.branch_meta.realistic_init_demographics));
       document.getElementById('regimeLiveBadge').textContent =
-        `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}×`;
+        `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}×${realDemoDisp ? ' • RealPop(t=0)' : ''}`;
       updateForkHint(actName, selYear, activeB.summary.years);
 
       document.getElementById('branchBar').innerHTML = BRANCHES.map((b, bi) => {
@@ -1929,6 +2048,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const goldMining = document.getElementById('goldMiningSelect').value;
       const goldHoarding = document.getElementById('goldHoardingToggle').checked;
       const goldShock = document.getElementById('goldShockSelect').value;
+      const realisticDemo = document.getElementById('realisticDemoToggle').checked;
       const defTgt = reg === 'taylor_rule' ? 2.0 : (reg === 'gold_standard' ? 1.5 : 4.0);
       return {
         monetary_regime: reg,
@@ -1944,6 +2064,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         gold_mining_mode: goldMining || 'elastic',
         gold_hoarding_runs: goldHoarding,
         gold_shock_mode: goldShock || 'none',
+        realistic_init_demographics: realisticDemo,
       };
     }
 
@@ -2017,8 +2138,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       }
       const iorFlags = p.pay_ior ? (p.sterilize_ior ? ' --pay-ior --sterilize-ior' : ' --pay-ior') : '';
       const scFlag = Math.abs(p.spending_coupling - 1.0) > 1e-6 ? ` --spending-coupling ${p.spending_coupling.toFixed(2)}` : '';
+      const demoFlag = p.realistic_init_demographics ? ' --realistic-init-demographics' : '';
       document.getElementById('forkHint').textContent =
-        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}`;
+        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}`;
     }
 
     async function callLiveApi(endpoint, body) {
@@ -2064,7 +2186,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       syncMenuControlsUI();
     });
     document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
-    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect'].forEach(id => {
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle'].forEach(id => {
       document.getElementById(id).addEventListener('change', syncMenuControlsUI);
       document.getElementById(id).addEventListener('input', syncMenuControlsUI);
     });
@@ -2082,6 +2204,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           ? initB.quarters[initB.quarters.length - 1].diag.spending_coupling
           : 1.0);
       document.getElementById('spendingCouplingSlider').value = String(initSc);
+      const initRealDemo = Boolean(
+        (initB && initB.branch_meta && initB.branch_meta.realistic_init_demographics)
+        || (initB && initB.quarters && initB.quarters.length && initB.quarters[initB.quarters.length - 1].diag && initB.quarters[initB.quarters.length - 1].diag.realistic_init_demographics)
+      );
+      document.getElementById('realisticDemoToggle').checked = initRealDemo;
     })();
     document.getElementById('apiStepBtn').addEventListener('click', () => {
       const activeB = BRANCHES[activeBranchIdx];
@@ -2290,6 +2417,12 @@ def main() -> None:
         default=None,
         help="Optional historical external gold shock under gold_standard: none, drain_1929, discovery_boom",
     )
+    parser.add_argument(
+        "--realistic-init-demographics",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Start t=0 adults on exact stationary illness-mortality survival curve (ages 18-98) with matching 0-17 cohort density (default: False)",
+    )
     parser.add_argument("--auto-policy", action="store_true", help="Release any inherited manual policy overrides")
     parser.add_argument("--schedule", type=str, default="")
     parser.add_argument("--checkpoints-dir", type=str, default="results/checkpoints")
@@ -2392,6 +2525,7 @@ def main() -> None:
         gold_mining_mode=args.gold_mining_mode,
         gold_hoarding_runs=args.gold_hoarding_runs,
         gold_shock_mode=args.gold_shock_mode,
+        realistic_init_demographics=args.realistic_init_demographics,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)
@@ -2500,39 +2634,94 @@ def main() -> None:
                             gold_mining_mode=req.get("gold_mining_mode"),
                             gold_hoarding_runs=req.get("gold_hoarding_runs"),
                             gold_shock_mode=req.get("gold_shock_mode"),
+                            realistic_init_demographics=req.get("realistic_init_demographics"),
                         )
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
                         self._send_json(_bundle_response(b_name))
                     elif self.path == "/api/branch":
                         b_name = str(req.get("branch") or "fork_branch").strip()
                         parent_b = str(req.get("fork_from_branch") or args.branch)
-                        fork_yr = max(1, int(req.get("fork_year", 1)))
-                        target_yrs = max(fork_yr + 1, int(req.get("years", fork_yr + 10)))
+                        raw_fork_yr = int(req.get("fork_year", 1))
                         cs_req, sc_req = self._req_sc(req, default=None)
-                        tel = collect_simulation_telemetry(
-                            branch_name=b_name,
-                            years=target_yrs,
-                            fed=req.get("fed"),
-                            tax_top=req.get("tax_top"),
-                            reserve_req=req.get("reserve_req"),
-                            gov_spend=req.get("gov_spend"),
-                            fork_from=(parent_b, fork_yr),
-                            checkpoints_root=ckpt_root,
-                            market_clearing_treasury=req.get("market_clearing_treasury"),
-                            coupled_spending=cs_req,
-                            spending_coupling=sc_req,
-                            fed_backstop=req.get("fed_backstop"),
-                            enable_vice_markets=req.get("enable_vice_markets"),
-                            vice_legal=req.get("vice_legal"),
-                            pay_ior=req.get("pay_ior"),
-                            monetary_regime=req.get("monetary_regime"),
-                            monetary_target_pct=req.get("monetary_target_pct"),
-                            sterilize_ior=req.get("sterilize_ior"),
-                            gold_cover_pct=req.get("gold_cover_pct"),
-                            gold_mining_mode=req.get("gold_mining_mode"),
-                            gold_hoarding_runs=req.get("gold_hoarding_runs"),
-                            gold_shock_mode=req.get("gold_shock_mode"),
+                        req_real_demo = req.get("realistic_init_demographics")
+                        parent_seed = int(req.get("seed", args.seed))
+                        parent_real_demo: Optional[bool] = None
+                        parent_json_p = branches_dir / f"{parent_b}.json"
+                        if parent_json_p.exists():
+                            try:
+                                p_meta_doc = json.loads(parent_json_p.read_text(encoding="utf-8"))
+                                parent_seed = int(p_meta_doc.get("summary", {}).get("seed", parent_seed))
+                                parent_real_demo = bool(
+                                    p_meta_doc.get("branch_meta", {}).get("realistic_init_demographics", False)
+                                )
+                            except Exception:
+                                pass
+                        # If fork_year == 0 or caller toggled realistic_init_demographics relative to parent,
+                        # run a paired t=0 counterfactual from the parent's exact seed so t=0 pyramids can be compared directly!
+                        do_fresh_t0 = (
+                            raw_fork_yr <= 0
+                            or (
+                                req_real_demo is not None
+                                and parent_real_demo is not None
+                                and bool(req_real_demo) != parent_real_demo
+                            )
                         )
+                        if do_fresh_t0:
+                            target_yrs = max(1, int(req.get("years", 10)))
+                            tel = collect_simulation_telemetry(
+                                branch_name=b_name,
+                                years=target_yrs,
+                                seed=parent_seed,
+                                fed=req.get("fed"),
+                                tax_top=req.get("tax_top"),
+                                reserve_req=req.get("reserve_req"),
+                                gov_spend=req.get("gov_spend"),
+                                fork_from=None,
+                                checkpoints_root=ckpt_root,
+                                market_clearing_treasury=req.get("market_clearing_treasury"),
+                                coupled_spending=cs_req,
+                                spending_coupling=sc_req,
+                                fed_backstop=req.get("fed_backstop"),
+                                enable_vice_markets=req.get("enable_vice_markets"),
+                                vice_legal=req.get("vice_legal"),
+                                pay_ior=req.get("pay_ior"),
+                                monetary_regime=req.get("monetary_regime"),
+                                monetary_target_pct=req.get("monetary_target_pct"),
+                                sterilize_ior=req.get("sterilize_ior"),
+                                gold_cover_pct=req.get("gold_cover_pct"),
+                                gold_mining_mode=req.get("gold_mining_mode"),
+                                gold_hoarding_runs=req.get("gold_hoarding_runs"),
+                                gold_shock_mode=req.get("gold_shock_mode"),
+                                realistic_init_demographics=bool(req_real_demo) if req_real_demo is not None else False,
+                            )
+                        else:
+                            fork_yr = max(1, raw_fork_yr)
+                            target_yrs = max(fork_yr + 1, int(req.get("years", fork_yr + 10)))
+                            tel = collect_simulation_telemetry(
+                                branch_name=b_name,
+                                years=target_yrs,
+                                fed=req.get("fed"),
+                                tax_top=req.get("tax_top"),
+                                reserve_req=req.get("reserve_req"),
+                                gov_spend=req.get("gov_spend"),
+                                fork_from=(parent_b, fork_yr),
+                                checkpoints_root=ckpt_root,
+                                market_clearing_treasury=req.get("market_clearing_treasury"),
+                                coupled_spending=cs_req,
+                                spending_coupling=sc_req,
+                                fed_backstop=req.get("fed_backstop"),
+                                enable_vice_markets=req.get("enable_vice_markets"),
+                                vice_legal=req.get("vice_legal"),
+                                pay_ior=req.get("pay_ior"),
+                                monetary_regime=req.get("monetary_regime"),
+                                monetary_target_pct=req.get("monetary_target_pct"),
+                                sterilize_ior=req.get("sterilize_ior"),
+                                gold_cover_pct=req.get("gold_cover_pct"),
+                                gold_mining_mode=req.get("gold_mining_mode"),
+                                gold_hoarding_runs=req.get("gold_hoarding_runs"),
+                                gold_shock_mode=req.get("gold_shock_mode"),
+                                realistic_init_demographics=req_real_demo,
+                            )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
                         self._send_json(_bundle_response(b_name))
@@ -2566,6 +2755,7 @@ def main() -> None:
                             gold_mining_mode=req.get("gold_mining_mode", "elastic"),
                             gold_hoarding_runs=req.get("gold_hoarding_runs", True),
                             gold_shock_mode=req.get("gold_shock_mode", "none"),
+                            realistic_init_demographics=bool(req.get("realistic_init_demographics", False)),
                         )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")

@@ -52,6 +52,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         gold_mining_mode: str = "elastic",
         gold_hoarding_runs: bool = True,
         gold_shock_mode: str = "none",
+        realistic_init_demographics: bool = False,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -75,6 +76,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             gold_mining_mode=gold_mining_mode,
             gold_hoarding_runs=gold_hoarding_runs,
             gold_shock_mode=gold_shock_mode,
+            realistic_init_demographics=realistic_init_demographics,
         )
         self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
@@ -534,6 +536,12 @@ def main() -> None:
         help="Optional historical external gold shock under gold_standard: none, drain_1929, discovery_boom (default: none)",
     )
     parser.add_argument(
+        "--realistic-init-demographics",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Start t=0 adults on exact stationary illness-mortality survival curve (ages 18-98) with matching 0-17 cohort density (default: False)",
+    )
+    parser.add_argument(
         "--schedule",
         type=str,
         default="",
@@ -569,6 +577,7 @@ def main() -> None:
         gold_mining_mode=str(args.gold_mining_mode),
         gold_hoarding_runs=bool(args.gold_hoarding_runs),
         gold_shock_mode=str(args.gold_shock_mode),
+        realistic_init_demographics=bool(args.realistic_init_demographics),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:

@@ -119,6 +119,105 @@ def med_cure_fraction(med_frontier_tfp: float, coverage: float) -> float:
         return 0.0
     return 1.0 - math.exp(-MED_CURE_K * (max(0.1, med_frontier_tfp) ** MED_CURE_ALPHA) * cov)
 
+
+_STATIONARY_DEMO_CACHE: Dict[
+    Tuple[float, float, int, int],
+    Tuple[List[int], List[float], List[float], Dict[int, List[float]], float],
+] = {}
+
+
+def stationary_adult_age_illness_model(
+    med_frontier_tfp: float = 1.0,
+    med_coverage: float = 0.90,
+    min_age_q: int = 72,
+    max_age_q: int = 392,
+) -> Tuple[List[int], List[float], List[float], Dict[int, List[float]], float]:
+    """
+    Computes the exact stationary adult survival CDF S(a) and age-conditional illness-severity CDFs
+    over quarterly ages a in [min_age_q, max_age_q] directly from the model's illness-mortality
+    Markov chain (MORT_ACCIDENT_Q, MORT_K_ILL, MORT_P_ILL, illness_age_params, med_cure_fraction).
+    """
+    cache_key = (round(med_frontier_tfp, 4), round(med_coverage, 4), int(min_age_q), int(max_age_q))
+    cached = _STATIONARY_DEMO_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
+    n_grid = 56
+    s_grid = [6.0 * ((i / (n_grid - 1)) ** 1.8) for i in range(n_grid)]
+    s_max = s_grid[-1]
+
+    def _add_mass(dist_arr: List[float], val: float, mass: float) -> None:
+        if val <= 0.0:
+            dist_arr[0] += mass
+            return
+        if val >= s_max:
+            dist_arr[-1] += mass
+            return
+        lo, hi = 0, n_grid - 1
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if s_grid[mid] <= val:
+                lo = mid
+            else:
+                hi = mid
+        w = (val - s_grid[lo]) / (s_grid[hi] - s_grid[lo])
+        dist_arr[lo] += mass * (1.0 - w)
+        dist_arr[hi] += mass * w
+
+    cure_frac = med_cure_fraction(med_frontier_tfp, med_coverage)
+    dist = [0.0] * n_grid
+    dist[0] = 1.0
+
+    ages_q: List[int] = list(range(min_age_q, max_age_q + 1))
+    surv_weights: List[float] = []
+    cond_ill_cdfs: Dict[int, List[float]] = {}
+
+    for aq in ages_q:
+        surv_tot = sum(dist)
+        surv_weights.append(surv_tot)
+        if surv_tot > 1e-12:
+            acc = 0.0
+            cdf_a: List[float] = []
+            for p in dist:
+                acc += p / surv_tot
+                cdf_a.append(acc)
+            cdf_a[-1] = 1.0
+            cond_ill_cdfs[aq] = cdf_a
+        else:
+            cond_ill_cdfs[aq] = [1.0] * n_grid
+
+        age_yrs = aq / 4.0
+        imm_decay, imm_clear, age_ill_rate, shock_mean = illness_age_params(age_yrs)
+        p_ill = 1.0 - math.exp(-max(0.002, age_ill_rate))
+        nxt = [0.0] * n_grid
+        for i, prob in enumerate(dist):
+            if prob < 1e-12:
+                continue
+            s0 = max(0.0, s_grid[i] * imm_decay - imm_clear)
+            s_no = s0 * (1.0 - cure_frac) if s0 > 0.02 else s0
+            h_no = MORT_ACCIDENT_Q + MORT_K_ILL * (s_no ** MORT_P_ILL)
+            _add_mass(nxt, s_no, prob * (1.0 - p_ill) * math.exp(-h_no))
+
+            p_yes_each = prob * p_ill * (1.0 / 3.0)
+            for mult in (0.72, 1.0, 1.28):
+                s1 = s0 + mult * shock_mean
+                s_yes = s1 * (1.0 - cure_frac) if s1 > 0.02 else s1
+                h_yes = MORT_ACCIDENT_Q + MORT_K_ILL * (s_yes ** MORT_P_ILL)
+                _add_mass(nxt, s_yes, p_yes_each * math.exp(-h_yes))
+        dist = nxt
+
+    sum_surv = max(1e-9, sum(surv_weights))
+    surv_cdf: List[float] = []
+    acc_s = 0.0
+    for sw in surv_weights:
+        acc_s += sw / sum_surv
+        surv_cdf.append(acc_s)
+    surv_cdf[-1] = 1.0
+
+    res = (ages_q, surv_cdf, s_grid, cond_ill_cdfs, sum_surv)
+    _STATIONARY_DEMO_CACHE[cache_key] = res
+    return res
+
 DEPR_HOUSING = 0.0125
 DEPR_STRUCT = 0.0125
 DEPR_MACH = 0.0400
@@ -371,6 +470,7 @@ class ClosedMacroEconomyV50:
         gold_mining_mode: str = "elastic",
         gold_hoarding_runs: bool = True,
         gold_shock_mode: str = "none",
+        realistic_init_demographics: bool = False,
     ) -> None:
         if monetary_regime not in VALID_MONETARY_REGIMES:
             raise ValueError(
@@ -407,6 +507,7 @@ class ClosedMacroEconomyV50:
         self.gold_mining_mode: str = str(gold_mining_mode)
         self.gold_hoarding_runs: bool = bool(gold_hoarding_runs)
         self.gold_shock_mode: str = str(gold_shock_mode)
+        self.realistic_init_demographics: bool = bool(realistic_init_demographics)
         self.gold_mint_price_cents: int = 20_67
         self.fed_gold_oz: float = 0.0
         self._gold_init_vault_oz: float = 0.0
@@ -565,6 +666,11 @@ class ClosedMacroEconomyV50:
         self.last_pantry_restocked_u: float = 0.0
         self.last_max_land_clear_q: float = math.sqrt(max(1.0, self.cultivated_land))
 
+        # Non-Perishable (Staple) Food & Housing Real Numéraire Anchors (read-only telemetry; set on Q1)
+        self._init_staple_food_price_cents: int | None = None
+        self._init_house_price_cents: int | None = None
+        self._init_rent_price_cents: int | None = None
+
         self.citizens: Dict[str, CitizenV5] = {}
         self.next_hid_seq = 0
         self.firms: Dict[str, FirmV5] = {}
@@ -593,61 +699,179 @@ class ClosedMacroEconomyV50:
             assigned.append("UNSKILLED")
         self.rng.shuffle(assigned)
 
-        for i in range(1000):
-            hid = f"H{self.next_hid_seq}"
-            self.next_hid_seq += 1
-            bank = self.banks[i % 2]
-            age_q = self.rng.randint(260, 320) if i >= 830 else self.rng.randint(72, 252)
-            is_ll = i < 50
-            parcels = 20.0 if is_ll else 0.0
-            g = assigned[i]
-            kids: List[int] = []
-            if 80 <= age_q <= 180:
-                if self.rng.random() < 0.65:
-                    kids.append(self.rng.randint(1, 71))
-                if self.rng.random() < 0.35:
-                    kids.append(self.rng.randint(1, 71))
-            init_house = (
-                2.20 if is_ll
-                else (1.85 if (age_q >= 176 and self.rng.random() < 0.30) else 1.05)
-            )
-            init_lux = (
-                2.10 if is_ll
-                else (0.95 if g != "UNSKILLED" else (0.45 if age_q >= 148 else 0.15))
-            )
-            init_fam_eq = 1.0 + 0.45 * len(kids)
-            init_pantry_half = round(0.50 * 0.40 * 0.78 * init_fam_eq, 4)
-            c = CitizenV5(
-                hid=hid, bank=bank, age_qtrs=age_q, is_landlord=is_ll,
-                land_parcels=parcels, housing_stock=init_house,
-                luxury_goods_stock=init_lux,
-                pantry_perish=init_pantry_half, pantry_staple=init_pantry_half,
-                literacy=self.rng.uniform(0.60, 0.95), guild=g, dependents_qtrs=kids,
-                last_net_cents=180_00,
-                vice_habit=0.0,
-                vice_taste=round(self.rng.betavariate(1.75, 3.25), 4),
-            )
-            self.citizens[hid] = c
-            if 72 <= age_q <= 140 and not is_ll:
-                self._create_mortgage(bank, hid, 1_100_00)
-            else:
-                self._create_loan(bank, hid, 350_00)
+        if not self.realistic_init_demographics:
+            for i in range(1000):
+                hid = f"H{self.next_hid_seq}"
+                self.next_hid_seq += 1
+                bank = self.banks[i % 2]
+                age_q = self.rng.randint(260, 320) if i >= 830 else self.rng.randint(72, 252)
+                is_ll = i < 50
+                parcels = 20.0 if is_ll else 0.0
+                g = assigned[i]
+                kids: List[int] = []
+                if 80 <= age_q <= 180:
+                    if self.rng.random() < 0.65:
+                        kids.append(self.rng.randint(1, 71))
+                    if self.rng.random() < 0.35:
+                        kids.append(self.rng.randint(1, 71))
+                init_house = (
+                    2.20 if is_ll
+                    else (1.85 if (age_q >= 176 and self.rng.random() < 0.30) else 1.05)
+                )
+                init_lux = (
+                    2.10 if is_ll
+                    else (0.95 if g != "UNSKILLED" else (0.45 if age_q >= 148 else 0.15))
+                )
+                init_fam_eq = 1.0 + 0.45 * len(kids)
+                init_pantry_half = round(0.50 * 0.40 * 0.78 * init_fam_eq, 4)
+                c = CitizenV5(
+                    hid=hid, bank=bank, age_qtrs=age_q, is_landlord=is_ll,
+                    land_parcels=parcels, housing_stock=init_house,
+                    luxury_goods_stock=init_lux,
+                    pantry_perish=init_pantry_half, pantry_staple=init_pantry_half,
+                    literacy=self.rng.uniform(0.60, 0.95), guild=g, dependents_qtrs=kids,
+                    last_net_cents=180_00,
+                    vice_habit=0.0,
+                    vice_taste=round(self.rng.betavariate(1.75, 3.25), 4),
+                )
+                self.citizens[hid] = c
+                if 72 <= age_q <= 140 and not is_ll:
+                    self._create_mortgage(bank, hid, 1_100_00)
+                else:
+                    self._create_loan(bank, hid, 350_00)
 
-        # Seed realistic multi-generational parent_id links across initial 1,000 citizens
-        all_init = list(self.citizens.values())
-        parent_child_counts: Dict[str, int] = {c.hid: 0 for c in all_init}
-        for child_c in all_init:
-            if child_c.age_qtrs <= 220:
-                cand_parents = [
-                    p for p in all_init
-                    if p.hid != child_c.hid
-                    and 84 <= (p.age_qtrs - child_c.age_qtrs) <= 156
-                    and parent_child_counts[p.hid] < 3
+            # Seed realistic multi-generational parent_id links across initial 1,000 citizens
+            all_init = list(self.citizens.values())
+            parent_child_counts: Dict[str, int] = {c.hid: 0 for c in all_init}
+            for child_c in all_init:
+                if child_c.age_qtrs <= 220:
+                    cand_parents = [
+                        p for p in all_init
+                        if p.hid != child_c.hid
+                        and 84 <= (p.age_qtrs - child_c.age_qtrs) <= 156
+                        and parent_child_counts[p.hid] < 3
+                    ]
+                    if cand_parents:
+                        chosen_p = self.rng.choice(cand_parents)
+                        child_c.parent_id = chosen_p.hid
+                        parent_child_counts[chosen_p.hid] += 1
+        else:
+            # Realistic Stationary Starting Population Pyramid (t=0):
+            # Draw 1,000 adult quarterly ages [72..392] (ages 18-98) from the model's exact
+            # stationary illness-mortality survival curve S(a), initialize illness_severity from
+            # the age-conditional stationary distribution, and match 0-17 cohort density smoothly.
+            ages_axis, surv_cdf, s_grid, cond_ill_cdfs, sum_surv = stationary_adult_age_illness_model(
+                med_frontier_tfp=1.0,
+                med_coverage=0.90,
+                min_age_q=72,
+                max_age_q=392,
+            )
+
+            def _invert_cdf(cdf_arr: List[float], u_val: float) -> int:
+                lo_i, hi_i = 0, len(cdf_arr) - 1
+                while lo_i < hi_i:
+                    mid_i = (lo_i + hi_i) // 2
+                    if cdf_arr[mid_i] < u_val:
+                        lo_i = mid_i + 1
+                    else:
+                        hi_i = mid_i
+                return lo_i
+
+            sampled_ages: List[int] = []
+            for k in range(1000):
+                u_a = (k + self.rng.random()) / 1000.0
+                sampled_ages.append(ages_axis[_invert_cdf(surv_cdf, u_a)])
+            self.rng.shuffle(sampled_ages)
+
+            # Assign exactly 50 landlords preferentially among older/established adults (20 parcels each = 1,000 exact)
+            ll_keys: List[Tuple[float, int]] = []
+            for i, aq in enumerate(sampled_ages):
+                w_ll = max(0.10, ((aq - 120) / 40.0) ** 1.5) if aq >= 140 else 0.02
+                u_ll = max(1e-12, self.rng.random())
+                ll_keys.append((u_ll ** (1.0 / w_ll), i))
+            ll_keys.sort(key=lambda pair: pair[0], reverse=True)
+            landlord_idxs = {idx for _, idx in ll_keys[:50]}
+
+            # Distribute dependent children (ages 1..71 qtrs) smoothly across parents aged 20-45 (80..180 qtrs)
+            # calibrated to match the age-18 cohort density smoothly (true stationary population pyramid)
+            density_18_per_q = 1000.0 / sum_surv
+            target_kids = max(1, int(round(72.0 * density_18_per_q)))
+            kid_ages: List[int] = [
+                max(1, min(71, 1 + int(((k + self.rng.random()) / float(target_kids)) * 71.0)))
+                for k in range(target_kids)
+            ]
+            self.rng.shuffle(kid_ages)
+
+            kids_by_idx: List[List[int]] = [[] for _ in range(1000)]
+            parent_pool_idxs = [i for i, aq in enumerate(sampled_ages) if 80 <= aq <= 180]
+            for ka in kid_ages:
+                bio_cands = [
+                    i for i in parent_pool_idxs
+                    if (sampled_ages[i] - ka) >= 72 and len(kids_by_idx[i]) < 3
                 ]
-                if cand_parents:
-                    chosen_p = self.rng.choice(cand_parents)
-                    child_c.parent_id = chosen_p.hid
-                    parent_child_counts[chosen_p.hid] += 1
+                if not bio_cands:
+                    bio_cands = [i for i in parent_pool_idxs if len(kids_by_idx[i]) < 3]
+                if bio_cands:
+                    chosen_p_idx = self.rng.choice(bio_cands)
+                    kids_by_idx[chosen_p_idx].append(ka)
+
+            for i in range(1000):
+                hid = f"H{self.next_hid_seq}"
+                self.next_hid_seq += 1
+                bank = self.banks[i % 2]
+                age_q = sampled_ages[i]
+                is_ll = i in landlord_idxs
+                parcels = 20.0 if is_ll else 0.0
+                g = assigned[i]
+                kids = kids_by_idx[i]
+
+                ill_idx = _invert_cdf(cond_ill_cdfs[age_q], self.rng.random())
+                init_ill = 0.0 if ill_idx == 0 else round(s_grid[ill_idx], 4)
+                init_health = 1.0 if init_ill <= 0.0 else round(max(0.35, min(1.0, 1.0 - 0.30 * init_ill)), 3)
+
+                init_house = (
+                    2.20 if is_ll
+                    else (1.85 if (age_q >= 176 and self.rng.random() < 0.30) else 1.05)
+                )
+                init_lux = (
+                    2.10 if is_ll
+                    else (0.95 if g != "UNSKILLED" else (0.45 if age_q >= 148 else 0.15))
+                )
+                init_fam_eq = 1.0 + 0.45 * len(kids)
+                init_pantry_half = round(0.50 * 0.40 * 0.78 * init_fam_eq, 4)
+                c = CitizenV5(
+                    hid=hid, bank=bank, age_qtrs=age_q, is_landlord=is_ll,
+                    land_parcels=parcels, housing_stock=init_house,
+                    luxury_goods_stock=init_lux,
+                    pantry_perish=init_pantry_half, pantry_staple=init_pantry_half,
+                    literacy=self.rng.uniform(0.60, 0.95), guild=g, dependents_qtrs=kids,
+                    health=init_health,
+                    illness_severity=init_ill,
+                    last_net_cents=180_00,
+                    vice_habit=0.0,
+                    vice_taste=round(self.rng.betavariate(1.75, 3.25), 4),
+                )
+                self.citizens[hid] = c
+                if 72 <= age_q <= 140 and not is_ll:
+                    self._create_mortgage(bank, hid, 1_100_00)
+                else:
+                    self._create_loan(bank, hid, 350_00)
+
+            # Seed realistic multi-generational parent_id links across the full 18-98 pyramid
+            all_init = list(self.citizens.values())
+            parent_child_counts = {c.hid: 0 for c in all_init}
+            for child_c in all_init:
+                if child_c.age_qtrs <= 280:
+                    cand_parents = [
+                        p for p in all_init
+                        if p.hid != child_c.hid
+                        and 84 <= (p.age_qtrs - child_c.age_qtrs) <= 156
+                        and parent_child_counts[p.hid] < 3
+                    ]
+                    if cand_parents:
+                        chosen_p = self.rng.choice(cand_parents)
+                        child_c.parent_id = chosen_p.hid
+                        parent_child_counts[chosen_p.hid] += 1
 
         # Seed broad initial equity_shares (10,000 total) across starting savers, skilled workers & landholders
         eq_weights: List[Tuple[CitizenV5, float]] = []

@@ -310,6 +310,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         gold_mining_mode: str = "elastic",
         gold_hoarding_runs: bool = True,
         gold_shock_mode: str = "none",
+        realistic_init_demographics: bool = False,
     ) -> None:
         self.rent_price_cents: int = 50_00
         super().__init__(
@@ -329,6 +330,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             gold_mining_mode=gold_mining_mode,
             gold_hoarding_runs=gold_hoarding_runs,
             gold_shock_mode=gold_shock_mode,
+            realistic_init_demographics=realistic_init_demographics,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -338,7 +340,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         ]
         initial_renters = 0
         initial_cores = 0
-        for c in self.citizens.values():
+        # When realistic_init_demographics is enabled, iterate oldest-first so parents' homeownership
+        # is finalized before younger adult children check co-residence; default False preserves exact legacy order.
+        init_cits = (
+            sorted(self.citizens.values(), key=lambda x: x.age_qtrs, reverse=True)
+            if self.realistic_init_demographics
+            else list(self.citizens.values())
+        )
+        for c in init_cits:
             c.rental_housing_stock = 0.0
             c.extra_whole_homes.clear()
             c.living_with_parent_id = None
@@ -1750,6 +1759,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_vice_goods_u = 0.0
         self.last_vice_serv_u = 0.0
         self.last_mean_vice_ill_q = 0.0
+        start_carry_gross_cents = sum(c.last_gross_cents for c in self.citizens.values() if c.alive)
         self._q_priv_auction_exhausted = False
         self._last_natural_wage_est = natural_wage_est
         tot_tb_start_q = -self.ledger.get("Treasury", "tbill_liab")
@@ -2932,6 +2942,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             if avail_tr_tsa < tot_tr_plan:
                 tr_pay_scale = avail_tr_tsa / float(tot_tr_plan)
 
+        step6_hh_gross_cents = 0
         for c in self.citizens.values():
             if not c.alive:
                 continue
@@ -2959,6 +2970,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 c.hid, self.progressive_tax(c.last_gross_cents, self.tax_mult, natural_wage_est)
             )
             tax_rev_cents += tax_paid
+            step6_hh_gross_cents += c.last_gross_cents + paid_ch
             c.last_net_cents = (c.last_gross_cents - tax_paid) + paid_ch
             # Reset gross accumulator right AFTER Step 6 tax so Steps 7-8 capital/service/R&D income rolls into next quarter's Step 6!
             c.last_gross_cents = 0
@@ -5851,6 +5863,69 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         addicted_adults_pct = round(
             100.0 * sum(1 for c in alive_all if c.vice_habit >= 0.25) / max(1, len(alive_all)), 2
         )
+
+        # Pure read-only telemetry: Real & Nominal GDP and Household Income in Non-Perishable (Staple) Food & Housing
+        # (ZERO RNG calls, ZERO ledger/behavioral mutations)
+        staple_num_cents = 0.0
+        staple_den_u = 0.0
+        for f_st in self.firms.values():
+            if f_st.sector == "FOOD" and f_st.food_staple_inv > 1e-6:
+                staple_num_cents += f_st.food_staple_inv * float(f_st.price_cents)
+                staple_den_u += f_st.food_staple_inv
+            elif (
+                f_st.sector == "FINANCE_BIZ"
+                and f_st.grain_stock > 1e-6
+                and f_st.fid in merchant_ask_cents
+            ):
+                staple_num_cents += f_st.grain_stock * float(merchant_ask_cents[f_st.fid])
+                staple_den_u += f_st.grain_stock
+        if staple_den_u > 1e-6:
+            staple_food_price_cents = max(1, int(round(staple_num_cents / staple_den_u)))
+        else:
+            food_firms_end = [f_st for f_st in self.firms.values() if f_st.sector == "FOOD"]
+            if food_firms_end:
+                staple_food_price_cents = max(
+                    1,
+                    int(round(sum(f_st.price_cents for f_st in food_firms_end) / float(len(food_firms_end)))),
+                )
+            else:
+                staple_food_price_cents = max(1, int(p_food))
+
+        if getattr(self, "_init_staple_food_price_cents", None) is None:
+            self._init_staple_food_price_cents = max(1, staple_food_price_cents)
+        if getattr(self, "_init_house_price_cents", None) is None:
+            self._init_house_price_cents = max(1, self.house_price_cents)
+        if getattr(self, "_init_rent_price_cents", None) is None:
+            self._init_rent_price_cents = max(1, self.rent_price_cents)
+
+        init_staple_p = max(1, int(self._init_staple_food_price_cents))
+        init_house_p = max(1, int(self._init_house_price_cents))
+        init_rent_p = max(1, int(self._init_rent_price_cents))
+
+        n_adults_tel = max(1, len(alive_all))
+        end_carry_gross_cents = sum(c.last_gross_cents for c in alive_all)
+        q_hh_gross_inc_cents = (
+            max(0, step6_hh_gross_cents - start_carry_gross_cents)
+            + self.last_ubi_cents
+            + end_carry_gross_cents
+        )
+        ann_hh_inc_cents = 4.0 * float(q_hh_gross_inc_cents)
+        nom_gdp_pa_cents = float(ann_gdp_cents_exact) / float(n_adults_tel)
+        nom_inc_pa_cents = ann_hh_inc_cents / float(n_adults_tel)
+
+        cpi_factor = max(1e-6, new_cpi / 100.0)
+        essentials_price_idx_raw = 100.0 * math.sqrt(
+            (staple_food_price_cents / float(init_staple_p))
+            * (self.house_price_cents / float(init_house_p))
+        )
+        essentials_rent_idx_raw = 100.0 * math.sqrt(
+            (staple_food_price_cents / float(init_staple_p))
+            * (self.rent_price_cents / float(init_rent_p))
+        )
+        ess_home_factor = max(1e-6, essentials_price_idx_raw / 100.0)
+        ess_rent_factor = max(1e-6, essentials_rent_idx_raw / 100.0)
+        rent_ann_cents = max(1, 4 * self.rent_price_cents)
+
         diag = {
             "homeownership_pct": homeownership_pct,
             "active_tenants": active_tenants,
@@ -6017,6 +6092,27 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "household_pantry_total": round(sum(c.pantry_perish + c.pantry_staple for c in alive_all), 2),
             "pantry_drawn_u": round(self.last_pantry_drawn_u, 2),
             "pantry_restocked_u": round(self.last_pantry_restocked_u, 2),
+            "realistic_init_demographics": bool(getattr(self, "realistic_init_demographics", False)),
+            "staple_food_price_usd": round(staple_food_price_cents / 100.0, 2),
+            "house_price_usd": round(self.house_price_cents / 100.0, 2),
+            "rent_price_ann_usd": round(rent_ann_cents / 100.0, 2),
+            "nom_gdp_ann_k": round(ann_gdp_cents_exact / 100_000.0, 2),
+            "nom_gdp_per_adult_usd": round(nom_gdp_pa_cents / 100.0, 2),
+            "nom_inc_per_adult_usd": round(nom_inc_pa_cents / 100.0, 2),
+            "cpi_real_gdp_per_adult_usd": round((nom_gdp_pa_cents / cpi_factor) / 100.0, 2),
+            "cpi_real_inc_per_adult_usd": round((nom_inc_pa_cents / cpi_factor) / 100.0, 2),
+            "gdp_in_staple_food_pa": round(nom_gdp_pa_cents / float(staple_food_price_cents), 2),
+            "inc_in_staple_food_pa": round(nom_inc_pa_cents / float(staple_food_price_cents), 2),
+            "gdp_in_homes_pa": round(nom_gdp_pa_cents / float(max(1, self.house_price_cents)), 4),
+            "inc_in_homes_pa": round(nom_inc_pa_cents / float(max(1, self.house_price_cents)), 4),
+            "gdp_in_rent_yrs_pa": round(nom_gdp_pa_cents / float(rent_ann_cents), 3),
+            "inc_in_rent_yrs_pa": round(nom_inc_pa_cents / float(rent_ann_cents), 3),
+            "essentials_price_idx": round(essentials_price_idx_raw, 2),
+            "essentials_rent_idx": round(essentials_rent_idx_raw, 2),
+            "real_gdp_essentials_pa": round((nom_gdp_pa_cents / ess_home_factor) / 100.0, 2),
+            "real_inc_essentials_pa": round((nom_inc_pa_cents / ess_home_factor) / 100.0, 2),
+            "real_gdp_essentials_rent_pa": round((nom_gdp_pa_cents / ess_rent_factor) / 100.0, 2),
+            "real_inc_essentials_rent_pa": round((nom_inc_pa_cents / ess_rent_factor) / 100.0, 2),
         }
         self.history.append(state)
         return state, diag
