@@ -451,6 +451,8 @@ class FirmV5:
 
 class ClosedMacroEconomyV50:
     TOTAL_LAND = 1000.0
+    TAX_BASE_BRACKET_RATES: Tuple[float, float, float, float] = (0.165, 0.240, 0.315, 0.380)
+    TAX_PROGRESSIVITY_PIVOT: float = 0.250
 
     def __init__(
         self,
@@ -473,6 +475,7 @@ class ClosedMacroEconomyV50:
         realistic_init_demographics: bool = False,
         staple_pantry_mult: float = 2.0,
         food_price_extrapolation: bool = False,
+        tax_progressivity: float = 1.0,
     ) -> None:
         if monetary_regime not in VALID_MONETARY_REGIMES:
             raise ValueError(
@@ -512,6 +515,7 @@ class ClosedMacroEconomyV50:
         self.realistic_init_demographics: bool = bool(realistic_init_demographics)
         self.staple_pantry_mult: float = max(0.0, float(staple_pantry_mult))
         self.food_price_extrapolation: bool = bool(food_price_extrapolation)
+        self.tax_progressivity: float = max(-0.5, min(2.5, float(tax_progressivity)))
         self.gold_mint_price_cents: int = 20_67
         self.fed_gold_oz: float = 0.0
         self._gold_init_vault_oz: float = 0.0
@@ -2247,13 +2251,40 @@ class ClosedMacroEconomyV50:
         return avail
 
     @staticmethod
-    def progressive_tax(gross_cents: int, mult: float, wage_ref_cents: int = 200_00) -> int:
+    def tax_bracket_rates(mult: float, progressivity: float = 1.0) -> Tuple[float, float, float, float]:
+        if progressivity == 1.0:
+            raw = (0.165 * mult, 0.240 * mult, 0.315 * mult, 0.380 * mult)
+        else:
+            piv = ClosedMacroEconomyV50.TAX_PROGRESSIVITY_PIVOT
+            p = float(progressivity)
+            raw = tuple(
+                (piv + p * (b - piv)) * mult
+                for b in ClosedMacroEconomyV50.TAX_BASE_BRACKET_RATES
+            )
+        return tuple(min(0.90, max(0.0, r)) for r in raw)  # type: ignore[return-value]
+
+    @staticmethod
+    def progressive_tax(
+        gross_cents: int,
+        mult: float,
+        wage_ref_cents: int = 200_00,
+        progressivity: float = 1.0,
+    ) -> int:
         w = max(1_00, int(wage_ref_cents))
+        if progressivity == 1.0:
+            r1, r2, r3, r4 = 0.165 * mult, 0.240 * mult, 0.315 * mult, 0.380 * mult
+        else:
+            piv = ClosedMacroEconomyV50.TAX_PROGRESSIVITY_PIVOT
+            p = float(progressivity)
+            r1, r2, r3, r4 = (
+                (piv + p * (b - piv)) * mult
+                for b in ClosedMacroEconomyV50.TAX_BASE_BRACKET_RATES
+            )
         brackets = [
-            (int(round(0.62 * w)), 0.165 * mult),
-            (int(round(1.70 * w)), 0.240 * mult),
-            (int(round(3.50 * w)), 0.315 * mult),
-            (10**12, 0.380 * mult),
+            (int(round(0.62 * w)), r1),
+            (int(round(1.70 * w)), r2),
+            (int(round(3.50 * w)), r3),
+            (max(gross_cents, 10**12), r4),
         ]
         tax, prev = 0.0, 0
         for cap, rate in brackets:

@@ -77,6 +77,7 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         realistic_init_demographics: bool = False,
         staple_pantry_mult: float = 2.0,
         food_price_extrapolation: bool = False,
+        tax_progressivity: float = 1.0,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -101,6 +102,7 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             realistic_init_demographics=realistic_init_demographics,
             staple_pantry_mult=staple_pantry_mult,
             food_price_extrapolation=food_price_extrapolation,
+            tax_progressivity=tax_progressivity,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -255,6 +257,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     realistic_init_demographics = bool(spec.get("realistic_init_demographics", False))
     staple_pantry_mult = max(0.0, float(spec.get("staple_pantry_mult", 2.0)))
     food_price_extrapolation = bool(spec.get("food_price_extrapolation", False))
+    tax_progressivity = max(-0.5, min(2.5, float(spec.get("tax_progressivity", 1.0))))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
     quarters = int(spec.get("quarters", HORIZON_QUARTERS))
@@ -276,6 +279,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             realistic_init_demographics=realistic_init_demographics,
             staple_pantry_mult=staple_pantry_mult,
             food_price_extrapolation=food_price_extrapolation,
+            tax_progressivity=tax_progressivity,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
@@ -291,6 +295,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             pay_ior=pay_ior,
             staple_pantry_mult=staple_pantry_mult,
             food_price_extrapolation=food_price_extrapolation,
+            tax_progressivity=tax_progressivity,
         )
 
         # Initial population baseline before Q1

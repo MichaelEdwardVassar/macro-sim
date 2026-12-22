@@ -313,6 +313,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         realistic_init_demographics: bool = False,
         staple_pantry_mult: float = 2.0,
         food_price_extrapolation: bool = False,
+        tax_progressivity: float = 1.0,
     ) -> None:
         self.rent_price_cents: int = 50_00
         super().__init__(
@@ -335,6 +336,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             realistic_init_demographics=realistic_init_demographics,
             staple_pantry_mult=staple_pantry_mult,
             food_price_extrapolation=food_price_extrapolation,
+            tax_progressivity=tax_progressivity,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -1289,7 +1291,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         p_seize = 0.0 if self.vice_legal else min(0.30, 0.14 * police_ratio)
         deliv_mult = 1.0 - p_seize
         police_factor = 1.0 if self.vice_legal else (1.0 + 0.45 * police_ratio)
-        marg_tax_est = min(0.65, 0.24 * self.tax_mult)
+        if self.tax_progressivity == 1.0:
+            marg_tax_est = min(0.65, 0.24 * self.tax_mult)
+        else:
+            _, b2_r_vice, _, _ = self.tax_bracket_rates(self.tax_mult, self.tax_progressivity)
+            marg_tax_est = min(0.65, max(0.0, b2_r_vice))
         cost_wedge = (
             ((1.0 + excise_rate) / max(0.45, 1.0 - 0.55 * marg_tax_est))
             if self.vice_legal
@@ -2363,8 +2369,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     else guild_mkt_wage.get(c.guild, avg_unskilled_w)
                 )
                 w_full = max(100_00, w_full)
-                net_full = w_full - self.progressive_tax(w_full, self.tax_mult, natural_wage_est)
-                net_half = (w_full // 2) - self.progressive_tax(w_full // 2, self.tax_mult, natural_wage_est)
+                net_full = w_full - self.progressive_tax(w_full, self.tax_mult, natural_wage_est, self.tax_progressivity)
+                net_half = (w_full // 2) - self.progressive_tax(w_full // 2, self.tax_mult, natural_wage_est, self.tax_progressivity)
                 marg_net_w = max(50_00, 2 * (net_full - net_half))
                 real_net_w_ratio = marg_net_w / max(100.0, float(natural_wage_est))
                 sat_idx = 0.65 * goods_sat + 0.35 * house_sat
@@ -2947,6 +2953,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 tr_pay_scale = avail_tr_tsa / float(tot_tr_plan)
 
         step6_hh_gross_cents = 0
+        step6_adult_tax_pairs: List[Tuple[int, int]] = []
         for c in self.citizens.values():
             if not c.alive:
                 continue
@@ -2970,12 +2977,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 gov_outlays_cents += paid_ch
                 pensions_ui_cents += paid_ch
 
+            gross_c = c.last_gross_cents
             tax_paid = self._collect_tax(
-                c.hid, self.progressive_tax(c.last_gross_cents, self.tax_mult, natural_wage_est)
+                c.hid, self.progressive_tax(gross_c, self.tax_mult, natural_wage_est, self.tax_progressivity)
             )
+            if gross_c > 0:
+                step6_adult_tax_pairs.append((gross_c, tax_paid))
             tax_rev_cents += tax_paid
-            step6_hh_gross_cents += c.last_gross_cents + paid_ch
-            c.last_net_cents = (c.last_gross_cents - tax_paid) + paid_ch
+            step6_hh_gross_cents += gross_c + paid_ch
+            c.last_net_cents = (gross_c - tax_paid) + paid_ch
             # Reset gross accumulator right AFTER Step 6 tax so Steps 7-8 capital/service/R&D income rolls into next quarter's Step 6!
             c.last_gross_cents = 0
 
@@ -5892,6 +5902,29 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             round(100.0 * sum(c.work_hours_frac for c in working_adults) / len(working_adults), 1)
             if working_adults else 100.0
         )
+        # Pure read-only distributional tax & specialist labor-supply telemetry (ZERO RNG/ledger impact)
+        b1_r_tel, _, _, b4_r_tel = self.tax_bracket_rates(self.tax_mult, self.tax_progressivity)
+        marg_bot_bracket_pct = round(b1_r_tel * 100.0, 2)
+        marg_top_bracket_pct = round(b4_r_tel * 100.0, 2)
+        if step6_adult_tax_pairs:
+            step6_adult_tax_pairs.sort(key=lambda pair: pair[0])
+            q_cnt = max(1, len(step6_adult_tax_pairs) // 5)
+            q1_slice = step6_adult_tax_pairs[:q_cnt]
+            q5_slice = step6_adult_tax_pairs[-q_cnt:]
+            eff_tax_q1_pct = round(100.0 * sum(t for _, t in q1_slice) / max(1, sum(g for g, _ in q1_slice)), 2)
+            eff_tax_q5_pct = round(100.0 * sum(t for _, t in q5_slice) / max(1, sum(g for g, _ in q5_slice)), 2)
+        else:
+            eff_tax_q1_pct = 0.0
+            eff_tax_q5_pct = 0.0
+        tax_q5_minus_q1_pp = round(eff_tax_q5_pct - eff_tax_q1_pct, 2)
+        working_age_specialists = [
+            c for c in alive_all
+            if (not c.retired) and c.guild in ("MEDICAL", "ENG")
+        ]
+        specialist_work_hours_avg = (
+            round(sum(c.work_hours_frac for c in working_age_specialists) / len(working_age_specialists), 4)
+            if working_age_specialists else 1.0
+        )
         mean_lux_stock = round(
             sum(c.luxury_goods_stock for c in alive_all) / max(1, len(alive_all)), 2
         )
@@ -6193,6 +6226,13 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "real_inc_essentials_pa": round((nom_inc_pa_cents / ess_home_factor) / 100.0, 2),
             "real_gdp_essentials_rent_pa": round((nom_gdp_pa_cents / ess_rent_factor) / 100.0, 2),
             "real_inc_essentials_rent_pa": round((nom_inc_pa_cents / ess_rent_factor) / 100.0, 2),
+            "tax_progressivity": round(self.tax_progressivity, 3),
+            "marg_bot_bracket_pct": marg_bot_bracket_pct,
+            "marg_top_bracket_pct": marg_top_bracket_pct,
+            "eff_tax_q1_pct": eff_tax_q1_pct,
+            "eff_tax_q5_pct": eff_tax_q5_pct,
+            "tax_q5_minus_q1_pp": tax_q5_minus_q1_pp,
+            "specialist_work_hours_avg": specialist_work_hours_avg,
         }
         self.history.append(state)
         return state, diag

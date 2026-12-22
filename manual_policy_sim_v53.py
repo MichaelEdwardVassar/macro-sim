@@ -55,6 +55,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         realistic_init_demographics: bool = False,
         staple_pantry_mult: float = 2.0,
         food_price_extrapolation: bool = False,
+        tax_progressivity: float = 1.0,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -81,6 +82,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             realistic_init_demographics=realistic_init_demographics,
             staple_pantry_mult=staple_pantry_mult,
             food_price_extrapolation=food_price_extrapolation,
+            tax_progressivity=tax_progressivity,
         )
         self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
@@ -107,6 +109,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         gold_shock_mode: Optional[str] = None,
         staple_pantry_mult: Optional[float] = None,
         food_price_extrapolation: Optional[bool] = None,
+        tax_progressivity: Optional[float] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -144,6 +147,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.staple_pantry_mult = max(0.0, float(staple_pantry_mult))
         if food_price_extrapolation is not None:
             self.food_price_extrapolation = bool(food_price_extrapolation)
+        if tax_progressivity is not None:
+            self.tax_progressivity = max(-0.5, min(2.5, float(tax_progressivity)))
         if any(
             v is not None
             for v in (
@@ -319,6 +324,9 @@ def parse_policy_schedule(spec: str) -> Dict[int, Dict[str, float]]:
         "rrr": "reserve_req_pct",
         "res": "reserve_req_pct",
         "gov": "gov_spend_mult",
+        "prog": "tax_progressivity",
+        "tax_prog": "tax_progressivity",
+        "tax_progressivity": "tax_progressivity",
     }
     for block in spec.split(";"):
         block = block.strip()
@@ -427,6 +435,8 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["staple_pantry_mult"] = max(0.0, float(v))
                     elif k in ("extrap", "food_extrap", "food_price_extrapolation"):
                         updates["food_price_extrapolation"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("prog", "tax_prog", "tax_progressivity"):
+                        updates["tax_progressivity"] = max(-0.5, min(2.5, float(v)))
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -568,6 +578,12 @@ def main() -> None:
         help="Enable 1-quarter food-price AR(1) trend extrapolation for household staple pantry drawdown & restocking (default: False)",
     )
     parser.add_argument(
+        "--tax-progressivity",
+        type=float,
+        default=1.0,
+        help="Continuous revenue-pivoted income tax bracket slope in [-0.5, 2.5] (-0.5=Regressive, 0.0=Flat, 1.0=Standard [Default], 2.0=Postwar Steep, 2.5=Ultra)",
+    )
+    parser.add_argument(
         "--schedule",
         type=str,
         default="",
@@ -606,6 +622,7 @@ def main() -> None:
         realistic_init_demographics=bool(args.realistic_init_demographics),
         staple_pantry_mult=float(args.staple_pantry_mult),
         food_price_extrapolation=bool(args.food_price_extrapolation),
+        tax_progressivity=float(args.tax_progressivity),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:

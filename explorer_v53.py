@@ -169,6 +169,7 @@ def _format_policy_desc(
     realistic_init_demographics: Optional[bool] = None,
     staple_pantry_mult: Optional[float] = None,
     food_price_extrapolation: Optional[bool] = None,
+    tax_progressivity: Optional[float] = None,
 ) -> str:
     parts: List[str] = []
     reg_eff = monetary_regime or "fixed_rate"
@@ -231,6 +232,10 @@ def _format_policy_desc(
         parts.append(f"Pantry={float(staple_pantry_mult):.1f}×")
     if food_price_extrapolation is True:
         parts.append("FoodExtrap(1q)")
+    if tax_progressivity is not None and abs(float(tax_progressivity) - 1.0) > 1e-6:
+        tp_v = float(tax_progressivity)
+        tp_tag = "Flat" if abs(tp_v) < 1e-6 else ("Regr" if tp_v < 0 else ("Postwar" if abs(tp_v - 2.0) < 1e-6 else ("Ultra" if tp_v >= 2.49 else "")))
+        parts.append(f"TaxProg={tp_v:.2f}({tp_tag})" if tp_tag else f"TaxProg={tp_v:.2f}")
     if schedule_spec:
         parts.append(f"Sched({schedule_spec})")
     pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
@@ -268,6 +273,7 @@ def collect_simulation_telemetry(
     realistic_init_demographics: Optional[bool] = None,
     staple_pantry_mult: Optional[float] = None,
     food_price_extrapolation: Optional[bool] = None,
+    tax_progressivity: Optional[float] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -332,6 +338,8 @@ def collect_simulation_telemetry(
                 sim.staple_pantry_mult = max(0.0, float(staple_pantry_mult))
             if food_price_extrapolation is not None:
                 sim.food_price_extrapolation = bool(food_price_extrapolation)
+            if tax_progressivity is not None:
+                sim.tax_progressivity = max(-0.5, min(2.5, float(tax_progressivity)))
             if any(
                 v is not None
                 for v in (
@@ -355,7 +363,7 @@ def collect_simulation_telemetry(
                 spending_coupling, fed_backstop, enable_vice_markets, vice_legal, pay_ior,
                 monetary_regime, monetary_target_pct, sterilize_ior,
                 gold_cover_pct, gold_mining_mode, gold_hoarding_runs, gold_shock_mode,
-                staple_pantry_mult, food_price_extrapolation,
+                staple_pantry_mult, food_price_extrapolation, tax_progressivity,
             )
         ):
             sim.set_manual_policy(
@@ -379,6 +387,7 @@ def collect_simulation_telemetry(
                 gold_shock_mode=gold_shock_mode,
                 staple_pantry_mult=staple_pantry_mult,
                 food_price_extrapolation=food_price_extrapolation,
+                tax_progressivity=tax_progressivity,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -405,6 +414,7 @@ def collect_simulation_telemetry(
             realistic_init_demographics=bool(realistic_init_demographics) if realistic_init_demographics is not None else False,
             staple_pantry_mult=max(0.0, float(staple_pantry_mult)) if staple_pantry_mult is not None else 2.0,
             food_price_extrapolation=bool(food_price_extrapolation) if food_price_extrapolation is not None else False,
+            tax_progressivity=max(-0.5, min(2.5, float(tax_progressivity))) if tax_progressivity is not None else 1.0,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -694,6 +704,13 @@ def collect_simulation_telemetry(
                     round(float(getattr(sim, "spending_coupling", 1.0 if sim.coupled_spending else 0.0)), 3),
                 ),
                 "effective_fisc_scale": diag.get("effective_fisc_scale", 1.0),
+                "tax_progressivity": diag.get("tax_progressivity", round(float(getattr(sim, "tax_progressivity", 1.0)), 3)),
+                "marg_bot_bracket_pct": diag.get("marg_bot_bracket_pct", 0.0),
+                "marg_top_bracket_pct": diag.get("marg_top_bracket_pct", 0.0),
+                "eff_tax_q1_pct": diag.get("eff_tax_q1_pct", 0.0),
+                "eff_tax_q5_pct": diag.get("eff_tax_q5_pct", 0.0),
+                "tax_q5_minus_q1_pp": diag.get("tax_q5_minus_q1_pp", 0.0),
+                "specialist_work_hours_avg": diag.get("specialist_work_hours_avg", 1.0),
             },
             "vice": {
                 "enable_vice_markets": diag.get("enable_vice_markets", True),
@@ -822,6 +839,7 @@ def collect_simulation_telemetry(
         realistic_init_demographics=bool(getattr(sim, "realistic_init_demographics", False)),
         staple_pantry_mult=round(float(getattr(sim, "staple_pantry_mult", 2.0)), 3),
         food_price_extrapolation=bool(getattr(sim, "food_price_extrapolation", False)),
+        tax_progressivity=round(float(getattr(sim, "tax_progressivity", 1.0)), 3),
     )
     branch_meta = {
         "name": branch_name,
@@ -842,6 +860,7 @@ def collect_simulation_telemetry(
         "realistic_init_demographics": bool(getattr(sim, "realistic_init_demographics", False)),
         "staple_pantry_mult": round(float(getattr(sim, "staple_pantry_mult", 2.0)), 3),
         "food_price_extrapolation": bool(getattr(sim, "food_price_extrapolation", False)),
+        "tax_progressivity": round(float(getattr(sim, "tax_progressivity", 1.0)), 3),
     }
     summary = {
         "branch": branch_name,
@@ -881,7 +900,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <div class="flex items-center gap-2 flex-wrap">
             <h1 class="text-base sm:text-lg font-semibold tracking-tight">AB-SFC v5.3+ Multi-Branch Explorer</h1>
             <span id="sfcBadge" class="text-xs px-2 py-0.5 rounded-full font-mono bg-[var(--secondary)] text-[var(--success)]">SFC $0.00</span>
-            <button id="explorerGlossaryBtn" type="button" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" class="text-xs px-2.5 py-0.5 rounded-full font-medium border border-[var(--border)] bg-[var(--secondary)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition-colors" title="Browse & search interactive economics glossary (48 terms)">Glossary</button>
+            <button id="explorerGlossaryBtn" type="button" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" class="text-xs px-2.5 py-0.5 rounded-full font-medium border border-[var(--border)] bg-[var(--secondary)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition-colors" title="Browse & search interactive economics glossary (49 terms)">Glossary</button>
           </div>
           <p id="subHeader" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
         </div>
@@ -965,6 +984,22 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <input id="realisticDemoToggle" type="checkbox" class="accent-[var(--primary)]" />
             <span>Realistic Age Pyramid (t=0)</span>
           </label>
+        </div>
+        <!-- Continuous Revenue-Pivoted Tax Progressivity (-0.50 Regressive to 2.50 Ultra) + 7 Presets + Live 4-Bracket Preview -->
+        <div class="flex flex-wrap items-center gap-2.5 text-xs pt-1.5 border-t border-[var(--border)]/60" id="taxProgBar">
+          <span class="font-semibold text-[var(--muted-foreground)] shrink-0">Tax Progressivity:</span>
+          <input id="taxProgSlider" type="range" min="-0.5" max="2.5" step="0.25" value="1.00" class="w-32 sm:w-40 accent-[var(--primary)] cursor-pointer" />
+          <span id="taxProgVal" class="font-mono font-semibold tabular-nums px-2 py-0.5 rounded-md bg-[var(--secondary)] border border-[var(--border)]">1.00 Std</span>
+          <div class="inline-flex flex-wrap items-center gap-1" id="taxProgPresets">
+            <button type="button" data-tp="-0.5" class="tp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">-0.5 Regr</button>
+            <button type="button" data-tp="0" class="tp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">0.0 Flat</button>
+            <button type="button" data-tp="0.5" class="tp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">0.5 Mild</button>
+            <button type="button" data-tp="1" class="tp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">1.0 Std</button>
+            <button type="button" data-tp="1.5" class="tp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">1.5 Steep</button>
+            <button type="button" data-tp="2" class="tp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">2.0 Postwar</button>
+            <button type="button" data-tp="2.5" class="tp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">2.5 Ultra</button>
+          </div>
+          <span id="taxProgBrackets" class="font-mono text-[11px] text-[var(--muted-foreground)] ml-auto">B1 15.2% / B2 22.1% / B3 29.0% / B4 35.0%</span>
         </div>
         <!-- Household Non-Perishable Pantry Holdings (default 2.0×) & Toggleable 1-Quarter Food-Price Trend Extrapolation -->
         <div class="flex flex-wrap items-center gap-2.5 text-xs pt-1.5 border-t border-[var(--border)]/60" id="foodPantryBar">
@@ -1330,6 +1365,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const baseSp = (dBase.diag && dBase.diag.staple_pantry_mult !== undefined) ? dBase.diag.staple_pantry_mult : ((baseB.branch_meta && baseB.branch_meta.staple_pantry_mult !== undefined) ? baseB.branch_meta.staple_pantry_mult : 2.0);
         const actFe = Boolean((dAct.diag && dAct.diag.food_price_extrapolation) || (actB.branch_meta && actB.branch_meta.food_price_extrapolation));
         const baseFe = Boolean((dBase.diag && dBase.diag.food_price_extrapolation) || (baseB.branch_meta && baseB.branch_meta.food_price_extrapolation));
+        const actTp = (dAct.diag && dAct.diag.tax_progressivity !== undefined) ? dAct.diag.tax_progressivity : ((actB.branch_meta && actB.branch_meta.tax_progressivity !== undefined) ? actB.branch_meta.tax_progressivity : 1.0);
+        const baseTp = (dBase.diag && dBase.diag.tax_progressivity !== undefined) ? dBase.diag.tax_progressivity : ((baseB.branch_meta && baseB.branch_meta.tax_progressivity !== undefined) ? baseB.branch_meta.tax_progressivity : 1.0);
+        const actQ5Q1 = (dAct.diag && dAct.diag.tax_q5_minus_q1_pp !== undefined) ? dAct.diag.tax_q5_minus_q1_pp : ((dAct.debt && dAct.debt.tax_q5_minus_q1_pp) || 0);
+        const baseQ5Q1 = (dBase.diag && dBase.diag.tax_q5_minus_q1_pp !== undefined) ? dBase.diag.tax_q5_minus_q1_pp : ((dBase.debt && dBase.debt.tax_q5_minus_q1_pp) || 0);
+        const tpDiffBit = (Math.abs(actTp - baseTp) > 1e-6 || Math.abs(actQ5Q1 - baseQ5Q1) > 0.05)
+          ? `<span>TaxProg ${fmtNum(actTp, 2)} vs ${fmtNum(baseTp, 2)} (Q5−Q1 ${sgn(actQ5Q1, 1)}pp vs ${sgn(baseQ5Q1, 1)}pp)</span>`
+          : '';
         const actMeanSp = (dAct.food && dAct.food.mean_pantry_staple_u !== undefined) ? dAct.food.mean_pantry_staple_u : ((dAct.diag && dAct.diag.mean_pantry_staple_u) || 0);
         const baseMeanSp = (dBase.food && dBase.food.mean_pantry_staple_u !== undefined) ? dBase.food.mean_pantry_staple_u : ((dBase.diag && dBase.diag.mean_pantry_staple_u) || 0);
         const dMeanSp = actMeanSp - baseMeanSp;
@@ -1363,6 +1405,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <span>ΔLifeExp ${sgn(dLe, 1)}y</span>
           <span>ΔBankFails ${sgn(dFails, 0)}</span>
           ${essDiffBit}
+          ${tpDiffBit}
           ${demoDiffBit}
           ${pantryDiffBit}
           ${scDiffBit}
@@ -1988,8 +2031,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         ? d.diag.staple_pantry_mult
         : (activeB.branch_meta && activeB.branch_meta.staple_pantry_mult !== undefined ? activeB.branch_meta.staple_pantry_mult : 2.0);
       const feDisp = Boolean((d.diag && d.diag.food_price_extrapolation) || (activeB.branch_meta && activeB.branch_meta.food_price_extrapolation));
+      const tpDisp = (d.diag && d.diag.tax_progressivity !== undefined)
+        ? d.diag.tax_progressivity
+        : (activeB.branch_meta && activeB.branch_meta.tax_progressivity !== undefined ? activeB.branch_meta.tax_progressivity : 1.0);
+      const tpQ5Q1Disp = (d.diag && d.diag.tax_q5_minus_q1_pp !== undefined) ? d.diag.tax_q5_minus_q1_pp : null;
+      const tpBadgeStr = Math.abs(tpDisp - 1.0) > 1e-6 || tpQ5Q1Disp !== null
+        ? ` • TaxProg ${fmtNum(tpDisp, 2)}${tpQ5Q1Disp !== null ? ` (Q5−Q1 ${tpQ5Q1Disp >= 0 ? '+' : ''}${fmtNum(tpQ5Q1Disp, 1)}pp)` : ''}`
+        : '';
       document.getElementById('regimeLiveBadge').textContent =
-        `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}× • Pantry ${fmtNum(spDisp, 1)}×${feDisp ? ' • FoodExtrap(1q)' : ''}${realDemoDisp ? ' • RealPop(t=0)' : ''}`;
+        `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}×${tpBadgeStr} • Pantry ${fmtNum(spDisp, 1)}×${feDisp ? ' • FoodExtrap(1q)' : ''}${realDemoDisp ? ' • RealPop(t=0)' : ''}`;
       updateForkHint(actName, selYear, activeB.summary.years);
 
       document.getElementById('branchBar').innerHTML = BRANCHES.map((b, bi) => {
@@ -2108,6 +2158,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const spRaw = parseFloat(document.getElementById('staplePantrySlider').value);
       const spVal = Number.isFinite(spRaw) ? Math.max(0.0, spRaw) : 2.0;
       const foodExtrap = document.getElementById('foodExtrapToggle').checked;
+      const tpRaw = parseFloat(document.getElementById('taxProgSlider').value);
+      const tpVal = Number.isFinite(tpRaw) ? Math.max(-0.5, Math.min(2.5, tpRaw)) : 1.0;
       const defTgt = reg === 'taylor_rule' ? 2.0 : (reg === 'gold_standard' ? 1.5 : 4.0);
       return {
         monetary_regime: reg,
@@ -2126,6 +2178,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         realistic_init_demographics: realisticDemo,
         staple_pantry_mult: spVal,
         food_price_extrapolation: foodExtrap,
+        tax_progressivity: tpVal,
       };
     }
 
@@ -2153,6 +2206,41 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const pv = parseFloat(btn.dataset.sc);
         const isOn = Math.abs(pv - sc) < 1e-6;
         btn.className = 'sc-preset px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer ' + (
+          isOn
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
+            : 'border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]'
+        );
+      });
+    }
+
+    function updateTaxProgUI() {
+      const tpSlider = document.getElementById('taxProgSlider');
+      const tpRaw = parseFloat(tpSlider.value);
+      const tp = Number.isFinite(tpRaw) ? Math.max(-0.5, Math.min(2.5, tpRaw)) : 1.0;
+      const taxTop = parseFloat(document.getElementById('taxTopInput').value);
+      const taxEff = Number.isFinite(taxTop) ? taxTop : 35.0;
+      const mult = taxEff / 38.0;
+      const base = [0.165, 0.240, 0.315, 0.380];
+      const piv = 0.250;
+      const rates = base.map(b => {
+        const raw = Math.abs(tp - 1.0) < 1e-9 ? (b * mult) : ((piv + tp * (b - piv)) * mult);
+        return Math.min(90.0, Math.max(0.0, raw * 100.0));
+      });
+      let lbl = '';
+      if (tp < -0.01) lbl = 'Regr';
+      else if (Math.abs(tp) < 1e-6) lbl = 'Flat';
+      else if (Math.abs(tp - 0.5) < 1e-6) lbl = 'Mild';
+      else if (Math.abs(tp - 1.0) < 1e-6) lbl = 'Std';
+      else if (Math.abs(tp - 1.5) < 1e-6) lbl = 'Steep';
+      else if (Math.abs(tp - 2.0) < 1e-6) lbl = 'Postwar';
+      else if (tp >= 2.49) lbl = 'Ultra';
+      document.getElementById('taxProgVal').textContent = lbl ? `${tp.toFixed(2)} ${lbl}` : tp.toFixed(2);
+      document.getElementById('taxProgBrackets').textContent =
+        `B1 ${rates[0].toFixed(1)}% / B2 ${rates[1].toFixed(1)}% / B3 ${rates[2].toFixed(1)}% / B4 ${rates[3].toFixed(1)}%`;
+      document.querySelectorAll('.tp-preset').forEach(btn => {
+        const pv = parseFloat(btn.dataset.tp);
+        const isOn = Math.abs(pv - tp) < 1e-6;
+        btn.className = 'tp-preset px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer ' + (
           isOn
             ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
             : 'border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]'
@@ -2195,6 +2283,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (!payIor) sToggle.checked = false;
       document.getElementById('sterilizeIorWrap').style.opacity = payIor ? '1.0' : '0.45';
       updateSpendingCouplingUI();
+      updateTaxProgUI();
       updateStaplePantryUI();
       const activeB = BRANCHES[activeBranchIdx];
       const actName = bName(activeB, activeBranchIdx);
@@ -2218,8 +2307,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const demoFlag = p.realistic_init_demographics ? ' --realistic-init-demographics' : '';
       const spFlag = Math.abs(p.staple_pantry_mult - 2.0) > 1e-6 ? ` --staple-pantry-mult ${p.staple_pantry_mult.toFixed(1)}` : '';
       const feFlag = p.food_price_extrapolation ? ' --food-price-extrapolation' : '';
+      const tpFlag = Math.abs(p.tax_progressivity - 1.0) > 1e-6 ? ` --tax-progressivity ${p.tax_progressivity.toFixed(2)}` : '';
       document.getElementById('forkHint').textContent =
-        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}`;
+        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top}${tpFlag} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}`;
     }
 
     async function callLiveApi(endpoint, body) {
@@ -2265,9 +2355,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       syncMenuControlsUI();
     });
     document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
-    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle'].forEach(id => {
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle'].forEach(id => {
       document.getElementById(id).addEventListener('change', syncMenuControlsUI);
       document.getElementById(id).addEventListener('input', syncMenuControlsUI);
+    });
+    document.querySelectorAll('.tp-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('taxProgSlider').value = btn.dataset.tp;
+        syncMenuControlsUI();
+      });
     });
     document.querySelectorAll('.sc-preset').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2305,6 +2401,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         || (initB && initB.quarters && initB.quarters.length && initB.quarters[initB.quarters.length - 1].diag && initB.quarters[initB.quarters.length - 1].diag.food_price_extrapolation)
       );
       document.getElementById('foodExtrapToggle').checked = initFe;
+      const initTp = (initB && initB.branch_meta && initB.branch_meta.tax_progressivity !== undefined)
+        ? initB.branch_meta.tax_progressivity
+        : (initB && initB.quarters && initB.quarters.length && initB.quarters[initB.quarters.length - 1].diag && initB.quarters[initB.quarters.length - 1].diag.tax_progressivity !== undefined
+          ? initB.quarters[initB.quarters.length - 1].diag.tax_progressivity
+          : 1.0);
+      document.getElementById('taxProgSlider').value = String(initTp);
     })();
     document.getElementById('apiStepBtn').addEventListener('click', () => {
       const activeB = BRANCHES[activeBranchIdx];
@@ -2531,6 +2633,12 @@ def main() -> None:
         default=None,
         help="Enable 1-quarter food-price AR(1) trend extrapolation for household staple pantry drawdown & restocking (default: False on fresh runs; inherited on fork)",
     )
+    parser.add_argument(
+        "--tax-progressivity",
+        type=float,
+        default=None,
+        help="Continuous revenue-pivoted income tax bracket slope in [-0.5, 2.5] (-0.5=Regressive, 0.0=Flat, 1.0=Standard [Default], 2.0=Postwar, 2.5=Ultra; inherited on fork)",
+    )
     parser.add_argument("--auto-policy", action="store_true", help="Release any inherited manual policy overrides")
     parser.add_argument("--schedule", type=str, default="")
     parser.add_argument("--checkpoints-dir", type=str, default="results/checkpoints")
@@ -2636,6 +2744,7 @@ def main() -> None:
         realistic_init_demographics=args.realistic_init_demographics,
         staple_pantry_mult=args.staple_pantry_mult,
         food_price_extrapolation=args.food_price_extrapolation,
+        tax_progressivity=args.tax_progressivity,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)
@@ -2747,6 +2856,7 @@ def main() -> None:
                             realistic_init_demographics=req.get("realistic_init_demographics"),
                             staple_pantry_mult=req.get("staple_pantry_mult"),
                             food_price_extrapolation=req.get("food_price_extrapolation"),
+                            tax_progressivity=req.get("tax_progressivity"),
                         )
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
                         self._send_json(_bundle_response(b_name))
@@ -2807,6 +2917,7 @@ def main() -> None:
                                 realistic_init_demographics=bool(req_real_demo) if req_real_demo is not None else False,
                                 staple_pantry_mult=req.get("staple_pantry_mult"),
                                 food_price_extrapolation=req.get("food_price_extrapolation"),
+                                tax_progressivity=req.get("tax_progressivity"),
                             )
                         else:
                             fork_yr = max(1, raw_fork_yr)
@@ -2837,6 +2948,7 @@ def main() -> None:
                                 realistic_init_demographics=req_real_demo,
                                 staple_pantry_mult=req.get("staple_pantry_mult"),
                                 food_price_extrapolation=req.get("food_price_extrapolation"),
+                                tax_progressivity=req.get("tax_progressivity"),
                             )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
@@ -2874,6 +2986,7 @@ def main() -> None:
                             realistic_init_demographics=bool(req.get("realistic_init_demographics", False)),
                             staple_pantry_mult=float(req.get("staple_pantry_mult", 2.0)) if req.get("staple_pantry_mult") is not None else 2.0,
                             food_price_extrapolation=bool(req.get("food_price_extrapolation", False)),
+                            tax_progressivity=float(req.get("tax_progressivity", 1.0)) if req.get("tax_progressivity") is not None else 1.0,
                         )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
