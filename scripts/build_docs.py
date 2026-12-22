@@ -69,6 +69,31 @@ class ReportMeta:
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
     ReportMeta(
+        filename="exp8_structural_realism_s1.html",
+        short_label="Exp 8: Stage 1 Realism",
+        title="Experiment 8 — First-Principles Structural Realism (Stage 1) 100-Year Decomposition",
+        category="Structural Realism",
+        accent="green",
+        scale="18 paired century worlds (7,200q) · 194.0M zero-sum tx · 0 crashes · $0.00 drift",
+        commit="4f01c44",
+        runner="run_structural_realism_s1.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-firms-production",
+        finding=(
+            "6-way paired century decomposition (NGDP Level 4%, Tax 35%, RRR 10%) of the four v5.8 Stage 1 "
+            "first-principles upgrades—Non-Rival R&D (stop dividing by firm capital), Empirical U.S. BEA "
+            "Depreciation, Pre-Harvest Agricultural Grain Futures (50% cash advances), and Going-Concern "
+            "Distressed M&A + Multi-Buyer Liquidation Auction—while proving 100% bit-for-bit legacy reproducibility: "
+            "All 4 combined (S5 v5.8 Default) generate massive super-additive synergy, lifting Year-100 real "
+            "output/adult 6.6× (313.9→2,065.8), CPI-real GDP/adult 2.45× ($1,055→$2,589), Essentials-real "
+            "GDP/adult 2.63× ($2,012→$5,299), Homes/adult 4.3× (2.435→10.560), Mean TFP 4.2× (1.61→6.71×, "
+            "p=0.0227**), MedTFP (1.45→3.96×, p=0.0092***), FarmTFP (2.00→9.48×, p=0.0597*), Souls 2.57× "
+            "(2,409→6,187, p=0.0207**), Period LE 76.8→102.1y (median +7.2y, p=0.0596*), and slashing famines "
+            "−59% (82.7→33.7q, p=0.0364**), while S4 M&A alone cuts bank failures −65% (21.7→7.7) across 285 "
+            "rescues (87.4% auction salvage recovery) and S3 Grain Futures cuts food YoY volatility 13.5→12.1%."
+        ),
+    ),
+    ReportMeta(
         filename="exp7_tax_progressivity.html",
         short_label="Exp 7: Tax Progressivity",
         title="Experiment 7 — 100-Year Tax Progressivity & Century Pareto Frontier Study",
@@ -472,8 +497,8 @@ CHAPTERS: List[ChapterDef] = [
     ChapterDef(
         chapter_id="ch10-ngdp-gold-hub",
         number=10,
-        title="Experiments 4–7: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity & Docs Hub",
-        short_title="10. Exp 4–7: NGDP, Gold & Tax Prog",
+        title="Experiments 4–8: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity, Stage 1 Realism & Docs Hub",
+        short_title="10. Exp 4–8: NGDP, Gold & v5.8",
         start_step=1187,
         end_step=999999,
         summary=(
@@ -482,14 +507,15 @@ CHAPTERS: List[ChapterDef] = [
             "spending_coupling (0.0–3.0), continuous revenue-pivoted tax_progressivity (-0.5–2.5, r_pivot=0.250), "
             "toggleable realistic_init_demographics, Non-Perishable Food & Housing real GDP/income numéraires, "
             "2× default non-perishable staple_pantry_mult, toggleable 1-quarter food_price_extrapolation, "
-            "and the interactive 49-term glossary; running the 60-world NGDP Century Study (Exp 4), 42-world "
-            "Gold Standard Century Study (Exp 5), 21-world Longevity & Population Century Study (Exp 6), "
-            "35-model NGDP vs. LE Trajectory Synthesis, and 36-world Tax Progressivity & Pareto Frontier Study "
-            "(Exp 7); and publishing this 13-report GitHub Pages Hub."
+            "the four v5.8 Stage 1 Structural Realism upgrades (Non-Rival R&D, Empirical U.S. BEA Depreciation, "
+            "Agricultural Grain Futures, and Going-Concern Distressed M&A + Multi-Buyer Liquidation Auction), "
+            "and the interactive 52-term glossary; running Exp 4 (60w NGDP), Exp 5 (42w Gold Standard), "
+            "Exp 6 (21w Longevity & Pop), the 35-model NGDP vs. LE Synthesis, Exp 7 (36w Tax Progressivity), "
+            "and Exp 8 (18w Stage 1 Structural Realism); and publishing this 14-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f"],
-        reports=["exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
-        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Illness Aging & Longevity", "sec-citizens-demographics"), ("Tax Progressivity & Brackets", "sec-citizens-consumption")],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44"],
+        reports=["exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Firms, R&D, Futures & M&A", "sec-firms-production"), ("Illness Aging & Longevity", "sec-citizens-demographics"), ("Tax Progressivity & Brackets", "sec-citizens-consumption")],
     ),
 ]
 
@@ -526,6 +552,8 @@ def get_tracked_files() -> set[str]:
             "build_exp6_html.py",
             "run_tax_progressivity_experiment.py",
             "build_exp7_html.py",
+            "run_structural_realism_s1.py",
+            "build_exp8_html.py",
             "build_dataset_v51.py",
             "eval_v51_benchmarks.py",
             "eval_v51_rollout_80q.py",
@@ -540,6 +568,8 @@ def get_tracked_files() -> set[str]:
             "results/exp6_longevity_century.json",
             "results/exp7_tax_progressivity.json",
             "results/exp7_tax_progressivity.html",
+            "results/structural_realism_s1.json",
+            "results/exp8_structural_realism_s1.html",
         }
 
 
@@ -995,7 +1025,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     items_html.append(
         '<button type="button" class="nav-link nav-gloss" '
         'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
-        'title="Open interactive 49-term economics glossary">Glossary</button>'
+        'title="Open interactive 52-term economics glossary">Glossary</button>'
     )
     items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
@@ -1057,7 +1087,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
-    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 49-term economics glossary">Glossary</button>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 52-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -1865,7 +1895,7 @@ GLOSSARY_CSS = """/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Scop
 
 
 def build_glossary_terms() -> List[Dict[str, Any]]:
-    """Builds the curated 49-term glossary with dynamically resolved HEAD GitHub source line anchors."""
+    """Builds the curated 52-term glossary with dynamically resolved HEAD GitHub source line anchors."""
     report_labels = {r.filename: r.short_label for r in REPORTS}
     chapter_labels = {c.chapter_id: f"Ch. {c.number}: {c.short_title}" for c in CHAPTERS}
 
@@ -3184,6 +3214,90 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "chapters": [ch("ch10-ngdp-gold-hub")],
             "related": ["Spending Coupling", "Gini", "UBI", "MedTFP", "Essentials Index", "LE"],
         },
+        {
+            "id": "Grain Futures",
+            "abbr": "Grain Futures",
+            "matches": ["Grain Futures", "Agricultural Grain Futures", "enable_grain_futures", "open_futures", "p_fut"],
+            "ci": False,
+            "full": "Pre-Harvest Agricultural Grain Futures Market (v5.8 Default On)",
+            "category": "Real Economy",
+            "short": "A 1-quarter pre-harvest forward contract market (enable_grain_futures=True default) where solvent FINANCE_BIZ dealers lock up to ~45% of farms' planned staple harvest with 50% working-capital cash advances before Step 4 hiring and take physical delivery at harvest.",
+            "plain": "Farmers normally have to pay wages before they harvest or sell a single bushel, leaving cash-strapped farms unable to plant enough during food squeezes. With Grain Futures enabled, commodity dealers quote a 1-quarter forward grain price that rises to a contango premium whenever town grain warehouses run low—and pay farms a 50% cash advance up front before hiring begins, letting farms hire workers, clear land, and expand harvests before a shortage turns into a famine.",
+            "intuition": "Forward contracting solves two classic agricultural bottlenecks at once: pre-harvest working-capital credit and forward scarcity price signals, while exposing dealers to genuine counterparty crop-failure risk.",
+            "model_rule": "At the start of Step 4 (before farm hiring), solvent FINANCE_BIZ dealers quote p_fut from spot farm prices scaled by trailing inflation (expected_infl/4) and town staple-grain tightness (up to +32% contango scarcity premium when inventories sit below 65% of town subsistence demand, or down to −12% discount in gluts). Participating FOOD farms lock in up to 45% of planned staple output (0.50 * expected_output) and receive an immediate 50% cash advance via zero-sum _transfer, feeding into Step 4 hiring/delivery floors and Step 8A CapEx & land-clearing margins. At end of Step 5 (post-harvest), farms physically deliver food_staple_inv into dealers' grain_stock and settle the remaining cash balance—or refund unfulfilled advances up to available cash on crop failures. Setting enable_grain_futures=False restores legacy behavior bit-for-bit.",
+            "formula": "p_fut = p_food_ref · (1 + π_exp/4 + tight_prem)   |   advance = 0.50 · q · p_fut   |   due = q_deliv · p_fut − advance",
+            "identifiers": ["enable_grain_futures", "open_futures", "futures_contracts_cnt", "futures_deliv_u", "futures_fwd_price_usd", "futures_adv_k"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Pre-Harvest Agricultural Grain Futures",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"# 4A\. Pre-Harvest Agricultural Grain Futures", "Step 4A: Pre-Harvest Contracting"),
+                src("clean_sfc_v5_3.py", r"# 5B\. Physical Delivery & Final Settlement", "Step 5B: Harvest Delivery & Settlement"),
+                src("explorer_v53.py", r"grainFuturesToggle", "Explorer Grain Futures Toggle"),
+            ],
+            "findings": [
+                "Experiment 8 (18 century worlds, $0.00 drift): Alone (S3), dealers execute 1,681 forward contracts (18,701u delivered), lowering YoY food-price volatility (13.51% → 12.15%), cutting century famines −26% (82.7 → 61.0q), and reducing bank failures −28% (21.7 → 15.7).",
+                "Combined with Non-Rival R&D, BEA Depreciation & Going-Concern M&A (S5 v5.8 Default), futures volume scales to 99,021u delivered across 2,182 contracts, eliminating late-century famine crashes and helping lift Year-100 LE to 102.1y (+25.3y vs legacy).",
+            ],
+            "reports": [rep("exp8_structural_realism_s1.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Staple Food", "Staple Pantry", "FarmTFP", "SFC", "Essentials Index"],
+        },
+        {
+            "id": "BEA Depreciation",
+            "abbr": "BEA Depreciation",
+            "matches": ["BEA Depreciation", "use_bea_depreciation", "BEA_DEPR_HOUSING", "BEA_DEPR_STRUCT", "BEA_DEPR_MACH", "BEA_DEPR_INFRA"],
+            "ci": False,
+            "full": "Empirical U.S. BEA Fixed Assets Geometric Depreciation Rates (v5.8 Default On)",
+            "category": "Real Economy",
+            "short": "Replaces legacy accelerated asset decay with official U.S. Bureau of Economic Analysis (BEA) Fixed Assets geometric depreciation rates across all physical decay and forward user-cost/yield/CapEx formulas (use_bea_depreciation=True default).",
+            "plain": "In earlier versions, homes and commercial buildings rotted at 5% per year (20-year lifespans) and public highways decayed at 8% per year—forcing the economy to spend far too much labor just rebuilding worn-out houses and roads. BEA Depreciation calibrates housing (1.59%/yr), nonresidential structures (2.57%/yr), public infrastructure (2.77%/yr), and industrial machinery (11.1%/yr) directly to empirical U.S. BEA Fixed Assets tables, updating both actual physical decay and every agent's user-cost, rental-yield, and CapEx calculation consistently.",
+            "intuition": "Realistic asset durability frees construction and manufacturing capacity from endless replacement churn, allowing true net wealth accumulation, cheaper homes, and sustained capital deepening.",
+            "model_rule": "When use_bea_depreciation=True (v5.8 default), _sync_depreciation_rates() sets quarterly rates self.depr_housing=0.0040 (1.59%/yr), self.depr_struct=0.0065 (2.57%/yr), self.depr_infra=0.0070 (2.77%/yr), and self.depr_mach=0.0290 (11.1%/yr), keeping empirically accurate luxury (4.5%/qtr) and wardrobe (8.0%/qtr) rates unchanged. Every single physical decay and forward expectation formula (natural_wage_est, landlord maintenance, rent-vs-buy user cost, BTL net rental yield, CapEx full unit cost, and firm accrual profit) reads these instance attributes. Setting use_bea_depreciation=False restores legacy rates (1.25%/1.25%/2.0%/4.0%) bit-for-bit.",
+            "formula": "Annual decay = 1 − (1 − d_q)^4   |   Housing 0.40%/q (1.59%/y) · Struct 0.65%/q (2.57%/y) · Infra 0.70%/q (2.77%/y) · Mach 2.90%/q (11.1%/y)",
+            "identifiers": ["use_bea_depreciation", "--use-bea-depreciation", "BEA_DEPR_HOUSING", "BEA_DEPR_STRUCT", "BEA_DEPR_MACH", "BEA_DEPR_INFRA"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Empirical U.S. BEA Depreciation Rates",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"BEA_DEPR_HOUSING =", "BEA Depreciation Constants"),
+                src("clean_sfc_v5_0.py", r"def _sync_depreciation_rates", "_sync_depreciation_rates()"),
+                src("explorer_v53.py", r"beaDeprToggle", "Explorer BEA Depreciation Toggle"),
+            ],
+            "findings": [
+                "Experiment 8 (18 century worlds, $0.00 drift): Alone (S2), empirical BEA durability lifts Year-100 base-year real output/adult +48.6% (313.9 → 466.4, t=+11.58, p=0.0074***), CPI-real GDP/adult +35.3% ($1,055 → $1,427), and nearly doubles Year-100 population (+94%, 2,409 → 4,672 souls, p=0.0262**) while cutting famines −24% (82.7 → 62.7q).",
+                "Combined with Non-Rival R&D, Grain Futures & Going-Concern M&A (S5), BEA housing durability helps boost Year-100 housing purchasing power 4.3× (2.435 → 10.560 Homes/adult/yr).",
+            ],
+            "reports": [rep("exp8_structural_realism_s1.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
+            "related": ["TFP", "R&D", "CapEx", "Essentials Index", "Going-Concern M&A", "SFC"],
+        },
+        {
+            "id": "Going-Concern M&A",
+            "abbr": "Going-Concern M&A",
+            "matches": ["Going-Concern M&A", "Going-Concern Distressed M&A", "enable_going_concern_ma", "going_concern_firm_acqs", "going_concern_indiv_acqs", "Multi-Buyer Liquidation"],
+            "ci": False,
+            "full": "Two-Stage Distressed Going-Concern Acquisition & Multi-Buyer Liquidation Auction (v5.8 Default On)",
+            "category": "Firms & Credit",
+            "short": "Upgrades firm bankruptcy resolution (_close_firm_sfc, enable_going_concern_ma=True default) so distressed productive firms are first offered intact as going concerns to solvent peer firms or wealthy individuals before falling back to a multi-buyer piecewise liquidation auction.",
+            "plain": "Previously, any bankrupt firm was broken up immediately in a fire sale to a single buyer capped at 1/3 of its cash—scrapping 30–35% of physical plant, destroying firm know-how, and inflicting harsh bank loan losses. With Going-Concern M&A, failing productive firms are valued at the higher of 50% of tangible book value or 35% of trailing 10-year annual revenue: either a solvent same-sector competitor buys and absorbs 100% of intact plant, inventory, land, and technical know-how, OR a wealthy citizen restructures the firm through a Chapter 11 / Section 363 creditor waterfall and injects fresh working capital so the business and its workers survive intact. If no going-concern buyer steps up, all solvent firms bid sequentially in a multi-buyer liquidation auction with realistic 15–20% retooling friction.",
+            "intuition": "Distressed M&A and competitive multi-buyer auctions reflect real-world insolvency resolution: bad balance sheets are restructured without destroying productive factories, organizational know-how, or commercial bank solvency.",
+            "model_rule": "Every FirmV5 tracks rolling 40-quarter revenue (rev_history_40q). In _close_firm_sfc() when enable_going_concern_ma=True: Stage A computes acq_price = max(0.50 * tangible_book, 0.35 * avg_ann_rev_10y). Path 1 checks solvent same-sector peers with excess cash above 2× payroll + acq_price; buyer absorbs 100% of intact structures, machinery, land, inventory (50/50 food preserved), grain_stock, and max(intra_know, cross_know) while acq_price funds the exact creditor waterfall. Path 2 checks wealthy living citizens (redeeming T-bills if needed) who fund acq_price through the creditor waterfall + inject <=25% fresh working capital so the firm & workers survive intact while rescuer receives renormalized equity_shares (conserving total shares). Stage B runs a sequential multi-buyer liquidation auction across ALL solvent firms (same-sector first, 1.5× payroll buffer, 15% machinery / 20% structures friction, zero $2k cliff or 1/3 cash cap). Exact $0.00 SFC drift; False restores legacy single-buyer liquidation bit-for-bit.",
+            "formula": "acq_price = max(0.50 · Book_tang, 0.35 · Rev_10y_ann)   |   Stage A (Peer Firm / Sec. 363 Indiv) → Stage B (Multi-Buyer Auction)",
+            "identifiers": ["enable_going_concern_ma", "rev_history_40q", "going_concern_firm_acqs", "going_concern_indiv_acqs", "multi_buyer_liq_buyers", "salvage_recovery_pct"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Going-Concern M&A & Multi-Buyer Liquidation",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"def _close_firm_sfc", "_close_firm_sfc() Two-Stage Resolution"),
+                src("clean_sfc_v5_3.py", r"def _settle_firm_creditor_waterfall", "_settle_firm_creditor_waterfall()"),
+                src("explorer_v53.py", r"goingConcernMaToggle", "Explorer Going-Concern M&A Toggle"),
+            ],
+            "findings": [
+                "Experiment 8 (18 century worlds, $0.00 drift): Alone (S4), distressed resolution executes 285 going-concern rescues/century (51 peer-firm absorptions + 234 individual turnarounds), lifts liquidation auction salvage recovery to 87.4%, and slashes century bank failures −65% (21.7 → 7.7).",
+                "Combined with Non-Rival R&D, BEA Depreciation & Grain Futures (S5 v5.8 Default), preserves industry know-how across 169 rescues (50 peer + 119 individual, 88.3% salvage recovery) while holding bank failures below legacy (20.0 vs 21.7) even at 6.6× higher real output.",
+            ],
+            "reports": [rep("exp8_structural_realism_s1.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
+            "related": ["SFC", "FDIC", "CAR", "TFP", "CapEx", "BEA Depreciation"],
+        },
     ]
 
 
@@ -4212,13 +4326,16 @@ def build_rules_page() -> None:
             False,
             [
                 ("clean_sfc_v5_3.py", r"# 5\. Physical-Capacity Production", "step_town: Physical Capacity"),
+                ("clean_sfc_v5_0.py", r"def _record_within_firm_rd", "Non-Rival Direct R&D"),
+                ("clean_sfc_v5_0.py", r"BEA_DEPR_HOUSING =", "BEA Depreciation Rates"),
+                ("clean_sfc_v5_3.py", r"# 4A\. Pre-Harvest Agricultural Grain Futures", "Grain Futures Contracting"),
                 ("clean_sfc_v5_3.py", r"def _effective_capital", "_effective_capital()"),
                 ("clean_sfc_v5_3.py", r"# 7\.3 FINANCE_BIZ Commodity Merchant", "Grain Merchant Arbitrage"),
-                ("clean_sfc_v5_3.py", r"def _close_firm_sfc", "_close_firm_sfc()"),
+                ("clean_sfc_v5_3.py", r"def _close_firm_sfc", "Going-Concern M&A & Auction"),
                 ("clean_sfc_v5_3.py", r"def _spawn_entrant_firm", "_spawn_entrant_firm()"),
             ],
-            [("Ch. 4: Replacing Cobb–Douglas", "ch04-first-principles"), ("Ch. 5: 50/50 Grain & Pantries", "ch05-malthus-grain")],
-            ["macro_explorer_v53.html"],
+            [("Ch. 4: Replacing Cobb–Douglas", "ch04-first-principles"), ("Ch. 5: 50/50 Grain & Pantries", "ch05-malthus-grain"), ("Ch. 10: Exp 8 Stage 1 Realism", "ch10-ngdp-gold-hub")],
+            ["exp8_structural_realism_s1.html", "macro_explorer_v53.html"],
         ),
         (
             "## 4. Profit-Seeking Banks",
@@ -4323,8 +4440,12 @@ def build_rules_page() -> None:
         ("Step 2 · Sector Switching", "Retools unprofitable firms; sells up to 60% of excess machinery to peers with zero destruction", "clean_sfc_v5_3.py", r"# 2\. Sector Switching"),
         ("Step 3 · Guild Apprenticeships", "Multi-sector GUILD_SECTORS retraining weighted by wages + direct R&D earnings", "clean_sfc_v5_3.py", r"# 3\. Multi-Sector Guild"),
         ("Step 4 · Labor & CES Leisure", "No-caste hiring, return-sensitive CES work hours, continuous spending_coupling (0.0–3.0) public services & physical-capacity orders", "clean_sfc_v5_3.py", r"# 4\. Labor Market"),
+        ("Step 4A · Grain Futures Contracting", "FINANCE_BIZ dealers lock 1q forward staple contracts with 50% pre-harvest cash advances before farm hiring (v5.8 default ON)", "clean_sfc_v5_3.py", r"# 4A\. Pre-Harvest Agricultural Grain Futures"),
         ("Continuous Spending Coupling", "Scales baseline real public services & transfers smoothly across [0.0, 3.0] (0.0=fixed, 1.0=bit-exact 0.72+0.28*tax_mult, 3.0=full)", "clean_sfc_v5_3.py", r"c_sc = 0\.0 if not self\.coupled_spending"),
-        ("Step 5 · Physical Production & B2G", "output = min(cap_l, cap_k), B2B supply chains, pro-rata farm land rent, Estonia-scale B2G", "clean_sfc_v5_3.py", r"# 5\. Physical-Capacity Production"),
+        ("Step 5 · Physical Production & B2G", "output = min(cap_l, cap_k), BEA geometric depreciation, B2B supply chains, pro-rata farm land rent, Step 5B futures harvest delivery & B2G", "clean_sfc_v5_3.py", r"# 5\. Physical-Capacity Production"),
+        ("Non-Rival Direct R&D", "Normalizes real researcher effort by fixed t=0 baseline scale (28.0) instead of growing capital stock (rd_divide_by_capital=False default)", "clean_sfc_v5_0.py", r"def _record_within_firm_rd"),
+        ("Empirical U.S. BEA Depreciation", "Official BEA Fixed Assets geometric rates (housing 0.40%/q, structures 0.65%/q, infra 0.70%/q, machinery 2.90%/q; use_bea_depreciation=True)", "clean_sfc_v5_0.py", r"BEA_DEPR_HOUSING ="),
+        ("Going-Concern M&A & Liquidation", "Two-stage distressed firm resolution: peer firm absorption or Sec. 363 individual turnaround at max(50% book, 35% 10y rev), then multi-buyer auction", "clean_sfc_v5_3.py", r"def _close_firm_sfc"),
         ("Step 6 · Taxes, Transfers & Debt", "Wage-indexed 4-bracket progressive income tax with continuous revenue-pivoted tax_progressivity (-0.5..2.5, r_pivot=0.250), pensions/UI, mortgage servicing", "clean_sfc_v5_3.py", r"# 6\. Pensions, Child/Family Allowance"),
         ("Revenue-Pivoted Tax Progressivity", "Rotates 4 tax brackets around r_pivot=0.250 (-0.5 Regr → 0.0 Flat → 1.0 Bit-Exact Std → 2.5 Ultra) with Q1/Q5 effective rate & specialist work-hours telemetry", "clean_sfc_v5_0.py", r"def progressive_tax"),
         ("Step 7 · Housing, CES & Pantries", "Order-book whole-home resales, rent-vs.-buy, Stone–Geary CES, 50/50 pantries & grain merchants", "clean_sfc_v5_3.py", r"# 7\. Order-Book Housing"),
@@ -4459,22 +4580,23 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 13 Interactive Reports</a>
+      <a href="index.html#experiments">→ 14 Interactive Reports</a>
     </div>
   </aside>
 
   <main class="doc-main">
     <div class="doc-section">
       <h1>Macro-Sim Hyperlinked Instruction System</h1>
-      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v5.6+)</strong> locally, explore
+      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v5.8)</strong> locally, explore
       counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
-      Regimes (including the first-principles Gold Standard) and Fiscal/Vice toggles, audit exact
-      double-entry ledgers, and run multi-seed century experiments.</p>
+      Regimes (including the first-principles Gold Standard), v5.8 Stage 1 Structural Realism toggles,
+      and Fiscal/Vice dials, audit exact double-entry ledgers, and run multi-seed century experiments.</p>
       <div class="pill-row">
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/exp7_tax_progressivity.html">📊 New: Exp 7 Tax Progressivity</a>
+        <a class="pill exp" href="reports/exp8_structural_realism_s1.html">📊 New: Exp 8 Stage 1 Realism</a>
+        <a class="pill exp" href="reports/exp7_tax_progressivity.html">📊 Exp 7 Tax Progressivity</a>
         <a class="pill exp" href="reports/ngdp_vs_le_trajectories.html">📊 NGDP vs. LE Trajectories</a>
         <a class="pill exp" href="reports/exp6_longevity_century.html">📊 Exp 6 Longevity &amp; Pop</a>
         <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Exp 5 Gold Standard Study</a>
@@ -4562,7 +4684,7 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
         <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, <strong>continuous Tax Progressivity (<code>-0.50–2.50</code> slider + 7 presets + live <code>B1/B2/B3/B4</code> preview)</strong>, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
-        <li><strong>Interactive 49-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, <code>Staple Pantry</code>, or <code>Food-Price Extrapolation</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
+        <li><strong>Interactive 52-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Grain Futures</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
         <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu (including the optional <strong>Realistic Age Pyramid (t=0)</strong> toggle, default OFF).</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
@@ -4715,6 +4837,12 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
+              <td><strong>v5.8 Stage 1 Structural Realism (4 Toggles)</strong></td>
+              <td><code>--no-rd-divide-by-capital</code> (default)<br/><code>--use-bea-depreciation</code> (default)<br/><code>--enable-grain-futures</code> (default)<br/><code>--enable-going-concern-ma</code> (default)<br/><em>Legacy exact:</em> flip all 4 flags</td>
+              <td>Enables Non-Rival R&amp;D (fixed <code>28.0</code> unit norm), U.S. BEA geometric depreciation (<code>0.40%/0.65%/0.70%/2.90%</code> per qtr), Pre-Harvest Agricultural Grain Futures (<code>50%</code> cash advances + harvest delivery), and Going-Concern Distressed M&amp;A (peer firm or Sec. 363 individual turnaround) + Multi-Buyer Liquidation Auction. Flipping all 4 reproduces legacy <code>v5.7</code> runs 100% bit-for-bit (1-click <code>v5.8 All On</code> / <code>v5.7 Legacy</code> buttons in <code>explorer_v53.py</code>).</td>
+              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp8_structural_realism_s1.html">Exp 8 (18 Worlds)</a></td>
+            </tr>
+            <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
               <td><code>--tax-top 35 --reserve-req 10 --gov-spend 1.0</code><br/><code>--schedule "21:fed=14.0,tax_top=24,rrr=20,gov=0.55"</code></td>
               <td>Pin top tax bracket (~10%/23%/35% Tax/GDP at 15/35/55), statutory RRR (<code>0%–100%</code> narrow banking), government scale, or schedule mid-run regime shifts. Use <code>--interactive</code> in <code>manual_policy_sim_v53.py</code> for a live quarter-by-quarter REPL.</td>
@@ -4727,13 +4855,16 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">13-Report Atlas</a> has a standalone
+      <p>Every experiment in our <a href="index.html#experiments">14-Report Atlas</a> has a standalone
       multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 7: 36-world 100-year Tax Progressivity (-0.5..2.5) &amp; Century Pareto Frontier Study
+<pre><code># Experiment 8: 18-world 100-year Stage 1 Structural Realism 6-Way Decomposition Study
+python run_structural_realism_s1.py --workers 12 --out-json results/structural_realism_s1.json
+
+# Experiment 7: 36-world 100-year Tax Progressivity (-0.5..2.5) &amp; Century Pareto Frontier Study
 python run_tax_progressivity_experiment.py --smoke
 python run_tax_progressivity_experiment.py --workers 12 --out-json results/exp7_tax_progressivity.json
 
@@ -4855,28 +4986,30 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">13 Interactive Browser Reports</span>
-      <span class="badge cyan">49-Term Interactive Glossary</span>
-      <span class="badge">Zero Crashes · &gt;3.3B Verified Tx</span>
+      <span class="badge amber">14 Interactive Browser Reports</span>
+      <span class="badge cyan">52-Term Interactive Glossary</span>
+      <span class="badge">Zero Crashes · &gt;3.5B Verified Tx</span>
     </div>
-    <h1>Macro-Sim (AB-SFC v5.7)</h1>
+    <h1>Macro-Sim (AB-SFC v5.8)</h1>
     <p class="lead">
       A penny-exact, bottom-up <strong>Agent-Based Stock-Flow Consistent (AB-SFC)</strong> closed
-      macroeconomy—1,000+ overlapping-generations citizens, 9 physical-capacity production sectors,
-      profit-seeking commercial banks with costly FDIC resolution, corporate &amp; market-clearing
-      sovereign bond markets, continuous Spending Coupling (<code>0.0–3.0</code>) &amp; revenue-pivoted
-      Tax Progressivity (<code>-0.5–2.5</code>), adult-only vice &amp;
-      addiction medicine markets, and a unified 6-regime Monetary Policy Menu (NGDP Level/Growth
-      Targeting, Taylor Rule, Friedman Base Growth, first-principles Convertible Gold Standard, and
-      Treasury-sterilized IOR)—paired with a 24B RLVR world-model pipeline. Hover or click any
-      underlined economic abbreviation anywhere on this hub for an instant tooltip &amp; 4-tab deep dive.
+      macroeconomy—1,000+ overlapping-generations citizens, 9 physical-capacity production sectors with
+      v5.8 non-rival R&amp;D, empirical U.S. BEA depreciation, pre-harvest agricultural grain futures,
+      and going-concern distressed M&amp;A + multi-buyer liquidation auctions, profit-seeking commercial
+      banks with costly FDIC resolution, corporate &amp; market-clearing sovereign bond markets,
+      continuous Spending Coupling (<code>0.0–3.0</code>) &amp; revenue-pivoted Tax Progressivity
+      (<code>-0.5–2.5</code>), adult-only vice &amp; addiction medicine markets, and a unified 6-regime
+      Monetary Policy Menu (NGDP Level/Growth Targeting, Taylor Rule, Friedman Base Growth,
+      first-principles Convertible Gold Standard, and Treasury-sterilized IOR)—paired with a 24B RLVR
+      world-model pipeline. Hover or click any underlined economic abbreviation anywhere on this hub for
+      an instant tooltip &amp; 4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/exp7_tax_progressivity.html">New: Exp 7 Tax Progressivity &amp; Pareto Frontier →</a>
+      <a class="btn primary" href="reports/exp8_structural_realism_s1.html">New: Exp 8 Stage 1 Structural Realism (v5.8) →</a>
+      <a class="btn" href="reports/exp7_tax_progressivity.html">Exp 7 Tax Progressivity</a>
       <a class="btn" href="reports/ngdp_vs_le_trajectories.html">NGDP vs. LE Trajectories (35 Models)</a>
-      <a class="btn" href="reports/exp6_longevity_century.html">Exp 6 Longevity &amp; Pop</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 13 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 14 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
@@ -4900,9 +5033,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>13 Interactive Explorers</h3>
+      <h3>14 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -4930,7 +5063,7 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (13 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (14 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
@@ -4938,12 +5071,14 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Experiment 7: Tax Progressivity &amp; Century Pareto Frontier (Report #13), Continuous Revenue-Pivoted <code>tax_progressivity</code> (<code>-0.5–2.5</code>) &amp; 49-Term Interactive Glossary Are Live:</strong>
-    Explore the 4-tab <a href="reports/exp7_tax_progressivity.html"><strong>Experiment 7 Tax Progressivity &amp; Pareto Frontier Dashboard</strong></a>
-    across 36 paired century worlds (300.6M zero-sum tx, 0 crashes, $0.00 drift) alongside the
-    <a href="reports/ngdp_vs_le_trajectories.html"><strong>35-Model NGDP vs. Life Expectancy Explorer</strong></a> and
-    <a href="reports/exp6_longevity_century.html"><strong>Longevity &amp; Population Century Dashboard</strong></a>;
-    tune the new <strong>Tax Progressivity (<code>-0.50–2.50</code>, 7 presets + live <code>B1/B2/B3/B4</code> preview)</strong> slider alongside <strong>Spending Coupling (<code>0.0–3.0</code>)</strong>, <strong>Staple Pantry Mult (<code>0.5×–4.0×</code>, default <code>2.0×</code>)</strong>, <strong>Food Price Extrapolation (1q)</strong>, and <strong>Realistic Age Pyramid (<code>t=0</code>)</strong> in <code>explorer_v53.py</code>; and hover or click any underlined abbreviation across the entire Hub &amp; all 13 reports for instant tooltips and 4-tab deep dives.
+    <strong>New — Experiment 8: First-Principles Structural Realism Stage 1 (Report #14, v5.8 Default) &amp; 52-Term Interactive Glossary Are Live:</strong>
+    Explore the 4-tab <a href="reports/exp8_structural_realism_s1.html"><strong>Experiment 8 Structural Realism 6-Way Decomposition Dashboard</strong></a>
+    across 18 paired century worlds (194.0M zero-sum tx, 0 crashes, $0.00 drift) showing how Non-Rival R&amp;D,
+    Empirical U.S. BEA Depreciation, Agricultural Grain Futures, and Going-Concern M&amp;A + Multi-Buyer Liquidation
+    combine super-additively to lift Year-100 real output/adult 6.6×, Essentials-real GDP/adult 2.63×, TFP 4.2×,
+    Souls 2.57×, and Period LE +25.3y while slashing famines −59% (all toggleable in <code>explorer_v53.py</code>
+    for 100% bit-exact legacy reproducibility); alongside <a href="reports/exp7_tax_progressivity.html"><strong>Exp 7 Tax Progressivity</strong></a>
+    and the <a href="reports/ngdp_vs_le_trajectories.html"><strong>35-Model NGDP vs. LE Explorer</strong></a>, with 52 clickable glossary terms across the entire Hub &amp; all 14 reports.
   </div>
 </div>"""
 
@@ -4980,13 +5115,13 @@ def main() -> None:
     # 1. Disable Jekyll processing on GitHub Pages
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 2. Shared stylesheet + interactive 49-term abbreviation glossary assets
+    # 2. Shared stylesheet + interactive 52-term abbreviation glossary assets
     (ASSETS_OUT_DIR / "style.css").write_text(SHARED_CSS, encoding="utf-8")
     glossary_count = build_glossary_assets()
 
     tracked = get_tracked_files()
 
-    # 3. Copy & enhance all 13 interactive reports (navbar + glossary)
+    # 3. Copy & enhance all 14 interactive reports (navbar + glossary)
     processed_reports = process_reports(args.reports_dir, tracked)
 
     # 4. Extract / load & build conversation archive
