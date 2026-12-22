@@ -78,6 +78,10 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         staple_pantry_mult: float = 2.0,
         food_price_extrapolation: bool = False,
         tax_progressivity: float = 1.0,
+        rd_divide_by_capital: bool = False,
+        use_bea_depreciation: bool = True,
+        enable_grain_futures: bool = True,
+        enable_going_concern_ma: bool = True,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -103,6 +107,10 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             staple_pantry_mult=staple_pantry_mult,
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
+            rd_divide_by_capital=rd_divide_by_capital,
+            use_bea_depreciation=use_bea_depreciation,
+            enable_grain_futures=enable_grain_futures,
+            enable_going_concern_ma=enable_going_concern_ma,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -258,6 +266,10 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     staple_pantry_mult = max(0.0, float(spec.get("staple_pantry_mult", 2.0)))
     food_price_extrapolation = bool(spec.get("food_price_extrapolation", False))
     tax_progressivity = max(-0.5, min(2.5, float(spec.get("tax_progressivity", 1.0))))
+    rd_divide_by_capital = bool(spec.get("rd_divide_by_capital", False))
+    use_bea_depreciation = bool(spec.get("use_bea_depreciation", True))
+    enable_grain_futures = bool(spec.get("enable_grain_futures", True))
+    enable_going_concern_ma = bool(spec.get("enable_going_concern_ma", True))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
     quarters = int(spec.get("quarters", HORIZON_QUARTERS))
@@ -280,6 +292,10 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             staple_pantry_mult=staple_pantry_mult,
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
+            rd_divide_by_capital=rd_divide_by_capital,
+            use_bea_depreciation=use_bea_depreciation,
+            enable_grain_futures=enable_grain_futures,
+            enable_going_concern_ma=enable_going_concern_ma,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
@@ -296,6 +312,10 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             staple_pantry_mult=staple_pantry_mult,
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
+            rd_divide_by_capital=rd_divide_by_capital,
+            use_bea_depreciation=use_bea_depreciation,
+            enable_grain_futures=enable_grain_futures,
+            enable_going_concern_ma=enable_going_concern_ma,
         )
 
         # Initial population baseline before Q1

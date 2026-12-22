@@ -224,6 +224,11 @@ DEPR_MACH = 0.0400
 DEPR_INFRA = 0.0200
 DEPR_WARDROBE = 0.0800
 DEPR_LUXURY = 0.0450
+BEA_DEPR_HOUSING = 0.0040   # 1.59%/yr compounded (U.S. BEA residential structures 1.4%-1.7%/yr)
+BEA_DEPR_STRUCT = 0.0065    # 2.57%/yr compounded (U.S. BEA nonresidential buildings 2.0%-3.2%/yr)
+BEA_DEPR_MACH = 0.0290      # 11.1%/yr compounded (U.S. BEA industrial machinery 10%-13%/yr)
+BEA_DEPR_INFRA = 0.0070     # 2.77%/yr compounded (U.S. BEA public highways/utilities 2.0%-3.5%/yr)
+RD_FIXED_SCALE_NORM = 28.0  # t=0 baseline firm capital scale (14.0 structures + 14.0 machinery); non-rival fixed unit norm
 SPOIL_FOOD_PERISH = 0.2500
 SPOIL_FOOD_STAPLE = 0.0300
 
@@ -345,6 +350,8 @@ class FirmV5:
     food_staple_inv: float = 0.0
     grain_stock: float = 0.0
     grain_avg_cost_cents: float = 0.0
+    contracted_fwd_price_cents: int = 0
+    contracted_fwd_qty_u: float = 0.0
     price_cents: int = 12_00
     unskilled_wage_cents: int = 190_00
     guild_wage_cents: int = 400_00
@@ -358,6 +365,7 @@ class FirmV5:
     idle_streak: int = 0
     age_qtrs: int = 12
     demand_history: List[float] = field(default_factory=list)
+    rev_history_40q: List[int] = field(default_factory=list)
     workers: List[str] = field(default_factory=list)
     intra_know: Dict[str, float] = field(default_factory=lambda: {s: 0.0 for s in SECTORS})
     cross_know: Dict[str, float] = field(default_factory=lambda: {s: 0.0 for s in SECTORS})
@@ -440,6 +448,8 @@ class FirmV5:
         if new_sec != "FINANCE_BIZ":
             self.grain_stock = 0.0
             self.grain_avg_cost_cents = 0.0
+        self.contracted_fwd_price_cents = 0
+        self.contracted_fwd_qty_u = 0.0
         eff_k = max(0.5, (max(0.1, self.structures) ** 0.40) * (max(0.1, self.machinery) ** 0.60))
         self.expected_demand = max(0.5, 0.85 * eff_k * SECTOR_CAPITAL_PROD[new_sec])
         self.demand_history.clear()
@@ -476,6 +486,10 @@ class ClosedMacroEconomyV50:
         staple_pantry_mult: float = 2.0,
         food_price_extrapolation: bool = False,
         tax_progressivity: float = 1.0,
+        rd_divide_by_capital: bool = False,
+        use_bea_depreciation: bool = True,
+        enable_grain_futures: bool = True,
+        enable_going_concern_ma: bool = True,
     ) -> None:
         if monetary_regime not in VALID_MONETARY_REGIMES:
             raise ValueError(
@@ -516,6 +530,11 @@ class ClosedMacroEconomyV50:
         self.staple_pantry_mult: float = max(0.0, float(staple_pantry_mult))
         self.food_price_extrapolation: bool = bool(food_price_extrapolation)
         self.tax_progressivity: float = max(-0.5, min(2.5, float(tax_progressivity)))
+        self.rd_divide_by_capital: bool = bool(rd_divide_by_capital)
+        self.use_bea_depreciation: bool = bool(use_bea_depreciation)
+        self.enable_grain_futures: bool = bool(enable_grain_futures)
+        self.enable_going_concern_ma: bool = bool(enable_going_concern_ma)
+        self._sync_depreciation_rates()
         self.gold_mint_price_cents: int = 20_67
         self.fed_gold_oz: float = 0.0
         self._gold_init_vault_oz: float = 0.0
@@ -681,6 +700,22 @@ class ClosedMacroEconomyV50:
         self._init_staple_food_price_cents: int | None = None
         self._init_house_price_cents: int | None = None
         self._init_rent_price_cents: int | None = None
+
+        # Grain Futures Market State & Telemetry (v5.8 Stage 1)
+        self.open_futures: List[Dict[str, Any]] = []
+        self.last_futures_contracts_cnt: int = 0
+        self.last_futures_qty_u: float = 0.0
+        self.last_futures_fwd_price_cents: int = 0
+        self.last_futures_adv_cents: int = 0
+        self.last_futures_deliv_u: float = 0.0
+
+        # Going-Concern Distressed M&A & Multi-Buyer Liquidation Auction Telemetry (v5.8 Stage 1)
+        self.last_going_concern_firm_acqs: int = 0
+        self.last_going_concern_indiv_acqs: int = 0
+        self.last_multi_buyer_liq_buyers: int = 0
+        self.last_salvage_proceeds_cents: int = 0
+        self.last_salvage_book_cents: int = 0
+        self.last_salvage_recovery_pct: float = 0.0
 
         self.citizens: Dict[str, CitizenV5] = {}
         self.next_hid_seq = 0
@@ -948,6 +983,18 @@ class ClosedMacroEconomyV50:
             self._init_gold_standard_vault()
 
         self.validate_sfc()
+
+    def _sync_depreciation_rates(self) -> None:
+        if self.use_bea_depreciation:
+            self.depr_housing: float = BEA_DEPR_HOUSING
+            self.depr_struct: float = BEA_DEPR_STRUCT
+            self.depr_mach: float = BEA_DEPR_MACH
+            self.depr_infra: float = BEA_DEPR_INFRA
+        else:
+            self.depr_housing = DEPR_HOUSING
+            self.depr_struct = DEPR_STRUCT
+            self.depr_mach = DEPR_MACH
+            self.depr_infra = DEPR_INFRA
 
     def _on_bank_loss_check(self, bank: str) -> int:
         return 0
@@ -2299,7 +2346,10 @@ class ClosedMacroEconomyV50:
             f.last_rd_intensity = 0.0
             return
         real_rd_units = rd_spend_cents / max(1, rd_unit_cost_cents)
-        scale_norm = max(12.0, f.structures + f.machinery)
+        if getattr(self, "rd_divide_by_capital", False):
+            scale_norm = max(12.0, f.structures + f.machinery)
+        else:
+            scale_norm = RD_FIXED_SCALE_NORM
         f.last_rd_intensity = real_rd_units / scale_norm
         s = f.sector
         # Jones (1995) smooth frontier difficulty: prevents explosive runaway while keeping steady century-scale TFP growth

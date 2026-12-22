@@ -56,6 +56,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         staple_pantry_mult: float = 2.0,
         food_price_extrapolation: bool = False,
         tax_progressivity: float = 1.0,
+        rd_divide_by_capital: bool = False,
+        use_bea_depreciation: bool = True,
+        enable_grain_futures: bool = True,
+        enable_going_concern_ma: bool = True,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -83,6 +87,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             staple_pantry_mult=staple_pantry_mult,
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
+            rd_divide_by_capital=rd_divide_by_capital,
+            use_bea_depreciation=use_bea_depreciation,
+            enable_grain_futures=enable_grain_futures,
+            enable_going_concern_ma=enable_going_concern_ma,
         )
         self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
 
@@ -110,6 +118,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         staple_pantry_mult: Optional[float] = None,
         food_price_extrapolation: Optional[bool] = None,
         tax_progressivity: Optional[float] = None,
+        rd_divide_by_capital: Optional[bool] = None,
+        use_bea_depreciation: Optional[bool] = None,
+        enable_grain_futures: Optional[bool] = None,
+        enable_going_concern_ma: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -149,6 +161,15 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.food_price_extrapolation = bool(food_price_extrapolation)
         if tax_progressivity is not None:
             self.tax_progressivity = max(-0.5, min(2.5, float(tax_progressivity)))
+        if rd_divide_by_capital is not None:
+            self.rd_divide_by_capital = bool(rd_divide_by_capital)
+        if use_bea_depreciation is not None:
+            self.use_bea_depreciation = bool(use_bea_depreciation)
+            self._sync_depreciation_rates()
+        if enable_grain_futures is not None:
+            self.enable_grain_futures = bool(enable_grain_futures)
+        if enable_going_concern_ma is not None:
+            self.enable_going_concern_ma = bool(enable_going_concern_ma)
         if any(
             v is not None
             for v in (
@@ -437,6 +458,14 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["food_price_extrapolation"] = bool(int(v))  # type: ignore[assignment]
                     elif k in ("prog", "tax_prog", "tax_progressivity"):
                         updates["tax_progressivity"] = max(-0.5, min(2.5, float(v)))
+                    elif k in ("rd_div", "rd_divide_by_capital"):
+                        updates["rd_divide_by_capital"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("bea", "bea_depr", "use_bea_depreciation"):
+                        updates["use_bea_depreciation"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("futures", "grain_futures", "enable_grain_futures"):
+                        updates["enable_grain_futures"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("ma", "going_concern_ma", "enable_going_concern_ma"):
+                        updates["enable_going_concern_ma"] = bool(int(v))  # type: ignore[assignment]
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -584,6 +613,30 @@ def main() -> None:
         help="Continuous revenue-pivoted income tax bracket slope in [-0.5, 2.5] (-0.5=Regressive, 0.0=Flat, 1.0=Standard [Default], 2.0=Postwar Steep, 2.5=Ultra)",
     )
     parser.add_argument(
+        "--rd-divide-by-capital",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Legacy R&D scaling dividing researcher effort by firm capital stock (default: False = fixed non-rival scale)",
+    )
+    parser.add_argument(
+        "--use-bea-depreciation",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Use empirical U.S. BEA geometric depreciation rates for housing, structures, machinery & infra (default: True)",
+    )
+    parser.add_argument(
+        "--enable-grain-futures",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable pre-harvest agricultural grain futures contracting & 50%% working-capital advances (default: True)",
+    )
+    parser.add_argument(
+        "--enable-going-concern-ma",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable distressed going-concern M&A (peer firm or individual turnaround) + multi-buyer liquidation auction (default: True)",
+    )
+    parser.add_argument(
         "--schedule",
         type=str,
         default="",
@@ -623,6 +676,10 @@ def main() -> None:
         staple_pantry_mult=float(args.staple_pantry_mult),
         food_price_extrapolation=bool(args.food_price_extrapolation),
         tax_progressivity=float(args.tax_progressivity),
+        rd_divide_by_capital=bool(args.rd_divide_by_capital),
+        use_bea_depreciation=bool(args.use_bea_depreciation),
+        enable_grain_futures=bool(args.enable_grain_futures),
+        enable_going_concern_ma=bool(args.enable_going_concern_ma),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:

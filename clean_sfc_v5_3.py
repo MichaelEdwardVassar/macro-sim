@@ -314,6 +314,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         staple_pantry_mult: float = 2.0,
         food_price_extrapolation: bool = False,
         tax_progressivity: float = 1.0,
+        rd_divide_by_capital: bool = False,
+        use_bea_depreciation: bool = True,
+        enable_grain_futures: bool = True,
+        enable_going_concern_ma: bool = True,
     ) -> None:
         self.rent_price_cents: int = 50_00
         super().__init__(
@@ -337,6 +341,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             staple_pantry_mult=staple_pantry_mult,
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
+            rd_divide_by_capital=rd_divide_by_capital,
+            use_bea_depreciation=use_bea_depreciation,
+            enable_grain_futures=enable_grain_futures,
+            enable_going_concern_ma=enable_going_concern_ma,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -829,100 +837,17 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         f.grain_stock = 0.0
         f.grain_avg_cost_cents = 0.0
 
-    def _close_firm_sfc(
-        self,
-        f: FirmV5,
-        p_struct_u: int,
-        p_mach: int,
-        mach_sellers: List[FirmV5],
-        p_food: int = 48_00,
-    ) -> int:
+    def _settle_firm_creditor_waterfall(self, f: FirmV5) -> int:
         """
-        Cleanly closes any firm (bankruptcy OR debt-free ghost zombie) with exact $0.00 SFC drift:
-          1. Releases employees.
-          2. Auctions salvageable physical assets & land into firm deposit.
-          3. Senior waterfall: repays bank loans first, then corporate bonds pro-rata.
-          4. Writes off unpaid residual bank loans against bank equity & unpaid corporate bonds pro-rata against bondholders.
-          5. Distributes any leftover net cash pro-rata to living equity_shares holders.
-          6. Conserves cultivated land and removes firm with exact 0 balances across all accounts.
+        Executes exact senior creditor waterfall & residual equity payout for firm `f` ($0.00 SFC drift):
+          3a. Repay bank loan principal from firm deposit.
+          3b. Repay corporate bonds pro-rata to living bondholders from remaining deposit.
+          4a. Write off unpaid residual bank loans against bank equity.
+          4b. Write off unpaid residual corporate bonds pro-rata against living bondholders.
+          5.  Distribute any residual equity cash pro-rata to living equity_shares holders.
+        Leaves `deposit == 0`, `loan_liab == 0`, `corp_bond_liab == 0`.
         """
         fdic_cost = 0
-        # 1. Release all employees cleanly
-        for wid in list(f.workers):
-            w_emp = self.citizens.get(wid)
-            if w_emp is not None and w_emp.employed_at == f.fid:
-                w_emp.employed_at, w_emp.job_tenure_qtrs = None, 0
-        f.workers.clear()
-        for c_chk in self.citizens.values():
-            if c_chk.employed_at == f.fid:
-                c_chk.employed_at, c_chk.job_tenure_qtrs = None, 0
-
-        # 2. Auction salvageable grain, machinery, structures, inventory & farm-owned land to solvent peer buyers
-        if f.grain_stock > 0.0:
-            self._liquidate_merchant_grain(f, p_food)
-        peer_buyers = [
-            p for p in self.firms.values()
-            if p.fid != f.fid and self.ledger.get(p.fid, "deposit") > 2_000_00
-        ]
-        if peer_buyers and (f.structures > 0.1 or f.machinery > 0.1 or f.land_owned > 0.0):
-            buyer_f = max(
-                peer_buyers,
-                key=lambda p: (p.sector == f.sector, p.expected_roi, self.ledger.get(p.fid, "deposit")),
-            )
-            avail_bf = max(0, self.ledger.get(buyer_f.fid, "deposit") - 1_500_00) // 3
-            land_salv = int(f.land_owned * self.land_price_cents * 0.80) if buyer_f.sector == "FOOD" else 0
-            salvage_v = int(f.structures * 0.65 * p_struct_u * 0.65 + f.machinery * 0.70 * p_mach * 0.70) + land_salv
-            liq_p = min(avail_bf, salvage_v)
-            if liq_p > 0 and self._transfer(buyer_f.fid, buyer_f.bank, f.fid, f.bank, liq_p):
-                buyer_f.structures += f.structures * 0.65
-                buyer_f.machinery += f.machinery * 0.70
-                if buyer_f.sector == f.sector:
-                    if f.sector == "FOOD":
-                        buyer_f.food_perish_inv += f.food_perish_inv * 0.50
-                        buyer_f.food_staple_inv += f.food_staple_inv * 0.50
-                        buyer_f.sync_food_inv()
-                    else:
-                        buyer_f.inventory += f.inventory * 0.50
-                if buyer_f.sector == "FOOD" and f.land_owned > 0.0:
-                    buyer_f.land_owned += f.land_owned
-                    f.land_owned = 0.0
-        f.food_perish_inv = 0.0
-        f.food_staple_inv = 0.0
-        f.grain_stock = 0.0
-        f.grain_avg_cost_cents = 0.0
-
-        # Conserve any remaining farm-owned cultivated land parcels
-        if f.land_owned > 0.0:
-            alive_savers = [c for c in self.citizens.values() if c.alive]
-            liquid_land_buyers = sorted(
-                [c for c in alive_savers if self.ledger.get(c.hid, "deposit") > 1_200_00],
-                key=lambda x: (x.land_parcels > 0, self.ledger.get(x.hid, "deposit")),
-                reverse=True,
-            )
-            if liquid_land_buyers:
-                lb = liquid_land_buyers[0]
-                ll_pay = min(
-                    int(round(f.land_owned * self.land_price_cents * 0.80)),
-                    max(0, self.ledger.get(lb.hid, "deposit") - 1_200_00) // 3,
-                )
-                if ll_pay > 0:
-                    self._transfer(lb.hid, lb.bank, f.fid, f.bank, ll_pay)
-                lb.land_parcels += f.land_owned
-                lb.is_landlord = True
-                f.land_owned = 0.0
-            else:
-                fallback_food = next(
-                    (x for x in self.firms.values() if x.fid != f.fid and x.sector == "FOOD"),
-                    None,
-                )
-                if fallback_food is not None:
-                    fallback_food.land_owned += f.land_owned
-                    f.land_owned = 0.0
-                elif alive_savers:
-                    alive_savers[0].land_parcels += f.land_owned
-                    alive_savers[0].is_landlord = True
-                    f.land_owned = 0.0
-
         # 3a. Senior claim: repay bank loan principal from firm deposit
         rem_f_cash = self.ledger.get(f.fid, "deposit")
         rem_f_loan = -self.ledger.get(f.fid, "loan_liab")
@@ -989,6 +914,489 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     (f.bank, "reserves", -rem_f_cash), ("Fed", "reserve_liab", +rem_f_cash),
                     ("Fed", "tsa_liab", -rem_f_cash), ("Treasury", "tsa_fed", +rem_f_cash),
                 ])
+        return fdic_cost
+
+    def _close_firm_sfc(
+        self,
+        f: FirmV5,
+        p_struct_u: int,
+        p_mach: int,
+        mach_sellers: List[FirmV5],
+        p_food: int = 48_00,
+        firm_wages_paid: Dict[str, int] | None = None,
+    ) -> int:
+        """
+        Cleanly resolves any distressed/bankrupt or ghost-zombie firm with exact $0.00 SFC drift:
+          - Legacy mode (`enable_going_concern_ma=False`): single-buyer liquidation auction + waterfall + deletion.
+          - v5.8 Stage 1 mode (`enable_going_concern_ma=True`):
+              Stage A — Distressed Going-Concern Acquisition (valuation floor = max(50% tangible book, 35% 10y avg annual rev)):
+                Path 1: Solvent same-sector peer firm absorbs 100% of intact plant, land, inventory & sector know-how.
+                Path 2: Wealthy living individual buys firm through Section 363 creditor waterfall + injects fresh working capital;
+                        firm SURVIVES intact with workers, assets, and know-how, and rescuer receives renormalized equity shares.
+              Stage B — Multi-Buyer Piecewise Liquidation Auction across ALL solvent firms (15% machinery / 20% structures friction,
+                        no arbitrary 1/3 cash cap or $2k cliff) if no going-concern buyer stepped up.
+        """
+        # 0. Clean up any open grain futures contracts referencing this firm (zero-sum exact SFC!)
+        if self.open_futures:
+            rem_fut: List[Dict[str, Any]] = []
+            for fc in self.open_futures:
+                if fc["farm_fid"] == f.fid:
+                    dealer_f = self.firms.get(fc["dealer_fid"])
+                    adv_rec = min(int(fc.get("advance_cents", 0)), max(0, self.ledger.get(f.fid, "deposit")))
+                    if dealer_f is not None and dealer_f.fid != f.fid and adv_rec > 0:
+                        self._transfer(f.fid, f.bank, dealer_f.fid, dealer_f.bank, adv_rec)
+                elif fc["dealer_fid"] == f.fid:
+                    farm_f = self.firms.get(fc["farm_fid"])
+                    if farm_f is not None:
+                        farm_f.contracted_fwd_qty_u = max(0.0, farm_f.contracted_fwd_qty_u - float(fc.get("qty_u", 0.0)))
+                        if farm_f.contracted_fwd_qty_u <= 1e-6:
+                            farm_f.contracted_fwd_qty_u = 0.0
+                            farm_f.contracted_fwd_price_cents = 0
+                else:
+                    rem_fut.append(fc)
+            self.open_futures = rem_fut
+
+        # Legacy single-buyer liquidation path (100% bit-for-bit identical when enable_going_concern_ma=False)
+        if not getattr(self, "enable_going_concern_ma", True):
+            fdic_cost = 0
+            # 1. Release all employees cleanly
+            for wid in list(f.workers):
+                w_emp = self.citizens.get(wid)
+                if w_emp is not None and w_emp.employed_at == f.fid:
+                    w_emp.employed_at, w_emp.job_tenure_qtrs = None, 0
+            f.workers.clear()
+            for c_chk in self.citizens.values():
+                if c_chk.employed_at == f.fid:
+                    c_chk.employed_at, c_chk.job_tenure_qtrs = None, 0
+
+            # 2. Auction salvageable grain, machinery, structures, inventory & farm-owned land to solvent peer buyers
+            if f.grain_stock > 0.0:
+                self._liquidate_merchant_grain(f, p_food)
+            peer_buyers = [
+                p for p in self.firms.values()
+                if p.fid != f.fid and self.ledger.get(p.fid, "deposit") > 2_000_00
+            ]
+            if peer_buyers and (f.structures > 0.1 or f.machinery > 0.1 or f.land_owned > 0.0):
+                buyer_f = max(
+                    peer_buyers,
+                    key=lambda p: (p.sector == f.sector, p.expected_roi, self.ledger.get(p.fid, "deposit")),
+                )
+                avail_bf = max(0, self.ledger.get(buyer_f.fid, "deposit") - 1_500_00) // 3
+                land_salv = int(f.land_owned * self.land_price_cents * 0.80) if buyer_f.sector == "FOOD" else 0
+                salvage_v = int(f.structures * 0.65 * p_struct_u * 0.65 + f.machinery * 0.70 * p_mach * 0.70) + land_salv
+                liq_p = min(avail_bf, salvage_v)
+                if liq_p > 0 and self._transfer(buyer_f.fid, buyer_f.bank, f.fid, f.bank, liq_p):
+                    buyer_f.structures += f.structures * 0.65
+                    buyer_f.machinery += f.machinery * 0.70
+                    if buyer_f.sector == f.sector:
+                        if f.sector == "FOOD":
+                            buyer_f.food_perish_inv += f.food_perish_inv * 0.50
+                            buyer_f.food_staple_inv += f.food_staple_inv * 0.50
+                            buyer_f.sync_food_inv()
+                        else:
+                            buyer_f.inventory += f.inventory * 0.50
+                    if buyer_f.sector == "FOOD" and f.land_owned > 0.0:
+                        buyer_f.land_owned += f.land_owned
+                        f.land_owned = 0.0
+            f.food_perish_inv = 0.0
+            f.food_staple_inv = 0.0
+            f.grain_stock = 0.0
+            f.grain_avg_cost_cents = 0.0
+
+            # Conserve any remaining farm-owned cultivated land parcels
+            if f.land_owned > 0.0:
+                alive_savers = [c for c in self.citizens.values() if c.alive]
+                liquid_land_buyers = sorted(
+                    [c for c in alive_savers if self.ledger.get(c.hid, "deposit") > 1_200_00],
+                    key=lambda x: (x.land_parcels > 0, self.ledger.get(x.hid, "deposit")),
+                    reverse=True,
+                )
+                if liquid_land_buyers:
+                    lb = liquid_land_buyers[0]
+                    ll_pay = min(
+                        int(round(f.land_owned * self.land_price_cents * 0.80)),
+                        max(0, self.ledger.get(lb.hid, "deposit") - 1_200_00) // 3,
+                    )
+                    if ll_pay > 0:
+                        self._transfer(lb.hid, lb.bank, f.fid, f.bank, ll_pay)
+                    lb.land_parcels += f.land_owned
+                    lb.is_landlord = True
+                    f.land_owned = 0.0
+                else:
+                    fallback_food = next(
+                        (x for x in self.firms.values() if x.fid != f.fid and x.sector == "FOOD"),
+                        None,
+                    )
+                    if fallback_food is not None:
+                        fallback_food.land_owned += f.land_owned
+                        f.land_owned = 0.0
+                    elif alive_savers:
+                        alive_savers[0].land_parcels += f.land_owned
+                        alive_savers[0].is_landlord = True
+                        f.land_owned = 0.0
+
+            fdic_cost += self._settle_firm_creditor_waterfall(f)
+
+            # 6. Cleanly pop zeroed balances and delete firm
+            self.ledger.balances.pop((f.fid, "deposit"), None)
+            self.ledger.balances.pop((f.fid, "loan_liab"), None)
+            self.ledger.balances.pop((f.fid, "corp_bond_liab"), None)
+            if f in mach_sellers:
+                mach_sellers.remove(f)
+            del self.firms[f.fid]
+            return fdic_cost
+
+        # --- v5.8 Stage 1: Two-Stage Going-Concern M&A + Multi-Buyer Liquidation Auction ---
+        def _firm_pay_buf(pf: FirmV5, mult: float = 2.0) -> int:
+            if firm_wages_paid is not None and pf.fid in firm_wages_paid:
+                q_pay = firm_wages_paid[pf.fid]
+            else:
+                unit_w = (
+                    (pf.guild_wage_cents + pf.unskilled_wage_cents) // 2
+                    if pf.sector == "CONSTRUCTION"
+                    else (pf.unskilled_wage_cents if SECTOR_GUILD[pf.sector] == "UNSKILLED" else pf.guild_wage_cents)
+                )
+                q_pay = len(pf.workers) * unit_w
+            unit_w_floor = (
+                (pf.guild_wage_cents + pf.unskilled_wage_cents) // 2
+                if pf.sector == "CONSTRUCTION"
+                else (pf.unskilled_wage_cents if SECTOR_GUILD[pf.sector] == "UNSKILLED" else pf.guild_wage_cents)
+            )
+            return max(int(round(mult * q_pay)), int(round(2.0 * unit_w_floor)))
+
+        # Compute going-concern valuation floor: max(50% tangible book, 35% trailing 10y avg annual revenue)
+        tangible_book = int(
+            round(
+                f.structures * p_struct_u
+                + f.machinery * p_mach
+                + f.land_owned * self.land_price_cents
+                + f.inventory * f.price_cents
+                + f.grain_stock * p_food
+            )
+        )
+        avg_ann_rev_10y = (
+            int(round(4.0 * sum(f.rev_history_40q) / max(1, len(f.rev_history_40q))))
+            if f.rev_history_40q
+            else 0
+        )
+        acq_price = max(int(round(0.50 * tangible_book)), int(round(0.35 * avg_ann_rev_10y)))
+        has_meaningful_assets = (
+            (f.structures + f.machinery > 0.5)
+            or (f.land_owned > 0.1)
+            or (f.grain_stock > 1.0)
+        )
+        is_zero_ghost = (
+            (avg_ann_rev_10y == 0)
+            and ((f.structures + f.machinery) < 2.0)
+            and (f.land_owned < 0.1)
+        )
+        stage_a_eligible = has_meaningful_assets and (not is_zero_ghost) and (acq_price >= 100_00)
+
+        # Stage A — Path 1: Solvent Same-Sector Peer Firm Going-Concern Acquisition
+        if stage_a_eligible:
+            same_sec_buyers = [
+                p for p in self.firms.values()
+                if p.fid != f.fid
+                and p.sector == f.sector
+                and p.illiquid_streak == 0
+                and p.idle_streak == 0
+                and self.ledger.get(p.fid, "deposit") >= _firm_pay_buf(p, 2.0) + acq_price
+            ]
+            if same_sec_buyers:
+                buyer_gc = max(
+                    same_sec_buyers,
+                    key=lambda p: (p.expected_roi, self.ledger.get(p.fid, "deposit")),
+                )
+                if self._transfer(buyer_gc.fid, buyer_gc.bank, f.fid, f.bank, acq_price):
+                    # Release employees of absorbed shell cleanly
+                    for wid in list(f.workers):
+                        w_emp = self.citizens.get(wid)
+                        if w_emp is not None and w_emp.employed_at == f.fid:
+                            w_emp.employed_at, w_emp.job_tenure_qtrs = None, 0
+                    f.workers.clear()
+                    for c_chk in self.citizens.values():
+                        if c_chk.employed_at == f.fid:
+                            c_chk.employed_at, c_chk.job_tenure_qtrs = None, 0
+
+                    # Absorb 100% intact physical assets, inventory, land, grain & industry know-how!
+                    buyer_gc.structures += f.structures
+                    buyer_gc.machinery += f.machinery
+                    if f.land_owned > 0.0:
+                        buyer_gc.land_owned += f.land_owned
+                        f.land_owned = 0.0
+                    if f.sector == "FOOD":
+                        buyer_gc.food_perish_inv += f.food_perish_inv
+                        buyer_gc.food_staple_inv += f.food_staple_inv
+                        buyer_gc.sync_food_inv()
+                    else:
+                        buyer_gc.inventory += f.inventory
+                    if f.sector == "FINANCE_BIZ" and f.grain_stock > 0.0:
+                        old_gv = buyer_gc.grain_stock * buyer_gc.grain_avg_cost_cents
+                        add_gv = f.grain_stock * (f.grain_avg_cost_cents if f.grain_avg_cost_cents > 0.0 else float(p_food))
+                        buyer_gc.grain_stock += f.grain_stock
+                        buyer_gc.grain_avg_cost_cents = (old_gv + add_gv) / max(1e-9, buyer_gc.grain_stock)
+                    buyer_gc.intra_know[f.sector] = max(buyer_gc.intra_know[f.sector], f.intra_know[f.sector])
+                    buyer_gc.cross_know[f.sector] = max(buyer_gc.cross_know[f.sector], f.cross_know[f.sector])
+
+                    f.food_perish_inv = 0.0
+                    f.food_staple_inv = 0.0
+                    f.grain_stock = 0.0
+                    f.grain_avg_cost_cents = 0.0
+
+                    fdic_cost = self._settle_firm_creditor_waterfall(f)
+                    self.ledger.balances.pop((f.fid, "deposit"), None)
+                    self.ledger.balances.pop((f.fid, "loan_liab"), None)
+                    self.ledger.balances.pop((f.fid, "corp_bond_liab"), None)
+                    if f in mach_sellers:
+                        mach_sellers.remove(f)
+                    del self.firms[f.fid]
+                    self.last_going_concern_firm_acqs += 1
+                    return fdic_cost
+
+            # Stage A — Path 2: Wealthy Living Individual Going-Concern Restructuring (Chapter 11 / Sec. 363)
+            # Only rescue firms with active workers or substantial plant (do not resurrect empty ghost shells!)
+            if f.idle_streak < 2 or len(f.workers) > 0 or (f.structures + f.machinery) >= 2.0:
+                ind_safety = max(800_00, int(round(3.0 * self._last_natural_wage_est)))
+                wc_target = max(250_00, int(round(0.25 * acq_price)))
+                wc_min = max(150_00, int(round(0.10 * acq_price)))
+                min_total_liq = ind_safety + acq_price + wc_min
+                ind_cands = [
+                    c for c in self.citizens.values()
+                    if c.alive
+                    and (self.ledger.get(c.hid, "deposit") + self.ledger.get(c.hid, "tbills")) >= min_total_liq
+                ]
+                if ind_cands:
+                    ind = max(
+                        ind_cands,
+                        key=lambda c: (
+                            self.ledger.get(c.hid, "deposit") + self.ledger.get(c.hid, "tbills"),
+                            c.equity_shares,
+                        ),
+                    )
+                    cur_dep_i = self.ledger.get(ind.hid, "deposit")
+                    need_cash_i = ind_safety + acq_price + wc_target
+                    if cur_dep_i < need_cash_i:
+                        tb_i = self.ledger.get(ind.hid, "tbills")
+                        if tb_i > 0:
+                            self._redeem_citizen_tbills(ind.hid, min(tb_i, need_cash_i - cur_dep_i))
+                    avail_i = max(0, self.ledger.get(ind.hid, "deposit") - ind_safety)
+                    if avail_i >= acq_price + wc_min and self._transfer(ind.hid, ind.bank, f.fid, f.bank, acq_price):
+                        # Settle pre-restructuring creditor waterfall cleanly (old debt paid/written off, excess to old equity)
+                        fdic_cost = self._settle_firm_creditor_waterfall(f)
+
+                        # Inject fresh post-restructuring working capital so firm survives intact with workers & plant!
+                        actual_wc = 0
+                        if ind.alive:
+                            wc_avail = max(0, self.ledger.get(ind.hid, "deposit") - ind_safety)
+                            wc_try = min(wc_target, wc_avail)
+                            if wc_try > 0 and self._transfer(ind.hid, ind.bank, f.fid, f.bank, wc_try):
+                                actual_wc = wc_try
+
+                        f.illiquid_streak = 0
+                        f.idle_streak = 0
+                        f.expected_roi = max(0.05, f.expected_roi)
+
+                        # Award proportional equity_shares to rescuer & renormalize cleanly (conserving total living shares!)
+                        tot_sh_before = sum(c.equity_shares for c in self.citizens.values() if c.alive)
+                        tot_book_eq = self._total_book_equity_cents(p_struct_u, p_mach, p_food=p_food)
+                        tot_paid_i = acq_price + actual_wc
+                        if ind.alive and tot_paid_i > 0:
+                            sh_boost = max(1.0, tot_sh_before) * (tot_paid_i / float(max(1, tot_book_eq)))
+                            ind.equity_shares += sh_boost
+                            if tot_sh_before > 0.0:
+                                tot_sh_after = sum(c.equity_shares for c in self.citizens.values() if c.alive)
+                                if tot_sh_after > 0.0:
+                                    scale_sh = tot_sh_before / tot_sh_after
+                                    for c_sh in self.citizens.values():
+                                        if c_sh.alive and c_sh.equity_shares > 0.0:
+                                            c_sh.equity_shares = round(c_sh.equity_shares * scale_sh, 4)
+
+                        self.last_going_concern_indiv_acqs += 1
+                        return fdic_cost
+
+        # Stage B — Multi-Buyer Piecewise Liquidation Auction (no going-concern buyer stepped up)
+        fdic_cost = 0
+        # 1. Release all employees cleanly
+        for wid in list(f.workers):
+            w_emp = self.citizens.get(wid)
+            if w_emp is not None and w_emp.employed_at == f.fid:
+                w_emp.employed_at, w_emp.job_tenure_qtrs = None, 0
+        f.workers.clear()
+        for c_chk in self.citizens.values():
+            if c_chk.employed_at == f.fid:
+                c_chk.employed_at, c_chk.job_tenure_qtrs = None, 0
+
+        # 2a. Liquidate merchant grain cleanly first
+        if f.grain_stock > 0.0:
+            self._liquidate_merchant_grain(f, p_food)
+
+        # 2b. Sequential multi-buyer auction across ALL solvent firms (same-sector first, then ROI & excess cash)
+        rem_mach = max(0.0, f.machinery)
+        rem_struct = max(0.0, f.structures)
+        rem_land = max(0.0, f.land_owned)
+        rem_inv_p = max(0.0, f.food_perish_inv) if f.sector == "FOOD" else 0.0
+        rem_inv_s = max(0.0, f.food_staple_inv) if f.sector == "FOOD" else 0.0
+        rem_inv_o = max(0.0, f.inventory) if f.sector != "FOOD" else 0.0
+
+        p_mach_auc = max(1, int(round(p_mach * 0.85)))
+        p_struct_auc = max(1, int(round(p_struct_u * 0.80)))
+        p_land_auc = max(1, int(round(self.land_price_cents * 0.90)))
+        p_inv_auc = max(1, int(round(f.price_cents * 0.75)))
+
+        salv_book_tot = int(
+            round(
+                rem_mach * p_mach_auc
+                + rem_struct * p_struct_auc
+                + rem_land * p_land_auc
+                + (rem_inv_p + rem_inv_s + rem_inv_o) * p_inv_auc
+            )
+        )
+        salv_proceeds = 0
+        buyers_participated = 0
+
+        if salv_book_tot > 0:
+            solvent_buyers = sorted(
+                [
+                    p for p in self.firms.values()
+                    if p.fid != f.fid and p.illiquid_streak == 0
+                ],
+                key=lambda p: (
+                    p.sector == f.sector,
+                    p.expected_roi,
+                    max(0, self.ledger.get(p.fid, "deposit") - _firm_pay_buf(p, 1.5)),
+                ),
+                reverse=True,
+            )
+            for pb in solvent_buyers:
+                if (
+                    rem_land <= 1e-4
+                    and rem_mach <= 1e-4
+                    and rem_struct <= 1e-4
+                    and rem_inv_o <= 1e-4
+                    and rem_inv_p <= 1e-4
+                    and rem_inv_s <= 1e-4
+                ):
+                    break
+                p_buf_b = _firm_pay_buf(pb, 1.5)
+                avail_pb = max(0, self.ledger.get(pb.fid, "deposit") - p_buf_b)
+                if avail_pb < 10_00:
+                    continue
+                bought_any = False
+
+                # Cultivated land -> FOOD peers first (100% physical conservation)
+                if pb.sector == "FOOD" and rem_land > 1e-4 and avail_pb >= 10_00:
+                    q_l = min(rem_land, avail_pb / float(p_land_auc))
+                    c_l = int(round(q_l * p_land_auc))
+                    if q_l > 1e-4 and c_l > 0 and self._transfer(pb.fid, pb.bank, f.fid, f.bank, c_l):
+                        pb.land_owned += q_l
+                        f.land_owned = max(0.0, f.land_owned - q_l)
+                        rem_land = f.land_owned
+                        avail_pb = max(0, avail_pb - c_l)
+                        salv_proceeds += c_l
+                        bought_any = True
+
+                # Same-sector inventory (preserving 50/50 FOOD split cleanly)
+                if pb.sector == f.sector and avail_pb >= 10_00:
+                    if f.sector == "FOOD":
+                        if rem_inv_s > 1e-4:
+                            q_is = min(rem_inv_s, avail_pb / float(p_inv_auc))
+                            c_is = int(round(q_is * p_inv_auc))
+                            if q_is > 1e-4 and c_is > 0 and self._transfer(pb.fid, pb.bank, f.fid, f.bank, c_is):
+                                pb.food_staple_inv += q_is
+                                pb.sync_food_inv()
+                                rem_inv_s = max(0.0, rem_inv_s - q_is)
+                                avail_pb = max(0, avail_pb - c_is)
+                                salv_proceeds += c_is
+                                bought_any = True
+                        if rem_inv_p > 1e-4 and avail_pb >= 10_00:
+                            q_ip = min(rem_inv_p, avail_pb / float(p_inv_auc))
+                            c_ip = int(round(q_ip * p_inv_auc))
+                            if q_ip > 1e-4 and c_ip > 0 and self._transfer(pb.fid, pb.bank, f.fid, f.bank, c_ip):
+                                pb.food_perish_inv += q_ip
+                                pb.sync_food_inv()
+                                rem_inv_p = max(0.0, rem_inv_p - q_ip)
+                                avail_pb = max(0, avail_pb - c_ip)
+                                salv_proceeds += c_ip
+                                bought_any = True
+                    elif rem_inv_o > 1e-4:
+                        q_io = min(rem_inv_o, avail_pb / float(p_inv_auc))
+                        c_io = int(round(q_io * p_inv_auc))
+                        if q_io > 1e-4 and c_io > 0 and self._transfer(pb.fid, pb.bank, f.fid, f.bank, c_io):
+                            pb.inventory += q_io
+                            rem_inv_o = max(0.0, rem_inv_o - q_io)
+                            avail_pb = max(0, avail_pb - c_io)
+                            salv_proceeds += c_io
+                            bought_any = True
+
+                # Machinery (15% retooling friction -> buyer receives 0.85 * q_m)
+                if rem_mach > 1e-4 and avail_pb >= 10_00:
+                    q_m = min(rem_mach, avail_pb / float(p_mach_auc))
+                    c_m = int(round(q_m * p_mach_auc))
+                    if q_m > 1e-4 and c_m > 0 and self._transfer(pb.fid, pb.bank, f.fid, f.bank, c_m):
+                        pb.machinery += q_m * 0.85
+                        rem_mach = max(0.0, rem_mach - q_m)
+                        avail_pb = max(0, avail_pb - c_m)
+                        salv_proceeds += c_m
+                        bought_any = True
+
+                # Structures (20% conversion friction -> buyer receives 0.80 * q_s)
+                if rem_struct > 1e-4 and avail_pb >= 10_00:
+                    q_s = min(rem_struct, avail_pb / float(p_struct_auc))
+                    c_s = int(round(q_s * p_struct_auc))
+                    if q_s > 1e-4 and c_s > 0 and self._transfer(pb.fid, pb.bank, f.fid, f.bank, c_s):
+                        pb.structures += q_s * 0.80
+                        rem_struct = max(0.0, rem_struct - q_s)
+                        avail_pb = max(0, avail_pb - c_s)
+                        salv_proceeds += c_s
+                        bought_any = True
+
+                if bought_any:
+                    buyers_participated += 1
+
+        self.last_multi_buyer_liq_buyers += buyers_participated
+        self.last_salvage_proceeds_cents += salv_proceeds
+        self.last_salvage_book_cents += salv_book_tot
+
+        f.food_perish_inv = 0.0
+        f.food_staple_inv = 0.0
+        f.grain_stock = 0.0
+        f.grain_avg_cost_cents = 0.0
+
+        # Conserve any remaining farm-owned cultivated land parcels cleanly
+        if f.land_owned > 1e-6:
+            alive_savers = [c for c in self.citizens.values() if c.alive]
+            liquid_land_buyers = sorted(
+                [c for c in alive_savers if self.ledger.get(c.hid, "deposit") > 1_200_00],
+                key=lambda x: (x.land_parcels > 0, self.ledger.get(x.hid, "deposit")),
+                reverse=True,
+            )
+            if liquid_land_buyers:
+                lb = liquid_land_buyers[0]
+                ll_pay = min(
+                    int(round(f.land_owned * self.land_price_cents * 0.85)),
+                    max(0, self.ledger.get(lb.hid, "deposit") - 1_200_00) // 2,
+                )
+                if ll_pay > 0:
+                    self._transfer(lb.hid, lb.bank, f.fid, f.bank, ll_pay)
+                lb.land_parcels += f.land_owned
+                lb.is_landlord = True
+                f.land_owned = 0.0
+            else:
+                fallback_food = next(
+                    (x for x in self.firms.values() if x.fid != f.fid and x.sector == "FOOD"),
+                    None,
+                )
+                if fallback_food is not None:
+                    fallback_food.land_owned += f.land_owned
+                    f.land_owned = 0.0
+                elif alive_savers:
+                    alive_savers[0].land_parcels += f.land_owned
+                    alive_savers[0].is_landlord = True
+                    f.land_owned = 0.0
+        else:
+            f.land_owned = 0.0
+
+        fdic_cost += self._settle_firm_creditor_waterfall(f)
 
         # 6. Cleanly pop zeroed balances and delete firm
         self.ledger.balances.pop((f.fid, "deposit"), None)
@@ -1676,11 +2084,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         if len(self.tax_mult_history) > 8:
             del self.tax_mult_history[:-8]
 
+        self._sync_depreciation_rates()
         p_food_est = min((f.price_cents for f in self.firms.values() if f.sector == "FOOD"), default=44_00)
         p_tex_est = min((f.price_cents for f in self.firms.values() if f.sector == "TEXTILES"), default=115_00)
         p_con_est = min((f.price_cents for f in self.firms.values() if f.sector == "CONSTRUCTION"), default=2_400_00)
         natural_wage_est = int(
-            round(1.45 * p_food_est + 1.45 * DEPR_WARDROBE * p_tex_est + 1.20 * DEPR_HOUSING * p_con_est)
+            round(1.45 * p_food_est + 1.45 * DEPR_WARDROBE * p_tex_est + 1.20 * self.depr_housing * p_con_est)
         )
 
         # HANK Forward Guidance & 8-Quarter Policy-Regime Volatility Expectations
@@ -1742,6 +2151,17 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_merchant_grain_cost_cents = 0
         self.last_pantry_drawn_u = 0.0
         self.last_pantry_restocked_u = 0.0
+        self.last_futures_contracts_cnt = 0
+        self.last_futures_qty_u = 0.0
+        self.last_futures_fwd_price_cents = 0
+        self.last_futures_adv_cents = 0
+        self.last_futures_deliv_u = 0.0
+        self.last_going_concern_firm_acqs = 0
+        self.last_going_concern_indiv_acqs = 0
+        self.last_multi_buyer_liq_buyers = 0
+        self.last_salvage_proceeds_cents = 0
+        self.last_salvage_book_cents = 0
+        self.last_salvage_recovery_pct = 0.0
         self.last_tbill_auction_need_cents = 0
         self.last_tbill_auction_demand_cents = 0
         self.last_tbill_auction_issued_priv_cents = 0
@@ -2482,6 +2902,104 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         p_en_est = min((f.price_cents for f in self.firms.values() if f.sector == "ENERGY"), default=32_00)
         p_raw_est = min((f.price_cents for f in self.firms.values() if f.sector == "RAW_MAT"), default=85_00)
 
+        # 4A. Pre-Harvest Agricultural Grain Futures Contracting (v5.8 Stage 1; right BEFORE farm hiring/wage planning!)
+        for f_rst in self.firms.values():
+            f_rst.contracted_fwd_price_cents = 0
+            f_rst.contracted_fwd_qty_u = 0.0
+        if getattr(self, "enable_grain_futures", True):
+            fut_dealers = [
+                f_d for f_d in self.firms.values()
+                if f_d.sector == "FINANCE_BIZ" and f_d.illiquid_streak == 0
+            ]
+            fut_farms = [
+                f_a for f_a in self.firms.values()
+                if f_a.sector == "FOOD" and f_a.illiquid_streak == 0
+            ]
+            if fut_dealers and fut_farms:
+                town_sub_pre = sum(
+                    0.78 * (1.0 + 0.45 * len(c_s.dependents_qtrs))
+                    for c_s in self.citizens.values()
+                    if c_s.alive
+                )
+                tot_grain_pre = (
+                    sum(f_a.food_staple_inv for f_a in fut_farms)
+                    + sum(f_d.grain_stock for f_d in fut_dealers)
+                )
+                target_grain_buf = max(1.0, 0.65 * town_sub_pre)
+                tight_ratio = (target_grain_buf - tot_grain_pre) / target_grain_buf
+                infl_q_fut = max(-0.04, min(0.15, self.expected_infl / 4.0))
+                if tight_ratio >= 0.0:
+                    tight_prem = min(0.32, 0.28 * tight_ratio)
+                else:
+                    tight_prem = max(-0.12, 0.10 * tight_ratio)
+                mean_farm_p = int(round(sum(f_a.price_cents for f_a in fut_farms) / float(len(fut_farms))))
+                p_food_ref = max(1, int(round(0.50 * p_food_est + 0.50 * mean_farm_p)))
+                p_fut = max(1, int(round(p_food_ref * (1.0 + infl_q_fut + tight_prem))))
+
+                # Dealer pre-harvest advance budgets (reserves half of excess cash for final harvest settlement!)
+                dealer_adv_rem: Dict[str, int] = {}
+                per_dealer_cap_u = 0.30 * town_sub_pre / max(1, len(fut_dealers))
+                for f_d in fut_dealers:
+                    d_buf = max(f_d.guild_wage_cents * 3, len(f_d.workers) * f_d.guild_wage_cents * 2)
+                    d_ex = max(0, self.ledger.get(f_d.fid, "deposit") - d_buf)
+                    adv_bgt = int(round(0.40 * d_ex))
+                    if f_d.grain_stock > per_dealer_cap_u and tight_ratio < -0.35:
+                        adv_bgt = adv_bgt // 2
+                    if adv_bgt >= max(1_00, p_fut // 2):
+                        dealer_adv_rem[f_d.fid] = adv_bgt
+
+                ordered_dealers = sorted(
+                    [f_d for f_d in fut_dealers if f_d.fid in dealer_adv_rem],
+                    key=lambda x: (dealer_adv_rem[x.fid], x.fid),
+                    reverse=True,
+                )
+
+                # Participating farms: lock in up to ~45% of planned staple harvest (0.50 * expected_output), liquidity-constrained first!
+                farm_wants: List[Tuple[float, FirmV5, float]] = []
+                for f_a in fut_farms:
+                    if p_fut < int(round(f_a.price_cents * 0.85)):
+                        continue
+                    tfp_fa = self._firm_tfp_out(f_a, infra_est)
+                    cap_k_fa = max(
+                        0.05,
+                        self._effective_capital(f_a, leased_pf_est, avg_soil_est) * SECTOR_CAPITAL_PROD["FOOD"] * tfp_fa,
+                    )
+                    plan_harv = min(cap_k_fa, max(f_a.expected_demand, 0.70 * cap_k_fa))
+                    want_fwd_u = 0.45 * (0.50 * plan_harv)
+                    if want_fwd_u >= 0.25:
+                        cash_cov = self.ledger.get(f_a.fid, "deposit") / max(100.0, want_fwd_u * p_fut)
+                        farm_wants.append((cash_cov, f_a, want_fwd_u))
+                farm_wants.sort(key=lambda item: (item[0], item[1].fid))
+
+                for _, f_a, want_u in farm_wants:
+                    rem_u = want_u
+                    for f_d in ordered_dealers:
+                        if rem_u < 0.10:
+                            break
+                        rem_adv = dealer_adv_rem.get(f_d.fid, 0)
+                        half_p = max(1.0, 0.50 * p_fut)
+                        if rem_adv < int(half_p):
+                            continue
+                        q_c = min(rem_u, rem_adv / half_p)
+                        adv_c = int(round(0.50 * q_c * p_fut))
+                        if q_c >= 0.10 and adv_c >= 1_00 and self._transfer(f_d.fid, f_d.bank, f_a.fid, f_a.bank, adv_c):
+                            self.open_futures.append({
+                                "dealer_fid": f_d.fid,
+                                "farm_fid": f_a.fid,
+                                "qty_u": q_c,
+                                "fwd_price_cents": p_fut,
+                                "advance_cents": adv_c,
+                                "matures_q": self.quarter,
+                            })
+                            dealer_adv_rem[f_d.fid] = max(0, rem_adv - adv_c)
+                            f_a.contracted_fwd_qty_u += q_c
+                            f_a.contracted_fwd_price_cents = p_fut
+                            self.last_futures_contracts_cnt += 1
+                            self.last_futures_qty_u += q_c
+                            self.last_futures_adv_cents += adv_c
+                            self.last_futures_fwd_price_cents = p_fut
+                            rem_u = max(0.0, rem_u - q_c)
+
         for f in self.firms.values():
             r_loan = self._loan_rate(f.bank)
             tfp_out = self._firm_tfp_out(f, infra_est)
@@ -2554,14 +3072,26 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 var_u_cost = ((q_cost / max(1e-6, l_prod)) + b2b_per_k) / retain_est
                 firm_var_unit_cost[f.fid] = var_u_cost
 
-                margin_pre = (f.price_cents - var_u_cost) / max(1.0, float(f.price_cents))
+                eff_plan_p = float(f.price_cents)
+                if (
+                    f.sector == "FOOD"
+                    and getattr(self, "enable_grain_futures", True)
+                    and f.contracted_fwd_qty_u > 0.0
+                    and f.contracted_fwd_price_cents > 0
+                ):
+                    sh_fwd = min(0.50, f.contracted_fwd_qty_u / max(1.0, f.expected_demand))
+                    eff_plan_p = (1.0 - sh_fwd) * float(f.price_cents) + sh_fwd * float(f.contracted_fwd_price_cents)
+                    # Honor contracted forward staple delivery (harvest splits 50/50 staple/perishable)
+                    order_need = max(order_need, 2.0 * max(0.0, f.contracted_fwd_qty_u - f.food_staple_inv))
+
+                margin_pre = (eff_plan_p - var_u_cost) / max(1.0, eff_plan_p)
                 if margin_pre > 0.18:
                     order_need = max(order_need, f.expected_demand * (1.0 + inv_buf_frac + 0.65 * (margin_pre - 0.18)) - f.inventory)
                 plan_out = min(cap_k, max(0.0, order_need))
-                if f.price_cents < var_u_cost * 0.88 and f.inventory > f.expected_demand * 0.40:
+                if eff_plan_p < var_u_cost * 0.88 and f.inventory > f.expected_demand * 0.40:
                     plan_out *= 0.50
                 need_eff_l = plan_out / max(1e-6, l_prod)
-                if need_eff_l > 0.05 and f.price_cents >= var_u_cost * 0.82:
+                if need_eff_l > 0.05 and eff_plan_p >= var_u_cost * 0.82:
                     lt = max(1, int(math.ceil(need_eff_l)))
                 else:
                     lt = 0
@@ -2846,8 +3376,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         total_land_rent_cents += rent_due
 
             # Idle capital still depreciates every quarter while producing $0!
-            f.structures *= (1.0 - DEPR_STRUCT)
-            f.machinery *= (1.0 - DEPR_MACH)
+            f.structures *= (1.0 - self.depr_struct)
+            f.machinery *= (1.0 - self.depr_mach)
 
         # Exact pro-rata agricultural land rent distribution to all living land parcel holders
         if total_land_rent_cents > 0 and land_owners:
@@ -2857,6 +3387,69 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         if total_land_rent_cents > 0 and tot_ll_land > 1e-4:
             self.last_avg_rent_per_parcel_cents = max(1, int(round(total_land_rent_cents / tot_ll_land)))
+
+        # 5B. Physical Delivery & Final Settlement of Maturing Agricultural Grain Futures (v5.8 Stage 1; exact $0.00 SFC!)
+        if self.open_futures:
+            still_open_fut: List[Dict[str, Any]] = []
+            for fc in self.open_futures:
+                if int(fc.get("matures_q", 0)) > self.quarter:
+                    still_open_fut.append(fc)
+                    continue
+                farm_f = self.firms.get(fc["farm_fid"])
+                dealer_f = self.firms.get(fc["dealer_fid"])
+                if farm_f is None or dealer_f is None or farm_f.sector != "FOOD" or dealer_f.sector != "FINANCE_BIZ":
+                    continue
+                qty_u = float(fc["qty_u"])
+                p_fut_c = max(1, int(fc["fwd_price_cents"]))
+                adv_c = max(0, int(fc["advance_cents"]))
+                q_deliv = min(qty_u, max(0.0, farm_f.food_staple_inv))
+                tot_val_c = int(round(q_deliv * p_fut_c))
+                due_c = tot_val_c - adv_c
+
+                if due_c > 0:
+                    dealer_avail = max(0, self.ledger.get(dealer_f.fid, "deposit"))
+                    if dealer_avail < due_c:
+                        q_deliv = min(q_deliv, (adv_c + dealer_avail) / float(p_fut_c))
+                        tot_val_c = int(round(q_deliv * p_fut_c))
+                        due_c = max(0, min(dealer_avail, tot_val_c - adv_c))
+                    paid_rem = 0
+                    if due_c > 0:
+                        if self._transfer(dealer_f.fid, dealer_f.bank, farm_f.fid, farm_f.bank, due_c):
+                            paid_rem = due_c
+                        else:
+                            q_deliv = min(q_deliv, adv_c / float(p_fut_c))
+                    _, ds_deliv = farm_f.deduct_food(q_deliv, mode="staple")
+                    paid_tot_c = adv_c + paid_rem
+                    if ds_deliv > 0.0:
+                        old_gv = dealer_f.grain_stock * dealer_f.grain_avg_cost_cents
+                        dealer_f.grain_stock += ds_deliv
+                        dealer_f.grain_avg_cost_cents = (old_gv + paid_tot_c) / max(1e-9, dealer_f.grain_stock)
+                        self.last_futures_deliv_u += ds_deliv
+                    elif paid_tot_c > 0:
+                        firm_grain_spoil_loss[dealer_f.fid] = firm_grain_spoil_loss.get(dealer_f.fid, 0) + paid_tot_c
+                    firm_rev[farm_f.fid] = firm_rev.get(farm_f.fid, 0) + paid_tot_c
+                    units_sold[farm_f.fid] = units_sold.get(farm_f.fid, 0.0) + ds_deliv
+                else:
+                    # Crop failure / shortfall: deliver available staple and refund excess advance if farm has cash
+                    _, ds_deliv = farm_f.deduct_food(q_deliv, mode="staple")
+                    deliv_val_c = int(round(ds_deliv * p_fut_c))
+                    refund_due = max(0, adv_c - deliv_val_c)
+                    farm_avail = max(0, self.ledger.get(farm_f.fid, "deposit"))
+                    refund_paid = min(refund_due, farm_avail)
+                    if refund_paid > 0:
+                        if not self._transfer(farm_f.fid, farm_f.bank, dealer_f.fid, dealer_f.bank, refund_paid):
+                            refund_paid = 0
+                    net_paid_c = max(0, adv_c - refund_paid)
+                    if ds_deliv > 0.0:
+                        old_gv = dealer_f.grain_stock * dealer_f.grain_avg_cost_cents
+                        dealer_f.grain_stock += ds_deliv
+                        dealer_f.grain_avg_cost_cents = (old_gv + net_paid_c) / max(1e-9, dealer_f.grain_stock)
+                        self.last_futures_deliv_u += ds_deliv
+                    elif net_paid_c > 0:
+                        firm_grain_spoil_loss[dealer_f.fid] = firm_grain_spoil_loss.get(dealer_f.fid, 0) + net_paid_c
+                    firm_rev[farm_f.fid] = firm_rev.get(farm_f.fid, 0) + net_paid_c
+                    units_sold[farm_f.fid] = units_sold.get(farm_f.fid, 0.0) + ds_deliv
+            self.open_futures = still_open_fut
 
         est_mandatory_step6 = self._last_q_mandatory_step6_cents
 
@@ -2897,8 +3490,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             return got_g
 
         # Estonia/Switzerland-Scale B2G Procurement: Public Infrastructure, Public Health, Utilities, Civic Machinery & Digital Gov
-        infra_decay_loss = self.public_infra * DEPR_INFRA
-        self.public_infra *= (1.0 - DEPR_INFRA)
+        infra_decay_loss = self.public_infra * self.depr_infra
+        self.public_infra *= (1.0 - self.depr_infra)
         target_infra = 1250.0 * pop_scale * fisc_scale_eff
         want_const_gov = max(
             0.40 if not self.market_clearing_treasury else 0.0,
@@ -3234,6 +3827,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_exp_food_p_growth_q = exp_food_p_growth_q
 
         merchant_ask_cents: Dict[str, int] = {}
+        n_fin_merch = max(1, sum(1 for x in self.firms.values() if x.sector == "FINANCE_BIZ"))
         for mf in self.firms.values():
             if mf.sector == "FINANCE_BIZ" and mf.grain_stock > 0.05:
                 cost_basis = mf.grain_avg_cost_cents if mf.grain_avg_cost_cents > 0.0 else float(p_food)
@@ -3247,6 +3841,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     merchant_ask_cents[mf.fid] = max(1, int(round(p_food * 1.04)))
                 elif (cur_rfp >= 1.02 * bench_rfp) and (p_food >= int(round(cost_basis * 1.12))):
                     # Disciplined real-above-benchmark take-profit
+                    merchant_ask_cents[mf.fid] = max(1, int(round(p_food * 1.01)))
+                elif getattr(self, "enable_grain_futures", True) and (not food_price_cheap) and (
+                    p_food >= int(round(cost_basis * 1.04))
+                    or mf.grain_stock > 1.20 * (town_sub_food_u / float(n_fin_merch))
+                ):
+                    # Futures dealers turn over delivered grain at normal commercial distribution margin (preventing idle warehouse spoilage)
                     merchant_ask_cents[mf.fid] = max(1, int(round(p_food * 1.01)))
 
         def buy_food(
@@ -3381,7 +3981,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 continue
             r_stk = getattr(ll, "rental_housing_stock", 0.0)
             if r_stk > 0.0:
-                ll.rental_housing_stock = r_stk * (1.0 - DEPR_HOUSING)
+                ll.rental_housing_stock = r_stk * (1.0 - self.depr_housing)
                 if ll.rental_housing_stock > 0.05:
                     rental_providers.append([ll, ll.rental_housing_stock])
                     total_rental_supply += ll.rental_housing_stock
@@ -3411,8 +4011,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             c_tb_pre = self.ledger.get(c.hid, "tbills")
             if c_tb_pre > 0 and self.ledger.get(c.hid, "deposit") < int(0.95 * natural_wage_cents):
                 self._redeem_citizen_tbills(c.hid, min(c_tb_pre, int(1.6 * natural_wage_cents)))
-            c.housing_stock *= (1.0 - DEPR_HOUSING)
-            c.extra_whole_homes = [h * (1.0 - DEPR_HOUSING) for h in c.extra_whole_homes if h * (1.0 - DEPR_HOUSING) >= 0.25]
+            c.housing_stock *= (1.0 - self.depr_housing)
+            c.extra_whole_homes = [h * (1.0 - self.depr_housing) for h in c.extra_whole_homes if h * (1.0 - self.depr_housing) >= 0.25]
             c.luxury_goods_stock *= (1.0 - DEPR_LUXURY)
             c.last_luxury_service_u = 0.0
 
@@ -3425,7 +4025,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 btl_r_now = self._mortgage_rate(c.bank) + 0.004
                 q_btl_serv = int(round(cur_mort_c * (btl_r_now / 4.0 + 1.0 / 120.0)))
                 est_q_rent = int(round(c.rental_housing_stock * self.rent_price_cents * 0.88))
-                est_net_yield = (4.0 * self.rent_price_cents * 0.88) / max(100, self.house_price_cents) - 4.0 * DEPR_HOUSING
+                est_net_yield = (4.0 * self.rent_price_cents * 0.88) / max(100, self.house_price_cents) - 4.0 * self.depr_housing
                 neg_carry_squeeze = btl_r_now > max(0.085, est_net_yield + 0.035)
                 is_squeezed = (
                     neg_carry_squeeze
@@ -3821,7 +4421,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 fwd_lock_urgency = 0.65 * fwd_rate_delta
                 q_user_cost_unit = acq_unit_p * max(
                     0.004,
-                    (lock_m_r - fwd_lock_urgency) / 4.0 + 0.55 * DEPR_HOUSING - 0.45 * exp_hp_growth_q,
+                    (lock_m_r - fwd_lock_urgency) / 4.0 + 0.55 * self.depr_housing - 0.45 * exp_hp_growth_q,
                 )
                 wealth_cush = self.ledger.get(hid, "deposit") / max(100.0, float(acq_unit_p))
                 own_sec_mult = 1.36 + min(0.28, 0.10 * max(0.0, wealth_cush - 0.45))
@@ -4478,14 +5078,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         elif rental_vacancy_rate > 0.14:
             self.rent_price_cents = max(1, int(round(self.rent_price_cents * 0.975)))
 
-        net_rental_yield = (4.0 * self.rent_price_cents) / max(100, self.house_price_cents) - 4.0 * DEPR_HOUSING
+        net_rental_yield = (4.0 * self.rent_price_cents) / max(100, self.house_price_cents) - 4.0 * self.depr_housing
         exp_hp_gain_ann = 4.0 * exp_hp_growth_q
         expected_btl_return = net_rental_yield + 0.60 * exp_hp_gain_ann
         btl_mortgages_new = 0
 
         if rental_owners and rental_vacancy_rate < 0.12 and net_rental_yield >= 0.45 * self._deposit_rate():
             for ll in rental_owners:
-                maint_need = ll.rental_housing_stock * (DEPR_HOUSING / (1.0 - DEPR_HOUSING))
+                maint_need = ll.rental_housing_stock * (self.depr_housing / (1.0 - self.depr_housing))
                 if maint_need > 0.005:
                     maint_bgt = max(0, self.ledger.get(ll.hid, "deposit") - 600_00) // 4
                     if maint_bgt > 0:
@@ -4944,11 +5544,19 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             tfp_out_8a = self._firm_tfp_out(f, infra_8a)
             k_prod_8a = SECTOR_CAPITAL_PROD[f.sector] * tfp_out_8a
             cap_q_cost_per_k = (
-                0.40 * (DEPR_STRUCT + r_fin_best / 4.0) * p_struct_u
-                + 0.60 * (DEPR_MACH + r_fin_best / 4.0) * p_mach
+                0.40 * (self.depr_struct + r_fin_best / 4.0) * p_struct_u
+                + 0.60 * (self.depr_mach + r_fin_best / 4.0) * p_mach
             )
             full_u_cost = firm_var_unit_cost.get(f.fid, f.price_cents * 0.85) + (cap_q_cost_per_k / max(1e-6, k_prod_8a))
-            unit_margin = (f.price_cents - full_u_cost) / max(1.0, full_u_cost)
+            eff_p_8a = float(f.price_cents)
+            if (
+                f.sector == "FOOD"
+                and getattr(self, "enable_grain_futures", True)
+                and f.contracted_fwd_qty_u > 0.0
+                and f.contracted_fwd_price_cents > 0
+            ):
+                eff_p_8a = max(eff_p_8a, 0.65 * float(f.price_cents) + 0.35 * float(f.contracted_fwd_price_cents))
+            unit_margin = (eff_p_8a - full_u_cost) / max(1.0, full_u_cost)
 
             # Order-driven desired physical capacity: ONLY expand when existing plant is running hot (not idle!) & profitable
             has_excess_inv = (f.sector != "ENERGY") and (f.inventory > f.expected_demand * 0.85)
@@ -5263,7 +5871,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             cleared_parcels_q += dp_added
             return dp_added
 
-        if marg_parcel_val > int(1.05 * clear_cost_cents):
+        eff_marg_parcel_val = marg_parcel_val
+        if getattr(self, "enable_grain_futures", True) and self.last_futures_fwd_price_cents > 0 and p_food > 0:
+            fwd_prem_ratio = max(1.0, self.last_futures_fwd_price_cents / float(p_food))
+            eff_marg_parcel_val = int(round(marg_parcel_val * (1.0 + 0.35 * (fwd_prem_ratio - 1.0))))
+
+        if eff_marg_parcel_val > int(1.05 * clear_cost_cents):
             for ff_ag in sorted(
                 [x for x in self.firms.values() if x.sector == "FOOD" and x.illiquid_streak == 0],
                 key=lambda x: self.ledger.get(x.fid, "deposit"),
@@ -5278,7 +5891,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     ff_ag.land_owned += dp_f
                     self.cultivated_land += dp_f
 
-            if marg_parcel_val > int(1.08 * clear_cost_cents) and cleared_parcels_q < max_clear_q - 0.02:
+            if eff_marg_parcel_val > int(1.08 * clear_cost_cents) and cleared_parcels_q < max_clear_q - 0.02:
                 land_dev_cands = sorted(
                     [c for c in self.citizens.values() if c.alive and self.ledger.get(c.hid, "deposit") > 2_800_00],
                     key=lambda x: (x.land_parcels > 0, self.ledger.get(x.hid, "deposit")),
@@ -5327,6 +5940,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         for f in list(self.firms.values()):
             f.age_qtrs += 1
+            f.rev_history_40q.append(int(firm_rev.get(f.fid, 0)))
+            if len(f.rev_history_40q) > 40:
+                del f.rev_history_40q[:-40]
             ending_inv_before_reset = f.inventory
             ending_inv_map[f.fid] = ending_inv_before_reset
             # Un-censor demand observation when stocked out (isolate FINANCE_BIZ consulting service demand from commodity grain resales)
@@ -5499,16 +6115,28 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     )
                 )
                 if is_bankrupt:
-                    fdic_bailout_cents += self._close_firm_sfc(f, p_struct_u, p_mach, mach_sellers, p_food=p_food)
+                    fdic_bailout_cents += self._close_firm_sfc(
+                        f, p_struct_u, p_mach, mach_sellers, p_food=p_food, firm_wages_paid=firm_wages_paid
+                    )
                     firm_defaults += 1
-                    firm_liquidations += 1
+                    if f.fid not in self.firms:
+                        firm_liquidations += 1
                     closed_now = True
 
             # Close ANY debt-free (or indebted) ghost zombie firm after >= 2 consecutive idle quarters (past startup quarter)
             if (not closed_now) and f.age_qtrs >= 2 and f.idle_streak >= 2:
-                fdic_bailout_cents += self._close_firm_sfc(f, p_struct_u, p_mach, mach_sellers, p_food=p_food)
-                self.last_ghost_closures += 1
-                firm_liquidations += 1
+                fdic_bailout_cents += self._close_firm_sfc(
+                    f, p_struct_u, p_mach, mach_sellers, p_food=p_food, firm_wages_paid=firm_wages_paid
+                )
+                if f.fid not in self.firms:
+                    self.last_ghost_closures += 1
+                    firm_liquidations += 1
+
+        self.last_salvage_recovery_pct = (
+            round(100.0 * self.last_salvage_proceeds_cents / float(self.last_salvage_book_cents), 1)
+            if self.last_salvage_book_cents > 0
+            else 0.0
+        )
 
         # Update corporate bond default loss EMA so yields endogenously price credit risk
         if total_corp_bonds_start > 0:
@@ -5527,7 +6155,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             grain_cogs_f = firm_grain_cogs.get(f.fid, 0)
             grain_spoil_f = firm_grain_spoil_loss.get(f.fid, 0)
             int_due = firm_int_due.get(f.fid, 0)
-            depr_cents = int(round(f.structures * DEPR_STRUCT * p_struct_u + f.machinery * DEPR_MACH * p_mach))
+            depr_cents = int(round(f.structures * self.depr_struct * p_struct_u + f.machinery * self.depr_mach * p_mach))
             profit = firm_rev.get(f.fid, 0) - wage_bill - b2b_cost - grain_cogs_f - grain_spoil_f - int_due - depr_cents
 
             # Include working capital (inventory value + merchant grain storage + operating cash) in asset_val for realistic ROA/ROI
@@ -6233,6 +6861,19 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "eff_tax_q5_pct": eff_tax_q5_pct,
             "tax_q5_minus_q1_pp": tax_q5_minus_q1_pp,
             "specialist_work_hours_avg": specialist_work_hours_avg,
+            "rd_divide_by_capital": bool(getattr(self, "rd_divide_by_capital", False)),
+            "use_bea_depreciation": bool(getattr(self, "use_bea_depreciation", True)),
+            "enable_grain_futures": bool(getattr(self, "enable_grain_futures", True)),
+            "enable_going_concern_ma": bool(getattr(self, "enable_going_concern_ma", True)),
+            "futures_contracts_cnt": int(self.last_futures_contracts_cnt),
+            "futures_qty_u": round(self.last_futures_qty_u, 2),
+            "futures_fwd_price_usd": round(self.last_futures_fwd_price_cents / 100.0, 2),
+            "futures_adv_k": round(self.last_futures_adv_cents / 100_000.0, 2),
+            "futures_deliv_u": round(self.last_futures_deliv_u, 2),
+            "going_concern_firm_acqs": int(self.last_going_concern_firm_acqs),
+            "going_concern_indiv_acqs": int(self.last_going_concern_indiv_acqs),
+            "multi_buyer_liq_buyers": int(self.last_multi_buyer_liq_buyers),
+            "salvage_recovery_pct": round(self.last_salvage_recovery_pct, 1),
         }
         self.history.append(state)
         return state, diag
@@ -6270,6 +6911,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             else:
                 assert f.grain_stock == 0.0, f"Non-FINANCE_BIZ firm {f.fid} holds grain_stock={f.grain_stock}!"
         assert getattr(self, "fed_gold_oz", 0.0) >= -1e-9, f"Negative fed_gold_oz={self.fed_gold_oz}!"
+        for fc in getattr(self, "open_futures", ()):
+            assert fc["farm_fid"] in self.firms, f"Open futures references liquidated farm {fc['farm_fid']}!"
+            assert fc["dealer_fid"] in self.firms, f"Open futures references liquidated dealer {fc['dealer_fid']}!"
         if self.monetary_regime == "gold_standard":
             for b in self.banks:
                 assert self.ledger.get(b, "reserves") >= 0, (
