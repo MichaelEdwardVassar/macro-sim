@@ -489,8 +489,10 @@ class ClosedMacroEconomyV50:
         food_price_extrapolation: bool = False,
         tax_progressivity: float = 1.0,
         rd_divide_by_capital: bool = False,
+        rd_power_mult: float = 1.0,
         use_bea_depreciation: bool = True,
         enable_grain_futures: bool = True,
+        enable_deep_futures: bool = False,
         enable_going_concern_ma: bool = True,
         enable_dynamic_banking: bool = True,
         init_banks: Optional[int] = None,
@@ -542,8 +544,10 @@ class ClosedMacroEconomyV50:
         self.food_price_extrapolation: bool = bool(food_price_extrapolation)
         self.tax_progressivity: float = max(-0.5, min(2.5, float(tax_progressivity)))
         self.rd_divide_by_capital: bool = bool(rd_divide_by_capital)
+        self.rd_power_mult: float = max(0.0, min(3.0, float(rd_power_mult)))
         self.use_bea_depreciation: bool = bool(use_bea_depreciation)
         self.enable_grain_futures: bool = bool(enable_grain_futures)
+        self.enable_deep_futures: bool = bool(enable_deep_futures)
         self.enable_going_concern_ma: bool = bool(enable_going_concern_ma)
         self.enable_dynamic_banking: bool = bool(enable_dynamic_banking)
         if not self.enable_dynamic_banking:
@@ -2503,12 +2507,20 @@ class ClosedMacroEconomyV50:
         real_rd_units = rd_spend_cents / max(1, rd_unit_cost_cents)
         if getattr(self, "rd_divide_by_capital", False):
             scale_norm = max(12.0, f.structures + f.machinery)
+            f.last_rd_intensity = real_rd_units / scale_norm
+            s = f.sector
+            # Jones (1995) smooth frontier difficulty: prevents explosive runaway while keeping steady century-scale TFP growth
+            delta_rd = (0.020 * f.last_rd_intensity) / (1.0 + 0.45 * self.intra_frontier[s])
         else:
             scale_norm = RD_FIXED_SCALE_NORM
-        f.last_rd_intensity = real_rd_units / scale_norm
-        s = f.sector
-        # Jones (1995) smooth frontier difficulty: prevents explosive runaway while keeping steady century-scale TFP growth
-        delta_rd = (0.020 * f.last_rd_intensity) / (1.0 + 0.45 * self.intra_frontier[s])
+            f.last_rd_intensity = real_rd_units / scale_norm
+            s = f.sector
+            rd_pm = float(getattr(self, "rd_power_mult", 1.0))
+            # Jones (1995) smooth frontier difficulty: prevents explosive runaway while keeping steady century-scale TFP growth
+            if rd_pm == 1.0:
+                delta_rd = (0.020 * f.last_rd_intensity) / (1.0 + 0.45 * self.intra_frontier[s])
+            else:
+                delta_rd = (0.020 * rd_pm * f.last_rd_intensity) / (1.0 + 0.45 * self.intra_frontier[s])
 
         f.intra_know[s] += delta_rd
         if f.intra_know[s] > self.intra_frontier[s]:

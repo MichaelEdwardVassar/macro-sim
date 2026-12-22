@@ -171,8 +171,10 @@ def _format_policy_desc(
     food_price_extrapolation: Optional[bool] = None,
     tax_progressivity: Optional[float] = None,
     rd_divide_by_capital: Optional[bool] = None,
+    rd_power_mult: Optional[float] = None,
     use_bea_depreciation: Optional[bool] = None,
     enable_grain_futures: Optional[bool] = None,
+    enable_deep_futures: Optional[bool] = None,
     enable_going_concern_ma: Optional[bool] = None,
     enable_dynamic_banking: Optional[bool] = None,
     init_banks: Optional[int] = None,
@@ -248,10 +250,14 @@ def _format_policy_desc(
         parts.append(f"TaxProg={tp_v:.2f}({tp_tag})" if tp_tag else f"TaxProg={tp_v:.2f}")
     if rd_divide_by_capital is True:
         parts.append("RD/K(Legacy)")
+    elif rd_power_mult is not None and abs(float(rd_power_mult) - 1.0) > 1e-6:
+        parts.append(f"R&D={int(round(float(rd_power_mult) * 100))}%")
     if use_bea_depreciation is False:
         parts.append("Depr(Legacy)")
     if enable_grain_futures is False:
         parts.append("Futures(Off)")
+    elif enable_deep_futures is True:
+        parts.append("DeepFutures(3q)")
     if enable_going_concern_ma is False:
         parts.append("M&A(Off)")
     if enable_dynamic_banking is False:
@@ -305,8 +311,10 @@ def collect_simulation_telemetry(
     food_price_extrapolation: Optional[bool] = None,
     tax_progressivity: Optional[float] = None,
     rd_divide_by_capital: Optional[bool] = None,
+    rd_power_mult: Optional[float] = None,
     use_bea_depreciation: Optional[bool] = None,
     enable_grain_futures: Optional[bool] = None,
+    enable_deep_futures: Optional[bool] = None,
     enable_going_concern_ma: Optional[bool] = None,
     enable_dynamic_banking: Optional[bool] = None,
     init_banks: Optional[int] = None,
@@ -382,11 +390,15 @@ def collect_simulation_telemetry(
                 sim.tax_progressivity = max(-0.5, min(2.5, float(tax_progressivity)))
             if rd_divide_by_capital is not None:
                 sim.rd_divide_by_capital = bool(rd_divide_by_capital)
+            if rd_power_mult is not None:
+                sim.rd_power_mult = max(0.0, min(3.0, float(rd_power_mult)))
             if use_bea_depreciation is not None:
                 sim.use_bea_depreciation = bool(use_bea_depreciation)
                 sim._sync_depreciation_rates()
             if enable_grain_futures is not None:
                 sim.enable_grain_futures = bool(enable_grain_futures)
+            if enable_deep_futures is not None:
+                sim.enable_deep_futures = bool(enable_deep_futures)
             if enable_going_concern_ma is not None:
                 sim.enable_going_concern_ma = bool(enable_going_concern_ma)
             if enable_dynamic_banking is not None:
@@ -421,7 +433,7 @@ def collect_simulation_telemetry(
                 monetary_regime, monetary_target_pct, sterilize_ior,
                 gold_cover_pct, gold_mining_mode, gold_hoarding_runs, gold_shock_mode,
                 staple_pantry_mult, food_price_extrapolation, tax_progressivity,
-                rd_divide_by_capital, use_bea_depreciation, enable_grain_futures, enable_going_concern_ma,
+                rd_divide_by_capital, rd_power_mult, use_bea_depreciation, enable_grain_futures, enable_deep_futures, enable_going_concern_ma,
                 enable_dynamic_banking, enable_smooth_fiscal_school, enable_gig_clearing, enable_organic_dynamics,
             )
         ):
@@ -448,8 +460,10 @@ def collect_simulation_telemetry(
                 food_price_extrapolation=food_price_extrapolation,
                 tax_progressivity=tax_progressivity,
                 rd_divide_by_capital=rd_divide_by_capital,
+                rd_power_mult=rd_power_mult,
                 use_bea_depreciation=use_bea_depreciation,
                 enable_grain_futures=enable_grain_futures,
+                enable_deep_futures=enable_deep_futures,
                 enable_going_concern_ma=enable_going_concern_ma,
                 enable_dynamic_banking=enable_dynamic_banking,
                 enable_smooth_fiscal_school=enable_smooth_fiscal_school,
@@ -483,8 +497,10 @@ def collect_simulation_telemetry(
             food_price_extrapolation=bool(food_price_extrapolation) if food_price_extrapolation is not None else False,
             tax_progressivity=max(-0.5, min(2.5, float(tax_progressivity))) if tax_progressivity is not None else 1.0,
             rd_divide_by_capital=bool(rd_divide_by_capital) if rd_divide_by_capital is not None else False,
+            rd_power_mult=max(0.0, min(3.0, float(rd_power_mult))) if rd_power_mult is not None else 1.0,
             use_bea_depreciation=bool(use_bea_depreciation) if use_bea_depreciation is not None else True,
             enable_grain_futures=bool(enable_grain_futures) if enable_grain_futures is not None else True,
+            enable_deep_futures=bool(enable_deep_futures) if enable_deep_futures is not None else False,
             enable_going_concern_ma=bool(enable_going_concern_ma) if enable_going_concern_ma is not None else True,
             enable_dynamic_banking=bool(enable_dynamic_banking) if enable_dynamic_banking is not None else True,
             init_banks=int(init_banks) if init_banks is not None else None,
@@ -721,11 +737,18 @@ def collect_simulation_telemetry(
                 "mean_pantry_perish_u": diag.get("mean_pantry_perish_u", round(hh_pantry_perish / max(1, n_adults), 4)),
                 "exp_food_p_growth_q_pct": diag.get("exp_food_p_growth_q_pct", 0.0),
                 "enable_grain_futures": bool(diag.get("enable_grain_futures", getattr(sim, "enable_grain_futures", True))),
+                "enable_deep_futures": bool(diag.get("enable_deep_futures", getattr(sim, "enable_deep_futures", False))),
                 "futures_contracts_cnt": int(diag.get("futures_contracts_cnt", 0)),
                 "futures_qty_u": diag.get("futures_qty_u", 0.0),
                 "futures_fwd_price_usd": diag.get("futures_fwd_price_usd", 0.0),
                 "futures_adv_k": diag.get("futures_adv_k", 0.0),
                 "futures_deliv_u": diag.get("futures_deliv_u", 0.0),
+                "merchant_grain_qtrs_cover": diag.get("merchant_grain_qtrs_cover", 0.0),
+                "futures_open_backlog_u": diag.get("futures_open_backlog_u", 0.0),
+                "merchant_grain_sell_markup": diag.get("merchant_grain_sell_markup", 0.0),
+                "merchant_grain_profit_k": diag.get("merchant_grain_profit_k", 0.0),
+                "supply_famine_flag": bool(diag.get("supply_famine_flag", False)),
+                "entitlement_famine_flag": bool(diag.get("entitlement_famine_flag", False)),
                 "max_land_clear_q": diag.get("max_land_clear_q", round(math.sqrt(max(1.0, sim.cultivated_land)), 2)),
                 "mean_nutrition": round(sum(nutr_vals) / max(1, len(nutr_vals)), 3),
                 "cultivated_land": diag.get("cultivated_land_parcels", round(sim.cultivated_land, 2)),
@@ -869,8 +892,10 @@ def collect_simulation_telemetry(
             },
             "realism": {
                 "rd_divide_by_capital": bool(diag.get("rd_divide_by_capital", getattr(sim, "rd_divide_by_capital", False))),
+                "rd_power_mult": round(float(diag.get("rd_power_mult", getattr(sim, "rd_power_mult", 1.0))), 4),
                 "use_bea_depreciation": bool(diag.get("use_bea_depreciation", getattr(sim, "use_bea_depreciation", True))),
                 "enable_grain_futures": bool(diag.get("enable_grain_futures", getattr(sim, "enable_grain_futures", True))),
+                "enable_deep_futures": bool(diag.get("enable_deep_futures", getattr(sim, "enable_deep_futures", False))),
                 "enable_going_concern_ma": bool(diag.get("enable_going_concern_ma", getattr(sim, "enable_going_concern_ma", True))),
                 "going_concern_firm_acqs": int(diag.get("going_concern_firm_acqs", 0)),
                 "going_concern_indiv_acqs": int(diag.get("going_concern_indiv_acqs", 0)),
@@ -952,8 +977,10 @@ def collect_simulation_telemetry(
         food_price_extrapolation=bool(getattr(sim, "food_price_extrapolation", False)),
         tax_progressivity=round(float(getattr(sim, "tax_progressivity", 1.0)), 3),
         rd_divide_by_capital=bool(getattr(sim, "rd_divide_by_capital", False)),
+        rd_power_mult=round(float(getattr(sim, "rd_power_mult", 1.0)), 4),
         use_bea_depreciation=bool(getattr(sim, "use_bea_depreciation", True)),
         enable_grain_futures=bool(getattr(sim, "enable_grain_futures", True)),
+        enable_deep_futures=bool(getattr(sim, "enable_deep_futures", False)),
         enable_going_concern_ma=bool(getattr(sim, "enable_going_concern_ma", True)),
         enable_dynamic_banking=bool(getattr(sim, "enable_dynamic_banking", True)),
         init_banks=int(getattr(sim, "init_banks", len(sim.banks))),
@@ -983,8 +1010,10 @@ def collect_simulation_telemetry(
         "food_price_extrapolation": bool(getattr(sim, "food_price_extrapolation", False)),
         "tax_progressivity": round(float(getattr(sim, "tax_progressivity", 1.0)), 3),
         "rd_divide_by_capital": bool(getattr(sim, "rd_divide_by_capital", False)),
+        "rd_power_mult": round(float(getattr(sim, "rd_power_mult", 1.0)), 4),
         "use_bea_depreciation": bool(getattr(sim, "use_bea_depreciation", True)),
         "enable_grain_futures": bool(getattr(sim, "enable_grain_futures", True)),
+        "enable_deep_futures": bool(getattr(sim, "enable_deep_futures", False)),
         "enable_going_concern_ma": bool(getattr(sim, "enable_going_concern_ma", True)),
         "enable_dynamic_banking": bool(getattr(sim, "enable_dynamic_banking", True)),
         "init_banks": int(getattr(sim, "init_banks", len(sim.banks))),
@@ -1158,9 +1187,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <input id="beaDeprToggle" type="checkbox" checked class="accent-[var(--primary)]" />
             <span>BEA Depreciation</span>
           </label>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Pre-harvest agricultural grain futures: FINANCE_BIZ dealers lock 1q forward grain contracts with 50% cash advances before farm hiring, taking physical delivery at harvest.">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Pre-harvest agricultural grain futures: FINANCE_BIZ dealers lock forward grain contracts with cash advances before farm hiring, taking physical delivery at harvest.">
             <input id="grainFuturesToggle" type="checkbox" checked class="accent-[var(--primary)]" />
             <span>Grain Futures</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" id="deepFuturesWrap" title="Joseph-in-Egypt Deep Futures: 1–4 quarter forward curve, 3-quarter strategic grain reserves, 70%-LTV leveraged bank warehouse loans, uncapped drought scarcity clearing, and household crisis T-bill/bond/credit liquidity.">
+            <input id="deepFuturesToggle" type="checkbox" class="accent-[var(--primary)]" />
+            <span>Deep Uncapped Futures</span>
           </label>
           <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Distressed Going-Concern M&A (peer firm absorption or individual Sec. 363 turnaround at max(50% book, 35% 10y rev)) + Multi-Buyer Liquidation Auction.">
             <input id="goingConcernMaToggle" type="checkbox" checked class="accent-[var(--primary)]" />
@@ -1171,6 +1204,19 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <button type="button" id="realismV58Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v5.8</button>
             <button type="button" id="realismLegacyBtn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] text-[11px] font-medium cursor-pointer">v5.7 Legacy</button>
           </div>
+        </div>
+        <!-- Non-Rival R&D Power Multiplier Calibration Slider (0.10–1.50) + Presets (25%, 50%, 75%, 100%) -->
+        <div class="flex flex-wrap items-center gap-2 text-xs pt-1.5 border-t border-[var(--border)]/60" id="rdPowerBar">
+          <span class="font-semibold text-[var(--muted-foreground)] shrink-0">R&amp;D Power:</span>
+          <input id="rdPowerSlider" type="range" min="0.10" max="1.50" step="0.05" value="1.00" class="w-28 sm:w-36 accent-[var(--primary)] cursor-pointer" />
+          <span id="rdPowerVal" class="font-mono font-semibold tabular-nums px-2 py-0.5 rounded-md bg-[var(--secondary)] border border-[var(--border)]">100%</span>
+          <div class="inline-flex flex-wrap items-center gap-1" id="rdPowerPresets">
+            <button type="button" data-rdp="0.25" class="rdp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">25%</button>
+            <button type="button" data-rdp="0.50" class="rdp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">50%</button>
+            <button type="button" data-rdp="0.75" class="rdp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">75%</button>
+            <button type="button" data-rdp="1.00" class="rdp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">100%</button>
+          </div>
+          <span id="rdPowerHint" class="font-mono text-[11px] text-[var(--muted-foreground)] ml-auto">Non-rival R&amp;D power 1.00× (v5.9 default)</span>
         </div>
         <!-- v5.9 Stage 2 First-Principles Structural Realism & Town Scale (Default ON; toggleable to reproduce v5.8 bit-for-bit) -->
         <div class="flex flex-wrap items-center gap-2 text-xs pt-1.5 border-t border-[var(--border)]/60" id="realismStage2Bar">
@@ -1557,10 +1603,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const baseTp = (dBase.diag && dBase.diag.tax_progressivity !== undefined) ? dBase.diag.tax_progressivity : ((baseB.branch_meta && baseB.branch_meta.tax_progressivity !== undefined) ? baseB.branch_meta.tax_progressivity : 1.0);
         const actRdLeg = Boolean((dAct.diag && dAct.diag.rd_divide_by_capital !== undefined) ? dAct.diag.rd_divide_by_capital : (actB.branch_meta && actB.branch_meta.rd_divide_by_capital));
         const baseRdLeg = Boolean((dBase.diag && dBase.diag.rd_divide_by_capital !== undefined) ? dBase.diag.rd_divide_by_capital : (baseB.branch_meta && baseB.branch_meta.rd_divide_by_capital));
+        const actRdPow = (dAct.diag && dAct.diag.rd_power_mult !== undefined) ? Number(dAct.diag.rd_power_mult) : ((actB.branch_meta && actB.branch_meta.rd_power_mult !== undefined) ? Number(actB.branch_meta.rd_power_mult) : 1.0);
+        const baseRdPow = (dBase.diag && dBase.diag.rd_power_mult !== undefined) ? Number(dBase.diag.rd_power_mult) : ((baseB.branch_meta && baseB.branch_meta.rd_power_mult !== undefined) ? Number(baseB.branch_meta.rd_power_mult) : 1.0);
         const actBea = (dAct.diag && dAct.diag.use_bea_depreciation !== undefined) ? Boolean(dAct.diag.use_bea_depreciation) : ((actB.branch_meta && actB.branch_meta.use_bea_depreciation !== undefined) ? Boolean(actB.branch_meta.use_bea_depreciation) : true);
         const baseBea = (dBase.diag && dBase.diag.use_bea_depreciation !== undefined) ? Boolean(dBase.diag.use_bea_depreciation) : ((baseB.branch_meta && baseB.branch_meta.use_bea_depreciation !== undefined) ? Boolean(baseB.branch_meta.use_bea_depreciation) : true);
         const actFut = (dAct.diag && dAct.diag.enable_grain_futures !== undefined) ? Boolean(dAct.diag.enable_grain_futures) : ((actB.branch_meta && actB.branch_meta.enable_grain_futures !== undefined) ? Boolean(actB.branch_meta.enable_grain_futures) : true);
         const baseFut = (dBase.diag && dBase.diag.enable_grain_futures !== undefined) ? Boolean(dBase.diag.enable_grain_futures) : ((baseB.branch_meta && baseB.branch_meta.enable_grain_futures !== undefined) ? Boolean(baseB.branch_meta.enable_grain_futures) : true);
+        const actDeepFut = Boolean((dAct.diag && dAct.diag.enable_deep_futures !== undefined) ? dAct.diag.enable_deep_futures : (actB.branch_meta && actB.branch_meta.enable_deep_futures));
+        const baseDeepFut = Boolean((dBase.diag && dBase.diag.enable_deep_futures !== undefined) ? dBase.diag.enable_deep_futures : (baseB.branch_meta && baseB.branch_meta.enable_deep_futures));
         const actMa = (dAct.diag && dAct.diag.enable_going_concern_ma !== undefined) ? Boolean(dAct.diag.enable_going_concern_ma) : ((actB.branch_meta && actB.branch_meta.enable_going_concern_ma !== undefined) ? Boolean(actB.branch_meta.enable_going_concern_ma) : true);
         const baseMa = (dBase.diag && dBase.diag.enable_going_concern_ma !== undefined) ? Boolean(dBase.diag.enable_going_concern_ma) : ((baseB.branch_meta && baseB.branch_meta.enable_going_concern_ma !== undefined) ? Boolean(baseB.branch_meta.enable_going_concern_ma) : true);
         const actDynB = (dAct.diag && dAct.diag.enable_dynamic_banking !== undefined) ? Boolean(dAct.diag.enable_dynamic_banking) : ((actB.branch_meta && actB.branch_meta.enable_dynamic_banking !== undefined) ? Boolean(actB.branch_meta.enable_dynamic_banking) : true);
@@ -1575,8 +1625,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const baseAd0 = (dBase.diag && dBase.diag.init_adults) || (baseB.branch_meta && baseB.branch_meta.init_adults) || 1000;
         const rDiffParts = [];
         if (actRdLeg !== baseRdLeg) rDiffParts.push(`R&D ${actRdLeg ? 'Legacy/K' : 'Non-Rival'}`);
+        if (Math.abs(actRdPow - baseRdPow) > 1e-6) rDiffParts.push(`R&D Power ${Math.round(actRdPow * 100)}% vs ${Math.round(baseRdPow * 100)}%`);
         if (actBea !== baseBea) rDiffParts.push(`BEA ${actBea ? 'ON' : 'OFF'}`);
         if (actFut !== baseFut) rDiffParts.push(`Futures ${actFut ? 'ON' : 'OFF'}`);
+        if (actDeepFut !== baseDeepFut) rDiffParts.push(`DeepFut ${actDeepFut ? 'ON(3q)' : 'OFF'}`);
         if (actMa !== baseMa) rDiffParts.push(`M&A ${actMa ? 'ON' : 'OFF'}`);
         if (actDynB !== baseDynB) rDiffParts.push(`DynBanks ${actDynB ? 'ON' : 'OFF'}`);
         if (actSch !== baseSch) rDiffParts.push(`SchoolFisc ${actSch ? 'ON' : 'OFF'}`);
@@ -1972,7 +2024,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               ],
               branchMetricFn: x => x.food.merchant_grain_sold || 0,
               yFmt: v => fmtNum(v, 0)
-            }), `Q${d.q}: Buy=${fmtNum(d.food.merchant_grain_bought || 0, 1)}u | Sell=${fmtNum(d.food.merchant_grain_sold || 0, 1)}u | Futures=${d.food.futures_contracts_cnt ?? (d.diag && d.diag.futures_contracts_cnt) ?? 0} (${fmtNum(d.food.futures_deliv_u ?? (d.diag && d.diag.futures_deliv_u) ?? 0, 1)}u @ $${fmtNum(d.food.futures_fwd_price_usd ?? (d.diag && d.diag.futures_fwd_price_usd) ?? 0, 2)}) | Extrap1q=${(d.food.food_price_extrapolation || (d.diag && d.diag.food_price_extrapolation)) ? 'ON' : 'OFF'}`)}
+            }), `Q${d.q}: Buy=${fmtNum(d.food.merchant_grain_bought || 0, 1)}u | Sell=${fmtNum(d.food.merchant_grain_sold || 0, 1)}u | Cover=${fmtNum(d.food.merchant_grain_qtrs_cover ?? (d.diag && d.diag.merchant_grain_qtrs_cover) ?? 0, 2)}q | Backlog=${fmtNum(d.food.futures_open_backlog_u ?? (d.diag && d.diag.futures_open_backlog_u) ?? 0, 0)}u | Mkup=${fmtNum(d.food.merchant_grain_sell_markup ?? (d.diag && d.diag.merchant_grain_sell_markup) ?? 0, 2)}× | GrainP&L=$${fmtNum(d.food.merchant_grain_profit_k ?? (d.diag && d.diag.merchant_grain_profit_k) ?? 0, 1)}k`)}
+            ${card('Warehouse Strategic Cover (Quarters), Multi-Qtr Backlog & Scarcity Markup', makeSvgChart({
+              series: [
+                { label: 'Warehouse Cover (qtrs)', values: Q.map(x => x.food.merchant_grain_qtrs_cover ?? (x.diag && x.diag.merchant_grain_qtrs_cover) ?? 0), color: c2 },
+                { label: 'Scarcity Clearing Markup (×)', values: Q.map(x => x.food.merchant_grain_sell_markup ?? (x.diag && x.diag.merchant_grain_sell_markup) ?? 0), color: c4 }
+              ],
+              branchMetricFn: x => x.food.merchant_grain_qtrs_cover ?? (x.diag && x.diag.merchant_grain_qtrs_cover) ?? 0,
+              yFmt: v => fmtNum(v, 2)
+            }), `Mode: ${(d.food.enable_deep_futures || (d.diag && d.diag.enable_deep_futures)) ? 'Deep Uncapped (3q, 1–4q Fwd)' : ((d.food.enable_grain_futures ?? true) ? 'Stage-1 (1q, Cap 1.04×)' : 'No Futures')} | SupplyFamine=${(d.food.supply_famine_flag || (d.diag && d.diag.supply_famine_flag)) ? 'YES' : 'no'} | EntitlementFamine=${(d.food.entitlement_famine_flag || (d.diag && d.diag.entitlement_famine_flag)) ? 'YES' : 'no'}`)}
             ${card(`Nutrition Distribution at Q${d.q} (${d.pop.adults} Adults)`, `<div class="space-y-2.5">${nutrBars}</div>`, `${d.food.farms} active farms | Farm Inv P:${fmtNum(d.food.farm_perish_inv || 0, 0)} / S:${fmtNum(d.food.farm_staple_inv || 0, 0)}`)}
             ${card('Farm Labor, Food Buffer Inventory & Farm Count', makeSvgChart({
               series: [
@@ -2257,8 +2317,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         ? ` • TaxProg ${fmtNum(tpDisp, 2)}${tpQ5Q1Disp !== null ? ` (Q5−Q1 ${tpQ5Q1Disp >= 0 ? '+' : ''}${fmtNum(tpQ5Q1Disp, 1)}pp)` : ''}`
         : '';
       const rdLegDisp = Boolean((d.diag && d.diag.rd_divide_by_capital !== undefined) ? d.diag.rd_divide_by_capital : (activeB.branch_meta && activeB.branch_meta.rd_divide_by_capital));
+      const rdPowDisp = (d.diag && d.diag.rd_power_mult !== undefined) ? Number(d.diag.rd_power_mult) : ((activeB.branch_meta && activeB.branch_meta.rd_power_mult !== undefined) ? Number(activeB.branch_meta.rd_power_mult) : 1.0);
       const beaDisp = (d.diag && d.diag.use_bea_depreciation !== undefined) ? Boolean(d.diag.use_bea_depreciation) : ((activeB.branch_meta && activeB.branch_meta.use_bea_depreciation !== undefined) ? Boolean(activeB.branch_meta.use_bea_depreciation) : true);
       const futDisp = (d.diag && d.diag.enable_grain_futures !== undefined) ? Boolean(d.diag.enable_grain_futures) : ((activeB.branch_meta && activeB.branch_meta.enable_grain_futures !== undefined) ? Boolean(activeB.branch_meta.enable_grain_futures) : true);
+      const deepFutDisp = Boolean((d.diag && d.diag.enable_deep_futures !== undefined) ? d.diag.enable_deep_futures : (activeB.branch_meta && activeB.branch_meta.enable_deep_futures));
       const maDisp = (d.diag && d.diag.enable_going_concern_ma !== undefined) ? Boolean(d.diag.enable_going_concern_ma) : ((activeB.branch_meta && activeB.branch_meta.enable_going_concern_ma !== undefined) ? Boolean(activeB.branch_meta.enable_going_concern_ma) : true);
       const dynBDisp = (d.diag && d.diag.enable_dynamic_banking !== undefined) ? Boolean(d.diag.enable_dynamic_banking) : ((activeB.branch_meta && activeB.branch_meta.enable_dynamic_banking !== undefined) ? Boolean(activeB.branch_meta.enable_dynamic_banking) : true);
       const schDisp = (d.diag && d.diag.enable_smooth_fiscal_school !== undefined) ? Boolean(d.diag.enable_smooth_fiscal_school) : ((activeB.branch_meta && activeB.branch_meta.enable_smooth_fiscal_school !== undefined) ? Boolean(activeB.branch_meta.enable_smooth_fiscal_school) : true);
@@ -2275,11 +2337,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (!schDisp) legTags.push('OldSch');
       if (!gigDisp) legTags.push('OldGig');
       if (!orgDisp) legTags.push('OldOrg');
-      const v59BadgeStr = legTags.length === 0
+      const rdPowTag = (!rdLegDisp && Math.abs(rdPowDisp - 1.0) > 1e-6) ? ` • R&D ${Math.round(rdPowDisp * 100)}%` : '';
+      const deepFutTag = (futDisp && deepFutDisp) ? ' • DeepFut(3q)' : '';
+      const v59BadgeStr = (legTags.length === 0
         ? ` • v5.9 Realism (${actBanksNow} Banks${ad0Disp !== 1000 ? `, ${ad0Disp}ad` : ''})`
         : ((!dynBDisp && !schDisp && !gigDisp && !orgDisp && !rdLegDisp && beaDisp && futDisp && maDisp)
           ? ' • v5.8 Realism'
-          : ` • Legacy(${legTags.join(',')})`);
+          : ` • Legacy(${legTags.join(',')})`)) + rdPowTag + deepFutTag;
       document.getElementById('regimeLiveBadge').textContent =
         `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}×${tpBadgeStr} • Pantry ${fmtNum(spDisp, 1)}×${feDisp ? ' • FoodExtrap(1q)' : ''}${realDemoDisp ? ' • RealPop(t=0)' : ''}${v59BadgeStr}`;
       updateForkHint(actName, selYear, activeB.summary.years);
@@ -2403,8 +2467,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const tpRaw = parseFloat(document.getElementById('taxProgSlider').value);
       const tpVal = Number.isFinite(tpRaw) ? Math.max(-0.5, Math.min(2.5, tpRaw)) : 1.0;
       const rdDivCap = !document.getElementById('rdFixedToggle').checked;
+      const rdPowRaw = parseFloat(document.getElementById('rdPowerSlider').value);
+      const rdPowVal = Number.isFinite(rdPowRaw) ? Math.max(0.10, Math.min(1.50, rdPowRaw)) : 1.0;
       const useBeaDepr = document.getElementById('beaDeprToggle').checked;
       const enableFut = document.getElementById('grainFuturesToggle').checked;
+      const enableDeepFut = enableFut && document.getElementById('deepFuturesToggle').checked;
       const enableMa = document.getElementById('goingConcernMaToggle').checked;
       const enableDynBanks = document.getElementById('dynBanksToggle').checked;
       const initBanksRaw = parseInt(document.getElementById('initBanksInput').value || '4', 10);
@@ -2434,8 +2501,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         food_price_extrapolation: foodExtrap,
         tax_progressivity: tpVal,
         rd_divide_by_capital: rdDivCap,
+        rd_power_mult: rdPowVal,
         use_bea_depreciation: useBeaDepr,
         enable_grain_futures: enableFut,
+        enable_deep_futures: enableDeepFut,
         enable_going_concern_ma: enableMa,
         enable_dynamic_banking: enableDynBanks,
         init_banks: initBanksVal,
@@ -2527,6 +2596,33 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       });
     }
 
+    function updateRdPowerUI() {
+      const sl = document.getElementById('rdPowerSlider');
+      const raw = parseFloat(sl.value);
+      const rdp = Number.isFinite(raw) ? Math.max(0.10, Math.min(1.50, raw)) : 1.0;
+      const rdFixedOn = document.getElementById('rdFixedToggle').checked;
+      sl.disabled = !rdFixedOn;
+      document.getElementById('rdPowerBar').style.opacity = rdFixedOn ? '1.0' : '0.45';
+      document.getElementById('rdPowerVal').textContent = `${Math.round(rdp * 100)}%`;
+      document.getElementById('rdPowerHint').textContent = rdFixedOn
+        ? `Non-rival R&D power ${rdp.toFixed(2)}×${Math.abs(rdp - 1.0) < 1e-6 ? ' (v5.9 default)' : ''}`
+        : 'Disabled while Legacy R&D/K is active';
+      document.querySelectorAll('.rdp-preset').forEach(btn => {
+        const pv = parseFloat(btn.dataset.rdp);
+        const isOn = Math.abs(pv - rdp) < 1e-6;
+        btn.className = 'rdp-preset px-2 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer ' + (
+          isOn
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
+            : 'border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]'
+        );
+      });
+      const futOn = document.getElementById('grainFuturesToggle').checked;
+      const deepT = document.getElementById('deepFuturesToggle');
+      deepT.disabled = !futOn;
+      if (!futOn) deepT.checked = false;
+      document.getElementById('deepFuturesWrap').style.opacity = futOn ? '1.0' : '0.45';
+    }
+
     function syncMenuControlsUI() {
       const reg = document.getElementById('monRegimeSelect').value;
       const payIor = document.getElementById('payIorToggle').checked;
@@ -2549,6 +2645,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       updateSpendingCouplingUI();
       updateTaxProgUI();
       updateStaplePantryUI();
+      updateRdPowerUI();
       const activeB = BRANCHES[activeBranchIdx];
       const actName = bName(activeB, activeBranchIdx);
       updateForkHint(actName, Math.max(1, Math.floor(curQ / 4)), activeB.summary.years);
@@ -2572,9 +2669,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const spFlag = Math.abs(p.staple_pantry_mult - 2.0) > 1e-6 ? ` --staple-pantry-mult ${p.staple_pantry_mult.toFixed(1)}` : '';
       const feFlag = p.food_price_extrapolation ? ' --food-price-extrapolation' : '';
       const tpFlag = Math.abs(p.tax_progressivity - 1.0) > 1e-6 ? ` --tax-progressivity ${p.tax_progressivity.toFixed(2)}` : '';
-      const rdFlag = p.rd_divide_by_capital ? ' --rd-divide-by-capital' : '';
+      const rdFlag = p.rd_divide_by_capital
+        ? ' --rd-divide-by-capital'
+        : (Math.abs(p.rd_power_mult - 1.0) > 1e-6 ? ` --rd-power-mult ${p.rd_power_mult.toFixed(2)}` : '');
       const beaFlag = !p.use_bea_depreciation ? ' --no-use-bea-depreciation' : '';
-      const futFlag = !p.enable_grain_futures ? ' --no-enable-grain-futures' : '';
+      const futFlag = !p.enable_grain_futures ? ' --no-enable-grain-futures' : (p.enable_deep_futures ? ' --enable-deep-futures' : '');
       const maFlag = !p.enable_going_concern_ma ? ' --no-enable-going-concern-ma' : '';
       const dynBFlag = !p.enable_dynamic_banking ? ' --no-enable-dynamic-banking' : (p.init_banks !== (p.init_adults >= 2500 ? 6 : 4) ? ` --init-banks ${p.init_banks}` : '');
       const schFlag = !p.enable_smooth_fiscal_school ? ' --no-enable-smooth-fiscal-school' : '';
@@ -2628,7 +2727,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       syncMenuControlsUI();
     });
     document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
-    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'beaDeprToggle', 'grainFuturesToggle', 'goingConcernMaToggle', 'dynBanksToggle', 'initBanksInput', 'smoothFiscSchoolToggle', 'gigClearingToggle', 'organicDynToggle', 'initAdultsSelect'].forEach(id => {
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'rdPowerSlider', 'beaDeprToggle', 'grainFuturesToggle', 'deepFuturesToggle', 'goingConcernMaToggle', 'dynBanksToggle', 'initBanksInput', 'smoothFiscSchoolToggle', 'gigClearingToggle', 'organicDynToggle', 'initAdultsSelect'].forEach(id => {
       document.getElementById(id).addEventListener('change', syncMenuControlsUI);
       document.getElementById(id).addEventListener('input', syncMenuControlsUI);
     });
@@ -2641,8 +2740,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     });
     document.getElementById('realismV59Btn').addEventListener('click', () => {
       document.getElementById('rdFixedToggle').checked = true;
+      document.getElementById('rdPowerSlider').value = '1.00';
       document.getElementById('beaDeprToggle').checked = true;
       document.getElementById('grainFuturesToggle').checked = true;
+      document.getElementById('deepFuturesToggle').checked = false;
       document.getElementById('goingConcernMaToggle').checked = true;
       document.getElementById('dynBanksToggle').checked = true;
       document.getElementById('smoothFiscSchoolToggle').checked = true;
@@ -2652,8 +2753,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     });
     document.getElementById('realismV58Btn').addEventListener('click', () => {
       document.getElementById('rdFixedToggle').checked = true;
+      document.getElementById('rdPowerSlider').value = '1.00';
       document.getElementById('beaDeprToggle').checked = true;
       document.getElementById('grainFuturesToggle').checked = true;
+      document.getElementById('deepFuturesToggle').checked = false;
       document.getElementById('goingConcernMaToggle').checked = true;
       document.getElementById('dynBanksToggle').checked = false;
       document.getElementById('smoothFiscSchoolToggle').checked = false;
@@ -2663,8 +2766,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     });
     document.getElementById('realismLegacyBtn').addEventListener('click', () => {
       document.getElementById('rdFixedToggle').checked = false;
+      document.getElementById('rdPowerSlider').value = '1.00';
       document.getElementById('beaDeprToggle').checked = false;
       document.getElementById('grainFuturesToggle').checked = false;
+      document.getElementById('deepFuturesToggle').checked = false;
       document.getElementById('goingConcernMaToggle').checked = false;
       document.getElementById('dynBanksToggle').checked = false;
       document.getElementById('smoothFiscSchoolToggle').checked = false;
@@ -2687,6 +2792,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     document.querySelectorAll('.sp-preset').forEach(btn => {
       btn.addEventListener('click', () => {
         document.getElementById('staplePantrySlider').value = btn.dataset.sp;
+        syncMenuControlsUI();
+      });
+    });
+    document.querySelectorAll('.rdp-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('rdFixedToggle').checked = true;
+        document.getElementById('rdPowerSlider').value = btn.dataset.rdp;
         syncMenuControlsUI();
       });
     });
@@ -2724,18 +2836,26 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const initRdDiv = (initB && initB.branch_meta && initB.branch_meta.rd_divide_by_capital !== undefined)
         ? Boolean(initB.branch_meta.rd_divide_by_capital)
         : Boolean(lastDInit.rd_divide_by_capital);
+      const initRdPow = (initB && initB.branch_meta && initB.branch_meta.rd_power_mult !== undefined)
+        ? Number(initB.branch_meta.rd_power_mult)
+        : (lastDInit.rd_power_mult !== undefined ? Number(lastDInit.rd_power_mult) : 1.0);
       const initBea = (initB && initB.branch_meta && initB.branch_meta.use_bea_depreciation !== undefined)
         ? Boolean(initB.branch_meta.use_bea_depreciation)
         : (lastDInit.use_bea_depreciation !== undefined ? Boolean(lastDInit.use_bea_depreciation) : true);
       const initFut = (initB && initB.branch_meta && initB.branch_meta.enable_grain_futures !== undefined)
         ? Boolean(initB.branch_meta.enable_grain_futures)
         : (lastDInit.enable_grain_futures !== undefined ? Boolean(lastDInit.enable_grain_futures) : true);
+      const initDeepFut = (initB && initB.branch_meta && initB.branch_meta.enable_deep_futures !== undefined)
+        ? Boolean(initB.branch_meta.enable_deep_futures)
+        : Boolean(lastDInit.enable_deep_futures);
       const initMa = (initB && initB.branch_meta && initB.branch_meta.enable_going_concern_ma !== undefined)
         ? Boolean(initB.branch_meta.enable_going_concern_ma)
         : (lastDInit.enable_going_concern_ma !== undefined ? Boolean(lastDInit.enable_going_concern_ma) : true);
       document.getElementById('rdFixedToggle').checked = !initRdDiv;
+      document.getElementById('rdPowerSlider').value = String(initRdPow.toFixed(2));
       document.getElementById('beaDeprToggle').checked = initBea;
       document.getElementById('grainFuturesToggle').checked = initFut;
+      document.getElementById('deepFuturesToggle').checked = initFut && initDeepFut;
       document.getElementById('goingConcernMaToggle').checked = initMa;
       const initDynB = (initB && initB.branch_meta && initB.branch_meta.enable_dynamic_banking !== undefined)
         ? Boolean(initB.branch_meta.enable_dynamic_banking)
@@ -3012,6 +3132,18 @@ def main() -> None:
         help="Enable pre-harvest agricultural grain futures contracting & 50%% advances (default: True on fresh runs; inherited on fork)",
     )
     parser.add_argument(
+        "--rd-power-mult",
+        type=float,
+        default=None,
+        help="Non-rival R&D power multiplier when rd_divide_by_capital=False (default: 1.0 on fresh runs; e.g. 0.25, 0.50, 0.75, 1.00)",
+    )
+    parser.add_argument(
+        "--enable-deep-futures",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable upgraded 'Joseph-in-Egypt' deep multi-quarter (1-4q) uncapped grain futures & 3q leveraged warehouses (default: False on fresh runs; inherited on fork)",
+    )
+    parser.add_argument(
         "--enable-going-concern-ma",
         action=argparse.BooleanOptionalAction,
         default=None,
@@ -3160,8 +3292,10 @@ def main() -> None:
         food_price_extrapolation=args.food_price_extrapolation,
         tax_progressivity=args.tax_progressivity,
         rd_divide_by_capital=args.rd_divide_by_capital,
+        rd_power_mult=args.rd_power_mult,
         use_bea_depreciation=args.use_bea_depreciation,
         enable_grain_futures=args.enable_grain_futures,
+        enable_deep_futures=args.enable_deep_futures,
         enable_going_concern_ma=args.enable_going_concern_ma,
         enable_dynamic_banking=args.enable_dynamic_banking,
         init_banks=args.init_banks,
@@ -3282,8 +3416,10 @@ def main() -> None:
                             food_price_extrapolation=req.get("food_price_extrapolation"),
                             tax_progressivity=req.get("tax_progressivity"),
                             rd_divide_by_capital=req.get("rd_divide_by_capital"),
+                            rd_power_mult=req.get("rd_power_mult"),
                             use_bea_depreciation=req.get("use_bea_depreciation"),
                             enable_grain_futures=req.get("enable_grain_futures"),
+                            enable_deep_futures=req.get("enable_deep_futures"),
                             enable_going_concern_ma=req.get("enable_going_concern_ma"),
                             enable_dynamic_banking=req.get("enable_dynamic_banking"),
                             init_banks=req.get("init_banks"),
@@ -3363,8 +3499,10 @@ def main() -> None:
                                 food_price_extrapolation=req.get("food_price_extrapolation"),
                                 tax_progressivity=req.get("tax_progressivity"),
                                 rd_divide_by_capital=req.get("rd_divide_by_capital"),
+                                rd_power_mult=req.get("rd_power_mult"),
                                 use_bea_depreciation=req.get("use_bea_depreciation"),
                                 enable_grain_futures=req.get("enable_grain_futures"),
+                                enable_deep_futures=req.get("enable_deep_futures"),
                                 enable_going_concern_ma=req.get("enable_going_concern_ma"),
                                 enable_dynamic_banking=req.get("enable_dynamic_banking"),
                                 init_banks=req.get("init_banks"),
@@ -3404,8 +3542,10 @@ def main() -> None:
                                 food_price_extrapolation=req.get("food_price_extrapolation"),
                                 tax_progressivity=req.get("tax_progressivity"),
                                 rd_divide_by_capital=req.get("rd_divide_by_capital"),
+                                rd_power_mult=req.get("rd_power_mult"),
                                 use_bea_depreciation=req.get("use_bea_depreciation"),
                                 enable_grain_futures=req.get("enable_grain_futures"),
+                                enable_deep_futures=req.get("enable_deep_futures"),
                                 enable_going_concern_ma=req.get("enable_going_concern_ma"),
                                 enable_dynamic_banking=req.get("enable_dynamic_banking"),
                                 init_banks=req.get("init_banks"),
@@ -3452,8 +3592,10 @@ def main() -> None:
                             food_price_extrapolation=bool(req.get("food_price_extrapolation", False)),
                             tax_progressivity=float(req.get("tax_progressivity", 1.0)) if req.get("tax_progressivity") is not None else 1.0,
                             rd_divide_by_capital=bool(req.get("rd_divide_by_capital", False)),
+                            rd_power_mult=float(req.get("rd_power_mult", 1.0)) if req.get("rd_power_mult") is not None else 1.0,
                             use_bea_depreciation=bool(req.get("use_bea_depreciation", True)),
                             enable_grain_futures=bool(req.get("enable_grain_futures", True)),
+                            enable_deep_futures=bool(req.get("enable_deep_futures", False)),
                             enable_going_concern_ma=bool(req.get("enable_going_concern_ma", True)),
                             enable_dynamic_banking=bool(req.get("enable_dynamic_banking", True)),
                             init_banks=int(req["init_banks"]) if req.get("init_banks") is not None else None,

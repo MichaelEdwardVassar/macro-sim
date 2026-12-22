@@ -57,8 +57,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         food_price_extrapolation: bool = False,
         tax_progressivity: float = 1.0,
         rd_divide_by_capital: bool = False,
+        rd_power_mult: float = 1.0,
         use_bea_depreciation: bool = True,
         enable_grain_futures: bool = True,
+        enable_deep_futures: bool = False,
         enable_going_concern_ma: bool = True,
         enable_dynamic_banking: bool = True,
         init_banks: Optional[int] = None,
@@ -94,8 +96,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
             rd_divide_by_capital=rd_divide_by_capital,
+            rd_power_mult=rd_power_mult,
             use_bea_depreciation=use_bea_depreciation,
             enable_grain_futures=enable_grain_futures,
+            enable_deep_futures=enable_deep_futures,
             enable_going_concern_ma=enable_going_concern_ma,
             enable_dynamic_banking=enable_dynamic_banking,
             init_banks=init_banks,
@@ -135,8 +139,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         food_price_extrapolation: Optional[bool] = None,
         tax_progressivity: Optional[float] = None,
         rd_divide_by_capital: Optional[bool] = None,
+        rd_power_mult: Optional[float] = None,
         use_bea_depreciation: Optional[bool] = None,
         enable_grain_futures: Optional[bool] = None,
+        enable_deep_futures: Optional[bool] = None,
         enable_going_concern_ma: Optional[bool] = None,
         enable_dynamic_banking: Optional[bool] = None,
         enable_smooth_fiscal_school: Optional[bool] = None,
@@ -189,11 +195,15 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.tax_progressivity = max(-0.5, min(2.5, float(tax_progressivity)))
         if rd_divide_by_capital is not None:
             self.rd_divide_by_capital = bool(rd_divide_by_capital)
+        if rd_power_mult is not None:
+            self.rd_power_mult = max(0.0, min(3.0, float(rd_power_mult)))
         if use_bea_depreciation is not None:
             self.use_bea_depreciation = bool(use_bea_depreciation)
             self._sync_depreciation_rates()
         if enable_grain_futures is not None:
             self.enable_grain_futures = bool(enable_grain_futures)
+        if enable_deep_futures is not None:
+            self.enable_deep_futures = bool(enable_deep_futures)
         if enable_going_concern_ma is not None:
             self.enable_going_concern_ma = bool(enable_going_concern_ma)
         if enable_dynamic_banking is not None:
@@ -678,6 +688,18 @@ def main() -> None:
         help="Enable pre-harvest agricultural grain futures contracting & 50%% working-capital advances (default: True)",
     )
     parser.add_argument(
+        "--rd-power-mult",
+        type=float,
+        default=1.0,
+        help="Non-rival R&D power multiplier when rd_divide_by_capital=False (default: 1.0; e.g. 0.25, 0.50, 0.75, 1.00)",
+    )
+    parser.add_argument(
+        "--enable-deep-futures",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Enable upgraded 'Joseph-in-Egypt' deep multi-quarter (1-4q) uncapped scarcity grain futures & 3q leveraged warehouses (default: False)",
+    )
+    parser.add_argument(
         "--enable-going-concern-ma",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -760,8 +782,10 @@ def main() -> None:
         food_price_extrapolation=bool(args.food_price_extrapolation),
         tax_progressivity=float(args.tax_progressivity),
         rd_divide_by_capital=bool(args.rd_divide_by_capital),
+        rd_power_mult=float(args.rd_power_mult),
         use_bea_depreciation=bool(args.use_bea_depreciation),
         enable_grain_futures=bool(args.enable_grain_futures),
+        enable_deep_futures=bool(args.enable_deep_futures),
         enable_going_concern_ma=bool(args.enable_going_concern_ma),
         enable_dynamic_banking=bool(args.enable_dynamic_banking),
         init_banks=args.init_banks,

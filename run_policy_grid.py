@@ -79,8 +79,10 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         food_price_extrapolation: bool = False,
         tax_progressivity: float = 1.0,
         rd_divide_by_capital: bool = False,
+        rd_power_mult: float = 1.0,
         use_bea_depreciation: bool = True,
         enable_grain_futures: bool = True,
+        enable_deep_futures: bool = False,
         enable_going_concern_ma: bool = True,
         enable_dynamic_banking: bool = True,
         init_banks: Optional[int] = None,
@@ -114,8 +116,10 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
             rd_divide_by_capital=rd_divide_by_capital,
+            rd_power_mult=rd_power_mult,
             use_bea_depreciation=use_bea_depreciation,
             enable_grain_futures=enable_grain_futures,
+            enable_deep_futures=enable_deep_futures,
             enable_going_concern_ma=enable_going_concern_ma,
             enable_dynamic_banking=enable_dynamic_banking,
             init_banks=init_banks,
@@ -279,8 +283,10 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     food_price_extrapolation = bool(spec.get("food_price_extrapolation", False))
     tax_progressivity = max(-0.5, min(2.5, float(spec.get("tax_progressivity", 1.0))))
     rd_divide_by_capital = bool(spec.get("rd_divide_by_capital", False))
+    rd_power_mult = max(0.0, min(3.0, float(spec.get("rd_power_mult", 1.0))))
     use_bea_depreciation = bool(spec.get("use_bea_depreciation", True))
     enable_grain_futures = bool(spec.get("enable_grain_futures", True))
+    enable_deep_futures = bool(spec.get("enable_deep_futures", False))
     enable_going_concern_ma = bool(spec.get("enable_going_concern_ma", True))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
@@ -305,8 +311,10 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
             rd_divide_by_capital=rd_divide_by_capital,
+            rd_power_mult=rd_power_mult,
             use_bea_depreciation=use_bea_depreciation,
             enable_grain_futures=enable_grain_futures,
+            enable_deep_futures=enable_deep_futures,
             enable_going_concern_ma=enable_going_concern_ma,
         )
         sim.set_manual_policy(
@@ -325,8 +333,10 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
             rd_divide_by_capital=rd_divide_by_capital,
+            rd_power_mult=rd_power_mult,
             use_bea_depreciation=use_bea_depreciation,
             enable_grain_futures=enable_grain_futures,
+            enable_deep_futures=enable_deep_futures,
             enable_going_concern_ma=enable_going_concern_ma,
         )
 
