@@ -69,6 +69,36 @@ class ReportMeta:
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
     ReportMeta(
+        filename="exp10_rd_futures_century.html",
+        short_label="Exp 10: R&D & Deep Futures",
+        title="Experiment 10 — R&D Power Calibration (25–100%) & Deep Uncapped Grain Futures (Joseph-in-Egypt)",
+        category="R&D & Food Security",
+        accent="amber",
+        scale="30 paired century worlds (12,000q) · 281.4M zero-sum tx · 0 crashes · $0.00 drift",
+        commit="ece0b50",
+        runner="run_rd_futures_experiment.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-firms-production",
+        finding=(
+            "10-cell paired century study (NGDP Level 4%, Tax 35%, RRR 10%, full v5.9) sweeping non-rival R&D "
+            "power (rd_power_mult = 25% / 50% / 75% / 100%) across Stage-1 Capped Futures, Deep Uncapped "
+            "Multi-Quarter Futures (enable_deep_futures: 3.0q target warehouse cover, 70%-LTV bank inventory "
+            "credit, 1–4q forward curve with 40% upfront advances, uncapped shortage scarcity clearing & "
+            "household crisis bond/credit liquidity), and Pure No-Futures (100% bit-exact v5.9 parity when "
+            "rd=1.0, deep=False): Deep Futures slashes total famines −57.0% vs. Stage-1 (65.2→28.0q, t=−4.37, "
+            "p=0.0011***) and −56.6% vs. No-Futures (78.0→33.8q, p=0.0108**), cuts physical supply famines "
+            "−63.2% (p=0.0009***) with ZERO entitlement-famine surge (p=0.473), swings merchant grain P&L from "
+            "−$3,289k losses to +$8,893k profits (p<0.0001***) at 1.85×–2.45× average scarcity markups (peaks "
+            "6.1×–7.0×), lifts Year-100 souls +1,825 (+54%, p=0.0002***) and TFP +1.32× (p=0.0423**), and cuts "
+            "bank failures −36% (13.9→8.9, p=0.0742*). Reveals a clean Joseph-in-Egypt level-shift in century-avg "
+            "Wealth Gini (+0.030 vs. No-Fut, p=0.0059***; +0.042, p=0.0025*** & Top-1% +4.00 pp, p=0.0332** at "
+            "R&D 25%) without a runaway linear dose-response across seeds (r=+0.207, p=0.41) thanks to broad "
+            "working-age survival + 35% progressive taxes + multi-heir estates. Calibrating rd_power_mult=0.25 "
+            "with Deep Futures (B_rd25_deep: Mean TFP 4.28×, MedTFP 2.32×, LE 78.1→91.1y, 3,792 souls, 34.3q "
+            "famines) closely tracks 20th-century Western economic history (~2×–4× TFP)."
+        ),
+    ),
+    ReportMeta(
         filename="exp9_structural_realism_s2.html",
         short_label="Exp 9: Stage 2 & 3k Scale",
         title="Experiment 9 — First-Principles Structural Realism (Stage 2 & 3,000-Adult Scale)",
@@ -524,8 +554,8 @@ CHAPTERS: List[ChapterDef] = [
     ChapterDef(
         chapter_id="ch10-ngdp-gold-hub",
         number=10,
-        title="Experiments 4–9: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity, Stage 1–2 Realism & Docs Hub",
-        short_title="10. Exp 4–9: NGDP, Gold & v5.9",
+        title="Experiments 4–10: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity, Stage 1–2 Realism, R&D Calibration & Deep Grain Futures",
+        short_title="10. Exp 4–10: NGDP, v5.9 & Deep Fut",
         start_step=1187,
         end_step=999999,
         summary=(
@@ -537,12 +567,13 @@ CHAPTERS: List[ChapterDef] = [
             "the four v5.8 Stage 1 upgrades (Non-Rival R&D, BEA Depreciation, Grain Futures, Going-Concern M&A), "
             "the v5.9 Stage 2 upgrades (Dynamic Multi-Bank Entry/P&A Exit, Smooth Concave Schooling & Uncapped Fiscal, "
             "Walrasian Gig Clearing & Skill Scarring, Smooth CapEx / Biological Fertility / Job-Switch Diffusion, and "
-            "3,000-adult scaling), and the interactive 56-term glossary; running Exp 4–9 (196 century worlds); and "
-            "publishing this 15-report GitHub Pages Hub."
+            "3,000-adult scaling), non-rival R&D power calibration (rd_power_mult), Deep Uncapped Multi-Quarter "
+            "Grain Futures & Leveraged Warehouses (enable_deep_futures), and the interactive 59-term glossary; "
+            "running Exp 4–10 (226 century worlds); and publishing this 16-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9"],
-        reports=["exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
-        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Dynamic Multi-Banking & FDIC", "sec-banks-ior-fdic"), ("Firms, R&D, Futures & M&A", "sec-firms-production"), ("Illness Aging & Bio Fertility", "sec-citizens-demographics"), ("Tax Progressivity & Gig Clearing", "sec-citizens-consumption")],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9", "ece0b50"],
+        reports=["exp10_rd_futures_century.html", "exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Dynamic Multi-Banking & FDIC", "sec-banks-ior-fdic"), ("Firms, R&D Power & Deep Grain Futures", "sec-firms-production"), ("Illness Aging & Bio Fertility", "sec-citizens-demographics"), ("Tax Progressivity & Gig Clearing", "sec-citizens-consumption")],
     ),
 ]
 
@@ -581,6 +612,10 @@ def get_tracked_files() -> set[str]:
             "build_exp7_html.py",
             "run_structural_realism_s1.py",
             "build_exp8_html.py",
+            "run_structural_realism_s2.py",
+            "build_exp9_html.py",
+            "run_rd_futures_experiment.py",
+            "build_exp10_html.py",
             "build_dataset_v51.py",
             "eval_v51_benchmarks.py",
             "eval_v51_rollout_80q.py",
@@ -597,6 +632,10 @@ def get_tracked_files() -> set[str]:
             "results/exp7_tax_progressivity.html",
             "results/structural_realism_s1.json",
             "results/exp8_structural_realism_s1.html",
+            "results/structural_realism_s2.json",
+            "results/exp9_structural_realism_s2.html",
+            "results/exp10_rd_futures_century.json",
+            "results/exp10_rd_futures_century.html",
         }
 
 
@@ -1052,7 +1091,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     items_html.append(
         '<button type="button" class="nav-link nav-gloss" '
         'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
-        'title="Open interactive 56-term economics glossary">Glossary</button>'
+        'title="Open interactive 59-term economics glossary">Glossary</button>'
     )
     items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
@@ -1114,7 +1153,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
-    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 56-term economics glossary">Glossary</button>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 59-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -1922,7 +1961,7 @@ GLOSSARY_CSS = """/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Scop
 
 
 def build_glossary_terms() -> List[Dict[str, Any]]:
-    """Builds the curated 56-term glossary with dynamically resolved HEAD GitHub source line anchors."""
+    """Builds the curated 59-term glossary with dynamically resolved HEAD GitHub source line anchors."""
     report_labels = {r.filename: r.short_label for r in REPORTS}
     chapter_labels = {c.chapter_id: f"Ch. {c.number}: {c.short_title}" for c in CHAPTERS}
 
@@ -3265,9 +3304,9 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
                 "Experiment 8 (18 century worlds, $0.00 drift): Alone (S3), dealers execute 1,681 forward contracts (18,701u delivered), lowering YoY food-price volatility (13.51% → 12.15%), cutting century famines −26% (82.7 → 61.0q), and reducing bank failures −28% (21.7 → 15.7).",
                 "Combined with Non-Rival R&D, BEA Depreciation & Going-Concern M&A (S5 v5.8 Default), futures volume scales to 99,021u delivered across 2,182 contracts, eliminating late-century famine crashes and helping lift Year-100 LE to 102.1y (+25.3y vs legacy).",
             ],
-            "reports": [rep("exp8_structural_realism_s1.html"), rep("macro_explorer_v53.html")],
+            "reports": [rep("exp8_structural_realism_s1.html"), rep("exp10_rd_futures_century.html"), rep("macro_explorer_v53.html")],
             "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
-            "related": ["Staple Food", "Staple Pantry", "FarmTFP", "SFC", "Essentials Index"],
+            "related": ["Deep Grain Futures", "Entitlement Famine", "Staple Food", "Staple Pantry", "FarmTFP", "SFC", "Essentials Index"],
         },
         {
             "id": "BEA Depreciation",
@@ -3435,6 +3474,89 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "reports": [rep("exp9_structural_realism_s2.html"), rep("macro_explorer_v53.html")],
             "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
             "related": ["LE", "TFP", "CapEx", "R&D", "BEA Depreciation"],
+        },
+        {
+            "id": "R&D Power",
+            "abbr": "R&D Power",
+            "matches": ["R&D Power", "R&D Power Multiplier", "rd_power_mult"],
+            "ci": False,
+            "full": "Non-Rival R&D Productivity Multiplier (rd_power_mult, 0.10–1.50, Default 1.00)",
+            "category": "Real Economy",
+            "short": "A continuous calibration dial (rd_power_mult, default 1.00 for bit-exact v5.9 parity; presets 25%/50%/75%/100%) scaling how rapidly non-rival researcher effort pushes out firm technological frontiers under Jones (1995) difficulty.",
+            "plain": "Once v5.8 switched to non-rival R&D (stopping the bug of dividing research output by firm capital stock), economy-wide TFP began multiplying 6.6×–8.6× over 100 years—driving life expectancy past 105–111 years. R&D Power cleanly tunes the innovation pace (25%, 50%, 75%, 100%) so researchers can calibrate simulated century productivity growth directly against real-world 20th-century Western history (~2×–4× TFP) or study accelerated biotech frontiers.",
+            "intuition": "Same endogenous research incentives, same direct doctor/engineer wages, and same Jones difficulty diminishing returns—just dialing the historical productivity of each unit of research effort.",
+            "model_rule": "In ClosedMacroEconomyV50._record_within_firm_rd(), whenever rd_divide_by_capital=False (v5.8+ default), delta_rd = (0.020 * rd_power_mult * last_rd_intensity) / (1.0 + 0.45 * intra_frontier[s]). When rd_power_mult == 1.0 (default), executes the exact v5.9 floating-point expression bit-for-bit. Wired across MacroEconomyV53, ControllableMacroEconomyV53 (--rd-power-mult), InstrumentedPolicyEconomyV53, and explorer_v53.py (0.10–1.50 slider + 25%/50%/75%/100% presets).",
+            "formula": "Δknow_rd = (0.020 · rd_power_mult · intensity) / (1 + 0.45 · frontier_s)",
+            "identifiers": ["rd_power_mult", "--rd-power-mult", "RD_FIXED_SCALE_NORM", "rdPowerSlider"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Non-Rival R&D Power Calibration",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def _record_within_firm_rd", "_record_within_firm_rd() R&D Scaling"),
+                src("clean_sfc_v5_0.py", r"self\.rd_power_mult:", "rd_power_mult Parameter"),
+                src("explorer_v53.py", r"rdPowerSlider", "Explorer R&D Power Slider"),
+            ],
+            "findings": [
+                "Experiment 10 (30 century worlds, 281.4M tx, $0.00 drift): At rd_power_mult=0.25 with Deep Uncapped Grain Futures (B_rd25_deep), century Mean TFP hits 4.28× (MedTFP 2.32×, FarmTFP 4.61×, LE 78.1y median → 91.1y end, 3,792 souls, 34.3q famines)—the closest empirical match to 20th-century Western economic history (~2×–4× TFP).",
+                "Under Stage-1 Capped Futures alone, rd=0.25 suffers recurrent Malthusian collapses (104.7q famines, terminal LE 48.8y, 1,545 souls); rd=0.50 tracks a rapid catch-up century (5.19× TFP, LE 95.0y, 4,718 souls), while rd=0.75–1.00 models a frontier biotech century (6.57×–8.56× TFP, LE 102.5–111.5y).",
+            ],
+            "reports": [rep("exp10_rd_futures_century.html"), rep("exp8_structural_realism_s1.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
+            "related": ["R&D", "TFP", "MedTFP", "FarmTFP", "LE", "Deep Grain Futures"],
+        },
+        {
+            "id": "Deep Grain Futures",
+            "abbr": "Deep Grain Futures",
+            "matches": ["Deep Grain Futures", "Deep Uncapped Futures", "Joseph-in-Egypt", "enable_deep_futures", "merchant_grain_qtrs_cover", "futures_open_backlog_u", "merchant_grain_sell_markup"],
+            "ci": False,
+            "full": "Deep Multi-Quarter Uncapped Grain Futures & Leveraged Warehouse Market (Joseph-in-Egypt, enable_deep_futures)",
+            "category": "Real Economy",
+            "short": "Upgrades commodity grain markets (enable_deep_futures, default False for exact v5.9 parity) with 3.0-quarter strategic warehouse reserves, 70%-LTV bank inventory credit, a 1–4 quarter forward curve (40% upfront advances), uncapped shortage scarcity clearing, and household crisis bond/credit liquidity.",
+            "plain": "In Stage-1 Grain Futures, merchants faced an artificial 1.00×–1.04× selling-price cap, could only contract 1 quarter ahead, and were limited to 40% of idle cash—causing merchants to lose $1.9M–$4.4M/century holding grain and limiting reserves to ~0.65 quarters of town food. Deep Grain Futures removes those caps to test the classic 'Joseph-in-Egypt' hypothesis: solvent commodity dealers borrow bank warehouse loans to stockpile up to 3 full quarters of town grain during bumper years, lock 1–4 quarter forward contracts with 40% upfront cash advances to farms, hold reserves in gluts, and sell into droughts at an uncapped scarcity clearing price while cash-short households liquidate T-bills/bonds or borrow emergency subsistence credit to buy food.",
+            "intuition": "Genuine intertemporal speculation turns chronic famine insurance into a profitable business—dramatically slashing physical famines and bank failures while testing whether drought windfalls concentrate wealth in merchant shareholders' hands.",
+            "model_rule": "Active when enable_grain_futures=True and enable_deep_futures=True (False preserves 100% bit-exact v5.9 parity). Raises target town grain reserves from 0.65q to 3.0q; lets solvent FINANCE_BIZ dealers take collateralized bank warehouse loans (up to 70% LTV, 2.2× equity cap, respecting bank CAR/RRR via zero-sum _create_loan) in Step 4A (pre-harvest advances) and Step 7.3 (bumper-harvest stockpiling). Opens multi-quarter forward contracts across maturities h ∈ {0,1,2,3} (up to 60% quarterly staple harvest, 40% upfront cash advance, uncapped shortage backwardation, physical settlement only when matures_q == quarter). In Step 7.1, replaces the 1.04× cap with uncapped scarcity clearing scarcity_mult = 1 + 2.8d + 4.5d² + 1.2·depl·d (on farm_deficit_ratio d), holds stocks in gluts (>=1.05× town subsistence), and lets malnourished households liquidate T-bills/corporate bonds or take solvent emergency bank credit. Exact $0.00 SFC drift.",
+            "formula": "scarcity_mult = 1 + 2.8d + 4.5d² + 1.2·depl·d   |   h ∈ {0..3}q (40% adv)   |   Reserve target = 3.0q · TownSub   |   LTV ≤ 70%",
+            "identifiers": ["enable_deep_futures", "--enable-deep-futures", "merchant_grain_qtrs_cover", "futures_open_backlog_u", "merchant_grain_sell_markup", "merchant_grain_profit_k"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Deep Uncapped Multi-Quarter Grain Futures",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"deep_fut_on =", "Step 4A: 1–4Q Forward Book & 70%-LTV Credit"),
+                src("clean_sfc_v5_3.py", r"deep_scarcity_mult_71 =", "Step 7.1: Uncapped Scarcity Clearing Curve"),
+                src("clean_sfc_v5_3.py", r"merchant_grain_qtrs_cover_tel =", "Warehouse Cover & Backlog Telemetry"),
+                src("explorer_v53.py", r"deepFuturesToggle", "Explorer Deep Futures Toggle"),
+            ],
+            "findings": [
+                "Experiment 10 (30 century worlds, 281.4M tx, $0.00 drift): Pooled across R&D 25–100%, Deep Futures slashes total famines −57.0% vs. Stage-1 (65.2→28.0q, t=−4.37, p=0.0011***) and −56.6% vs. No-Futures (78.0→33.8q, p=0.0108**), cuts physical supply famines −63.2% (p=0.0009***) without triggering entitlement famines (p=0.473), swings merchant P&L from −$3,289k to +$8,893k (p<0.0001***) at 1.85×–2.45× avg scarcity markups (peaks 6.1×–7.0×), lifts Year-100 souls +1,825 (p=0.0002***) and TFP +1.32× (p=0.0423**), and cuts bank failures −36% (13.9→8.9, p=0.0742*).",
+                "Joseph-in-Egypt Wealth Test: Produces a clear regime level-shift in century-average Wealth Gini (+0.030 vs. No-Futures, p=0.0059***; +0.042, p=0.0025*** and Y100 Top-1% +4.00 pp, p=0.0332** at R&D 25%), but NO runaway linear dose-response across individual seeds (r=+0.207, p=0.41) because averting famine collapses preserves broad working-age survival and homeownership while 35% progressive taxes and multi-heir estates continuously disperse merchant windfalls.",
+            ],
+            "reports": [rep("exp10_rd_futures_century.html"), rep("exp8_structural_realism_s1.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Grain Futures", "Entitlement Famine", "R&D Power", "Staple Food", "Staple Pantry", "Gini", "FarmTFP", "SFC"],
+        },
+        {
+            "id": "Entitlement Famine",
+            "abbr": "Entitlement Famine",
+            "matches": ["Entitlement Famine", "Entitlement Famines", "Supply Famine", "Supply Famines", "entitlement_famine_flag", "supply_famine_flag"],
+            "ci": False,
+            "full": "Sen Entitlement (Affordability) Famine vs. Physical Food-Supply Famine",
+            "category": "Demographics",
+            "short": "Separates quarters where average town nutrition falls below 0.85 into physical Supply Famines (total farm + warehouse food < town subsistence) versus Sen Entitlement Famines (adequate physical food exists in town, but prices or low liquidity block households from buying it).",
+            "plain": "Amartya Sen (1981) famously showed that famines can happen even when warehouses hold enough grain—if sudden price spikes or collapsed wages strip poor households of purchasing power ('entitlement failure'). Tracking Supply Famines and Entitlement Famines separately lets Macro-Sim test whether removing price caps on grain merchants creates affordability famines or whether household liquidity and deeper warehouses prevent both.",
+            "intuition": "A Supply Famine means the granary is genuinely empty; an Entitlement Famine means grain is sitting on the shelf, but families cannot afford the asking price.",
+            "model_rule": "Pure read-only quarterly diagnostic (zero behavioral impact when logged). At the start of Step 7.1 shopping, supply_famine_flag = (total_farm_food_avail + total_merchant_grain) < town_sub_food_u. After Step 7.1 nutrition accounting, entitlement_famine_flag = (mean_nutrition < 0.85) and (not supply_famine_flag). Under Deep Grain Futures, malnourished households can liquidate T-bills/corporate bonds or draw solvent emergency bank subsistence credit specifically to prevent avoidable entitlement famines during scarcity-price spikes.",
+            "formula": "SupplyFam = (FarmFood + MerchGrain < TownSub)   |   EntitlementFam = (MeanNutr < 0.85) ∧ ¬SupplyFam",
+            "identifiers": ["entitlement_famine_flag", "supply_famine_flag", "mean_nutrition", "town_sub_food_u"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Supply vs. Entitlement Famine Decomposition",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"supply_famine_flag_71 =", "Step 7.1 Physical Supply Famine Flag"),
+                src("clean_sfc_v5_3.py", r"entitlement_famine_flag_tel =", "Entitlement Famine Diagnostic"),
+            ],
+            "findings": [
+                "Experiment 10 (30 century worlds): Despite uncapped drought clearing markups averaging 1.85×–2.45× (spiking up to 6.1×–7.0×), Deep Uncapped Futures cuts physical supply famines −63.2% vs. Stage-1 (57.0→21.0q, p=0.0009***) and −65.0% vs. No-Futures (72.0→25.2q, p=0.0044***) while keeping entitlement famines flat and low (6.8q vs 8.0q Stage-1, p=0.473; 8.5q vs 5.8q No-Fut, p=0.228)—proving that deeper reserves + household crisis liquidity eliminate physical shortages without causing Sen price-spike famines.",
+            ],
+            "reports": [rep("exp10_rd_futures_century.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Deep Grain Futures", "Grain Futures", "Staple Food", "Staple Pantry", "Gini", "LE", "UBI"],
         },
     ]
 
@@ -3798,7 +3920,7 @@ GLOSSARY_JS_TEMPLATE = r"""/* Macro-Sim Interactive Multi-Tab Abbreviation Gloss
         return renderLinkBtn('Discussion: ' + c.label + (isExternalHref(href) ? ' ↗' : ' →'), href, 'chat');
       }).join('');
       body.innerHTML =
-        '<div class="msg-section-lbl">Empirical Findings (Experiments 1–6)</div>' +
+        '<div class="msg-section-lbl">Empirical Findings (Experiments 1–10)</div>' +
         '<ul class="msg-findings-list">' + findsHtml + '</ul>' +
         (repHtml ? '<div class="msg-section-lbl">Explore Live Interactive Reports</div><div class="msg-chip-row">' + repHtml + '</div>' : '') +
         (chHtml ? '<div class="msg-section-lbl">Design Discussion in Conversation Archive</div><div class="msg-chip-row">' + chHtml + '</div>' : '');
@@ -4297,7 +4419,7 @@ def build_conversation_pages(turns: List[Dict[str, Any]]) -> Tuple[int, int]:
     <div class="doc-section" style="margin-bottom:16px;">
       <h1>Annotated Research Conversation Archive</h1>
       <p>Complete chronological dialogue documenting the design, bug diagnostics, first-principles
-      overhauls, and 11 systematic experiments behind <strong>Macro-Sim (AB-SFC v5.6+)</strong>.</p>
+      overhauls, and 10 systematic experiments (16 interactive reports) behind <strong>Macro-Sim (AB-SFC v5.9+)</strong>.</p>
       <div class="callout amber" style="margin-bottom:0;">
         <strong>Privacy &amp; Archival Note:</strong> Six brief opening messages locating the source PDF
         in Google Drive have been omitted to avoid publishing private Drive metadata or unrelated
@@ -4464,16 +4586,17 @@ def build_rules_page() -> None:
             False,
             [
                 ("clean_sfc_v5_3.py", r"# 5\. Physical-Capacity Production", "step_town: Physical Capacity"),
-                ("clean_sfc_v5_0.py", r"def _record_within_firm_rd", "Non-Rival Direct R&D"),
+                ("clean_sfc_v5_0.py", r"def _record_within_firm_rd", "Non-Rival Direct R&D & rd_power_mult"),
                 ("clean_sfc_v5_0.py", r"BEA_DEPR_HOUSING =", "BEA Depreciation Rates"),
-                ("clean_sfc_v5_3.py", r"# 4A\. Pre-Harvest Agricultural Grain Futures", "Grain Futures Contracting"),
+                ("clean_sfc_v5_3.py", r"# 4A\. Pre-Harvest Agricultural Grain Futures", "Grain Futures & 1–4Q Forward Book"),
+                ("clean_sfc_v5_3.py", r"deep_scarcity_mult_71 =", "Deep Futures Uncapped Scarcity Clearing"),
                 ("clean_sfc_v5_3.py", r"def _effective_capital", "_effective_capital()"),
-                ("clean_sfc_v5_3.py", r"# 7\.3 FINANCE_BIZ Commodity Merchant", "Grain Merchant Arbitrage"),
+                ("clean_sfc_v5_3.py", r"# 7\.3 FINANCE_BIZ Commodity Merchant", "Grain Merchant Arbitrage & 3.0q Reserves"),
                 ("clean_sfc_v5_3.py", r"def _close_firm_sfc", "Going-Concern M&A & Auction"),
                 ("clean_sfc_v5_3.py", r"def _spawn_entrant_firm", "_spawn_entrant_firm()"),
             ],
-            [("Ch. 4: Replacing Cobb–Douglas", "ch04-first-principles"), ("Ch. 5: 50/50 Grain & Pantries", "ch05-malthus-grain"), ("Ch. 10: Exp 8 Stage 1 Realism", "ch10-ngdp-gold-hub")],
-            ["exp8_structural_realism_s1.html", "macro_explorer_v53.html"],
+            [("Ch. 4: Replacing Cobb–Douglas", "ch04-first-principles"), ("Ch. 5: 50/50 Grain & Pantries", "ch05-malthus-grain"), ("Ch. 10: Exp 8–10 Realism, R&D & Deep Futures", "ch10-ngdp-gold-hub")],
+            ["exp10_rd_futures_century.html", "exp8_structural_realism_s1.html", "macro_explorer_v53.html"],
         ),
         (
             "## 4. Profit-Seeking Banks",
@@ -4583,7 +4706,9 @@ def build_rules_page() -> None:
         ("Step 4A · Grain Futures Contracting", "FINANCE_BIZ dealers lock 1q forward staple contracts with 50% pre-harvest cash advances before farm hiring (v5.8 default ON)", "clean_sfc_v5_3.py", r"# 4A\. Pre-Harvest Agricultural Grain Futures"),
         ("Continuous Spending Coupling", "Scales baseline real public services & transfers smoothly across [0.0, 3.0] (0.0=fixed, 1.0=bit-exact 0.72+0.28*tax_mult, 3.0=full)", "clean_sfc_v5_3.py", r"c_sc = 0\.0 if not self\.coupled_spending"),
         ("Step 5 · Physical Production & B2G", "output = min(cap_l, cap_k), BEA geometric depreciation, B2B supply chains, pro-rata farm land rent, Step 5B futures harvest delivery & B2G", "clean_sfc_v5_3.py", r"# 5\. Physical-Capacity Production"),
-        ("Non-Rival Direct R&D", "Normalizes real researcher effort by fixed t=0 baseline scale (28.0) instead of growing capital stock (rd_divide_by_capital=False default)", "clean_sfc_v5_0.py", r"def _record_within_firm_rd"),
+        ("Non-Rival Direct R&D & R&D Power", "Normalizes real researcher effort by fixed t=0 baseline scale (28.0) scaled by rd_power_mult (0.10–1.50, default 1.00 = bit-exact v5.9)", "clean_sfc_v5_0.py", r"def _record_within_firm_rd"),
+        ("Deep Multi-Quarter Grain Futures", "Optional enable_deep_futures (default False): 3.0q target warehouse reserves, 70%-LTV bank inventory loans, 1–4q forward curve (40% adv), uncapped scarcity clearing & household crisis liquidity", "clean_sfc_v5_3.py", r"deep_scarcity_mult_71 ="),
+        ("Supply vs. Entitlement Famine Telemetry", "Separates physical food shortages (supply_famine_flag) from Sen affordability/price-spike famines (entitlement_famine_flag)", "clean_sfc_v5_3.py", r"entitlement_famine_flag_tel ="),
         ("Empirical U.S. BEA Depreciation", "Official BEA Fixed Assets geometric rates (housing 0.40%/q, structures 0.65%/q, infra 0.70%/q, machinery 2.90%/q; use_bea_depreciation=True)", "clean_sfc_v5_0.py", r"BEA_DEPR_HOUSING ="),
         ("Going-Concern M&A & Liquidation", "Two-stage distressed firm resolution: peer firm absorption or Sec. 363 individual turnaround at max(50% book, 35% 10y rev), then multi-buyer auction", "clean_sfc_v5_3.py", r"def _close_firm_sfc"),
         ("Step 6 · Taxes, Transfers & Debt", "Wage-indexed 4-bracket progressive income tax with continuous revenue-pivoted tax_progressivity (-0.5..2.5, r_pivot=0.250), pensions/UI, mortgage servicing", "clean_sfc_v5_3.py", r"# 6\. Pensions, Child/Family Allowance"),
@@ -4724,7 +4849,7 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 15 Interactive Reports</a>
+      <a href="index.html#experiments">→ 16 Interactive Reports</a>
     </div>
   </aside>
 
@@ -4735,13 +4860,15 @@ def build_guide_page() -> None:
       counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
       Regimes (including the first-principles Gold Standard), v5.8 Stage 1 &amp; v5.9 Stage 2 Structural
       Realism toggles (Dynamic Multi-Banking, Smooth Schooling &amp; Fiscal, Gig Clearing &amp; Skill Scarring,
-      Organic Dynamics, and 3,000-Adult Scale), and Fiscal/Vice dials, audit exact double-entry ledgers, and
-      run multi-seed century experiments.</p>
+      Organic Dynamics, 3,000-Adult Scale), Non-Rival R&amp;D Power Calibration (<code>rd_power_mult</code>),
+      Deep Uncapped Multi-Quarter Grain Futures (<code>enable_deep_futures</code>), and Fiscal/Vice dials,
+      audit exact double-entry ledgers, and run multi-seed century experiments.</p>
       <div class="pill-row">
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/exp9_structural_realism_s2.html">📊 New: Exp 9 Stage 2 &amp; 3k Scale</a>
+        <a class="pill exp" href="reports/exp10_rd_futures_century.html">📊 New: Exp 10 R&amp;D &amp; Deep Futures</a>
+        <a class="pill exp" href="reports/exp9_structural_realism_s2.html">📊 Exp 9 Stage 2 &amp; 3k Scale</a>
         <a class="pill exp" href="reports/exp8_structural_realism_s1.html">📊 Exp 8 Stage 1 Realism</a>
         <a class="pill exp" href="reports/exp7_tax_progressivity.html">📊 Exp 7 Tax Progressivity</a>
         <a class="pill exp" href="reports/ngdp_vs_le_trajectories.html">📊 NGDP vs. LE Trajectories</a>
@@ -4996,6 +5123,18 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="rules.html#sec-banks-ior-fdic">Rules</a> · <a href="reports/exp9_structural_realism_s2.html">Exp 9 (19 Worlds)</a></td>
             </tr>
             <tr>
+              <td><strong>Non-Rival R&amp;D Power Calibration</strong></td>
+              <td><code>--rd-power-mult &lt;0.10..1.50&gt;</code><br/><em>(default: <code>1.00</code> = bit-exact v5.9)</em></td>
+              <td>Scales non-rival researcher innovation speed (<code>delta_rd = 0.020 * rd_power_mult * intensity / (1 + 0.45 * frontier)</code>; Explorer slider + <code>25%/50%/75%/100%</code> presets). In Exp 10, <code>0.25</code> paired with Deep Futures yields <code>4.28×</code> century TFP &amp; <code>78→91y</code> LE (closest to 20th-century Western history).</td>
+              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp10_rd_futures_century.html">Exp 10 (30 Worlds)</a></td>
+            </tr>
+            <tr>
+              <td><strong>Deep Uncapped Grain Futures (Joseph-in-Egypt)</strong></td>
+              <td><code>--enable-deep-futures</code><br/><em>(default: False = bit-exact v5.9; requires Grain Futures ON)</em></td>
+              <td>Upgrades commodity warehousing &amp; forward markets to <code>3.0q</code> strategic grain cover, <code>70%</code>-LTV bank inventory credit, a <code>1–4q</code> forward curve (<code>40%</code> upfront cash advances), uncapped shortage scarcity clearing (removing the <code>1.04×</code> cap), and household crisis bond/credit liquidity—slashing famines <code>−57%</code> (<code>p=0.0011***</code>) with <code>0</code> entitlement-famine spike.</td>
+              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp10_rd_futures_century.html">Exp 10 (30 Worlds)</a></td>
+            </tr>
+            <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
               <td><code>--tax-top 35 --reserve-req 10 --gov-spend 1.0</code><br/><code>--schedule "21:fed=14.0,tax_top=24,rrr=20,gov=0.55"</code></td>
               <td>Pin top tax bracket (~10%/23%/35% Tax/GDP at 15/35/55), statutory RRR (<code>0%–100%</code> narrow banking), government scale, or schedule mid-run regime shifts. Use <code>--interactive</code> in <code>manual_policy_sim_v53.py</code> for a live quarter-by-quarter REPL.</td>
@@ -5008,13 +5147,16 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">15-Report Atlas</a> has a standalone
+      <p>Every experiment in our <a href="index.html#experiments">16-Report Atlas</a> has a standalone
       multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 9: 19-world 100-year Stage 2 Structural Realism &amp; 3,000-Adult Scale Study
+<pre><code># Experiment 10: 30-world 100-year R&amp;D Power (25–100%) &amp; Deep Uncapped Grain Futures (Joseph-in-Egypt)
+python run_rd_futures_experiment.py --workers 12 --out-json results/exp10_rd_futures_century.json
+
+# Experiment 9: 19-world 100-year Stage 2 Structural Realism &amp; 3,000-Adult Scale Study
 python run_structural_realism_s2.py --workers 12 --out-json results/structural_realism_s2.json
 
 # Experiment 8: 18-world 100-year Stage 1 Structural Realism 6-Way Decomposition Study
@@ -5142,33 +5284,36 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">15 Interactive Browser Reports</span>
-      <span class="badge cyan">56-Term Interactive Glossary</span>
-      <span class="badge">Zero Crashes · &gt;3.8B Verified Tx</span>
+      <span class="badge amber">16 Interactive Browser Reports</span>
+      <span class="badge cyan">59-Term Interactive Glossary</span>
+      <span class="badge">Zero Crashes · &gt;4.1B Verified Tx</span>
     </div>
     <h1>Macro-Sim (AB-SFC v5.9)</h1>
     <p class="lead">
       A penny-exact, bottom-up <strong>Agent-Based Stock-Flow Consistent (AB-SFC)</strong> closed
       macroeconomy—scalable 1,000–3,000+ overlapping-generations citizens, 9 physical-capacity production
-      sectors with v5.8 non-rival R&amp;D, empirical U.S. BEA depreciation, pre-harvest agricultural grain
-      futures, and going-concern distressed M&amp;A + multi-buyer liquidation auctions, v5.9 Dynamic Banking
-      (endogenous <code>Bank1..BankN</code> citizen-syndicate entry &amp; P&amp;A merger exits), Smooth Concave
-      Schooling (<code>0.35</code> floor) &amp; Uncapped Fiscal, Walrasian Gig Clearing &amp; Skill Scarring,
-      Smooth CapEx / Biological Fertility (<code>18–46</code>) / Job-Switch Knowledge Diffusion, corporate &amp;
-      market-clearing sovereign bond markets, continuous Spending Coupling (<code>0.0–3.0</code>) &amp;
-      revenue-pivoted Tax Progressivity (<code>-0.5–2.5</code>), adult-only vice &amp; addiction medicine markets,
-      and a unified 6-regime Monetary Policy Menu (NGDP Level/Growth Targeting, Taylor Rule, Friedman Base
-      Growth, first-principles Convertible Gold Standard, and Treasury-sterilized IOR)—paired with a 24B RLVR
-      world-model pipeline. Hover or click any underlined economic abbreviation anywhere on this hub for
-      an instant tooltip &amp; 4-tab deep dive.
+      sectors with calibrated non-rival R&amp;D (<code>rd_power_mult</code>), empirical U.S. BEA depreciation,
+      pre-harvest &amp; Deep Uncapped Multi-Quarter Agricultural Grain Futures (<code>enable_deep_futures</code>,
+      3.0q leveraged warehouses &amp; uncapped scarcity clearing), and going-concern distressed M&amp;A +
+      multi-buyer liquidation auctions, v5.9 Dynamic Banking (endogenous <code>Bank1..BankN</code>
+      citizen-syndicate entry &amp; P&amp;A merger exits), Smooth Concave Schooling (<code>0.35</code> floor)
+      &amp; Uncapped Fiscal, Walrasian Gig Clearing &amp; Skill Scarring, Smooth CapEx / Biological Fertility
+      (<code>18–46</code>) / Job-Switch Knowledge Diffusion, corporate &amp; market-clearing sovereign bond
+      markets, continuous Spending Coupling (<code>0.0–3.0</code>) &amp; revenue-pivoted Tax Progressivity
+      (<code>-0.5–2.5</code>), adult-only vice &amp; addiction medicine markets, and a unified 6-regime
+      Monetary Policy Menu (NGDP Level/Growth Targeting, Taylor Rule, Friedman Base Growth, first-principles
+      Convertible Gold Standard, and Treasury-sterilized IOR)—paired with a 24B RLVR world-model pipeline.
+      Hover or click any underlined economic abbreviation anywhere on this hub for an instant tooltip &amp;
+      4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/exp9_structural_realism_s2.html">New: Exp 9 Stage 2 Realism &amp; 3k Scale (v5.9) →</a>
+      <a class="btn primary" href="reports/exp10_rd_futures_century.html">New: Exp 10 R&amp;D Power &amp; Deep Grain Futures →</a>
+      <a class="btn" href="reports/exp9_structural_realism_s2.html">Exp 9 Stage 2 Realism &amp; 3k Scale</a>
       <a class="btn" href="reports/exp8_structural_realism_s1.html">Exp 8 Stage 1 Realism</a>
       <a class="btn" href="reports/exp7_tax_progressivity.html">Exp 7 Tax Progressivity</a>
       <a class="btn" href="reports/ngdp_vs_le_trajectories.html">NGDP vs. LE Trajectories (35 Models)</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 15 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 16 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
@@ -5192,9 +5337,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>15 Interactive Explorers</h3>
+      <h3>16 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      R&amp;D Power Calibration &amp; Deep Uncapped Grain Futures (Exp 10), Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -5222,7 +5367,7 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (15 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (16 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
@@ -5230,17 +5375,20 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Experiment 9: First-Principles Structural Realism Stage 2 &amp; 3,000-Adult Scale (Report #15, v5.9 Default) &amp; 56-Term Interactive Glossary Are Live:</strong>
-    Explore the 4-tab <a href="reports/exp9_structural_realism_s2.html"><strong>Experiment 9 Stage 2 &amp; 3,000-Adult Scale Dashboard</strong></a>
-    across 19 century worlds (248.5M zero-sum tx, 0 crashes, $0.00 drift) decomposing Dynamic Banking (Bank1..BankN
-    entry &amp; P&amp;A exits, slashing bank failures −63.5%), Smooth Concave Schooling (0.35 floor) &amp; Uncapped
-    Fiscal, Walrasian Gig Clearing &amp; Skill Scarring, and Organic CapEx / Biological Fertility (18–46) /
-    Luxury-Housing 4+ Kids / Job-Switch Knowledge Diffusion (lifting Essentials-real GDP/adult +53.5% and cutting
-    Wealth Gini −0.186 while preserving 100% bit-exact v5.8 reproducibility)—plus a matched 3,000-adult town scale
-    test growing to 13,058 souls (+29% TFP, +20.1y LE, −17% per-capita firm liquidations), alongside
-    <a href="reports/exp8_structural_realism_s1.html"><strong>Exp 8 Stage 1 Realism</strong></a> and
-    <a href="reports/exp7_tax_progressivity.html"><strong>Exp 7 Tax Progressivity</strong></a>, with 56 clickable
-    glossary terms across the entire Hub &amp; all 15 reports.
+    <strong>New — Experiment 10: R&amp;D Power Calibration (25–100%) &amp; Deep Uncapped Grain Futures (Report #16) &amp; 59-Term Interactive Glossary Are Live:</strong>
+    Explore the 4-tab <a href="reports/exp10_rd_futures_century.html"><strong>Experiment 10 R&amp;D &amp; Joseph-in-Egypt Deep Futures Dashboard</strong></a>
+    across 30 paired century worlds (281.4M zero-sum tx, 0 crashes, $0.00 drift) testing calibrated non-rival
+    <code>rd_power_mult</code> (25% / 50% / 75% / 100%) against Deep Uncapped Multi-Quarter Grain Futures
+    (<code>enable_deep_futures</code>: 3.0q leveraged warehouses, 70%-LTV bank inventory credit, 1–4q forward curve,
+    uncapped shortage scarcity clearing &amp; household crisis liquidity)—slashing total famines −57.0% vs. Stage-1
+    (p=0.0011***) and physical supply famines −63.2% (p=0.0009***) with ZERO entitlement-famine spike (p=0.473),
+    swinging merchant P&amp;L to +$8.9M/century (p&lt;0.0001***), lifting Year-100 population +1,825 souls (p=0.0002***),
+    showing a clean Joseph-in-Egypt Wealth Gini level-shift (+0.030 vs. No-Futures, p=0.0059***) without runaway
+    concentration, and calibrating <code>rd_power_mult=0.25</code> + Deep Futures to 20th-century Western TFP
+    (4.28× Mean TFP, LE 78→91y)—alongside
+    <a href="reports/exp9_structural_realism_s2.html"><strong>Exp 9 Stage 2 Realism &amp; 3k Scale</strong></a> and
+    <a href="reports/exp8_structural_realism_s1.html"><strong>Exp 8 Stage 1 Realism</strong></a>, with 59 clickable
+    glossary terms across the entire Hub &amp; all 16 reports.
   </div>
 </div>"""
 
@@ -5277,13 +5425,13 @@ def main() -> None:
     # 1. Disable Jekyll processing on GitHub Pages
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 2. Shared stylesheet + interactive 56-term abbreviation glossary assets
+    # 2. Shared stylesheet + interactive 59-term abbreviation glossary assets
     (ASSETS_OUT_DIR / "style.css").write_text(SHARED_CSS, encoding="utf-8")
     glossary_count = build_glossary_assets()
 
     tracked = get_tracked_files()
 
-    # 3. Copy & enhance all 15 interactive reports (navbar + glossary)
+    # 3. Copy & enhance all 16 interactive reports (navbar + glossary)
     processed_reports = process_reports(args.reports_dir, tracked)
 
     # 4. Extract / load & build conversation archive

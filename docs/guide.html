@@ -20,7 +20,7 @@
       <span class="brand-tag">AB-SFC v5.6+</span>
     </a>
     <nav class="site-nav" aria-label="Main navigation">
-      <a class="nav-link" href="index.html">Hub & Atlas</a><a class="nav-link active" href="guide.html">Instruction Guide</a><a class="nav-link" href="rules.html">Decision Rules</a><a class="nav-link" href="conversation.html">Conversation</a><button type="button" class="nav-link nav-gloss" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 56-term economics glossary">Glossary</button><a class="nav-link nav-gh" href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+      <a class="nav-link" href="index.html">Hub & Atlas</a><a class="nav-link active" href="guide.html">Instruction Guide</a><a class="nav-link" href="rules.html">Decision Rules</a><a class="nav-link" href="conversation.html">Conversation</a><button type="button" class="nav-link nav-gloss" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 59-term economics glossary">Glossary</button><a class="nav-link nav-gh" href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
     </nav>
   </div>
 </header>
@@ -32,7 +32,7 @@
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 15 Interactive Reports</a>
+      <a href="index.html#experiments">→ 16 Interactive Reports</a>
     </div>
   </aside>
 
@@ -43,13 +43,15 @@
       counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
       Regimes (including the first-principles Gold Standard), v5.8 Stage 1 &amp; v5.9 Stage 2 Structural
       Realism toggles (Dynamic Multi-Banking, Smooth Schooling &amp; Fiscal, Gig Clearing &amp; Skill Scarring,
-      Organic Dynamics, and 3,000-Adult Scale), and Fiscal/Vice dials, audit exact double-entry ledgers, and
-      run multi-seed century experiments.</p>
+      Organic Dynamics, 3,000-Adult Scale), Non-Rival R&amp;D Power Calibration (<code>rd_power_mult</code>),
+      Deep Uncapped Multi-Quarter Grain Futures (<code>enable_deep_futures</code>), and Fiscal/Vice dials,
+      audit exact double-entry ledgers, and run multi-seed century experiments.</p>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2856" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L529" target="_blank" rel="noopener noreferrer">⌥ manual_policy_sim_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2976" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L539" target="_blank" rel="noopener noreferrer">⌥ manual_policy_sim_v53.py</a>
         <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/stress_test_v5_0.py#L98" target="_blank" rel="noopener noreferrer">⌥ stress_test_v5_0.py</a>
-        <a class="pill exp" href="reports/exp9_structural_realism_s2.html">📊 New: Exp 9 Stage 2 &amp; 3k Scale</a>
+        <a class="pill exp" href="reports/exp10_rd_futures_century.html">📊 New: Exp 10 R&amp;D &amp; Deep Futures</a>
+        <a class="pill exp" href="reports/exp9_structural_realism_s2.html">📊 Exp 9 Stage 2 &amp; 3k Scale</a>
         <a class="pill exp" href="reports/exp8_structural_realism_s1.html">📊 Exp 8 Stage 1 Realism</a>
         <a class="pill exp" href="reports/exp7_tax_progressivity.html">📊 Exp 7 Tax Progressivity</a>
         <a class="pill exp" href="reports/ngdp_vs_le_trajectories.html">📊 NGDP vs. LE Trajectories</a>
@@ -106,8 +108,8 @@ python stress_test_v5_0.py --market-clearing-treasury --no-fed-backstop --both-v
     <section class="doc-section" id="explorer">
       <h2>2. Using the Interactive Browser Explorer (<code>explorer_v53.py</code>)</h2>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2856" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3237" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2976" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3371" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
         <a class="pill exp" href="reports/macro_explorer_v53.html">📊 Example Explorer Output</a>
         <a class="pill chat" href="conversation.html#ch03-explorer-banks">💬 Explorer Architecture Discussion</a>
       </div>
@@ -155,8 +157,8 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
     <section class="doc-section" id="monetary-menu">
       <h2>3. Unified Monetary Policy Regime Menu</h2>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2568" target="_blank" rel="noopener noreferrer">⌥ set_monetary_regime()</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2672" target="_blank" rel="noopener noreferrer">⌥ _fed_omo_buy_tbills()</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2580" target="_blank" rel="noopener noreferrer">⌥ set_monetary_regime()</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2684" target="_blank" rel="noopener noreferrer">⌥ _fed_omo_buy_tbills()</a>
         <a class="pill src" href="rules.html#sec-monetary-regimes">📐 Monetary &amp; Gold Rules</a>
         <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Exp 5: Gold Standard vs. History</a>
         <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4: 5-Way Century Horse Race</a>
@@ -277,19 +279,19 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><strong>Realistic Init Demographics</strong></td>
               <td><code>--realistic-init-demographics</code><br/><em>(default: False / Off)</em></td>
               <td>Samples starting <code>t=0</code> adults (ages 18–98) &amp; initial <code>illness_severity</code> directly from the model's exact stationary illness-mortality Markov chain with matching <code>0–17</code> child cohort density and older established landlords—eliminating the legacy 63–65 gap &amp; Decade-1 death wave while preserving exact <code>$0.00</code> SFC (default OFF is 100% bit-for-bit identical).</td>
-              <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2856" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
+              <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2976" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
               <td><strong>Non-Perishable Staple Pantry Mult</strong></td>
               <td><code>--staple-pantry-mult &lt;0.5..4.0&gt;</code><br/><em>(default: <code>2.0</code>; <code>1.0</code> = legacy)</em></td>
               <td>Scales household initial <code>t=0</code> and Step 7.2 target non-perishable staple food reserves (<code>3%/qtr</code> spoilage, leaving high-spoilage <code>25%/qtr</code> perishables unchanged). Default <code>2.0×</code> doubles realized staple holdings (<code>0.366u → 0.743u/ad</code>, <code>p=0.0134</code>), cuts century famine quarters <code>−25%</code>, and lifts Year-100 population <code>+432</code> souls; setting <code>1.0</code> with extrapolation OFF reproduces legacy runs 100% bit-for-bit.</td>
-              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2856" target="_blank" rel="noopener noreferrer">Explorer Slider</a></td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2976" target="_blank" rel="noopener noreferrer">Explorer Slider</a></td>
             </tr>
             <tr>
               <td><strong>Food-Price Extrapolation (1q)</strong></td>
               <td><code>--food-price-extrapolation</code><br/><em>(default: False / Off)</em></td>
               <td>When ON, households forecast 1-quarter food-price log growth via 8Q AR(1) against storage carry (<code>~4%/qtr</code>): conserving &amp; stockpiling non-perishable staples when expected price growth beats carry, and drawing down &amp; deferring restocking when prices fall. Dampens volatility at <code>1×</code> (<code>−1.97 pp</code>, <code>p=0.053</code>), but turns pro-cyclical at <code>2×</code> (crowding out merchant grain <code>−54%</code> and cutting mean staple holdings <code>−0.150u</code>, <code>p=0.020</code>).</td>
-              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2856" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2976" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
               <td><strong>v5.8 Stage 1 Structural Realism (4 Toggles)</strong></td>
@@ -304,10 +306,22 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="rules.html#sec-banks-ior-fdic">Rules</a> · <a href="reports/exp9_structural_realism_s2.html">Exp 9 (19 Worlds)</a></td>
             </tr>
             <tr>
+              <td><strong>Non-Rival R&amp;D Power Calibration</strong></td>
+              <td><code>--rd-power-mult &lt;0.10..1.50&gt;</code><br/><em>(default: <code>1.00</code> = bit-exact v5.9)</em></td>
+              <td>Scales non-rival researcher innovation speed (<code>delta_rd = 0.020 * rd_power_mult * intensity / (1 + 0.45 * frontier)</code>; Explorer slider + <code>25%/50%/75%/100%</code> presets). In Exp 10, <code>0.25</code> paired with Deep Futures yields <code>4.28×</code> century TFP &amp; <code>78→91y</code> LE (closest to 20th-century Western history).</td>
+              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp10_rd_futures_century.html">Exp 10 (30 Worlds)</a></td>
+            </tr>
+            <tr>
+              <td><strong>Deep Uncapped Grain Futures (Joseph-in-Egypt)</strong></td>
+              <td><code>--enable-deep-futures</code><br/><em>(default: False = bit-exact v5.9; requires Grain Futures ON)</em></td>
+              <td>Upgrades commodity warehousing &amp; forward markets to <code>3.0q</code> strategic grain cover, <code>70%</code>-LTV bank inventory credit, a <code>1–4q</code> forward curve (<code>40%</code> upfront cash advances), uncapped shortage scarcity clearing (removing the <code>1.04×</code> cap), and household crisis bond/credit liquidity—slashing famines <code>−57%</code> (<code>p=0.0011***</code>) with <code>0</code> entitlement-famine spike.</td>
+              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp10_rd_futures_century.html">Exp 10 (30 Worlds)</a></td>
+            </tr>
+            <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
               <td><code>--tax-top 35 --reserve-req 10 --gov-spend 1.0</code><br/><code>--schedule "21:fed=14.0,tax_top=24,rrr=20,gov=0.55"</code></td>
               <td>Pin top tax bracket (~10%/23%/35% Tax/GDP at 15/35/55), statutory RRR (<code>0%–100%</code> narrow banking), government scale, or schedule mid-run regime shifts. Use <code>--interactive</code> in <code>manual_policy_sim_v53.py</code> for a live quarter-by-quarter REPL.</td>
-              <td><a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L529" target="_blank" rel="noopener noreferrer">manual_policy_sim_v53.py</a></td>
+              <td><a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L539" target="_blank" rel="noopener noreferrer">manual_policy_sim_v53.py</a></td>
             </tr>
           </tbody>
         </table>
@@ -316,13 +330,16 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">15-Report Atlas</a> has a standalone
+      <p>Every experiment in our <a href="index.html#experiments">16-Report Atlas</a> has a standalone
       multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 9: 19-world 100-year Stage 2 Structural Realism &amp; 3,000-Adult Scale Study
+<pre><code># Experiment 10: 30-world 100-year R&amp;D Power (25–100%) &amp; Deep Uncapped Grain Futures (Joseph-in-Egypt)
+python run_rd_futures_experiment.py --workers 12 --out-json results/exp10_rd_futures_century.json
+
+# Experiment 9: 19-world 100-year Stage 2 Structural Realism &amp; 3,000-Adult Scale Study
 python run_structural_realism_s2.py --workers 12 --out-json results/structural_realism_s2.json
 
 # Experiment 8: 18-world 100-year Stage 1 Structural Realism 6-Way Decomposition Study
