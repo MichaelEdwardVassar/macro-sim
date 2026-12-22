@@ -20,7 +20,7 @@
       <span class="brand-tag">AB-SFC v5.6+</span>
     </a>
     <nav class="site-nav" aria-label="Main navigation">
-      <a class="nav-link" href="index.html">Hub & Atlas</a><a class="nav-link active" href="guide.html">Instruction Guide</a><a class="nav-link" href="rules.html">Decision Rules</a><a class="nav-link" href="conversation.html">Conversation</a><button type="button" class="nav-link nav-gloss" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 52-term economics glossary">Glossary</button><a class="nav-link nav-gh" href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+      <a class="nav-link" href="index.html">Hub & Atlas</a><a class="nav-link active" href="guide.html">Instruction Guide</a><a class="nav-link" href="rules.html">Decision Rules</a><a class="nav-link" href="conversation.html">Conversation</a><button type="button" class="nav-link nav-gloss" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 56-term economics glossary">Glossary</button><a class="nav-link nav-gh" href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
     </nav>
   </div>
 </header>
@@ -32,22 +32,25 @@
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 14 Interactive Reports</a>
+      <a href="index.html#experiments">→ 15 Interactive Reports</a>
     </div>
   </aside>
 
   <main class="doc-main">
     <div class="doc-section">
       <h1>Macro-Sim Hyperlinked Instruction System</h1>
-      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v5.8)</strong> locally, explore
+      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v5.9)</strong> locally, explore
       counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
-      Regimes (including the first-principles Gold Standard), v5.8 Stage 1 Structural Realism toggles,
-      and Fiscal/Vice dials, audit exact double-entry ledgers, and run multi-seed century experiments.</p>
+      Regimes (including the first-principles Gold Standard), v5.8 Stage 1 &amp; v5.9 Stage 2 Structural
+      Realism toggles (Dynamic Multi-Banking, Smooth Schooling &amp; Fiscal, Gig Clearing &amp; Skill Scarring,
+      Organic Dynamics, and 3,000-Adult Scale), and Fiscal/Vice dials, audit exact double-entry ledgers, and
+      run multi-seed century experiments.</p>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2652" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L482" target="_blank" rel="noopener noreferrer">⌥ manual_policy_sim_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2856" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L529" target="_blank" rel="noopener noreferrer">⌥ manual_policy_sim_v53.py</a>
         <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/stress_test_v5_0.py#L98" target="_blank" rel="noopener noreferrer">⌥ stress_test_v5_0.py</a>
-        <a class="pill exp" href="reports/exp8_structural_realism_s1.html">📊 New: Exp 8 Stage 1 Realism</a>
+        <a class="pill exp" href="reports/exp9_structural_realism_s2.html">📊 New: Exp 9 Stage 2 &amp; 3k Scale</a>
+        <a class="pill exp" href="reports/exp8_structural_realism_s1.html">📊 Exp 8 Stage 1 Realism</a>
         <a class="pill exp" href="reports/exp7_tax_progressivity.html">📊 Exp 7 Tax Progressivity</a>
         <a class="pill exp" href="reports/ngdp_vs_le_trajectories.html">📊 NGDP vs. LE Trajectories</a>
         <a class="pill exp" href="reports/exp6_longevity_century.html">📊 Exp 6 Longevity &amp; Pop</a>
@@ -103,8 +106,8 @@ python stress_test_v5_0.py --market-clearing-treasury --no-fed-backstop --both-v
     <section class="doc-section" id="explorer">
       <h2>2. Using the Interactive Browser Explorer (<code>explorer_v53.py</code>)</h2>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2652" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2991" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2856" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3237" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
         <a class="pill exp" href="reports/macro_explorer_v53.html">📊 Example Explorer Output</a>
         <a class="pill chat" href="conversation.html#ch03-explorer-banks">💬 Explorer Architecture Discussion</a>
       </div>
@@ -136,7 +139,7 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
         <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, <strong>continuous Tax Progressivity (<code>-0.50–2.50</code> slider + 7 presets + live <code>B1/B2/B3/B4</code> preview)</strong>, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
-        <li><strong>Interactive 52-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Grain Futures</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
+        <li><strong>Interactive 56-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Dynamic Banking</code>, <code>Gig Clearing</code>, <code>Skill Scarring</code>, <code>Biological Fertility</code>, <code>Grain Futures</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
         <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu (including the optional <strong>Realistic Age Pyramid (t=0)</strong> toggle, default OFF).</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
@@ -152,8 +155,8 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
     <section class="doc-section" id="monetary-menu">
       <h2>3. Unified Monetary Policy Regime Menu</h2>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2413" target="_blank" rel="noopener noreferrer">⌥ set_monetary_regime()</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2517" target="_blank" rel="noopener noreferrer">⌥ _fed_omo_buy_tbills()</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2568" target="_blank" rel="noopener noreferrer">⌥ set_monetary_regime()</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2672" target="_blank" rel="noopener noreferrer">⌥ _fed_omo_buy_tbills()</a>
         <a class="pill src" href="rules.html#sec-monetary-regimes">📐 Monetary &amp; Gold Rules</a>
         <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Exp 5: Gold Standard vs. History</a>
         <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4: 5-Way Century Horse Race</a>
@@ -274,31 +277,37 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><strong>Realistic Init Demographics</strong></td>
               <td><code>--realistic-init-demographics</code><br/><em>(default: False / Off)</em></td>
               <td>Samples starting <code>t=0</code> adults (ages 18–98) &amp; initial <code>illness_severity</code> directly from the model's exact stationary illness-mortality Markov chain with matching <code>0–17</code> child cohort density and older established landlords—eliminating the legacy 63–65 gap &amp; Decade-1 death wave while preserving exact <code>$0.00</code> SFC (default OFF is 100% bit-for-bit identical).</td>
-              <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2652" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
+              <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2856" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
               <td><strong>Non-Perishable Staple Pantry Mult</strong></td>
               <td><code>--staple-pantry-mult &lt;0.5..4.0&gt;</code><br/><em>(default: <code>2.0</code>; <code>1.0</code> = legacy)</em></td>
               <td>Scales household initial <code>t=0</code> and Step 7.2 target non-perishable staple food reserves (<code>3%/qtr</code> spoilage, leaving high-spoilage <code>25%/qtr</code> perishables unchanged). Default <code>2.0×</code> doubles realized staple holdings (<code>0.366u → 0.743u/ad</code>, <code>p=0.0134</code>), cuts century famine quarters <code>−25%</code>, and lifts Year-100 population <code>+432</code> souls; setting <code>1.0</code> with extrapolation OFF reproduces legacy runs 100% bit-for-bit.</td>
-              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2652" target="_blank" rel="noopener noreferrer">Explorer Slider</a></td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2856" target="_blank" rel="noopener noreferrer">Explorer Slider</a></td>
             </tr>
             <tr>
               <td><strong>Food-Price Extrapolation (1q)</strong></td>
               <td><code>--food-price-extrapolation</code><br/><em>(default: False / Off)</em></td>
               <td>When ON, households forecast 1-quarter food-price log growth via 8Q AR(1) against storage carry (<code>~4%/qtr</code>): conserving &amp; stockpiling non-perishable staples when expected price growth beats carry, and drawing down &amp; deferring restocking when prices fall. Dampens volatility at <code>1×</code> (<code>−1.97 pp</code>, <code>p=0.053</code>), but turns pro-cyclical at <code>2×</code> (crowding out merchant grain <code>−54%</code> and cutting mean staple holdings <code>−0.150u</code>, <code>p=0.020</code>).</td>
-              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2652" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2856" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
               <td><strong>v5.8 Stage 1 Structural Realism (4 Toggles)</strong></td>
               <td><code>--no-rd-divide-by-capital</code> (default)<br/><code>--use-bea-depreciation</code> (default)<br/><code>--enable-grain-futures</code> (default)<br/><code>--enable-going-concern-ma</code> (default)<br/><em>Legacy exact:</em> flip all 4 flags</td>
-              <td>Enables Non-Rival R&amp;D (fixed <code>28.0</code> unit norm), U.S. BEA geometric depreciation (<code>0.40%/0.65%/0.70%/2.90%</code> per qtr), Pre-Harvest Agricultural Grain Futures (<code>50%</code> cash advances + harvest delivery), and Going-Concern Distressed M&amp;A (peer firm or Sec. 363 individual turnaround) + Multi-Buyer Liquidation Auction. Flipping all 4 reproduces legacy <code>v5.7</code> runs 100% bit-for-bit (1-click <code>v5.8 All On</code> / <code>v5.7 Legacy</code> buttons in <code>explorer_v53.py</code>).</td>
+              <td>Enables Non-Rival R&amp;D (fixed <code>28.0</code> unit norm), U.S. BEA geometric depreciation (<code>0.40%/0.65%/0.70%/2.90%</code> per qtr), Pre-Harvest Agricultural Grain Futures (<code>50%</code> cash advances + harvest delivery), and Going-Concern Distressed M&amp;A (peer firm or Sec. 363 individual turnaround) + Multi-Buyer Liquidation Auction. Flipping all 4 reproduces legacy <code>v5.7</code> runs 100% bit-for-bit.</td>
               <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp8_structural_realism_s1.html">Exp 8 (18 Worlds)</a></td>
+            </tr>
+            <tr>
+              <td><strong>v5.9 Stage 2 Structural Realism &amp; Town Scale (6 Controls)</strong></td>
+              <td><code>--enable-dynamic-banking</code> (default) · <code>--init-banks 4</code><br/><code>--enable-smooth-fiscal-school</code> (default)<br/><code>--enable-gig-clearing</code> (default)<br/><code>--enable-organic-dynamics</code> (default)<br/><code>--init-adults 1000</code> (or <code>3000</code>)<br/><em>v5.8 exact:</em> flip all 4 toggles OFF</td>
+              <td>Enables Dynamic Multi-Bank Entry &amp; P&amp;A Merger Exit (<code>Bank1..BankN</code>), Smooth Concave <code>school_quality</code> (<code>0.35</code> floor) + Low-Schooling Crime + Uncapped <code>fisc_scale</code>, Walrasian Gig Clearing + Specialist Skill Scarring + <code>45%</code> Informal Leakage, Smooth CapEx + Biological Fertility (<code>18–46</code>) + Luxury-Housing <code>4+</code> Kids + Job-Switch Know Diffusion, and proportional <code>1,000–3,000</code> adult town scaling (1-click <code>v5.9 Default</code> / <code>v5.8</code> / <code>v5.7 Legacy</code> presets in <code>explorer_v53.py</code>).</td>
+              <td><a href="rules.html#sec-banks-ior-fdic">Rules</a> · <a href="reports/exp9_structural_realism_s2.html">Exp 9 (19 Worlds)</a></td>
             </tr>
             <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
               <td><code>--tax-top 35 --reserve-req 10 --gov-spend 1.0</code><br/><code>--schedule "21:fed=14.0,tax_top=24,rrr=20,gov=0.55"</code></td>
               <td>Pin top tax bracket (~10%/23%/35% Tax/GDP at 15/35/55), statutory RRR (<code>0%–100%</code> narrow banking), government scale, or schedule mid-run regime shifts. Use <code>--interactive</code> in <code>manual_policy_sim_v53.py</code> for a live quarter-by-quarter REPL.</td>
-              <td><a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L482" target="_blank" rel="noopener noreferrer">manual_policy_sim_v53.py</a></td>
+              <td><a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L529" target="_blank" rel="noopener noreferrer">manual_policy_sim_v53.py</a></td>
             </tr>
           </tbody>
         </table>
@@ -307,13 +316,16 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">14-Report Atlas</a> has a standalone
+      <p>Every experiment in our <a href="index.html#experiments">15-Report Atlas</a> has a standalone
       multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 8: 18-world 100-year Stage 1 Structural Realism 6-Way Decomposition Study
+<pre><code># Experiment 9: 19-world 100-year Stage 2 Structural Realism &amp; 3,000-Adult Scale Study
+python run_structural_realism_s2.py --workers 12 --out-json results/structural_realism_s2.json
+
+# Experiment 8: 18-world 100-year Stage 1 Structural Realism 6-Way Decomposition Study
 python run_structural_realism_s1.py --workers 12 --out-json results/structural_realism_s1.json
 
 # Experiment 7: 36-world 100-year Tax Progressivity (-0.5..2.5) &amp; Century Pareto Frontier Study

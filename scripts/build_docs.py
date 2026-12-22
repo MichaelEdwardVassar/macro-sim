@@ -69,6 +69,33 @@ class ReportMeta:
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
     ReportMeta(
+        filename="exp9_structural_realism_s2.html",
+        short_label="Exp 9: Stage 2 & 3k Scale",
+        title="Experiment 9 — First-Principles Structural Realism (Stage 2 & 3,000-Adult Scale)",
+        category="Structural Realism",
+        accent="green",
+        scale="19 century worlds (7,600q, incl. 3,000-adult town) · 248.5M zero-sum tx · 0 crashes · $0.00 drift",
+        commit="01568c9",
+        runner="run_structural_realism_s2.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-banks-ior-fdic",
+        finding=(
+            "7-cell century decomposition (NGDP Level 4%, Tax 35%, RRR 10%, all v5.8 Stage 1 ON) of the v5.9 Stage 2 "
+            "first-principles upgrades—Dynamic Multi-Bank System (Bank1..BankN + citizen-syndicate ROE entry & P&A "
+            "merger exits), Smooth Concave school_quality (0.35 floor) + Low-Schooling Crime + Uncapped fisc_scale, "
+            "Walrasian Gig Market Clearing + Guild Skill Scarring + 45% Informal Leakage, and Smooth CapEx + Biological "
+            "Fertility (18–46) + Luxury-Housing 4+ Kids + Job-Switch Knowledge Diffusion—plus a 3× town scale test "
+            "(3,000 adults, 6 init banks, Seed 101), proving 100% bit-for-bit v5.8 reproducibility when toggled off: "
+            "Full v5.9 (T5) lifts Essentials-real GDP/adult +53.5% ($5,299→$8,134), CPI-real GDP/adult +$2,459, slashes "
+            "bank failures −63.5% (20.0→7.3 across 10.7 active banks, +10.0 entries/−3.3 P&A exits, p=0.0108**), lifts "
+            "Period LE +5.4y (102.1→107.5y, med 84.0y), cuts Wealth Gini −0.186 (0.490→0.304, p=0.0972*), drives 7,278 "
+            "job-switch knowledge transfers (p=0.0016***) & 93 peak 4+ kid luxury families (p=0.0290**); while the "
+            "3,000-adult town (T6) grows cleanly to 13,058 souls (3.11×), trims famines (39→37q), food volatility "
+            "(14.09→13.74%), and per-capita firm liquidations (−17%), and unlocks a +29% TFP / +44% MedTFP / +20.1y LE "
+            "(127.9y) non-rival R&D scale boost."
+        ),
+    ),
+    ReportMeta(
         filename="exp8_structural_realism_s1.html",
         short_label="Exp 8: Stage 1 Realism",
         title="Experiment 8 — First-Principles Structural Realism (Stage 1) 100-Year Decomposition",
@@ -497,8 +524,8 @@ CHAPTERS: List[ChapterDef] = [
     ChapterDef(
         chapter_id="ch10-ngdp-gold-hub",
         number=10,
-        title="Experiments 4–8: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity, Stage 1 Realism & Docs Hub",
-        short_title="10. Exp 4–8: NGDP, Gold & v5.8",
+        title="Experiments 4–9: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity, Stage 1–2 Realism & Docs Hub",
+        short_title="10. Exp 4–9: NGDP, Gold & v5.9",
         start_step=1187,
         end_step=999999,
         summary=(
@@ -507,15 +534,15 @@ CHAPTERS: List[ChapterDef] = [
             "spending_coupling (0.0–3.0), continuous revenue-pivoted tax_progressivity (-0.5–2.5, r_pivot=0.250), "
             "toggleable realistic_init_demographics, Non-Perishable Food & Housing real GDP/income numéraires, "
             "2× default non-perishable staple_pantry_mult, toggleable 1-quarter food_price_extrapolation, "
-            "the four v5.8 Stage 1 Structural Realism upgrades (Non-Rival R&D, Empirical U.S. BEA Depreciation, "
-            "Agricultural Grain Futures, and Going-Concern Distressed M&A + Multi-Buyer Liquidation Auction), "
-            "and the interactive 52-term glossary; running Exp 4 (60w NGDP), Exp 5 (42w Gold Standard), "
-            "Exp 6 (21w Longevity & Pop), the 35-model NGDP vs. LE Synthesis, Exp 7 (36w Tax Progressivity), "
-            "and Exp 8 (18w Stage 1 Structural Realism); and publishing this 14-report GitHub Pages Hub."
+            "the four v5.8 Stage 1 upgrades (Non-Rival R&D, BEA Depreciation, Grain Futures, Going-Concern M&A), "
+            "the v5.9 Stage 2 upgrades (Dynamic Multi-Bank Entry/P&A Exit, Smooth Concave Schooling & Uncapped Fiscal, "
+            "Walrasian Gig Clearing & Skill Scarring, Smooth CapEx / Biological Fertility / Job-Switch Diffusion, and "
+            "3,000-adult scaling), and the interactive 56-term glossary; running Exp 4–9 (196 century worlds); and "
+            "publishing this 15-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44"],
-        reports=["exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
-        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Firms, R&D, Futures & M&A", "sec-firms-production"), ("Illness Aging & Longevity", "sec-citizens-demographics"), ("Tax Progressivity & Brackets", "sec-citizens-consumption")],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9"],
+        reports=["exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Dynamic Multi-Banking & FDIC", "sec-banks-ior-fdic"), ("Firms, R&D, Futures & M&A", "sec-firms-production"), ("Illness Aging & Bio Fertility", "sec-citizens-demographics"), ("Tax Progressivity & Gig Clearing", "sec-citizens-consumption")],
     ),
 ]
 
@@ -1025,7 +1052,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     items_html.append(
         '<button type="button" class="nav-link nav-gloss" '
         'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
-        'title="Open interactive 52-term economics glossary">Glossary</button>'
+        'title="Open interactive 56-term economics glossary">Glossary</button>'
     )
     items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
@@ -1087,7 +1114,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
-    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 52-term economics glossary">Glossary</button>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 56-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -1895,7 +1922,7 @@ GLOSSARY_CSS = """/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Scop
 
 
 def build_glossary_terms() -> List[Dict[str, Any]]:
-    """Builds the curated 52-term glossary with dynamically resolved HEAD GitHub source line anchors."""
+    """Builds the curated 56-term glossary with dynamically resolved HEAD GitHub source line anchors."""
     report_labels = {r.filename: r.short_label for r in REPORTS}
     chapter_labels = {c.chapter_id: f"Ch. {c.number}: {c.short_title}" for c in CHAPTERS}
 
@@ -3298,6 +3325,117 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
             "related": ["SFC", "FDIC", "CAR", "TFP", "CapEx", "BEA Depreciation"],
         },
+        {
+            "id": "Dynamic Banking",
+            "abbr": "Dynamic Banking",
+            "matches": ["Dynamic Banking", "Dynamic Multi-Bank", "enable_dynamic_banking", "init_banks", "active_banks_cnt", "P&A Merger", "Purchase & Assumption"],
+            "ci": False,
+            "full": "Dynamic Multi-Bank System with Endogenous Citizen-Syndicate Entry & Purchase-and-Assumption (P&A) Exit (v5.9 Default On)",
+            "category": "Banking & IOR",
+            "short": "Replaces the fixed BankA/BankB duopoly with an endogenous multi-bank system (Bank1..BankN, default 4 at 1k adults / 6 at 3k) featuring citizen-syndicate ROE entry, Purchase & Assumption (P&A) mergers for insolvent banks, earning-asset-scaled deposit pricing, and a 3.5% Basel III Tier-1 leverage dividend floor.",
+            "plain": "Earlier simulator versions always had exactly two commercial banks (BankA and BankB) that could never multiply in boom times or merge out of existence when insolvent. With Dynamic Banking, the economy starts with 4 competing banks (or 6 in a 3,000-adult town), wealthy citizen syndicates can charter brand-new banks whenever solvent banking ROE exceeds policy_rate + 8% with real lending demand, and repeatedly insolvent banks are cleanly acquired by a well-capitalized peer (CAR >= 9%) in an exact zero-sum Purchase & Assumption merger—migrating every customer, deposit, loan, mortgage, T-bill, reserve, and equity claim while zeroing out the exited bank.",
+            "intuition": "Competitive banking structure evolves endogenously with the economy: high profitability attracts new bank capital, weak banks consolidate into stronger peers rather than lingering forever, and banks price checking deposits off earning assets instead of bleeding equity on idle zero-yield reserves.",
+            "model_rule": "Controlled by enable_dynamic_banking=True (False reproduces fixed BankA/BankB bit-for-bit) and init_banks (auto 4 at 1,000 adults, 6 at 3,000 adults). Multilateral interbank clearing, logit bank choice, T-bill auctions, and single-borrower concentration caps work across any len(self.banks). Step 8B-4 tracks solvent ROE EMA (with negative feedback when all banks fail); if len(banks) < 12, bank_roe_ema > policy_rate + 0.08, fdic_deficit == 0, no failures this quarter, and aggregate credit/deposits >= 15%, _spawn_entrant_bank() raises >=15% of mean incumbent equity from liquid citizens via exact zero-sum SFC deposit->reserves/equity transfers and proportional equity_shares. After _resolve_bank_if_failed(), _process_bank_pa_exits() merges severely/repeatedly insolvent banks into the largest healthy peer (CAR >= 9%, post-CAR >= 8.5%, sufficient equity & deposit scale) whenever len(banks) > 2; validate_sfc() verifies every exited bank has strictly $0 across all ledger accounts. Deposit rates scale by each bank's earning-asset ratio (0.08 + 0.92 * earn_ratio), dividends obey a 3.5% Tier-1 leverage floor, and routine FDIC premiums never push a solvent bank below 6.5% CAR.",
+            "formula": "Entry: ROE_ema > r_pol + 8% ∧ Credit/Dep ≥ 15%   |   Exit (P&A): CAR_acq ≥ 9% ∧ PostCAR ≥ 8.5% ∧ N_banks > 2",
+            "identifiers": ["enable_dynamic_banking", "init_banks", "active_banks_cnt", "bank_entries_q", "bank_exits_q", "bank_roe_ema_pct"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Dynamic Multi-Bank System (Entry & P&A Exit)",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"def _execute_bank_pa_merger", "_execute_bank_pa_merger() Zero-Sum P&A"),
+                src("clean_sfc_v5_3.py", r"def _spawn_entrant_bank", "_spawn_entrant_bank() Syndicate Charter"),
+                src("clean_sfc_v5_0.py", r"def _deposit_rate", "_deposit_rate() Earning-Asset Pricing"),
+                src("explorer_v53.py", r"dynBanksToggle", "Explorer Dynamic Banks Toggle"),
+            ],
+            "findings": [
+                "Experiment 9 (19 century worlds, 248.5M tx, $0.00 drift): Alone (T1), Dynamic Multi-Banking grows organically from 4 to 10.0 active banks (+9.3 entries / −3.3 P&A exits, p=0.0085***), slashes bank failures −68.3% (20.0 → 6.3), lifts Essentials-real GDP/adult +36% ($5,299 → $7,210), Mean TFP 6.71× → 8.07×, and cuts Wealth Gini 0.490 → 0.400.",
+                "In full v5.9 (T5), ends at 10.7 active banks (+10.0 entries / −3.3 exits) with only 7.3 century bank failures (−63.5% vs v5.8); in the 3,000-adult town (T6), scales cleanly from 6 to 8 banks (+9/−7, 11 failures) with exact $0.00 SFC drift.",
+            ],
+            "reports": [rep("exp9_structural_realism_s2.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch03-explorer-banks"), ch("ch10-ngdp-gold-hub")],
+            "related": ["CAR", "FDIC", "RRR", "IOR", "SFC", "Going-Concern M&A"],
+        },
+        {
+            "id": "Gig Clearing",
+            "abbr": "Gig Clearing",
+            "matches": ["Gig Clearing", "Market-Clearing Gig", "enable_gig_clearing", "hh_serv_clear_price_usd", "informal_gig_share_pct", "gig_crime_incidents"],
+            "ci": False,
+            "full": "Walrasian Market-Clearing Household Part-Time (Gig) Services, Informal Tax Leakage & Dispute Friction (v5.9 Default On)",
+            "category": "Labor & Markets",
+            "short": "Replaces formula-priced household personal services with O(N log N) Walrasian bisection price clearing, 45% off-the-books informal cash leakage (55% taxed, 100% exact SFC), and policing-sensitive informal dispute/crime friction.",
+            "plain": "In v5.8, side-hustle household services traded at a fixed wage formula regardless of how many unemployed workers were competing for odd jobs. With Gig Clearing, unemployed and part-time adults post reservation prices that drop when their cash runway is tight, and a Walrasian auction finds the exact market-clearing gig price each quarter—so during downturns, gig prices fall smoothly to keep jobless workers earning survival cash. Reflecting real-world informal gig work, 55% of earnings are reported for Step 6 income taxes (45% stays untaxed cash, though 100% still clears in exact zero-sum bank transfers), and informal transactions carry a small policing-sensitive dispute/crime risk.",
+            "intuition": "Flexible gig prices act as an automatic micro-stabilizer during recessions (slashing unemployment and famines), while informal tax leakage and policing-sensitive disputes capture the real fiscal and institutional trade-offs of large off-the-books service sectors.",
+            "model_rule": "Controlled by enable_gig_clearing=True (False reproduces legacy formula-priced HH services bit-for-bit). In _clear_gig_market(), adult providers (spare_cap = 1.0 if unemployed else 1.0 - 0.65 * work_hours_frac) set reservation prices scaling with runway/unemployment stress & edu_score; O(N log N) Walrasian bisection clears supply against households' Tier-2 personal-service budgets (b_shh) at p_hh_clear (edu-scaled p_hh_clear * (0.75 + 0.65 * edu_score)). Transfers are 100% exact zero-sum SFC; 55% enters prov_c.last_gross_cents for Step 6 progressive tax; disputes occur with probability scaling inversely with police_ratio and rising with informal_gig_share.",
+            "formula": "p_prov = p_hh_clear · (0.75 + 0.65 · edu_score)   |   Taxable = 0.55 · Rev_gig   |   p_dispute ∝ informal_share / police_ratio",
+            "identifiers": ["enable_gig_clearing", "hh_serv_clear_price_usd", "informal_gig_share_pct", "gig_crime_incidents", "_clear_gig_market"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "Walrasian Gig Clearing & Informal Leakage",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"def _clear_gig_market", "_clear_gig_market() Walrasian Bisection"),
+                src("explorer_v53.py", r"gigClearingToggle", "Explorer Gig Clearing Toggle"),
+            ],
+            "findings": [
+                "Experiment 9 (19 century worlds, $0.00 drift): Alone (T3), Walrasian Gig Clearing + Scarring cuts unemployment (18.5% → 13.4%) and famines (33.7 → 25.0q), cuts food YoY volatility (−0.66 pp, p=0.0430**), and lifts Year-100 Real Output/adult +72% ($2,066 → $3,552), Mean TFP 6.71× → 10.92×, LE 102.1 → 132.7y, and Souls +2,075 (p=0.0202**), while generating 2,556 policing-sensitive gig disputes (p=0.0183**).",
+                "In full v5.9 (T5), stabilizes informal gig share at 46.3% (−5.3 pp vs v5.8, p=0.0409**) and keeps unemployment below v5.8 (16.8% vs 18.5%).",
+            ],
+            "reports": [rep("exp9_structural_realism_s2.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch07-fiscal-ubi-optionc"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Skill Scarring", "MPC", "SFC", "UBI", "Tax Progressivity"],
+        },
+        {
+            "id": "Skill Scarring",
+            "abbr": "Skill Scarring",
+            "matches": ["Skill Scarring", "guild_proficiency", "mean_guild_proficiency", "Proficiency Decay"],
+            "ci": False,
+            "full": "Out-of-Guild Specialist Human-Capital Depreciation & Productivity/Wage Scarring (v5.9 Default On)",
+            "category": "Labor & Markets",
+            "short": "Specialists (MEDICAL, ENG, TRADES, WHITE_COLLAR) unemployed or working outside their guild decay guild_proficiency by −2.5%/qtr down to a 0.60 floor (recovering +0.06/qtr once re-employed in-guild), directly scaling effective labor productivity and wage offers.",
+            "plain": "When a doctor, engineer, tradesperson, or financial analyst spends years unemployed or doing informal gig work outside their specialty, their technical edge dulls. Under Skill Scarring, working-age specialists not employed inside their guild lose 2.5% of their proficiency every quarter (down to a 0.60 floor), reducing both their actual output and starting wage until they re-enter an in-guild job and rebuild proficiency (+0.06/qtr back up to 1.00).",
+            "intuition": "Coupled with Gig Clearing, Skill Scarring creates a realistic trade-off: informal side work cushions survival income during recessions, but protracted detachment from formal skilled firms erodes human capital and slows post-recession productivity recovery.",
+            "model_rule": "Active whenever enable_gig_clearing=True (False restores legacy +0.4%/qtr drift up to 1.50 bit-for-bit). At end of Step 8, working-age specialists (MEDICAL, ENG, TRADES, WHITE_COLLAR) employed inside GUILD_SECTORS[guild] recover guild_proficiency = min(1.0, guild_proficiency + 0.06); those out-of-guild decay guild_proficiency = max(0.60, guild_proficiency * 0.975). Directly scales Step 5 effective labor (eff_l) and Step 4 / _worker_current_wage offers for in-guild hires and poaching.",
+            "formula": "Out-of-guild: prof' = max(0.60, 0.975 · prof)   |   In-guild: prof' = min(1.0, prof + 0.06)",
+            "identifiers": ["guild_proficiency", "mean_guild_proficiency", "GUILD_SECTORS", "enable_gig_clearing"],
+            "rules_anchor": "sec-citizens-labor",
+            "rules_label": "Guild Apprenticeships & Skill Scarring",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"c\.guild_proficiency = max\(0\.60", "Quarterly Specialist Skill Scarring"),
+                src("clean_sfc_v5_2_patch.py", r"c\.guild_proficiency", "Proficiency-Scaled Wage Offers"),
+            ],
+            "findings": [
+                "Experiment 9 (19 century worlds): Holds century-average specialist proficiency cleanly at 0.892 (T3) and 0.894 in both 1,000-adult (T5) and 3,000-adult (T6) v5.9 worlds (scale-invariant to 0.006!), replacing v5.8's drifting ceiling.",
+            ],
+            "reports": [rep("exp9_structural_realism_s2.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Gig Clearing", "TFP", "MedTFP", "R&D"],
+        },
+        {
+            "id": "Biological Fertility",
+            "abbr": "Biological Fertility",
+            "matches": ["Biological Fertility", "Biological Fertility Clock", "_bio_fertility_age_mult", "large_families_4plus_cnt", "enable_organic_dynamics", "Job-Switch Knowledge"],
+            "ci": False,
+            "full": "Smooth Biological Fertility Clock (Ages 18–46) & Luxury-Housing Large Families (4+ Kids) + Organic CapEx/Knowledge Spillovers (v5.9 Default On)",
+            "category": "Demographics & Macro",
+            "short": "Replaces the flat age 20–43 fertility box and hard 3-child ceiling with a smooth ages 18–46 biological curve peaking at 21–29 and uncapped 4+ child families whenever households hold spacious luxury housing, paired with smooth CapEx scaling and job-switching specialist knowledge spillovers.",
+            "plain": "Previously, fertility was an artificial flat box (equal odds from age 20 to 43, zero at 44) with a rigid 3-child ceiling regardless of how big a family's home was. Biological Fertility replaces that box with a smooth biological clock over ages 18–46 (peaking in the 20s, tapering through the 30s, and declining smoothly across 40–46 to 0.03) and removes the 3-child cap whenever a household owns genuinely spacious luxury housing—allowing prosperous estates to raise 4+ children organically while preventing unrealistic late-life baby booms. Bundled under enable_organic_dynamics=True alongside smooth utilization-scaled firm CapEx (removing the binary 0.78 cliff) and 18% specialist knowledge spillovers when workers switch employers.",
+            "intuition": "Eliminates arbitrary step-function cliffs across demographics, investment, and innovation so family size responds naturally to housing abundance and ideas travel between competing firms via mobile doctors, engineers, tradespeople, and analysts.",
+            "model_rule": "Controlled by enable_organic_dynamics=True (False reproduces legacy 80..172 box, <3 kid cap, binary 0.78 CapEx cliff, and static diffusion bit-for-bit). _bio_fertility_age_mult(age_qtrs) spans 72..184q (ages 18–46): ramps 0.80→1.22 (18–21), peaks 1.22 (21–29), tapers 1.08→0.50 (30–39), drops 0.38→0.03 (40–46), 0 after 46. Households may add 4+ simultaneous dependents whenever effective_shelter >= 1.25 * (1.0 + 0.45 * (n_kids + 1)), modulated by 0.72 ** max(0, n_kids - 2). Step 8A scales CapEx smoothly via clamp((k_util - 0.62)/0.23, 0, 1) with proactive 0.50 boost on high-margin stock-outs when k_util >= 0.62. Specialists hired/poached transfer 18% of carried_know_val gap into same-sector firms (6% cross-sector for ENG).",
+            "formula": "Fert(a): peak 1.22 (21–29) → 0.50 (39) → 0.03 (46)   |   4+ Kids if Shelter ≥ 1.25 · (1 + 0.45(n+1))   |   ΔKnow = 0.18 · gap",
+            "identifiers": ["enable_organic_dynamics", "_bio_fertility_age_mult", "large_families_4plus_cnt", "job_switch_know_transfers_q", "carried_know_val"],
+            "rules_anchor": "sec-citizens-demographics",
+            "rules_label": "Biological Fertility, Luxury 4+ Kids & Organic Dynamics",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"def _bio_fertility_age_mult", "_bio_fertility_age_mult() Biological Clock"),
+                src("clean_sfc_v5_3.py", r"util_scale_capex =", "Smooth CapEx Utilization Scaling"),
+                src("clean_sfc_v5_3.py", r"carried_know_sec", "Job-Switching Knowledge Spillovers"),
+                src("explorer_v53.py", r"organicDynToggle", "Explorer Organic Dynamics Toggle"),
+            ],
+            "findings": [
+                "Experiment 9 (19 century worlds): Alone (T4), transfers specialist know-how 6,219 times/century (p=0.0027***), lifts Mean TFP 6.71× → 7.95× (p=0.0799*) and Essentials-real GDP/adult +28% ($5,299 → $6,804), raises peak 4+ kid luxury families 3× (22 → 65, p=0.0877*), and moderates explosive population growth (6,187 → 3,366 souls, p=0.0259**).",
+                "In full v5.9 (T5), drives 7,278 job-switch transfers (p=0.0016***) and 93 peak 4+ kid families (p=0.0290**); scales to 18,748 transfers and 185 peak 4+ kid families in the 3,000-adult town (T6).",
+            ],
+            "reports": [rep("exp9_structural_realism_s2.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
+            "related": ["LE", "TFP", "CapEx", "R&D", "BEA Depreciation"],
+        },
     ]
 
 
@@ -4344,6 +4482,8 @@ def build_rules_page() -> None:
             False,
             [
                 ("clean_sfc_v5_3.py", r"def _resolve_bank_if_failed", "_resolve_bank_if_failed()"),
+                ("clean_sfc_v5_3.py", r"def _execute_bank_pa_merger", "Dynamic Bank P&A Merger"),
+                ("clean_sfc_v5_3.py", r"def _spawn_entrant_bank", "Citizen-Syndicate Bank Entry"),
                 ("clean_sfc_v5_3.py", r"# 1\. Quarterly Interest on Reserves", "Step 1: IOR & Coupons"),
                 ("clean_sfc_v5_0.py", r"def set_monetary_regime", "set_monetary_regime()"),
                 ("clean_sfc_v5_0.py", r"def _fed_omo_buy_tbills", "_fed_omo_buy_tbills()"),
@@ -4360,7 +4500,7 @@ def build_rules_page() -> None:
                 ("Ch. 9: Exp 1–3 IOR & Fed Dominance", "ch09-exp1-3-ior-fed"),
                 ("Ch. 10: Exp 4–6 NGDP, Gold & Longevity", "ch10-ngdp-gold-hub"),
             ],
-            ["exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html", "exp3_fed_dominance.html", "exp1_ior_rrr.html", "fiscal_v55_explorer.html"],
+            ["exp9_structural_realism_s2.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html", "exp3_fed_dominance.html", "exp1_ior_rrr.html", "fiscal_v55_explorer.html"],
         ),
     ]
 
@@ -4456,6 +4596,10 @@ def build_rules_page() -> None:
         ("Step 9 · Sovereign Yield & Default", "Walrasian sovereign yield discovery, No-Backstop restructuring haircuts vs. Option C flight", "clean_sfc_v5_3.py", r"# Endogenous Market-Clearing Sovereign"),
         ("Step 10 · Monetary Rate Update", "Inertial PD+integral NGDP Level/Growth, Taylor Rule, Friedman Base-Money, or Gold Standard Bank-of-England defense rate", "clean_sfc_v5_3.py", r"# Monetary Regime Telemetry"),
         ("Bank Resolution & FDIC Waterfall", "CAR < 3% triggers 8-quarter receivership, insider clawback, uninsured bail-in, FDIC & bridge", "clean_sfc_v5_3.py", r"def _resolve_bank_if_failed"),
+        ("Dynamic Multi-Bank Entry & P&A Exit", "Endogenous Bank1..BankN charters (citizen-syndicate ROE entry) & zero-sum P&A mergers for insolvent peers (v5.9 default ON)", "clean_sfc_v5_3.py", r"def _execute_bank_pa_merger"),
+        ("Walrasian Gig Clearing & Skill Scarring", "O(N log N) market-clearing HH gig services (45% informal leakage, policing-sensitive disputes) + out-of-guild specialist proficiency scarring", "clean_sfc_v5_3.py", r"def _clear_gig_market"),
+        ("Smooth Concave Schooling & Uncapped Fiscal", "school_quality = 0.35 + 0.75 * t/(t+0.048) anchored to actual dependent kids + low-schooling crime penalty + uncapped fisc_scale", "clean_sfc_v5_3.py", r"enable_smooth_fiscal_school"),
+        ("Organic CapEx, Bio Fertility & Job-Switch Know", "Smooth k_util>=0.62 CapEx ramp, ages 18–46 biological fertility clock, luxury-housing 4+ kid families & 18% specialist job-switch diffusion", "clean_sfc_v5_3.py", r"def _bio_fertility_age_mult"),
         ("Realistic Starting Age Pyramid", "Optional t=0 stationary illness-mortality survival curve (ages 18–98), age-conditional illness & matched 0–17 cohort density (default OFF)", "clean_sfc_v5_0.py", r"def stationary_adult_age_illness_model"),
         ("Food & Housing Real Numéraires", "Read-only Staple Food clearing price, Whole-Home / Rent-Year purchasing power & 50/50 Essentials Indices for GDP & HH income", "clean_sfc_v5_3.py", r"essentials_price_idx_raw ="),
         ("Multi-Heir Estate Settlement", "Splits all financial assets, land, rentals, pantries & equity_shares evenly across adult heirs", "clean_sfc_v5_0.py", r"def _settle_estate_sfc"),
@@ -4580,22 +4724,25 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 14 Interactive Reports</a>
+      <a href="index.html#experiments">→ 15 Interactive Reports</a>
     </div>
   </aside>
 
   <main class="doc-main">
     <div class="doc-section">
       <h1>Macro-Sim Hyperlinked Instruction System</h1>
-      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v5.8)</strong> locally, explore
+      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v5.9)</strong> locally, explore
       counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
-      Regimes (including the first-principles Gold Standard), v5.8 Stage 1 Structural Realism toggles,
-      and Fiscal/Vice dials, audit exact double-entry ledgers, and run multi-seed century experiments.</p>
+      Regimes (including the first-principles Gold Standard), v5.8 Stage 1 &amp; v5.9 Stage 2 Structural
+      Realism toggles (Dynamic Multi-Banking, Smooth Schooling &amp; Fiscal, Gig Clearing &amp; Skill Scarring,
+      Organic Dynamics, and 3,000-Adult Scale), and Fiscal/Vice dials, audit exact double-entry ledgers, and
+      run multi-seed century experiments.</p>
       <div class="pill-row">
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/exp8_structural_realism_s1.html">📊 New: Exp 8 Stage 1 Realism</a>
+        <a class="pill exp" href="reports/exp9_structural_realism_s2.html">📊 New: Exp 9 Stage 2 &amp; 3k Scale</a>
+        <a class="pill exp" href="reports/exp8_structural_realism_s1.html">📊 Exp 8 Stage 1 Realism</a>
         <a class="pill exp" href="reports/exp7_tax_progressivity.html">📊 Exp 7 Tax Progressivity</a>
         <a class="pill exp" href="reports/ngdp_vs_le_trajectories.html">📊 NGDP vs. LE Trajectories</a>
         <a class="pill exp" href="reports/exp6_longevity_century.html">📊 Exp 6 Longevity &amp; Pop</a>
@@ -4684,7 +4831,7 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
         <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, <strong>continuous Tax Progressivity (<code>-0.50–2.50</code> slider + 7 presets + live <code>B1/B2/B3/B4</code> preview)</strong>, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
-        <li><strong>Interactive 52-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Grain Futures</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
+        <li><strong>Interactive 56-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Dynamic Banking</code>, <code>Gig Clearing</code>, <code>Skill Scarring</code>, <code>Biological Fertility</code>, <code>Grain Futures</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
         <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu (including the optional <strong>Realistic Age Pyramid (t=0)</strong> toggle, default OFF).</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
@@ -4839,8 +4986,14 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
             <tr>
               <td><strong>v5.8 Stage 1 Structural Realism (4 Toggles)</strong></td>
               <td><code>--no-rd-divide-by-capital</code> (default)<br/><code>--use-bea-depreciation</code> (default)<br/><code>--enable-grain-futures</code> (default)<br/><code>--enable-going-concern-ma</code> (default)<br/><em>Legacy exact:</em> flip all 4 flags</td>
-              <td>Enables Non-Rival R&amp;D (fixed <code>28.0</code> unit norm), U.S. BEA geometric depreciation (<code>0.40%/0.65%/0.70%/2.90%</code> per qtr), Pre-Harvest Agricultural Grain Futures (<code>50%</code> cash advances + harvest delivery), and Going-Concern Distressed M&amp;A (peer firm or Sec. 363 individual turnaround) + Multi-Buyer Liquidation Auction. Flipping all 4 reproduces legacy <code>v5.7</code> runs 100% bit-for-bit (1-click <code>v5.8 All On</code> / <code>v5.7 Legacy</code> buttons in <code>explorer_v53.py</code>).</td>
+              <td>Enables Non-Rival R&amp;D (fixed <code>28.0</code> unit norm), U.S. BEA geometric depreciation (<code>0.40%/0.65%/0.70%/2.90%</code> per qtr), Pre-Harvest Agricultural Grain Futures (<code>50%</code> cash advances + harvest delivery), and Going-Concern Distressed M&amp;A (peer firm or Sec. 363 individual turnaround) + Multi-Buyer Liquidation Auction. Flipping all 4 reproduces legacy <code>v5.7</code> runs 100% bit-for-bit.</td>
               <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp8_structural_realism_s1.html">Exp 8 (18 Worlds)</a></td>
+            </tr>
+            <tr>
+              <td><strong>v5.9 Stage 2 Structural Realism &amp; Town Scale (6 Controls)</strong></td>
+              <td><code>--enable-dynamic-banking</code> (default) · <code>--init-banks 4</code><br/><code>--enable-smooth-fiscal-school</code> (default)<br/><code>--enable-gig-clearing</code> (default)<br/><code>--enable-organic-dynamics</code> (default)<br/><code>--init-adults 1000</code> (or <code>3000</code>)<br/><em>v5.8 exact:</em> flip all 4 toggles OFF</td>
+              <td>Enables Dynamic Multi-Bank Entry &amp; P&amp;A Merger Exit (<code>Bank1..BankN</code>), Smooth Concave <code>school_quality</code> (<code>0.35</code> floor) + Low-Schooling Crime + Uncapped <code>fisc_scale</code>, Walrasian Gig Clearing + Specialist Skill Scarring + <code>45%</code> Informal Leakage, Smooth CapEx + Biological Fertility (<code>18–46</code>) + Luxury-Housing <code>4+</code> Kids + Job-Switch Know Diffusion, and proportional <code>1,000–3,000</code> adult town scaling (1-click <code>v5.9 Default</code> / <code>v5.8</code> / <code>v5.7 Legacy</code> presets in <code>explorer_v53.py</code>).</td>
+              <td><a href="rules.html#sec-banks-ior-fdic">Rules</a> · <a href="reports/exp9_structural_realism_s2.html">Exp 9 (19 Worlds)</a></td>
             </tr>
             <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
@@ -4855,13 +5008,16 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">14-Report Atlas</a> has a standalone
+      <p>Every experiment in our <a href="index.html#experiments">15-Report Atlas</a> has a standalone
       multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 8: 18-world 100-year Stage 1 Structural Realism 6-Way Decomposition Study
+<pre><code># Experiment 9: 19-world 100-year Stage 2 Structural Realism &amp; 3,000-Adult Scale Study
+python run_structural_realism_s2.py --workers 12 --out-json results/structural_realism_s2.json
+
+# Experiment 8: 18-world 100-year Stage 1 Structural Realism 6-Way Decomposition Study
 python run_structural_realism_s1.py --workers 12 --out-json results/structural_realism_s1.json
 
 # Experiment 7: 36-world 100-year Tax Progressivity (-0.5..2.5) &amp; Century Pareto Frontier Study
@@ -4986,30 +5142,33 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">14 Interactive Browser Reports</span>
-      <span class="badge cyan">52-Term Interactive Glossary</span>
-      <span class="badge">Zero Crashes · &gt;3.5B Verified Tx</span>
+      <span class="badge amber">15 Interactive Browser Reports</span>
+      <span class="badge cyan">56-Term Interactive Glossary</span>
+      <span class="badge">Zero Crashes · &gt;3.8B Verified Tx</span>
     </div>
-    <h1>Macro-Sim (AB-SFC v5.8)</h1>
+    <h1>Macro-Sim (AB-SFC v5.9)</h1>
     <p class="lead">
       A penny-exact, bottom-up <strong>Agent-Based Stock-Flow Consistent (AB-SFC)</strong> closed
-      macroeconomy—1,000+ overlapping-generations citizens, 9 physical-capacity production sectors with
-      v5.8 non-rival R&amp;D, empirical U.S. BEA depreciation, pre-harvest agricultural grain futures,
-      and going-concern distressed M&amp;A + multi-buyer liquidation auctions, profit-seeking commercial
-      banks with costly FDIC resolution, corporate &amp; market-clearing sovereign bond markets,
-      continuous Spending Coupling (<code>0.0–3.0</code>) &amp; revenue-pivoted Tax Progressivity
-      (<code>-0.5–2.5</code>), adult-only vice &amp; addiction medicine markets, and a unified 6-regime
-      Monetary Policy Menu (NGDP Level/Growth Targeting, Taylor Rule, Friedman Base Growth,
-      first-principles Convertible Gold Standard, and Treasury-sterilized IOR)—paired with a 24B RLVR
+      macroeconomy—scalable 1,000–3,000+ overlapping-generations citizens, 9 physical-capacity production
+      sectors with v5.8 non-rival R&amp;D, empirical U.S. BEA depreciation, pre-harvest agricultural grain
+      futures, and going-concern distressed M&amp;A + multi-buyer liquidation auctions, v5.9 Dynamic Banking
+      (endogenous <code>Bank1..BankN</code> citizen-syndicate entry &amp; P&amp;A merger exits), Smooth Concave
+      Schooling (<code>0.35</code> floor) &amp; Uncapped Fiscal, Walrasian Gig Clearing &amp; Skill Scarring,
+      Smooth CapEx / Biological Fertility (<code>18–46</code>) / Job-Switch Knowledge Diffusion, corporate &amp;
+      market-clearing sovereign bond markets, continuous Spending Coupling (<code>0.0–3.0</code>) &amp;
+      revenue-pivoted Tax Progressivity (<code>-0.5–2.5</code>), adult-only vice &amp; addiction medicine markets,
+      and a unified 6-regime Monetary Policy Menu (NGDP Level/Growth Targeting, Taylor Rule, Friedman Base
+      Growth, first-principles Convertible Gold Standard, and Treasury-sterilized IOR)—paired with a 24B RLVR
       world-model pipeline. Hover or click any underlined economic abbreviation anywhere on this hub for
       an instant tooltip &amp; 4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/exp8_structural_realism_s1.html">New: Exp 8 Stage 1 Structural Realism (v5.8) →</a>
+      <a class="btn primary" href="reports/exp9_structural_realism_s2.html">New: Exp 9 Stage 2 Realism &amp; 3k Scale (v5.9) →</a>
+      <a class="btn" href="reports/exp8_structural_realism_s1.html">Exp 8 Stage 1 Realism</a>
       <a class="btn" href="reports/exp7_tax_progressivity.html">Exp 7 Tax Progressivity</a>
       <a class="btn" href="reports/ngdp_vs_le_trajectories.html">NGDP vs. LE Trajectories (35 Models)</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 14 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 15 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
@@ -5033,9 +5192,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>14 Interactive Explorers</h3>
+      <h3>15 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -5063,7 +5222,7 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (14 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (15 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
@@ -5071,14 +5230,17 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Experiment 8: First-Principles Structural Realism Stage 1 (Report #14, v5.8 Default) &amp; 52-Term Interactive Glossary Are Live:</strong>
-    Explore the 4-tab <a href="reports/exp8_structural_realism_s1.html"><strong>Experiment 8 Structural Realism 6-Way Decomposition Dashboard</strong></a>
-    across 18 paired century worlds (194.0M zero-sum tx, 0 crashes, $0.00 drift) showing how Non-Rival R&amp;D,
-    Empirical U.S. BEA Depreciation, Agricultural Grain Futures, and Going-Concern M&amp;A + Multi-Buyer Liquidation
-    combine super-additively to lift Year-100 real output/adult 6.6×, Essentials-real GDP/adult 2.63×, TFP 4.2×,
-    Souls 2.57×, and Period LE +25.3y while slashing famines −59% (all toggleable in <code>explorer_v53.py</code>
-    for 100% bit-exact legacy reproducibility); alongside <a href="reports/exp7_tax_progressivity.html"><strong>Exp 7 Tax Progressivity</strong></a>
-    and the <a href="reports/ngdp_vs_le_trajectories.html"><strong>35-Model NGDP vs. LE Explorer</strong></a>, with 52 clickable glossary terms across the entire Hub &amp; all 14 reports.
+    <strong>New — Experiment 9: First-Principles Structural Realism Stage 2 &amp; 3,000-Adult Scale (Report #15, v5.9 Default) &amp; 56-Term Interactive Glossary Are Live:</strong>
+    Explore the 4-tab <a href="reports/exp9_structural_realism_s2.html"><strong>Experiment 9 Stage 2 &amp; 3,000-Adult Scale Dashboard</strong></a>
+    across 19 century worlds (248.5M zero-sum tx, 0 crashes, $0.00 drift) decomposing Dynamic Banking (Bank1..BankN
+    entry &amp; P&amp;A exits, slashing bank failures −63.5%), Smooth Concave Schooling (0.35 floor) &amp; Uncapped
+    Fiscal, Walrasian Gig Clearing &amp; Skill Scarring, and Organic CapEx / Biological Fertility (18–46) /
+    Luxury-Housing 4+ Kids / Job-Switch Knowledge Diffusion (lifting Essentials-real GDP/adult +53.5% and cutting
+    Wealth Gini −0.186 while preserving 100% bit-exact v5.8 reproducibility)—plus a matched 3,000-adult town scale
+    test growing to 13,058 souls (+29% TFP, +20.1y LE, −17% per-capita firm liquidations), alongside
+    <a href="reports/exp8_structural_realism_s1.html"><strong>Exp 8 Stage 1 Realism</strong></a> and
+    <a href="reports/exp7_tax_progressivity.html"><strong>Exp 7 Tax Progressivity</strong></a>, with 56 clickable
+    glossary terms across the entire Hub &amp; all 15 reports.
   </div>
 </div>"""
 
@@ -5115,13 +5277,13 @@ def main() -> None:
     # 1. Disable Jekyll processing on GitHub Pages
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 2. Shared stylesheet + interactive 52-term abbreviation glossary assets
+    # 2. Shared stylesheet + interactive 56-term abbreviation glossary assets
     (ASSETS_OUT_DIR / "style.css").write_text(SHARED_CSS, encoding="utf-8")
     glossary_count = build_glossary_assets()
 
     tracked = get_tracked_files()
 
-    # 3. Copy & enhance all 14 interactive reports (navbar + glossary)
+    # 3. Copy & enhance all 15 interactive reports (navbar + glossary)
     processed_reports = process_reports(args.reports_dir, tracked)
 
     # 4. Extract / load & build conversation archive
