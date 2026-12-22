@@ -69,6 +69,30 @@ class ReportMeta:
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
     ReportMeta(
+        filename="exp7_tax_progressivity.html",
+        short_label="Exp 7: Tax Progressivity",
+        title="Experiment 7 — 100-Year Tax Progressivity & Century Pareto Frontier Study",
+        category="Tax Progressivity",
+        accent="purple",
+        scale="36 paired century worlds (14,400q) · 300.6M zero-sum tx · 0 crashes · $0.00 drift",
+        commit="f2d458f",
+        runner="run_tax_progressivity_experiment.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-citizens-consumption",
+        finding=(
+            "Sweeps continuous revenue-pivoted tax_progressivity (-0.5 Regressive → 0.0 Flat → 1.0 Std → "
+            "2.0 Postwar Steep → 2.5 Ultra, r_pivot=0.250, Tax/GDP flat within 0.6–1.0 pp over 100y) across "
+            "Tax 35%/55% and the Block B Pareto Frontier (NGDP 6% + Sterilized IOR + 0% RRR + 2× Pantry): "
+            "reveals sharp regime dependence—at 35% + tight credit, flatter/regressive brackets lead "
+            "(A_t35_p-0.5: 2,870 souls, 80.6y LE, 68.3 famines; Flat TFP 2.042); on the Block B Pareto "
+            "Frontier, bank failures plunge −65% to −74% (7.7–14.0 vs 26–38), Postwar Steep (p=2.0) breaks "
+            "the population crown (2,942 mean souls, Seed 303 = 3,409, +1,112 vs Std p=0.054*), Standard "
+            "(p=1.0) maximizes TFP (MedTFP 2.018, Mean TFP 3.104), and Ultra Steep (p=2.5) compresses Wealth "
+            "Gini to 0.3183 (Top-1% 4.5%) and hits 96.0y LE (97.4y peak) on Seed 303 while triggering a "
+            "backward-bending specialist leisure drag (−0.023, p=0.022**)."
+        ),
+    ),
+    ReportMeta(
         filename="ngdp_vs_le_trajectories.html",
         short_label="NGDP vs. LE Trajectories",
         title="Nominal GDP vs. Life Expectancy Over a Century — 35-Model Trajectory Explorer",
@@ -448,23 +472,24 @@ CHAPTERS: List[ChapterDef] = [
     ChapterDef(
         chapter_id="ch10-ngdp-gold-hub",
         number=10,
-        title="Experiments 4–6: NGDP Targeting, Gold Standard, Longevity Century, Spending Coupling & Docs Hub",
-        short_title="10. Exp 4–6: NGDP, Gold & Longevity",
+        title="Experiments 4–7: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity & Docs Hub",
+        short_title="10. Exp 4–7: NGDP, Gold & Tax Prog",
         start_step=1187,
         end_step=999999,
         summary=(
             "Building the unified 6-regime Monetary Policy Menu (fixed_rate, ngdp_level, ngdp_growth, "
             "taylor_rule, base_money_growth, gold_standard), Treasury-sterilized IOR, continuous "
-            "spending_coupling (0.0–3.0), toggleable realistic_init_demographics, Non-Perishable Food & Housing "
-            "real GDP/income numéraires, 2× default non-perishable staple_pantry_mult, toggleable 1-quarter "
-            "food_price_extrapolation, and the interactive 48-term glossary; running the 60-world "
-            "NGDP Century Study (Exp 4), 42-world Gold Standard Century Study (Exp 5), 21-world "
-            "Longevity & Population Century Study (Exp 6), and 35-model NGDP vs. LE Trajectory Synthesis; "
-            "and publishing this 12-report GitHub Pages Hub."
+            "spending_coupling (0.0–3.0), continuous revenue-pivoted tax_progressivity (-0.5–2.5, r_pivot=0.250), "
+            "toggleable realistic_init_demographics, Non-Perishable Food & Housing real GDP/income numéraires, "
+            "2× default non-perishable staple_pantry_mult, toggleable 1-quarter food_price_extrapolation, "
+            "and the interactive 49-term glossary; running the 60-world NGDP Century Study (Exp 4), 42-world "
+            "Gold Standard Century Study (Exp 5), 21-world Longevity & Population Century Study (Exp 6), "
+            "35-model NGDP vs. LE Trajectory Synthesis, and 36-world Tax Progressivity & Pareto Frontier Study "
+            "(Exp 7); and publishing this 13-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6"],
-        reports=["ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
-        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Illness Aging & Longevity", "sec-citizens-demographics")],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f"],
+        reports=["exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Illness Aging & Longevity", "sec-citizens-demographics"), ("Tax Progressivity & Brackets", "sec-citizens-consumption")],
     ),
 ]
 
@@ -499,6 +524,8 @@ def get_tracked_files() -> set[str]:
             "run_gold_standard_experiment.py",
             "run_longevity_century_experiment.py",
             "build_exp6_html.py",
+            "run_tax_progressivity_experiment.py",
+            "build_exp7_html.py",
             "build_dataset_v51.py",
             "eval_v51_benchmarks.py",
             "eval_v51_rollout_80q.py",
@@ -511,6 +538,8 @@ def get_tracked_files() -> set[str]:
             "results/exp4_ngdp_century.json",
             "results/exp5_gold_standard.json",
             "results/exp6_longevity_century.json",
+            "results/exp7_tax_progressivity.json",
+            "results/exp7_tax_progressivity.html",
         }
 
 
@@ -966,7 +995,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     items_html.append(
         '<button type="button" class="nav-link nav-gloss" '
         'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
-        'title="Open interactive 48-term economics glossary">Glossary</button>'
+        'title="Open interactive 49-term economics glossary">Glossary</button>'
     )
     items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
@@ -1028,7 +1057,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
-    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 48-term economics glossary">Glossary</button>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 49-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -1836,7 +1865,7 @@ GLOSSARY_CSS = """/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Scop
 
 
 def build_glossary_terms() -> List[Dict[str, Any]]:
-    """Builds the curated 48-term glossary with dynamically resolved HEAD GitHub source line anchors."""
+    """Builds the curated 49-term glossary with dynamically resolved HEAD GitHub source line anchors."""
     report_labels = {r.filename: r.short_label for r in REPORTS}
     chapter_labels = {c.chapter_id: f"Ch. {c.number}: {c.short_title}" for c in CHAPTERS}
 
@@ -3127,6 +3156,34 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
             "related": ["LE", "MedTFP", "CoRes", "SFC"],
         },
+        {
+            "id": "Tax Progressivity",
+            "abbr": "Tax Progressivity",
+            "matches": ["Tax Progressivity", "tax_progressivity", "TaxProg", "revenue-pivoted"],
+            "ci": False,
+            "full": "Continuous Revenue-Pivoted Income Tax Bracket Slope (-0.5 to 2.5, Default 1.0)",
+            "category": "Fiscal",
+            "short": "A continuous policy dial (-0.5 Regressive → 0.0 Flat → 1.0 Standard [Default] → 2.0 Postwar Steep → 2.5 Ultra) that rotates all 4 income tax brackets around a revenue-neutral pivot (r_pivot = 0.250) without confounding fiscal spending level.",
+            "plain": "Raising top tax rates in a standard schedule changes both how much total revenue the government collects AND how steeply rich vs. poor households are taxed. Tax Progressivity cleanly separates tax shape from tax level: pivoting around 25.0% keeps century Tax/GDP virtually constant (~0.6–1.0 pp span) while sweeping the realized Top-20% minus Bottom-20% effective tax spread from −5.3 pp (Regressive) through exact 0.0 pp (Flat) up to +42.5 pp (Ultra Steep).",
+            "intuition": "Because moderate-wealth households supply ~75–90% of corporate bond credit while top earners drive capital accumulation and specialist hours, steepening brackets shifts corporate credit from banks into bonds and tests the backward-bending labor-supply tradeoff.",
+            "model_rule": "At default tax_progressivity=1.0, progressive_tax() executes the exact legacy rates (0.165, 0.240, 0.315, 0.380) * tax_mult (100% bit-for-bit identical). For p ≠ 1.0, bracket i has marginal rate clamp((0.250 + p*(base_i - 0.250)) * tax_mult, 0.0, 0.90) with open top cap max(gross_cents, 10**12). Feeds Step 4 CES leisure (work_hours_frac), Step 6 tax collection, and Step 7 legal vice supply (marg_tax_est), while base_fisc (spending_coupling) remains strictly tied to tax_mult. Logs realized Q1/Q5 effective rates (eff_tax_q1_pct, eff_tax_q5_pct, tax_q5_minus_q1_pp) and specialist_work_hours_avg.",
+            "formula": "r_i(p) = clamp((0.250 + p · (base_i − 0.250)) · tax_mult, 0, 0.90)   |   base = (16.5%, 24.0%, 31.5%, 38.0%)",
+            "identifiers": ["tax_progressivity", "--tax-progressivity", "eff_tax_q1_pct", "eff_tax_q5_pct", "tax_q5_minus_q1_pp", "specialist_work_hours_avg"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "Revenue-Pivoted Progressive Income Tax",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def progressive_tax", "progressive_tax() & tax_bracket_rates()"),
+                src("clean_sfc_v5_3.py", r"step6_adult_tax_pairs", "Step 6 Quintile Tax Telemetry"),
+                src("explorer_v53.py", r"taxProgSlider", "Explorer Tax Progressivity Slider & 4-Bracket Preview"),
+            ],
+            "findings": [
+                "Experiment 7 (36 century worlds, 300.6M tx, 0 crashes, $0.00 drift): r_pivot=0.250 holds century Tax/GDP within 0.6–1.0 pp across p ∈ [-0.5, 2.5] (Block A 35%: 21.2%–22.2%; Block B Pareto: 34.5%–35.4%).",
+                "Sharp regime dependence: under Tax 35% + tight credit (NGDP 4%, 10% RRR), flatter/regressive schedules lead (A_t35_p-0.5: 2,870 souls, 80.6y LE, 68.3 famines; Flat TFP 2.042); under Block B Pareto (NGDP 6% + Tax 55% + Sterilized IOR + 0% RRR + 2× Pantry), Postwar Steep (p=2.0) breaks the population crown (2,942 mean souls, Seed 303 = 3,409, +1,112 vs Std p=0.054*), Standard (p=1.0) wins science/TFP (MedTFP 2.018, TFP 3.104), and Ultra Steep (p=2.5) cuts Wealth Gini to 0.3183 (Top-1% 4.5%) and hits 96.0y LE (97.4y peak) on Seed 303 while inducing a backward-bending specialist leisure drag (−0.023, p=0.022**).",
+            ],
+            "reports": [rep("exp7_tax_progressivity.html"), rep("macro_explorer_v53.html"), rep("exp6_longevity_century.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Spending Coupling", "Gini", "UBI", "MedTFP", "Essentials Index", "LE"],
+        },
     ]
 
 
@@ -4099,13 +4156,14 @@ def build_rules_page() -> None:
             True,
             [
                 ("clean_sfc_v5_3.py", r"# 7\. Order-Book Housing", "step_town: Housing & CES"),
+                ("clean_sfc_v5_0.py", r"def progressive_tax", "progressive_tax() (r_pivot=0.250)"),
                 ("clean_sfc_v5_3.py", r"staple_mult_cfg =", "2× Staple Pantry & Extrap"),
                 ("clean_sfc_v5_3.py", r"def _buy_whole_resale_listing", "_buy_whole_resale_listing()"),
                 ("clean_sfc_v5_0.py", r"def _household_default_aversion", "_household_default_aversion()"),
                 ("clean_sfc_v5_0.py", r"def _household_portfolio_shares", "_household_portfolio_shares()"),
             ],
-            [("Ch. 2: Whole-Home & Luxury", "ch02-repo-upgrades"), ("Ch. 7: Default Aversion & HH Services", "ch07-fiscal-ubi-optionc")],
-            ["macro_explorer_v53.html", "fiscal_v55_explorer.html"],
+            [("Ch. 2: Whole-Home & Luxury", "ch02-repo-upgrades"), ("Ch. 7: Default Aversion & HH Services", "ch07-fiscal-ubi-optionc"), ("Ch. 10: Exp 7 Tax Progressivity", "ch10-ngdp-gold-hub")],
+            ["exp7_tax_progressivity.html", "macro_explorer_v53.html", "fiscal_v55_explorer.html"],
         ),
         (
             "### C. Illness-Driven Exponential Aging Mortality",
@@ -4267,7 +4325,8 @@ def build_rules_page() -> None:
         ("Step 4 · Labor & CES Leisure", "No-caste hiring, return-sensitive CES work hours, continuous spending_coupling (0.0–3.0) public services & physical-capacity orders", "clean_sfc_v5_3.py", r"# 4\. Labor Market"),
         ("Continuous Spending Coupling", "Scales baseline real public services & transfers smoothly across [0.0, 3.0] (0.0=fixed, 1.0=bit-exact 0.72+0.28*tax_mult, 3.0=full)", "clean_sfc_v5_3.py", r"c_sc = 0\.0 if not self\.coupled_spending"),
         ("Step 5 · Physical Production & B2G", "output = min(cap_l, cap_k), B2B supply chains, pro-rata farm land rent, Estonia-scale B2G", "clean_sfc_v5_3.py", r"# 5\. Physical-Capacity Production"),
-        ("Step 6 · Taxes, Transfers & Debt", "Wage-indexed 10–35% income tax on complete income base, pensions/UI, mortgage servicing", "clean_sfc_v5_3.py", r"# 6\. Pensions, Child/Family Allowance"),
+        ("Step 6 · Taxes, Transfers & Debt", "Wage-indexed 4-bracket progressive income tax with continuous revenue-pivoted tax_progressivity (-0.5..2.5, r_pivot=0.250), pensions/UI, mortgage servicing", "clean_sfc_v5_3.py", r"# 6\. Pensions, Child/Family Allowance"),
+        ("Revenue-Pivoted Tax Progressivity", "Rotates 4 tax brackets around r_pivot=0.250 (-0.5 Regr → 0.0 Flat → 1.0 Bit-Exact Std → 2.5 Ultra) with Q1/Q5 effective rate & specialist work-hours telemetry", "clean_sfc_v5_0.py", r"def progressive_tax"),
         ("Step 7 · Housing, CES & Pantries", "Order-book whole-home resales, rent-vs.-buy, Stone–Geary CES, 50/50 pantries & grain merchants", "clean_sfc_v5_3.py", r"# 7\. Order-Book Housing"),
         ("Step 7.5 · Vice Markets", "Adult-only Walrasian intoxicants & hazardous services (2× legal vs. 5× illegal), vice_habit", "clean_sfc_v5_3.py", r"def _clear_vice_markets"),
         ("Step 8 · Portfolio & Bond Auctions", "Net-worth default aversion, primary sovereign T-bill auctions, secondary corporate bond market", "clean_sfc_v5_3.py", r"# Smooth Household Financial Portfolio"),
@@ -4400,7 +4459,7 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 12 Interactive Reports</a>
+      <a href="index.html#experiments">→ 13 Interactive Reports</a>
     </div>
   </aside>
 
@@ -4415,7 +4474,8 @@ def build_guide_page() -> None:
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/ngdp_vs_le_trajectories.html">📊 New: NGDP vs. LE Trajectories</a>
+        <a class="pill exp" href="reports/exp7_tax_progressivity.html">📊 New: Exp 7 Tax Progressivity</a>
+        <a class="pill exp" href="reports/ngdp_vs_le_trajectories.html">📊 NGDP vs. LE Trajectories</a>
         <a class="pill exp" href="reports/exp6_longevity_century.html">📊 Exp 6 Longevity &amp; Pop</a>
         <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Exp 5 Gold Standard Study</a>
         <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4 NGDP Century Study</a>
@@ -4501,8 +4561,8 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <h3>What You Can Do Inside the Live Browser Explorer</h3>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
-        <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
-        <li><strong>Interactive 48-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Essentials Index</code>, <code>Staple Pantry</code>, or <code>Food-Price Extrapolation</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
+        <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, <strong>continuous Tax Progressivity (<code>-0.50–2.50</code> slider + 7 presets + live <code>B1/B2/B3/B4</code> preview)</strong>, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
+        <li><strong>Interactive 49-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, <code>Staple Pantry</code>, or <code>Food-Price Extrapolation</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
         <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu (including the optional <strong>Realistic Age Pyramid (t=0)</strong> toggle, default OFF).</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
@@ -4625,6 +4685,12 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="rules.html#sec-fiscal-tax-ubi">Rules</a> · <a href="reports/sovereign_century_2x2.html">Sovereign 2×2</a> · <a href="reports/exp6_longevity_century.html">Exp 6</a></td>
             </tr>
             <tr>
+              <td><strong>Revenue-Pivoted Tax Progressivity</strong></td>
+              <td><code>--tax-progressivity &lt;-0.5..2.5&gt;</code><br/><em>(default: <code>1.0</code> Standard, bit-exact)</em></td>
+              <td>Rotates all 4 income tax brackets around revenue-neutral pivot <code>r_pivot = 0.250</code>: <code>-0.5</code> Regressive, <code>0.0</code> Flat, <code>1.0</code> Standard (exact legacy rates), <code>2.0</code> Postwar Steep, <code>2.5</code> Ultra Steep—keeping century <code>Tax/GDP</code> within <code>0.6–1.0 pp</code> while steering Step 4 leisure, Step 6 taxes, and Step 7 vice without confounding <code>spending_coupling</code> (slider + 7 presets + live <code>B1/B2/B3/B4</code> preview in <code>explorer_v53.py</code>).</td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="reports/exp7_tax_progressivity.html">Exp 7 (36 Worlds)</a></td>
+            </tr>
+            <tr>
               <td><strong>Vice Markets &amp; Legality</strong></td>
               <td><code>--vice-markets</code> (default On)<br/><code>--vice-illegal</code> (default 5×) vs.<br/><code>--vice-legal</code> (2×)</td>
               <td>Adult-only Walrasian intoxicants &amp; hazardous services. Legal adds 10% excise + income tax with 0 seizures; Illegal is untaxed with police seizures/fines &amp; <code>~2.25×</code> street premium.</td>
@@ -4661,13 +4727,17 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">12-Report Atlas</a> has a standalone
-      multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–6 for a
+      <p>Every experiment in our <a href="index.html#experiments">13-Report Atlas</a> has a standalone
+      multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 6: 21-world 100-year Longevity &amp; Population Century Study (7 arrangements)
+<pre><code># Experiment 7: 36-world 100-year Tax Progressivity (-0.5..2.5) &amp; Century Pareto Frontier Study
+python run_tax_progressivity_experiment.py --smoke
+python run_tax_progressivity_experiment.py --workers 12 --out-json results/exp7_tax_progressivity.json
+
+# Experiment 6: 21-world 100-year Longevity &amp; Population Century Study (7 arrangements)
 python run_longevity_century_experiment.py --smoke
 python run_longevity_century_experiment.py --workers 12 --out-json results/exp6_longevity_century.json
 
@@ -4785,26 +4855,28 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">12 Interactive Browser Reports</span>
-      <span class="badge cyan">48-Term Interactive Glossary</span>
-      <span class="badge">Zero Crashes · &gt;3.0B Verified Tx</span>
+      <span class="badge amber">13 Interactive Browser Reports</span>
+      <span class="badge cyan">49-Term Interactive Glossary</span>
+      <span class="badge">Zero Crashes · &gt;3.3B Verified Tx</span>
     </div>
-    <h1>Macro-Sim (AB-SFC v5.6+)</h1>
+    <h1>Macro-Sim (AB-SFC v5.7)</h1>
     <p class="lead">
       A penny-exact, bottom-up <strong>Agent-Based Stock-Flow Consistent (AB-SFC)</strong> closed
       macroeconomy—1,000+ overlapping-generations citizens, 9 physical-capacity production sectors,
       profit-seeking commercial banks with costly FDIC resolution, corporate &amp; market-clearing
-      sovereign bond markets, continuous Spending Coupling (<code>0.0–3.0</code>), adult-only vice &amp;
+      sovereign bond markets, continuous Spending Coupling (<code>0.0–3.0</code>) &amp; revenue-pivoted
+      Tax Progressivity (<code>-0.5–2.5</code>), adult-only vice &amp;
       addiction medicine markets, and a unified 6-regime Monetary Policy Menu (NGDP Level/Growth
       Targeting, Taylor Rule, Friedman Base Growth, first-principles Convertible Gold Standard, and
       Treasury-sterilized IOR)—paired with a 24B RLVR world-model pipeline. Hover or click any
       underlined economic abbreviation anywhere on this hub for an instant tooltip &amp; 4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/ngdp_vs_le_trajectories.html">New: NGDP vs. LE Trajectories (35 Models) →</a>
-      <a class="btn" href="reports/exp6_longevity_century.html">Exp 6 Longevity &amp; Pop Century</a>
+      <a class="btn primary" href="reports/exp7_tax_progressivity.html">New: Exp 7 Tax Progressivity &amp; Pareto Frontier →</a>
+      <a class="btn" href="reports/ngdp_vs_le_trajectories.html">NGDP vs. LE Trajectories (35 Models)</a>
+      <a class="btn" href="reports/exp6_longevity_century.html">Exp 6 Longevity &amp; Pop</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 12 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 13 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
@@ -4828,9 +4900,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>12 Interactive Explorers</h3>
+      <h3>13 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -4858,7 +4930,7 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (12 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (13 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
@@ -4866,11 +4938,12 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — NGDP vs. Life Expectancy Trajectory Explorer (Report #12), <code>2×</code> Non-Perishable Staple Pantry Default, Toggleable 1-Quarter Food-Price Extrapolation &amp; 48-Term Interactive Glossary Are Live:</strong>
-    Explore the 3-tab <a href="reports/ngdp_vs_le_trajectories.html"><strong>NGDP vs. Life Expectancy Century Trajectory Explorer</strong></a>
-    synthesizing 51 century worlds (20,400 quarters, 35 unique models across Exp 4–6) alongside the 4-tab
+    <strong>New — Experiment 7: Tax Progressivity &amp; Century Pareto Frontier (Report #13), Continuous Revenue-Pivoted <code>tax_progressivity</code> (<code>-0.5–2.5</code>) &amp; 49-Term Interactive Glossary Are Live:</strong>
+    Explore the 4-tab <a href="reports/exp7_tax_progressivity.html"><strong>Experiment 7 Tax Progressivity &amp; Pareto Frontier Dashboard</strong></a>
+    across 36 paired century worlds (300.6M zero-sum tx, 0 crashes, $0.00 drift) alongside the
+    <a href="reports/ngdp_vs_le_trajectories.html"><strong>35-Model NGDP vs. Life Expectancy Explorer</strong></a> and
     <a href="reports/exp6_longevity_century.html"><strong>Longevity &amp; Population Century Dashboard</strong></a>;
-    tune the new <strong>Staple Pantry Mult (<code>0.5×–4.0×</code>, default <code>2.0×</code>)</strong> slider &amp; <strong>Food Price Extrapolation (1q)</strong> toggle (default OFF) alongside <strong>Spending Coupling (<code>0.0–3.0</code>)</strong> and <strong>Realistic Age Pyramid (<code>t=0</code>)</strong> in <code>explorer_v53.py</code>; and hover or click any underlined abbreviation across the entire Hub &amp; all 12 reports for instant tooltips and 4-tab deep dives.
+    tune the new <strong>Tax Progressivity (<code>-0.50–2.50</code>, 7 presets + live <code>B1/B2/B3/B4</code> preview)</strong> slider alongside <strong>Spending Coupling (<code>0.0–3.0</code>)</strong>, <strong>Staple Pantry Mult (<code>0.5×–4.0×</code>, default <code>2.0×</code>)</strong>, <strong>Food Price Extrapolation (1q)</strong>, and <strong>Realistic Age Pyramid (<code>t=0</code>)</strong> in <code>explorer_v53.py</code>; and hover or click any underlined abbreviation across the entire Hub &amp; all 13 reports for instant tooltips and 4-tab deep dives.
   </div>
 </div>"""
 
@@ -4907,13 +4980,13 @@ def main() -> None:
     # 1. Disable Jekyll processing on GitHub Pages
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 2. Shared stylesheet + interactive 48-term abbreviation glossary assets
+    # 2. Shared stylesheet + interactive 49-term abbreviation glossary assets
     (ASSETS_OUT_DIR / "style.css").write_text(SHARED_CSS, encoding="utf-8")
     glossary_count = build_glossary_assets()
 
     tracked = get_tracked_files()
 
-    # 3. Copy & enhance all 12 interactive reports (navbar + glossary)
+    # 3. Copy & enhance all 13 interactive reports (navbar + glossary)
     processed_reports = process_reports(args.reports_dir, tracked)
 
     # 4. Extract / load & build conversation archive

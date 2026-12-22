@@ -20,7 +20,7 @@
       <span class="brand-tag">AB-SFC v5.6+</span>
     </a>
     <nav class="site-nav" aria-label="Main navigation">
-      <a class="nav-link" href="index.html">Hub & Atlas</a><a class="nav-link active" href="guide.html">Instruction Guide</a><a class="nav-link" href="rules.html">Decision Rules</a><a class="nav-link" href="conversation.html">Conversation</a><button type="button" class="nav-link nav-gloss" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 48-term economics glossary">Glossary</button><a class="nav-link nav-gh" href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+      <a class="nav-link" href="index.html">Hub & Atlas</a><a class="nav-link active" href="guide.html">Instruction Guide</a><a class="nav-link" href="rules.html">Decision Rules</a><a class="nav-link" href="conversation.html">Conversation</a><button type="button" class="nav-link nav-gloss" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 49-term economics glossary">Glossary</button><a class="nav-link nav-gh" href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
     </nav>
   </div>
 </header>
@@ -32,7 +32,7 @@
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 12 Interactive Reports</a>
+      <a href="index.html#experiments">→ 13 Interactive Reports</a>
     </div>
   </aside>
 
@@ -44,10 +44,11 @@
       Regimes (including the first-principles Gold Standard) and Fiscal/Vice toggles, audit exact
       double-entry ledgers, and run multi-seed century experiments.</p>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2400" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L443" target="_blank" rel="noopener noreferrer">⌥ manual_policy_sim_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2502" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L453" target="_blank" rel="noopener noreferrer">⌥ manual_policy_sim_v53.py</a>
         <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/stress_test_v5_0.py#L98" target="_blank" rel="noopener noreferrer">⌥ stress_test_v5_0.py</a>
-        <a class="pill exp" href="reports/ngdp_vs_le_trajectories.html">📊 New: NGDP vs. LE Trajectories</a>
+        <a class="pill exp" href="reports/exp7_tax_progressivity.html">📊 New: Exp 7 Tax Progressivity</a>
+        <a class="pill exp" href="reports/ngdp_vs_le_trajectories.html">📊 NGDP vs. LE Trajectories</a>
         <a class="pill exp" href="reports/exp6_longevity_century.html">📊 Exp 6 Longevity &amp; Pop</a>
         <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Exp 5 Gold Standard Study</a>
         <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4 NGDP Century Study</a>
@@ -101,8 +102,8 @@ python stress_test_v5_0.py --market-clearing-treasury --no-fed-backstop --both-v
     <section class="doc-section" id="explorer">
       <h2>2. Using the Interactive Browser Explorer (<code>explorer_v53.py</code>)</h2>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2400" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2704" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2502" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2813" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
         <a class="pill exp" href="reports/macro_explorer_v53.html">📊 Example Explorer Output</a>
         <a class="pill chat" href="conversation.html#ch03-explorer-banks">💬 Explorer Architecture Discussion</a>
       </div>
@@ -133,8 +134,8 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <h3>What You Can Do Inside the Live Browser Explorer</h3>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
-        <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
-        <li><strong>Interactive 48-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Essentials Index</code>, <code>Staple Pantry</code>, or <code>Food-Price Extrapolation</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
+        <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, <strong>continuous Tax Progressivity (<code>-0.50–2.50</code> slider + 7 presets + live <code>B1/B2/B3/B4</code> preview)</strong>, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
+        <li><strong>Interactive 49-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, <code>Staple Pantry</code>, or <code>Food-Price Extrapolation</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
         <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu (including the optional <strong>Realistic Age Pyramid (t=0)</strong> toggle, default OFF).</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
@@ -150,8 +151,8 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
     <section class="doc-section" id="monetary-menu">
       <h2>3. Unified Monetary Policy Regime Menu</h2>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2332" target="_blank" rel="noopener noreferrer">⌥ set_monetary_regime()</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2436" target="_blank" rel="noopener noreferrer">⌥ _fed_omo_buy_tbills()</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2363" target="_blank" rel="noopener noreferrer">⌥ set_monetary_regime()</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2467" target="_blank" rel="noopener noreferrer">⌥ _fed_omo_buy_tbills()</a>
         <a class="pill src" href="rules.html#sec-monetary-regimes">📐 Monetary &amp; Gold Rules</a>
         <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Exp 5: Gold Standard vs. History</a>
         <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4: 5-Way Century Horse Race</a>
@@ -257,6 +258,12 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="rules.html#sec-fiscal-tax-ubi">Rules</a> · <a href="reports/sovereign_century_2x2.html">Sovereign 2×2</a> · <a href="reports/exp6_longevity_century.html">Exp 6</a></td>
             </tr>
             <tr>
+              <td><strong>Revenue-Pivoted Tax Progressivity</strong></td>
+              <td><code>--tax-progressivity &lt;-0.5..2.5&gt;</code><br/><em>(default: <code>1.0</code> Standard, bit-exact)</em></td>
+              <td>Rotates all 4 income tax brackets around revenue-neutral pivot <code>r_pivot = 0.250</code>: <code>-0.5</code> Regressive, <code>0.0</code> Flat, <code>1.0</code> Standard (exact legacy rates), <code>2.0</code> Postwar Steep, <code>2.5</code> Ultra Steep—keeping century <code>Tax/GDP</code> within <code>0.6–1.0 pp</code> while steering Step 4 leisure, Step 6 taxes, and Step 7 vice without confounding <code>spending_coupling</code> (slider + 7 presets + live <code>B1/B2/B3/B4</code> preview in <code>explorer_v53.py</code>).</td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="reports/exp7_tax_progressivity.html">Exp 7 (36 Worlds)</a></td>
+            </tr>
+            <tr>
               <td><strong>Vice Markets &amp; Legality</strong></td>
               <td><code>--vice-markets</code> (default On)<br/><code>--vice-illegal</code> (default 5×) vs.<br/><code>--vice-legal</code> (2×)</td>
               <td>Adult-only Walrasian intoxicants &amp; hazardous services. Legal adds 10% excise + income tax with 0 seizures; Illegal is untaxed with police seizures/fines &amp; <code>~2.25×</code> street premium.</td>
@@ -266,25 +273,25 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><strong>Realistic Init Demographics</strong></td>
               <td><code>--realistic-init-demographics</code><br/><em>(default: False / Off)</em></td>
               <td>Samples starting <code>t=0</code> adults (ages 18–98) &amp; initial <code>illness_severity</code> directly from the model's exact stationary illness-mortality Markov chain with matching <code>0–17</code> child cohort density and older established landlords—eliminating the legacy 63–65 gap &amp; Decade-1 death wave while preserving exact <code>$0.00</code> SFC (default OFF is 100% bit-for-bit identical).</td>
-              <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2400" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
+              <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2502" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
               <td><strong>Non-Perishable Staple Pantry Mult</strong></td>
               <td><code>--staple-pantry-mult &lt;0.5..4.0&gt;</code><br/><em>(default: <code>2.0</code>; <code>1.0</code> = legacy)</em></td>
               <td>Scales household initial <code>t=0</code> and Step 7.2 target non-perishable staple food reserves (<code>3%/qtr</code> spoilage, leaving high-spoilage <code>25%/qtr</code> perishables unchanged). Default <code>2.0×</code> doubles realized staple holdings (<code>0.366u → 0.743u/ad</code>, <code>p=0.0134</code>), cuts century famine quarters <code>−25%</code>, and lifts Year-100 population <code>+432</code> souls; setting <code>1.0</code> with extrapolation OFF reproduces legacy runs 100% bit-for-bit.</td>
-              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2400" target="_blank" rel="noopener noreferrer">Explorer Slider</a></td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2502" target="_blank" rel="noopener noreferrer">Explorer Slider</a></td>
             </tr>
             <tr>
               <td><strong>Food-Price Extrapolation (1q)</strong></td>
               <td><code>--food-price-extrapolation</code><br/><em>(default: False / Off)</em></td>
               <td>When ON, households forecast 1-quarter food-price log growth via 8Q AR(1) against storage carry (<code>~4%/qtr</code>): conserving &amp; stockpiling non-perishable staples when expected price growth beats carry, and drawing down &amp; deferring restocking when prices fall. Dampens volatility at <code>1×</code> (<code>−1.97 pp</code>, <code>p=0.053</code>), but turns pro-cyclical at <code>2×</code> (crowding out merchant grain <code>−54%</code> and cutting mean staple holdings <code>−0.150u</code>, <code>p=0.020</code>).</td>
-              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2400" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L2502" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
               <td><code>--tax-top 35 --reserve-req 10 --gov-spend 1.0</code><br/><code>--schedule "21:fed=14.0,tax_top=24,rrr=20,gov=0.55"</code></td>
               <td>Pin top tax bracket (~10%/23%/35% Tax/GDP at 15/35/55), statutory RRR (<code>0%–100%</code> narrow banking), government scale, or schedule mid-run regime shifts. Use <code>--interactive</code> in <code>manual_policy_sim_v53.py</code> for a live quarter-by-quarter REPL.</td>
-              <td><a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L443" target="_blank" rel="noopener noreferrer">manual_policy_sim_v53.py</a></td>
+              <td><a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L453" target="_blank" rel="noopener noreferrer">manual_policy_sim_v53.py</a></td>
             </tr>
           </tbody>
         </table>
@@ -293,13 +300,17 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">12-Report Atlas</a> has a standalone
-      multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–6 for a
+      <p>Every experiment in our <a href="index.html#experiments">13-Report Atlas</a> has a standalone
+      multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 6: 21-world 100-year Longevity &amp; Population Century Study (7 arrangements)
+<pre><code># Experiment 7: 36-world 100-year Tax Progressivity (-0.5..2.5) &amp; Century Pareto Frontier Study
+python run_tax_progressivity_experiment.py --smoke
+python run_tax_progressivity_experiment.py --workers 12 --out-json results/exp7_tax_progressivity.json
+
+# Experiment 6: 21-world 100-year Longevity &amp; Population Century Study (7 arrangements)
 python run_longevity_century_experiment.py --smoke
 python run_longevity_century_experiment.py --workers 12 --out-json results/exp6_longevity_century.json
 
