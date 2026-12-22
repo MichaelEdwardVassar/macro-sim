@@ -82,6 +82,12 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         use_bea_depreciation: bool = True,
         enable_grain_futures: bool = True,
         enable_going_concern_ma: bool = True,
+        enable_dynamic_banking: bool = True,
+        init_banks: Optional[int] = None,
+        enable_smooth_fiscal_school: bool = True,
+        enable_gig_clearing: bool = True,
+        enable_organic_dynamics: bool = True,
+        init_adults: int = 1000,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -111,6 +117,12 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             use_bea_depreciation=use_bea_depreciation,
             enable_grain_futures=enable_grain_futures,
             enable_going_concern_ma=enable_going_concern_ma,
+            enable_dynamic_banking=enable_dynamic_banking,
+            init_banks=init_banks,
+            enable_smooth_fiscal_school=enable_smooth_fiscal_school,
+            enable_gig_clearing=enable_gig_clearing,
+            enable_organic_dynamics=enable_organic_dynamics,
+            init_adults=init_adults,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -523,9 +535,9 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
         eng_share_end_pct = 100.0 * eng_cnt_end / max(1, len(working_age_end))
 
         # Terminal credit & banking stocks
-        bank_loans_end_k = (sim.ledger.get("BankA", "loans") + sim.ledger.get("BankB", "loans")) / 100_000.0
+        bank_loans_end_k = sum(sim.ledger.get(b, "loans") for b in sim.banks) / 100_000.0
         firm_bank_loans_end_k = sum(-sim.ledger.get(f.fid, "loan_liab") for f in sim.firms.values()) / 100_000.0
-        mortgages_end_k = (sim.ledger.get("BankA", "mortgages") + sim.ledger.get("BankB", "mortgages")) / 100_000.0
+        mortgages_end_k = sum(sim.ledger.get(b, "mortgages") for b in sim.banks) / 100_000.0
         corp_bonds_end_k = float(last_diag["corp_bonds_k"])
 
         # Annualized realized corporate bond default rate

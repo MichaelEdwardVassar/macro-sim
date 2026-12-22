@@ -174,6 +174,12 @@ def _format_policy_desc(
     use_bea_depreciation: Optional[bool] = None,
     enable_grain_futures: Optional[bool] = None,
     enable_going_concern_ma: Optional[bool] = None,
+    enable_dynamic_banking: Optional[bool] = None,
+    init_banks: Optional[int] = None,
+    enable_smooth_fiscal_school: Optional[bool] = None,
+    enable_gig_clearing: Optional[bool] = None,
+    enable_organic_dynamics: Optional[bool] = None,
+    init_adults: Optional[int] = None,
 ) -> str:
     parts: List[str] = []
     reg_eff = monetary_regime or "fixed_rate"
@@ -248,6 +254,18 @@ def _format_policy_desc(
         parts.append("Futures(Off)")
     if enable_going_concern_ma is False:
         parts.append("M&A(Off)")
+    if enable_dynamic_banking is False:
+        parts.append("Banks(2-Fixed)")
+    elif init_banks is not None and init_banks != (6 if (init_adults or 1000) >= 2500 else 4):
+        parts.append(f"InitBanks={int(init_banks)}")
+    if enable_smooth_fiscal_school is False:
+        parts.append("SchoolFisc(Legacy)")
+    if enable_gig_clearing is False:
+        parts.append("Gig(Legacy)")
+    if enable_organic_dynamics is False:
+        parts.append("Organic(Legacy)")
+    if init_adults is not None and int(init_adults) != 1000:
+        parts.append(f"Adults={int(init_adults):,}")
     if schedule_spec:
         parts.append(f"Sched({schedule_spec})")
     pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
@@ -290,6 +308,12 @@ def collect_simulation_telemetry(
     use_bea_depreciation: Optional[bool] = None,
     enable_grain_futures: Optional[bool] = None,
     enable_going_concern_ma: Optional[bool] = None,
+    enable_dynamic_banking: Optional[bool] = None,
+    init_banks: Optional[int] = None,
+    enable_smooth_fiscal_school: Optional[bool] = None,
+    enable_gig_clearing: Optional[bool] = None,
+    enable_organic_dynamics: Optional[bool] = None,
+    init_adults: Optional[int] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -365,6 +389,14 @@ def collect_simulation_telemetry(
                 sim.enable_grain_futures = bool(enable_grain_futures)
             if enable_going_concern_ma is not None:
                 sim.enable_going_concern_ma = bool(enable_going_concern_ma)
+            if enable_dynamic_banking is not None:
+                sim.enable_dynamic_banking = bool(enable_dynamic_banking)
+            if enable_smooth_fiscal_school is not None:
+                sim.enable_smooth_fiscal_school = bool(enable_smooth_fiscal_school)
+            if enable_gig_clearing is not None:
+                sim.enable_gig_clearing = bool(enable_gig_clearing)
+            if enable_organic_dynamics is not None:
+                sim.enable_organic_dynamics = bool(enable_organic_dynamics)
             if any(
                 v is not None
                 for v in (
@@ -390,6 +422,7 @@ def collect_simulation_telemetry(
                 gold_cover_pct, gold_mining_mode, gold_hoarding_runs, gold_shock_mode,
                 staple_pantry_mult, food_price_extrapolation, tax_progressivity,
                 rd_divide_by_capital, use_bea_depreciation, enable_grain_futures, enable_going_concern_ma,
+                enable_dynamic_banking, enable_smooth_fiscal_school, enable_gig_clearing, enable_organic_dynamics,
             )
         ):
             sim.set_manual_policy(
@@ -418,6 +451,10 @@ def collect_simulation_telemetry(
                 use_bea_depreciation=use_bea_depreciation,
                 enable_grain_futures=enable_grain_futures,
                 enable_going_concern_ma=enable_going_concern_ma,
+                enable_dynamic_banking=enable_dynamic_banking,
+                enable_smooth_fiscal_school=enable_smooth_fiscal_school,
+                enable_gig_clearing=enable_gig_clearing,
+                enable_organic_dynamics=enable_organic_dynamics,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -449,6 +486,12 @@ def collect_simulation_telemetry(
             use_bea_depreciation=bool(use_bea_depreciation) if use_bea_depreciation is not None else True,
             enable_grain_futures=bool(enable_grain_futures) if enable_grain_futures is not None else True,
             enable_going_concern_ma=bool(enable_going_concern_ma) if enable_going_concern_ma is not None else True,
+            enable_dynamic_banking=bool(enable_dynamic_banking) if enable_dynamic_banking is not None else True,
+            init_banks=int(init_banks) if init_banks is not None else None,
+            enable_smooth_fiscal_school=bool(enable_smooth_fiscal_school) if enable_smooth_fiscal_school is not None else True,
+            enable_gig_clearing=bool(enable_gig_clearing) if enable_gig_clearing is not None else True,
+            enable_organic_dynamics=bool(enable_organic_dynamics) if enable_organic_dynamics is not None else True,
+            init_adults=int(init_adults) if init_adults is not None else 1000,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -833,6 +876,24 @@ def collect_simulation_telemetry(
                 "going_concern_indiv_acqs": int(diag.get("going_concern_indiv_acqs", 0)),
                 "multi_buyer_liq_buyers": int(diag.get("multi_buyer_liq_buyers", 0)),
                 "salvage_recovery_pct": diag.get("salvage_recovery_pct", 0.0),
+                "enable_dynamic_banking": bool(diag.get("enable_dynamic_banking", getattr(sim, "enable_dynamic_banking", True))),
+                "init_banks": int(diag.get("init_banks", getattr(sim, "init_banks", len(sim.banks)))),
+                "enable_smooth_fiscal_school": bool(diag.get("enable_smooth_fiscal_school", getattr(sim, "enable_smooth_fiscal_school", True))),
+                "enable_gig_clearing": bool(diag.get("enable_gig_clearing", getattr(sim, "enable_gig_clearing", True))),
+                "enable_organic_dynamics": bool(diag.get("enable_organic_dynamics", getattr(sim, "enable_organic_dynamics", True))),
+                "init_adults": int(diag.get("init_adults", getattr(sim, "init_adults", 1000))),
+                "active_banks_cnt": int(diag.get("active_banks_cnt", len(sim.banks))),
+                "bank_entries_q": int(diag.get("bank_entries_q", 0)),
+                "bank_exits_q": int(diag.get("bank_exits_q", 0)),
+                "bank_entries_cum": int(diag.get("bank_entries_cum", 0)),
+                "bank_exits_cum": int(diag.get("bank_exits_cum", 0)),
+                "school_quality": diag.get("school_quality", 0.85),
+                "hh_serv_clear_price_usd": diag.get("hh_serv_clear_price_usd", 0.0),
+                "mean_guild_proficiency": diag.get("mean_guild_proficiency", 1.0),
+                "informal_gig_share_pct": diag.get("informal_gig_share_pct", 0.0),
+                "gig_crime_incidents": int(diag.get("gig_crime_incidents", 0)),
+                "job_switch_know_transfers_q": int(diag.get("job_switch_know_transfers_q", 0)),
+                "large_families_4plus_cnt": int(diag.get("large_families_4plus_cnt", 0)),
             },
             "sectors": sector_rows,
             "guilds": guild_rows,
@@ -894,6 +955,12 @@ def collect_simulation_telemetry(
         use_bea_depreciation=bool(getattr(sim, "use_bea_depreciation", True)),
         enable_grain_futures=bool(getattr(sim, "enable_grain_futures", True)),
         enable_going_concern_ma=bool(getattr(sim, "enable_going_concern_ma", True)),
+        enable_dynamic_banking=bool(getattr(sim, "enable_dynamic_banking", True)),
+        init_banks=int(getattr(sim, "init_banks", len(sim.banks))),
+        enable_smooth_fiscal_school=bool(getattr(sim, "enable_smooth_fiscal_school", True)),
+        enable_gig_clearing=bool(getattr(sim, "enable_gig_clearing", True)),
+        enable_organic_dynamics=bool(getattr(sim, "enable_organic_dynamics", True)),
+        init_adults=int(getattr(sim, "init_adults", 1000)),
     )
     branch_meta = {
         "name": branch_name,
@@ -919,6 +986,12 @@ def collect_simulation_telemetry(
         "use_bea_depreciation": bool(getattr(sim, "use_bea_depreciation", True)),
         "enable_grain_futures": bool(getattr(sim, "enable_grain_futures", True)),
         "enable_going_concern_ma": bool(getattr(sim, "enable_going_concern_ma", True)),
+        "enable_dynamic_banking": bool(getattr(sim, "enable_dynamic_banking", True)),
+        "init_banks": int(getattr(sim, "init_banks", len(sim.banks))),
+        "enable_smooth_fiscal_school": bool(getattr(sim, "enable_smooth_fiscal_school", True)),
+        "enable_gig_clearing": bool(getattr(sim, "enable_gig_clearing", True)),
+        "enable_organic_dynamics": bool(getattr(sim, "enable_organic_dynamics", True)),
+        "init_adults": int(getattr(sim, "init_adults", 1000)),
     }
     summary = {
         "branch": branch_name,
@@ -1094,9 +1167,42 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <span>Going-Concern M&amp;A</span>
           </label>
           <div class="inline-flex items-center gap-1 ml-auto">
-            <button type="button" id="realismV58Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v5.8 All On</button>
+            <button type="button" id="realismV59Btn" class="px-2 py-0.5 rounded-md border border-transparent bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-medium cursor-pointer">v5.9 Default</button>
+            <button type="button" id="realismV58Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v5.8</button>
             <button type="button" id="realismLegacyBtn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] text-[11px] font-medium cursor-pointer">v5.7 Legacy</button>
           </div>
+        </div>
+        <!-- v5.9 Stage 2 First-Principles Structural Realism & Town Scale (Default ON; toggleable to reproduce v5.8 bit-for-bit) -->
+        <div class="flex flex-wrap items-center gap-2 text-xs pt-1.5 border-t border-[var(--border)]/60" id="realismStage2Bar">
+          <span class="font-semibold text-[var(--muted-foreground)] shrink-0">v5.9 Stage 2:</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Dynamic multi-bank system (Bank1..BankN) with citizen-syndicate ROE entry and insolvent P&amp;A merger exit. Uncheck for fixed BankA/BankB.">
+            <input id="dynBanksToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Dynamic Banks</span>
+          </label>
+          <label class="inline-flex items-center gap-1" title="Initial number of commercial banks (default 4 at 1,000 adults; 6 at 3,000 adults)">
+            <span class="text-[var(--muted-foreground)]">Init Banks</span>
+            <input id="initBanksInput" type="number" step="1" min="2" max="12" value="4" class="w-12 px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] font-mono text-xs" />
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Smooth concave school_quality (0.35 floor, anchored to actual school-age children) + low-schooling crime penalty + uncapped fisc_scale.">
+            <input id="smoothFiscSchoolToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Smooth School &amp; Fiscal</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Walrasian market-clearing household gig services + out-of-guild skill scarring (guild_proficiency) + 45% informal tax leakage &amp; policing-sensitive dispute friction.">
+            <input id="gigClearingToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Gig Clearing &amp; Scarring</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Smooth CapEx utilization scaling + biological fertility curve (ages 18-46) + luxury-housing 4+ child families + job-switching specialist knowledge spillovers.">
+            <input id="organicDynToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Organic Dynamics</span>
+          </label>
+          <label class="inline-flex items-center gap-1 ml-auto" title="Starting adult population size (t=0, scales land, firms, infra, and initial banks proportionally)">
+            <span class="text-[var(--muted-foreground)]">Town Size</span>
+            <select id="initAdultsSelect" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] text-xs font-mono">
+              <option value="1000" selected>1,000 Adults</option>
+              <option value="2000">2,000 Adults</option>
+              <option value="3000">3,000 Adults</option>
+            </select>
+          </label>
         </div>
         <!-- Contextual Gold Standard Controls (shown only when Gold Standard regime is selected) -->
         <div class="hidden flex-wrap items-center gap-2.5 text-xs pt-1.5 border-t border-[var(--border)]/60" id="goldControlsBar">
@@ -1457,12 +1563,27 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const baseFut = (dBase.diag && dBase.diag.enable_grain_futures !== undefined) ? Boolean(dBase.diag.enable_grain_futures) : ((baseB.branch_meta && baseB.branch_meta.enable_grain_futures !== undefined) ? Boolean(baseB.branch_meta.enable_grain_futures) : true);
         const actMa = (dAct.diag && dAct.diag.enable_going_concern_ma !== undefined) ? Boolean(dAct.diag.enable_going_concern_ma) : ((actB.branch_meta && actB.branch_meta.enable_going_concern_ma !== undefined) ? Boolean(actB.branch_meta.enable_going_concern_ma) : true);
         const baseMa = (dBase.diag && dBase.diag.enable_going_concern_ma !== undefined) ? Boolean(dBase.diag.enable_going_concern_ma) : ((baseB.branch_meta && baseB.branch_meta.enable_going_concern_ma !== undefined) ? Boolean(baseB.branch_meta.enable_going_concern_ma) : true);
+        const actDynB = (dAct.diag && dAct.diag.enable_dynamic_banking !== undefined) ? Boolean(dAct.diag.enable_dynamic_banking) : ((actB.branch_meta && actB.branch_meta.enable_dynamic_banking !== undefined) ? Boolean(actB.branch_meta.enable_dynamic_banking) : true);
+        const baseDynB = (dBase.diag && dBase.diag.enable_dynamic_banking !== undefined) ? Boolean(dBase.diag.enable_dynamic_banking) : ((baseB.branch_meta && baseB.branch_meta.enable_dynamic_banking !== undefined) ? Boolean(baseB.branch_meta.enable_dynamic_banking) : true);
+        const actSch = (dAct.diag && dAct.diag.enable_smooth_fiscal_school !== undefined) ? Boolean(dAct.diag.enable_smooth_fiscal_school) : ((actB.branch_meta && actB.branch_meta.enable_smooth_fiscal_school !== undefined) ? Boolean(actB.branch_meta.enable_smooth_fiscal_school) : true);
+        const baseSch = (dBase.diag && dBase.diag.enable_smooth_fiscal_school !== undefined) ? Boolean(dBase.diag.enable_smooth_fiscal_school) : ((baseB.branch_meta && baseB.branch_meta.enable_smooth_fiscal_school !== undefined) ? Boolean(baseB.branch_meta.enable_smooth_fiscal_school) : true);
+        const actGig = (dAct.diag && dAct.diag.enable_gig_clearing !== undefined) ? Boolean(dAct.diag.enable_gig_clearing) : ((actB.branch_meta && actB.branch_meta.enable_gig_clearing !== undefined) ? Boolean(actB.branch_meta.enable_gig_clearing) : true);
+        const baseGig = (dBase.diag && dBase.diag.enable_gig_clearing !== undefined) ? Boolean(dBase.diag.enable_gig_clearing) : ((baseB.branch_meta && baseB.branch_meta.enable_gig_clearing !== undefined) ? Boolean(baseB.branch_meta.enable_gig_clearing) : true);
+        const actOrg = (dAct.diag && dAct.diag.enable_organic_dynamics !== undefined) ? Boolean(dAct.diag.enable_organic_dynamics) : ((actB.branch_meta && actB.branch_meta.enable_organic_dynamics !== undefined) ? Boolean(actB.branch_meta.enable_organic_dynamics) : true);
+        const baseOrg = (dBase.diag && dBase.diag.enable_organic_dynamics !== undefined) ? Boolean(dBase.diag.enable_organic_dynamics) : ((baseB.branch_meta && baseB.branch_meta.enable_organic_dynamics !== undefined) ? Boolean(baseB.branch_meta.enable_organic_dynamics) : true);
+        const actAd0 = (dAct.diag && dAct.diag.init_adults) || (actB.branch_meta && actB.branch_meta.init_adults) || 1000;
+        const baseAd0 = (dBase.diag && dBase.diag.init_adults) || (baseB.branch_meta && baseB.branch_meta.init_adults) || 1000;
         const rDiffParts = [];
         if (actRdLeg !== baseRdLeg) rDiffParts.push(`R&D ${actRdLeg ? 'Legacy/K' : 'Non-Rival'}`);
         if (actBea !== baseBea) rDiffParts.push(`BEA ${actBea ? 'ON' : 'OFF'}`);
         if (actFut !== baseFut) rDiffParts.push(`Futures ${actFut ? 'ON' : 'OFF'}`);
         if (actMa !== baseMa) rDiffParts.push(`M&A ${actMa ? 'ON' : 'OFF'}`);
-        const realismDiffBit = rDiffParts.length ? `<span>v5.8: ${rDiffParts.join(' • ')}</span>` : '';
+        if (actDynB !== baseDynB) rDiffParts.push(`DynBanks ${actDynB ? 'ON' : 'OFF'}`);
+        if (actSch !== baseSch) rDiffParts.push(`SchoolFisc ${actSch ? 'ON' : 'OFF'}`);
+        if (actGig !== baseGig) rDiffParts.push(`GigClear ${actGig ? 'ON' : 'OFF'}`);
+        if (actOrg !== baseOrg) rDiffParts.push(`Organic ${actOrg ? 'ON' : 'OFF'}`);
+        if (actAd0 !== baseAd0) rDiffParts.push(`InitAdults ${actAd0} vs ${baseAd0}`);
+        const realismDiffBit = rDiffParts.length ? `<span>Realism: ${rDiffParts.join(' • ')}</span>` : '';
         const actQ5Q1 = (dAct.diag && dAct.diag.tax_q5_minus_q1_pp !== undefined) ? dAct.diag.tax_q5_minus_q1_pp : ((dAct.debt && dAct.debt.tax_q5_minus_q1_pp) || 0);
         const baseQ5Q1 = (dBase.diag && dBase.diag.tax_q5_minus_q1_pp !== undefined) ? dBase.diag.tax_q5_minus_q1_pp : ((dBase.debt && dBase.debt.tax_q5_minus_q1_pp) || 0);
         const tpDiffBit = (Math.abs(actTp - baseTp) > 1e-6 || Math.abs(actQ5Q1 - baseQ5Q1) > 0.05)
@@ -1736,7 +1857,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
               ],
               branchMetricFn: x => x.diag.tax_rev_k || 0,
               yFmt: v => '$' + fmtNum(v, 0) + 'k'
-            }), `HH Svc Providers: ${d.diag.hh_service_providers_cnt || 0} | Mod-Wealth CB Share: ${fmtNum(d.diag.corp_bonds_mod_wealth_share_pct || 0, 1)}%`)}
+            }), `HH Svc Prov: ${d.diag.hh_service_providers_cnt || 0} @ $${fmtNum(d.diag.hh_serv_clear_price_usd || 0, 1)} | Gig Share: ${fmtNum(d.diag.informal_gig_share_pct || 0, 1)}% | Guild Prof: ${fmtNum(d.diag.mean_guild_proficiency ?? 1.0, 3)} | SchoolQ: ${fmtNum(d.diag.school_quality ?? 0.85, 3)}`)}
           </div>`;
       } else if (activeTab === 'pop') {
         const ab = d.pop.age_bins;
@@ -1780,7 +1901,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 { label: 'Deaths / qtr', values: Q.map(x => x.pop.deaths), color: c4 }
               ],
               yFmt: v => fmtNum(v, 0)
-            }), `Mean health: ${fmtNum(d.pop.mean_health * 100, 1)}% | Sick (>5%): ${d.pop.sick_share_pct}%`)}
+            }), `Mean health: ${fmtNum(d.pop.mean_health * 100, 1)}% | Sick (>5%): ${d.pop.sick_share_pct}% | Large Families (4+ kids): ${d.diag.large_families_4plus_cnt || 0} | Job-Switch Know: ${d.diag.job_switch_know_transfers_q || 0}/q`)}
             ${card('Vice Markets: Street Prices ($), Revenue ($k) & Providers', makeSvgChart({
               series: [
                 { label: 'Intoxicants Price ($)', values: Q.map(x => (x.vice ? x.vice.goods_price_usd : (x.diag.vice_goods_price_usd || 0))), color: c3 },
@@ -1999,7 +2120,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             }), `Ghost closures Q${d.q}: ${d.diag.ghost_closures || 0}`)}
           </div>`;
       } else if (activeTab === 'sfc') {
-        const bA = d.banks.BankA, bB = d.banks.BankB;
+        const bankEntries = Object.entries(d.banks || {});
         const bankTable = `
           <div class="overflow-x-auto">
             <table class="w-full text-xs text-left border-collapse">
@@ -2015,7 +2136,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 </tr>
               </thead>
               <tbody class="font-mono tabular-nums">
-                ${[['BankA', bA], ['BankB', bB]].map(([nm, b]) => `
+                ${bankEntries.map(([nm, b]) => `
                   <tr class="border-b border-[var(--border)]/50">
                     <td class="py-1.5 pr-2 font-sans font-medium">${nm}</td>
                     <td class="py-1.5 px-2 text-right">$${fmtNum(b.deposits_k, 1)}k</td>
@@ -2031,7 +2152,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         el.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            ${card(`Profit-Seeking Commercial Banks & 10-Pair SFC Ledger at Q${d.q}`, bankTable, `Global Ledger NetSum = ${d.sfc_net_cents} cents`)}
+            ${card(`Commercial Banking System (${bankEntries.length} Active · +${d.diag.bank_entries_cum || 0}/−${d.diag.bank_exits_cum || 0} Entry/Exit) at Q${d.q}`, bankTable, `Global Ledger NetSum = ${d.sfc_net_cents} cents | Bank ROE EMA: ${fmtNum(d.diag.bank_roe_ema_pct || 0, 1)}%`)}
             ${card('Corporate Bond Market: Stock ($k), Yield (%) & Defaults ($k)', makeSvgChart({
               series: [
                 { label: 'Corp Bonds ($10k)', values: Q.map(x => (x.diag.corp_bonds_k || 0) / 10), color: c1 },
@@ -2139,14 +2260,28 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const beaDisp = (d.diag && d.diag.use_bea_depreciation !== undefined) ? Boolean(d.diag.use_bea_depreciation) : ((activeB.branch_meta && activeB.branch_meta.use_bea_depreciation !== undefined) ? Boolean(activeB.branch_meta.use_bea_depreciation) : true);
       const futDisp = (d.diag && d.diag.enable_grain_futures !== undefined) ? Boolean(d.diag.enable_grain_futures) : ((activeB.branch_meta && activeB.branch_meta.enable_grain_futures !== undefined) ? Boolean(activeB.branch_meta.enable_grain_futures) : true);
       const maDisp = (d.diag && d.diag.enable_going_concern_ma !== undefined) ? Boolean(d.diag.enable_going_concern_ma) : ((activeB.branch_meta && activeB.branch_meta.enable_going_concern_ma !== undefined) ? Boolean(activeB.branch_meta.enable_going_concern_ma) : true);
+      const dynBDisp = (d.diag && d.diag.enable_dynamic_banking !== undefined) ? Boolean(d.diag.enable_dynamic_banking) : ((activeB.branch_meta && activeB.branch_meta.enable_dynamic_banking !== undefined) ? Boolean(activeB.branch_meta.enable_dynamic_banking) : true);
+      const schDisp = (d.diag && d.diag.enable_smooth_fiscal_school !== undefined) ? Boolean(d.diag.enable_smooth_fiscal_school) : ((activeB.branch_meta && activeB.branch_meta.enable_smooth_fiscal_school !== undefined) ? Boolean(activeB.branch_meta.enable_smooth_fiscal_school) : true);
+      const gigDisp = (d.diag && d.diag.enable_gig_clearing !== undefined) ? Boolean(d.diag.enable_gig_clearing) : ((activeB.branch_meta && activeB.branch_meta.enable_gig_clearing !== undefined) ? Boolean(activeB.branch_meta.enable_gig_clearing) : true);
+      const orgDisp = (d.diag && d.diag.enable_organic_dynamics !== undefined) ? Boolean(d.diag.enable_organic_dynamics) : ((activeB.branch_meta && activeB.branch_meta.enable_organic_dynamics !== undefined) ? Boolean(activeB.branch_meta.enable_organic_dynamics) : true);
+      const ad0Disp = (d.diag && d.diag.init_adults) || (activeB.branch_meta && activeB.branch_meta.init_adults) || 1000;
+      const actBanksNow = (d.diag && d.diag.active_banks_cnt) || Object.keys(d.banks || {}).length || 2;
       const legTags = [];
       if (rdLegDisp) legTags.push('RD/K');
       if (!beaDisp) legTags.push('OldDepr');
       if (!futDisp) legTags.push('NoFut');
       if (!maDisp) legTags.push('NoMA');
-      const v58BadgeStr = legTags.length ? ` • Legacy(${legTags.join(',')})` : ' • v5.8 Realism';
+      if (!dynBDisp) legTags.push('2Banks');
+      if (!schDisp) legTags.push('OldSch');
+      if (!gigDisp) legTags.push('OldGig');
+      if (!orgDisp) legTags.push('OldOrg');
+      const v59BadgeStr = legTags.length === 0
+        ? ` • v5.9 Realism (${actBanksNow} Banks${ad0Disp !== 1000 ? `, ${ad0Disp}ad` : ''})`
+        : ((!dynBDisp && !schDisp && !gigDisp && !orgDisp && !rdLegDisp && beaDisp && futDisp && maDisp)
+          ? ' • v5.8 Realism'
+          : ` • Legacy(${legTags.join(',')})`);
       document.getElementById('regimeLiveBadge').textContent =
-        `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}×${tpBadgeStr} • Pantry ${fmtNum(spDisp, 1)}×${feDisp ? ' • FoodExtrap(1q)' : ''}${realDemoDisp ? ' • RealPop(t=0)' : ''}${v58BadgeStr}`;
+        `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}×${tpBadgeStr} • Pantry ${fmtNum(spDisp, 1)}×${feDisp ? ' • FoodExtrap(1q)' : ''}${realDemoDisp ? ' • RealPop(t=0)' : ''}${v59BadgeStr}`;
       updateForkHint(actName, selYear, activeB.summary.years);
 
       document.getElementById('branchBar').innerHTML = BRANCHES.map((b, bi) => {
@@ -2271,6 +2406,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const useBeaDepr = document.getElementById('beaDeprToggle').checked;
       const enableFut = document.getElementById('grainFuturesToggle').checked;
       const enableMa = document.getElementById('goingConcernMaToggle').checked;
+      const enableDynBanks = document.getElementById('dynBanksToggle').checked;
+      const initBanksRaw = parseInt(document.getElementById('initBanksInput').value || '4', 10);
+      const initBanksVal = Number.isFinite(initBanksRaw) ? Math.max(2, Math.min(12, initBanksRaw)) : 4;
+      const enableSmoothSch = document.getElementById('smoothFiscSchoolToggle').checked;
+      const enableGig = document.getElementById('gigClearingToggle').checked;
+      const enableOrg = document.getElementById('organicDynToggle').checked;
+      const initAdultsRaw = parseInt(document.getElementById('initAdultsSelect').value || '1000', 10);
+      const initAdultsVal = Number.isFinite(initAdultsRaw) ? Math.max(200, initAdultsRaw) : 1000;
       const defTgt = reg === 'taylor_rule' ? 2.0 : (reg === 'gold_standard' ? 1.5 : 4.0);
       return {
         monetary_regime: reg,
@@ -2294,6 +2437,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         use_bea_depreciation: useBeaDepr,
         enable_grain_futures: enableFut,
         enable_going_concern_ma: enableMa,
+        enable_dynamic_banking: enableDynBanks,
+        init_banks: initBanksVal,
+        enable_smooth_fiscal_school: enableSmoothSch,
+        enable_gig_clearing: enableGig,
+        enable_organic_dynamics: enableOrg,
+        init_adults: initAdultsVal,
       };
     }
 
@@ -2427,8 +2576,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const beaFlag = !p.use_bea_depreciation ? ' --no-use-bea-depreciation' : '';
       const futFlag = !p.enable_grain_futures ? ' --no-enable-grain-futures' : '';
       const maFlag = !p.enable_going_concern_ma ? ' --no-enable-going-concern-ma' : '';
+      const dynBFlag = !p.enable_dynamic_banking ? ' --no-enable-dynamic-banking' : (p.init_banks !== (p.init_adults >= 2500 ? 6 : 4) ? ` --init-banks ${p.init_banks}` : '');
+      const schFlag = !p.enable_smooth_fiscal_school ? ' --no-enable-smooth-fiscal-school' : '';
+      const gigFlag = !p.enable_gig_clearing ? ' --no-enable-gig-clearing' : '';
+      const orgFlag = !p.enable_organic_dynamics ? ' --no-enable-organic-dynamics' : '';
+      const adFlag = p.init_adults !== 1000 ? ` --init-adults ${p.init_adults}` : '';
       document.getElementById('forkHint').textContent =
-        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top}${tpFlag} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}${rdFlag}${beaFlag}${futFlag}${maFlag}`;
+        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top}${tpFlag} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}${rdFlag}${beaFlag}${futFlag}${maFlag}${dynBFlag}${schFlag}${gigFlag}${orgFlag}${adFlag}`;
     }
 
     async function callLiveApi(endpoint, body) {
@@ -2474,15 +2628,37 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       syncMenuControlsUI();
     });
     document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
-    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'beaDeprToggle', 'grainFuturesToggle', 'goingConcernMaToggle'].forEach(id => {
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'beaDeprToggle', 'grainFuturesToggle', 'goingConcernMaToggle', 'dynBanksToggle', 'initBanksInput', 'smoothFiscSchoolToggle', 'gigClearingToggle', 'organicDynToggle', 'initAdultsSelect'].forEach(id => {
       document.getElementById(id).addEventListener('change', syncMenuControlsUI);
       document.getElementById(id).addEventListener('input', syncMenuControlsUI);
+    });
+    document.getElementById('initAdultsSelect').addEventListener('change', (ev) => {
+      const ad = parseInt(ev.target.value || '1000', 10);
+      if (document.getElementById('dynBanksToggle').checked) {
+        document.getElementById('initBanksInput').value = ad >= 2500 ? '6' : (ad >= 1800 ? '5' : '4');
+      }
+      syncMenuControlsUI();
+    });
+    document.getElementById('realismV59Btn').addEventListener('click', () => {
+      document.getElementById('rdFixedToggle').checked = true;
+      document.getElementById('beaDeprToggle').checked = true;
+      document.getElementById('grainFuturesToggle').checked = true;
+      document.getElementById('goingConcernMaToggle').checked = true;
+      document.getElementById('dynBanksToggle').checked = true;
+      document.getElementById('smoothFiscSchoolToggle').checked = true;
+      document.getElementById('gigClearingToggle').checked = true;
+      document.getElementById('organicDynToggle').checked = true;
+      syncMenuControlsUI();
     });
     document.getElementById('realismV58Btn').addEventListener('click', () => {
       document.getElementById('rdFixedToggle').checked = true;
       document.getElementById('beaDeprToggle').checked = true;
       document.getElementById('grainFuturesToggle').checked = true;
       document.getElementById('goingConcernMaToggle').checked = true;
+      document.getElementById('dynBanksToggle').checked = false;
+      document.getElementById('smoothFiscSchoolToggle').checked = false;
+      document.getElementById('gigClearingToggle').checked = false;
+      document.getElementById('organicDynToggle').checked = false;
       syncMenuControlsUI();
     });
     document.getElementById('realismLegacyBtn').addEventListener('click', () => {
@@ -2490,6 +2666,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('beaDeprToggle').checked = false;
       document.getElementById('grainFuturesToggle').checked = false;
       document.getElementById('goingConcernMaToggle').checked = false;
+      document.getElementById('dynBanksToggle').checked = false;
+      document.getElementById('smoothFiscSchoolToggle').checked = false;
+      document.getElementById('gigClearingToggle').checked = false;
+      document.getElementById('organicDynToggle').checked = false;
       syncMenuControlsUI();
     });
     document.querySelectorAll('.tp-preset').forEach(btn => {
@@ -2557,6 +2737,30 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('beaDeprToggle').checked = initBea;
       document.getElementById('grainFuturesToggle').checked = initFut;
       document.getElementById('goingConcernMaToggle').checked = initMa;
+      const initDynB = (initB && initB.branch_meta && initB.branch_meta.enable_dynamic_banking !== undefined)
+        ? Boolean(initB.branch_meta.enable_dynamic_banking)
+        : (lastDInit.enable_dynamic_banking !== undefined ? Boolean(lastDInit.enable_dynamic_banking) : true);
+      const initBanks0 = (initB && initB.branch_meta && initB.branch_meta.init_banks !== undefined)
+        ? initB.branch_meta.init_banks
+        : (lastDInit.init_banks !== undefined ? lastDInit.init_banks : 4);
+      const initSch = (initB && initB.branch_meta && initB.branch_meta.enable_smooth_fiscal_school !== undefined)
+        ? Boolean(initB.branch_meta.enable_smooth_fiscal_school)
+        : (lastDInit.enable_smooth_fiscal_school !== undefined ? Boolean(lastDInit.enable_smooth_fiscal_school) : true);
+      const initGig = (initB && initB.branch_meta && initB.branch_meta.enable_gig_clearing !== undefined)
+        ? Boolean(initB.branch_meta.enable_gig_clearing)
+        : (lastDInit.enable_gig_clearing !== undefined ? Boolean(lastDInit.enable_gig_clearing) : true);
+      const initOrg = (initB && initB.branch_meta && initB.branch_meta.enable_organic_dynamics !== undefined)
+        ? Boolean(initB.branch_meta.enable_organic_dynamics)
+        : (lastDInit.enable_organic_dynamics !== undefined ? Boolean(lastDInit.enable_organic_dynamics) : true);
+      const initAd0 = (initB && initB.branch_meta && initB.branch_meta.init_adults !== undefined)
+        ? initB.branch_meta.init_adults
+        : (lastDInit.init_adults !== undefined ? lastDInit.init_adults : 1000);
+      document.getElementById('dynBanksToggle').checked = initDynB;
+      document.getElementById('initBanksInput').value = String(initBanks0);
+      document.getElementById('smoothFiscSchoolToggle').checked = initSch;
+      document.getElementById('gigClearingToggle').checked = initGig;
+      document.getElementById('organicDynToggle').checked = initOrg;
+      document.getElementById('initAdultsSelect').value = String(initAd0);
     })();
     document.getElementById('apiStepBtn').addEventListener('click', () => {
       const activeB = BRANCHES[activeBranchIdx];
@@ -2813,6 +3017,42 @@ def main() -> None:
         default=None,
         help="Enable distressed going-concern M&A + multi-buyer liquidation auction (default: True on fresh runs; inherited on fork)",
     )
+    parser.add_argument(
+        "--enable-dynamic-banking",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable dynamic multi-bank system (Bank1..BankN) with ROE entry & P&A exit (default: True on fresh runs; inherited on fork)",
+    )
+    parser.add_argument(
+        "--init-banks",
+        type=int,
+        default=None,
+        help="Initial commercial bank count when dynamic banking is enabled (default: 4 at 1,000 adults, 6 at 3,000 adults)",
+    )
+    parser.add_argument(
+        "--enable-smooth-fiscal-school",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable smooth concave school_quality (0.35 floor) + low-schooling crime penalty + uncapped fisc_scale (default: True)",
+    )
+    parser.add_argument(
+        "--enable-gig-clearing",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable Walrasian gig market clearing + guild_proficiency scarring + informal tax/crime friction (default: True)",
+    )
+    parser.add_argument(
+        "--enable-organic-dynamics",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable smooth CapEx + biological fertility (18-46) + luxury-housing 4+ kids + job-switch knowledge spillovers (default: True)",
+    )
+    parser.add_argument(
+        "--init-adults",
+        type=int,
+        default=None,
+        help="Initial adult population size at t=0 (default: 1000; 3000 cleanly supported)",
+    )
     parser.add_argument("--auto-policy", action="store_true", help="Release any inherited manual policy overrides")
     parser.add_argument("--schedule", type=str, default="")
     parser.add_argument("--checkpoints-dir", type=str, default="results/checkpoints")
@@ -2923,6 +3163,12 @@ def main() -> None:
         use_bea_depreciation=args.use_bea_depreciation,
         enable_grain_futures=args.enable_grain_futures,
         enable_going_concern_ma=args.enable_going_concern_ma,
+        enable_dynamic_banking=args.enable_dynamic_banking,
+        init_banks=args.init_banks,
+        enable_smooth_fiscal_school=args.enable_smooth_fiscal_school,
+        enable_gig_clearing=args.enable_gig_clearing,
+        enable_organic_dynamics=args.enable_organic_dynamics,
+        init_adults=args.init_adults,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)
@@ -3039,6 +3285,12 @@ def main() -> None:
                             use_bea_depreciation=req.get("use_bea_depreciation"),
                             enable_grain_futures=req.get("enable_grain_futures"),
                             enable_going_concern_ma=req.get("enable_going_concern_ma"),
+                            enable_dynamic_banking=req.get("enable_dynamic_banking"),
+                            init_banks=req.get("init_banks"),
+                            enable_smooth_fiscal_school=req.get("enable_smooth_fiscal_school"),
+                            enable_gig_clearing=req.get("enable_gig_clearing"),
+                            enable_organic_dynamics=req.get("enable_organic_dynamics"),
+                            init_adults=req.get("init_adults"),
                         )
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
                         self._send_json(_bundle_response(b_name))
@@ -3048,8 +3300,10 @@ def main() -> None:
                         raw_fork_yr = int(req.get("fork_year", 1))
                         cs_req, sc_req = self._req_sc(req, default=None)
                         req_real_demo = req.get("realistic_init_demographics")
+                        req_init_adults = req.get("init_adults")
                         parent_seed = int(req.get("seed", args.seed))
                         parent_real_demo: Optional[bool] = None
+                        parent_init_adults: Optional[int] = None
                         parent_json_p = branches_dir / f"{parent_b}.json"
                         if parent_json_p.exists():
                             try:
@@ -3058,16 +3312,24 @@ def main() -> None:
                                 parent_real_demo = bool(
                                     p_meta_doc.get("branch_meta", {}).get("realistic_init_demographics", False)
                                 )
+                                parent_init_adults = int(
+                                    p_meta_doc.get("branch_meta", {}).get("init_adults", 1000)
+                                )
                             except Exception:
                                 pass
-                        # If fork_year == 0 or caller toggled realistic_init_demographics relative to parent,
-                        # run a paired t=0 counterfactual from the parent's exact seed so t=0 pyramids can be compared directly!
+                        # If fork_year == 0 or caller toggled t=0 structural init (demographics or town size),
+                        # run a paired t=0 counterfactual from the parent's exact seed!
                         do_fresh_t0 = (
                             raw_fork_yr <= 0
                             or (
                                 req_real_demo is not None
                                 and parent_real_demo is not None
                                 and bool(req_real_demo) != parent_real_demo
+                            )
+                            or (
+                                req_init_adults is not None
+                                and parent_init_adults is not None
+                                and int(req_init_adults) != parent_init_adults
                             )
                         )
                         if do_fresh_t0:
@@ -3104,6 +3366,12 @@ def main() -> None:
                                 use_bea_depreciation=req.get("use_bea_depreciation"),
                                 enable_grain_futures=req.get("enable_grain_futures"),
                                 enable_going_concern_ma=req.get("enable_going_concern_ma"),
+                                enable_dynamic_banking=req.get("enable_dynamic_banking"),
+                                init_banks=req.get("init_banks"),
+                                enable_smooth_fiscal_school=req.get("enable_smooth_fiscal_school"),
+                                enable_gig_clearing=req.get("enable_gig_clearing"),
+                                enable_organic_dynamics=req.get("enable_organic_dynamics"),
+                                init_adults=req.get("init_adults"),
                             )
                         else:
                             fork_yr = max(1, raw_fork_yr)
@@ -3139,6 +3407,12 @@ def main() -> None:
                                 use_bea_depreciation=req.get("use_bea_depreciation"),
                                 enable_grain_futures=req.get("enable_grain_futures"),
                                 enable_going_concern_ma=req.get("enable_going_concern_ma"),
+                                enable_dynamic_banking=req.get("enable_dynamic_banking"),
+                                init_banks=req.get("init_banks"),
+                                enable_smooth_fiscal_school=req.get("enable_smooth_fiscal_school"),
+                                enable_gig_clearing=req.get("enable_gig_clearing"),
+                                enable_organic_dynamics=req.get("enable_organic_dynamics"),
+                                init_adults=req.get("init_adults"),
                             )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
@@ -3181,6 +3455,12 @@ def main() -> None:
                             use_bea_depreciation=bool(req.get("use_bea_depreciation", True)),
                             enable_grain_futures=bool(req.get("enable_grain_futures", True)),
                             enable_going_concern_ma=bool(req.get("enable_going_concern_ma", True)),
+                            enable_dynamic_banking=bool(req.get("enable_dynamic_banking", True)),
+                            init_banks=int(req["init_banks"]) if req.get("init_banks") is not None else None,
+                            enable_smooth_fiscal_school=bool(req.get("enable_smooth_fiscal_school", True)),
+                            enable_gig_clearing=bool(req.get("enable_gig_clearing", True)),
+                            enable_organic_dynamics=bool(req.get("enable_organic_dynamics", True)),
+                            init_adults=int(req.get("init_adults", 1000)),
                         )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")

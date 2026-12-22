@@ -331,6 +331,8 @@ class CitizenV5:
     last_vice_goods_prov_u: float = 0.0
     last_vice_serv_prov_u: float = 0.0
     gold_coin_oz: float = 0.0
+    carried_know_sec: Optional[str] = None
+    carried_know_val: float = 0.0
 
     @property
     def retired(self) -> bool:
@@ -490,6 +492,12 @@ class ClosedMacroEconomyV50:
         use_bea_depreciation: bool = True,
         enable_grain_futures: bool = True,
         enable_going_concern_ma: bool = True,
+        enable_dynamic_banking: bool = True,
+        init_banks: Optional[int] = None,
+        enable_smooth_fiscal_school: bool = True,
+        enable_gig_clearing: bool = True,
+        enable_organic_dynamics: bool = True,
+        init_adults: int = 1000,
     ) -> None:
         if monetary_regime not in VALID_MONETARY_REGIMES:
             raise ValueError(
@@ -507,6 +515,9 @@ class ClosedMacroEconomyV50:
         self.nat_rng = random.Random(nat_seed)
         self.ledger = Ledger()
         self.quarter = 0
+        self.init_adults: int = max(200, int(init_adults))
+        self.town_scale: float = self.init_adults / 1000.0
+        self.TOTAL_LAND: float = 1000.0 * self.town_scale
         self.cultivated_land: float = self.TOTAL_LAND
         self.market_clearing_treasury: bool = bool(market_clearing_treasury)
         if spending_coupling is None:
@@ -534,6 +545,16 @@ class ClosedMacroEconomyV50:
         self.use_bea_depreciation: bool = bool(use_bea_depreciation)
         self.enable_grain_futures: bool = bool(enable_grain_futures)
         self.enable_going_concern_ma: bool = bool(enable_going_concern_ma)
+        self.enable_dynamic_banking: bool = bool(enable_dynamic_banking)
+        if not self.enable_dynamic_banking:
+            self.init_banks: int = 2
+        elif init_banks is not None:
+            self.init_banks = max(2, min(12, int(init_banks)))
+        else:
+            self.init_banks = max(2, min(12, 4 + max(0, int(round((self.init_adults - 1000) / 1000.0)))))
+        self.enable_smooth_fiscal_school: bool = bool(enable_smooth_fiscal_school)
+        self.enable_gig_clearing: bool = bool(enable_gig_clearing)
+        self.enable_organic_dynamics: bool = bool(enable_organic_dynamics)
         self._sync_depreciation_rates()
         self.gold_mint_price_cents: int = 20_67
         self.fed_gold_oz: float = 0.0
@@ -582,7 +603,11 @@ class ClosedMacroEconomyV50:
         self.policy_rate = round(self.nat_rng.uniform(0.025, 0.075), 4)
         self.tax_mult = round(self.nat_rng.uniform(0.80, 1.25), 3)
         self.gov_spend_mult: float = 1.0
-        self.public_infra = self.rng.uniform(1180.0, 1320.0)
+        self.public_infra = (
+            self.rng.uniform(1180.0, 1320.0)
+            if self.init_adults == 1000
+            else self.rng.uniform(1180.0, 1320.0) * self.town_scale
+        )
         self.price_index = 100.0
         self.expected_infl = 0.02
         self.infl_history: List[float] = [0.02]
@@ -600,7 +625,12 @@ class ClosedMacroEconomyV50:
         self.pub_cross_base: Dict[str, float] = {s: 0.0 for s in SECTORS}
         self.last_rd_velocity: Dict[str, float] = {s: 0.0 for s in SECTORS}
 
-        self.banks = ["BankA", "BankB"]
+        if not self.enable_dynamic_banking:
+            self.banks = ["BankA", "BankB"]
+            self._next_bank_seq: int = 3
+        else:
+            self.banks = [f"Bank{i}" for i in range(1, self.init_banks + 1)]
+            self._next_bank_seq = self.init_banks + 1
         init_tb_y = max(0.01, self.policy_rate * 0.90)
         self.tbill_yield: float = init_tb_y
         self.bank_bond_yield: Dict[str, float] = {b: init_tb_y for b in self.banks}
@@ -609,6 +639,17 @@ class ClosedMacroEconomyV50:
         self.bank_q_losses_cents: Dict[str, int] = {b: 0 for b in self.banks}
         self.bank_failures_total: Dict[str, int] = {b: 0 for b in self.banks}
         self.bank_receivership_qtrs: Dict[str, int] = {b: 0 for b in self.banks}
+        self.bank_age_qtrs: Dict[str, int] = {b: 12 for b in self.banks}
+        self._bank_start_eq_q: Dict[str, int] = {}
+        self._bank_div_paid_q: Dict[str, int] = {}
+        self._bank_recap_in_q: Dict[str, int] = {}
+        self._pa_exit_candidates: set[str] = set()
+        self.bank_roe_ema: float = 0.08
+        self._bank_entry_cooldown_q: int = 0
+        self.last_bank_entries: int = 0
+        self.last_bank_exits: int = 0
+        self.cum_bank_entries: int = 0
+        self.cum_bank_exits: int = 0
         self.fdic_deficit_cents: int = 0
         self.last_fdic_assessments_cents: int = 0
         self.last_bail_in_cents: int = 0
@@ -649,6 +690,11 @@ class ClosedMacroEconomyV50:
         self.last_ubi_per_adult_cents: int = 0
         self.last_hh_service_cents: int = 0
         self.last_hh_service_providers: int = 0
+        self.last_hh_serv_clear_price_cents: int = 85_00
+        self.last_informal_gig_share: float = 0.0
+        self.last_gig_crime_incidents: int = 0
+        self.last_job_switch_know_transfers: int = 0
+        self.last_school_quality: float = 0.85
 
         # Hazardous / Vice Luxury Markets State & Telemetry
         self.vice_goods_price_cents: int = 45_00 if self.vice_legal else 125_00
@@ -727,32 +773,61 @@ class ClosedMacroEconomyV50:
 
         self._bootstrap()
 
+    def _bank_floor_scale(self) -> float:
+        if (not self.enable_dynamic_banking) and self.init_adults == 1000:
+            return 1.0
+        return (2.0 * self.town_scale) / float(max(2, len(self.banks)))
+
+    def _peer_banks(self, bank: str, sort_by_reserves: bool = True) -> List[str]:
+        peers = [b for b in self.banks if b != bank]
+        if len(peers) <= 1 or not sort_by_reserves:
+            return peers
+        peers.sort(key=lambda b: (self.ledger.get(b, "reserves"), b), reverse=True)
+        return peers
+
     def _bootstrap(self) -> None:
         eq_buf = self.rng.randint(64_000_00, 82_000_00)
+        n_init_b = max(1, len(self.banks))
+        if (not self.enable_dynamic_banking) and self.init_adults == 1000 and n_init_b == 2:
+            per_bank_res_base = 700_000_00
+            per_bank_eq = eq_buf
+        else:
+            per_bank_res_base = int(round((1_400_000_00 * self.town_scale) / n_init_b))
+            per_bank_eq = int(round((2 * eq_buf * self.town_scale) / n_init_b))
         for b in self.banks:
             # Zero initial government debt (tbill_liab = 0, tbills = 0, tsa_fed = 0, tsa_liab = 0) across all modes:
             # commercial bank reserves and shareholder equity balance cleanly against Fed reserve_liab & Shareholders.
             self.ledger.post([
-                (b, "reserves", +700_000_00 + eq_buf), ("Fed", "reserve_liab", -(700_000_00 + eq_buf)),
-                (b, "bank_equity", -eq_buf), ("Shareholders", "bank_equity_asset", +eq_buf),
+                (b, "reserves", +per_bank_res_base + per_bank_eq), ("Fed", "reserve_liab", -(per_bank_res_base + per_bank_eq)),
+                (b, "bank_equity", -per_bank_eq), ("Shareholders", "bank_equity_asset", +per_bank_eq),
             ])
 
-        guild_quotas = [("MEDICAL", 32), ("ENG", 110), ("TRADES", 72), ("WHITE_COLLAR", 36)]
+        n_adults_init = self.init_adults
+        n_landlords_init = 50 if n_adults_init == 1000 else max(1, int(round(50 * self.town_scale)))
+        parcels_per_ll = self.TOTAL_LAND / float(n_landlords_init)
+        ret_cut_init = 830 if n_adults_init == 1000 else int(round(830 * self.town_scale))
+
+        guild_quotas = [
+            (g_name, cnt if n_adults_init == 1000 else int(round(cnt * self.town_scale)))
+            for g_name, cnt in (("MEDICAL", 32), ("ENG", 110), ("TRADES", 72), ("WHITE_COLLAR", 36))
+        ]
         assigned: List[str] = []
         for g_name, cnt in guild_quotas:
             assigned.extend([g_name] * cnt)
-        while len(assigned) < 1000:
+        while len(assigned) < n_adults_init:
             assigned.append("UNSKILLED")
+        if len(assigned) > n_adults_init:
+            del assigned[n_adults_init:]
         self.rng.shuffle(assigned)
 
         if not self.realistic_init_demographics:
-            for i in range(1000):
+            for i in range(n_adults_init):
                 hid = f"H{self.next_hid_seq}"
                 self.next_hid_seq += 1
-                bank = self.banks[i % 2]
-                age_q = self.rng.randint(260, 320) if i >= 830 else self.rng.randint(72, 252)
-                is_ll = i < 50
-                parcels = 20.0 if is_ll else 0.0
+                bank = self.banks[i % n_init_b]
+                age_q = self.rng.randint(260, 320) if i >= ret_cut_init else self.rng.randint(72, 252)
+                is_ll = i < n_landlords_init
+                parcels = parcels_per_ll if is_ll else 0.0
                 g = assigned[i]
                 kids: List[int] = []
                 if 80 <= age_q <= 180:
@@ -829,23 +904,23 @@ class ClosedMacroEconomyV50:
                 return lo_i
 
             sampled_ages: List[int] = []
-            for k in range(1000):
-                u_a = (k + self.rng.random()) / 1000.0
+            for k in range(n_adults_init):
+                u_a = (k + self.rng.random()) / float(n_adults_init)
                 sampled_ages.append(ages_axis[_invert_cdf(surv_cdf, u_a)])
             self.rng.shuffle(sampled_ages)
 
-            # Assign exactly 50 landlords preferentially among older/established adults (20 parcels each = 1,000 exact)
+            # Assign landlords preferentially among older/established adults (exact TOTAL_LAND conservation)
             ll_keys: List[Tuple[float, int]] = []
             for i, aq in enumerate(sampled_ages):
                 w_ll = max(0.10, ((aq - 120) / 40.0) ** 1.5) if aq >= 140 else 0.02
                 u_ll = max(1e-12, self.rng.random())
                 ll_keys.append((u_ll ** (1.0 / w_ll), i))
             ll_keys.sort(key=lambda pair: pair[0], reverse=True)
-            landlord_idxs = {idx for _, idx in ll_keys[:50]}
+            landlord_idxs = {idx for _, idx in ll_keys[:n_landlords_init]}
 
             # Distribute dependent children (ages 1..71 qtrs) smoothly across parents aged 20-45 (80..180 qtrs)
             # calibrated to match the age-18 cohort density smoothly (true stationary population pyramid)
-            density_18_per_q = 1000.0 / sum_surv
+            density_18_per_q = float(n_adults_init) / sum_surv
             target_kids = max(1, int(round(72.0 * density_18_per_q)))
             kid_ages: List[int] = [
                 max(1, min(71, 1 + int(((k + self.rng.random()) / float(target_kids)) * 71.0)))
@@ -853,7 +928,7 @@ class ClosedMacroEconomyV50:
             ]
             self.rng.shuffle(kid_ages)
 
-            kids_by_idx: List[List[int]] = [[] for _ in range(1000)]
+            kids_by_idx: List[List[int]] = [[] for _ in range(n_adults_init)]
             parent_pool_idxs = [i for i, aq in enumerate(sampled_ages) if 80 <= aq <= 180]
             for ka in kid_ages:
                 bio_cands = [
@@ -866,13 +941,13 @@ class ClosedMacroEconomyV50:
                     chosen_p_idx = self.rng.choice(bio_cands)
                     kids_by_idx[chosen_p_idx].append(ka)
 
-            for i in range(1000):
+            for i in range(n_adults_init):
                 hid = f"H{self.next_hid_seq}"
                 self.next_hid_seq += 1
-                bank = self.banks[i % 2]
+                bank = self.banks[i % n_init_b]
                 age_q = sampled_ages[i]
                 is_ll = i in landlord_idxs
-                parcels = 20.0 if is_ll else 0.0
+                parcels = parcels_per_ll if is_ll else 0.0
                 g = assigned[i]
                 kids = kids_by_idx[i]
 
@@ -958,10 +1033,11 @@ class ClosedMacroEconomyV50:
         }
         fid_idx = 0
         for sec, cnt in base_counts.items():
-            for _ in range(cnt):
+            sec_cnt = cnt if n_adults_init == 1000 else max(1, int(round(cnt * self.town_scale)))
+            for _ in range(sec_cnt):
                 fid = f"F{fid_idx}"
                 fid_idx += 1
-                bank = self.banks[fid_idx % 2]
+                bank = self.banks[fid_idx % n_init_b]
                 init_p = SECTOR_INIT_PRICE_CENTS[sec]
                 init_dem = init_dem_by_sec[sec]
                 init_inv = 0.0 if sec == "ENERGY" else round(init_dem * 0.35, 2)
@@ -1048,7 +1124,7 @@ class ClosedMacroEconomyV50:
         """Initializes Fed gold bullion vault above statutory cover ratio & anchors baseline mining cost."""
         self.fed_backstop = False
         self.market_clearing_treasury = True
-        liab_now = max(100_000_00, self._fed_monetary_liab_cents())
+        liab_now = max(int(round(100_000_00 * self.town_scale)), self._fed_monetary_liab_cents())
         cover_frac = max(0.01, self.gold_cover_pct / 100.0)
         init_gold_val = max(
             liab_now * cover_frac * 1.15,
@@ -1109,6 +1185,12 @@ class ClosedMacroEconomyV50:
     def _create_loan(self, bank: str, borrower: str, cents: int) -> int:
         if self.monetary_regime == "gold_standard" and self.quarter > 0:
             cents = self._gold_credit_cap(bank, cents)
+        if self.enable_dynamic_banking and self.quarter > 0 and cents > 0:
+            # Prudential single-borrower concentration limit (prevents one borrower from blowing up a small entrant bank)
+            b_eq = max(0, -self.ledger.get(bank, "bank_equity"))
+            cur_b_debt = -self.ledger.get(borrower, "loan_liab")
+            conc_cap = max(2_000_00, int(0.35 * b_eq))
+            cents = min(cents, max(0, conc_cap - cur_b_debt))
         if cents <= 0:
             return 0
         self.ledger.post([
@@ -1147,6 +1229,9 @@ class ClosedMacroEconomyV50:
             self.ledger.get(bank, "loans") + int(0.50 * self.ledger.get(bank, "mortgages")),
         )
         eq = -self.ledger.get(bank, "bank_equity")
+        if self.enable_dynamic_banking and eq > 0:
+            denom = max(risk_assets, 2 * eq)
+            return eq / denom
         return eq / risk_assets
 
     def _fdic_assessment_rate_q(self, bank: str) -> float:
@@ -1177,6 +1262,32 @@ class ClosedMacroEconomyV50:
 
     def _deposit_rate(self, bank: str | None = None) -> float:
         base = max(0.0, 0.58 * self.policy_rate - 0.005)
+        if self.enable_dynamic_banking:
+            if bank is not None:
+                dep_l = max(1_00, -self.ledger.get(bank, "deposit_liab"))
+                res_b = self.ledger.get(bank, "reserves")
+                res_r = res_b / dep_l
+                earn_assets_b = (
+                    self.ledger.get(bank, "loans")
+                    + self.ledger.get(bank, "mortgages")
+                    + self.ledger.get(bank, "tbills")
+                    + (res_b if self.pay_ior else 0)
+                )
+                earn_ratio = min(1.0, max(0.0, earn_assets_b / float(dep_l)))
+                eff_base = base * (0.08 + 0.92 * earn_ratio)
+                if res_r < 0.16 and self._bank_car(bank) > 0.09:
+                    return eff_base + 0.0035
+                return eff_base
+            tot_dep_all = max(1_00, sum(-self.ledger.get(b, "deposit_liab") for b in self.banks))
+            tot_earn_all = sum(
+                self.ledger.get(b, "loans")
+                + self.ledger.get(b, "mortgages")
+                + self.ledger.get(b, "tbills")
+                + (self.ledger.get(b, "reserves") if self.pay_ior else 0)
+                for b in self.banks
+            )
+            agg_earn_ratio = min(1.0, max(0.0, tot_earn_all / float(tot_dep_all)))
+            return base * (0.08 + 0.92 * agg_earn_ratio)
         if bank is not None:
             dep_l = max(1_00, -self.ledger.get(bank, "deposit_liab"))
             res_r = self.ledger.get(bank, "reserves") / dep_l
@@ -1209,18 +1320,38 @@ class ClosedMacroEconomyV50:
 
     def _choose_bank_logit(self, beta_rate: float = 45.0, use_mortgage: bool = False) -> str:
         """Shift-invariant softmax bank choice preferring lower rates, stronger CAR, and non-receivership banks."""
-        r_a = self._mortgage_rate("BankA") if use_mortgage else self._loan_rate("BankA")
-        r_b = self._mortgage_rate("BankB") if use_mortgage else self._loan_rate("BankB")
-        car_a = self._bank_car("BankA")
-        car_b = self._bank_car("BankB")
-        rec_a = -0.90 if self.bank_receivership_qtrs.get("BankA", 0) > 0 else 0.0
-        rec_b = -0.90 if self.bank_receivership_qtrs.get("BankB", 0) > 0 else 0.0
-        u_a = -beta_rate * r_a + 4.0 * car_a + rec_a
-        u_b = -beta_rate * r_b + 4.0 * car_b + rec_b
-        m_u = max(u_a, u_b)
-        wa = math.exp(u_a - m_u)
-        wb = math.exp(u_b - m_u)
-        return "BankA" if (self.rng.random() * (wa + wb)) < wa else "BankB"
+        if (not self.enable_dynamic_banking) and len(self.banks) == 2:
+            b0, b1 = self.banks[0], self.banks[1]
+            r_a = self._mortgage_rate(b0) if use_mortgage else self._loan_rate(b0)
+            r_b = self._mortgage_rate(b1) if use_mortgage else self._loan_rate(b1)
+            car_a = self._bank_car(b0)
+            car_b = self._bank_car(b1)
+            rec_a = -0.90 if self.bank_receivership_qtrs.get(b0, 0) > 0 else 0.0
+            rec_b = -0.90 if self.bank_receivership_qtrs.get(b1, 0) > 0 else 0.0
+            u_a = -beta_rate * r_a + 4.0 * car_a + rec_a
+            u_b = -beta_rate * r_b + 4.0 * car_b + rec_b
+            m_u = max(u_a, u_b)
+            wa = math.exp(u_a - m_u)
+            wb = math.exp(u_b - m_u)
+            return b0 if (self.rng.random() * (wa + wb)) < wa else b1
+        if len(self.banks) == 1:
+            return self.banks[0]
+        utils: List[float] = []
+        for b in self.banks:
+            rb = self._mortgage_rate(b) if use_mortgage else self._loan_rate(b)
+            carb = min(0.25, self._bank_car(b))
+            recb = -0.90 if self.bank_receivership_qtrs.get(b, 0) > 0 else 0.0
+            utils.append(-beta_rate * rb + 4.0 * carb + recb)
+        m_u = max(utils)
+        ws = [math.exp(u - m_u) for u in utils]
+        tot_w = sum(ws)
+        draw = self.rng.random() * tot_w
+        acc = 0.0
+        for b, w in zip(self.banks, ws):
+            acc += w
+            if draw < acc:
+                return b
+        return self.banks[-1]
 
     def _switch_entity_bank(self, entity_id: str, cur_bank: str, new_bank: str) -> str:
         """Switches a debt-free citizen or firm between commercial banks with zero-sum reserve settlement."""
@@ -1242,7 +1373,11 @@ class ClosedMacroEconomyV50:
         dep_liab = max(0, -self.ledger.get(bank, "deposit_liab"))
         rrr = getattr(self, "reserve_req_rate", 0.10)
         floor_ratio = max(0.12, max(rrr, min(0.98, rrr * 1.15)))
-        return max(100_000_00, int(round(dep_liab * floor_ratio)))
+        min_floor = int(round(100_000_00 * self._bank_floor_scale()))
+        if self.enable_dynamic_banking:
+            # Scale liquidity floor smoothly to the bank's own balance sheet so small entrant banks can invest excess reserves in T-bills
+            min_floor = min(min_floor, max(2_000_00, int(round(0.25 * dep_liab))))
+        return max(min_floor, int(round(dep_liab * floor_ratio)))
 
     def _sovereign_risk_haircut(self) -> float:
         """Perceived annual fiscal/monetization risk drag on sovereign bonds when Debt/GDP > 200% or Fed monetizes."""
@@ -1332,34 +1467,36 @@ class ClosedMacroEconomyV50:
         if need_face <= 0:
             return 0
         cash_raised = 0
-        # In market-clearing mode, try selling to the peer commercial bank with excess reserves before Fed repo/dealer!
+        # In market-clearing mode, try selling to peer commercial banks with excess reserves before Fed repo/dealer!
         # When pay_ior=True, peer bank only buys T-bills if spot yield strictly exceeds IOR + 20bp duration hurdle.
         if self.market_clearing_treasury and ((not self.pay_ior) or (spot_y > self._ior_rate() + 0.002)):
-            other = "BankB" if needy == "BankA" else "BankA"
-            other_ex = max(0, self.ledger.get(other, "reserves") - self._bank_reserve_floor_cents(other))
-            if other_ex > 0 and self.ledger.get(other, "fed_borrowing") == 0:
-                max_face_peer = min(need_face, int(math.floor(other_ex / max(0.35, price_ratio))))
-                cash_peer = max(0, min(other_ex, max_face_peer, int(round(max_face_peer * price_ratio))))
-                if max_face_peer >= cash_peer > 0:
-                    mtm_peer = max_face_peer - cash_peer
-                    old_other_tb = max(0, self.ledger.get(other, "tbills"))
-                    legs_peer: List[Tuple[str, str, int]] = [
-                        (needy, "tbills", -max_face_peer), (other, "tbills", +max_face_peer),
-                        (other, "reserves", -cash_peer), (needy, "reserves", +cash_peer),
-                    ]
-                    if mtm_peer > 0:
-                        legs_peer.extend([
-                            (needy, "bank_equity", +mtm_peer),
-                            (other, "bank_equity", -mtm_peer),
-                        ])
-                        self.bank_q_losses_cents[needy] = self.bank_q_losses_cents.get(needy, 0) + mtm_peer
-                    self.ledger.post(legs_peer)
-                    self.bank_bond_yield[other] = (
-                        (old_other_tb * self.bank_bond_yield.get(other, spot_y) + max_face_peer * spot_y)
-                        / max(1, old_other_tb + max_face_peer)
-                    )
-                    need_face -= max_face_peer
-                    cash_raised += cash_peer
+            for other in self._peer_banks(needy, sort_by_reserves=True):
+                if need_face <= 0:
+                    break
+                other_ex = max(0, self.ledger.get(other, "reserves") - self._bank_reserve_floor_cents(other))
+                if other_ex > 0 and self.ledger.get(other, "fed_borrowing") == 0:
+                    max_face_peer = min(need_face, int(math.floor(other_ex / max(0.35, price_ratio))))
+                    cash_peer = max(0, min(other_ex, max_face_peer, int(round(max_face_peer * price_ratio))))
+                    if max_face_peer >= cash_peer > 0:
+                        mtm_peer = max_face_peer - cash_peer
+                        old_other_tb = max(0, self.ledger.get(other, "tbills"))
+                        legs_peer: List[Tuple[str, str, int]] = [
+                            (needy, "tbills", -max_face_peer), (other, "tbills", +max_face_peer),
+                            (other, "reserves", -cash_peer), (needy, "reserves", +cash_peer),
+                        ]
+                        if mtm_peer > 0:
+                            legs_peer.extend([
+                                (needy, "bank_equity", +mtm_peer),
+                                (other, "bank_equity", -mtm_peer),
+                            ])
+                            self.bank_q_losses_cents[needy] = self.bank_q_losses_cents.get(needy, 0) + mtm_peer
+                        self.ledger.post(legs_peer)
+                        self.bank_bond_yield[other] = (
+                            (old_other_tb * self.bank_bond_yield.get(other, spot_y) + max_face_peer * spot_y)
+                            / max(1, old_other_tb + max_face_peer)
+                        )
+                        need_face -= max_face_peer
+                        cash_raised += cash_peer
         if need_face <= 0:
             return cash_raised
         if self.market_clearing_treasury and (not self.fed_backstop):
@@ -1392,16 +1529,20 @@ class ClosedMacroEconomyV50:
         short -= self._liquidate_bank_tbills_mtm(needy, short)
         if short <= 0:
             return
-        # 2. Interbank market
-        other = "BankB" if needy == "BankA" else "BankA"
-        excess = max(0, self.ledger.get(other, "reserves") - 80_000_00)
-        ib = min(short, excess)
-        if ib > 0:
-            self.ledger.post([
-                (other, "reserves", -ib), (needy, "reserves", +ib),
-                (other, "ib_asset", +ib), (needy, "ib_liab", -ib),
-            ])
-            short -= ib
+        # 2. Interbank market across peer commercial banks
+        ib_floor = int(round(80_000_00 * self._bank_floor_scale()))
+        peers = self._peer_banks(needy, sort_by_reserves=True)
+        for other in peers:
+            if short <= 0:
+                break
+            excess = max(0, self.ledger.get(other, "reserves") - ib_floor)
+            ib = min(short, excess)
+            if ib > 0:
+                self.ledger.post([
+                    (other, "reserves", -ib), (needy, "reserves", +ib),
+                    (other, "ib_asset", +ib), (needy, "ib_liab", -ib),
+                ])
+                short -= ib
         # 3. Central Bank discount window (strictly bounded by statutory gold ceiling under gold_standard!)
         if short > 0:
             if self.monetary_regime == "gold_standard":
@@ -1413,8 +1554,8 @@ class ClosedMacroEconomyV50:
                         (needy, "reserves", +dw_grant), ("Fed", "reserve_liab", -dw_grant),
                     ])
                     short -= dw_grant
-                if short > 0:
-                    self._handle_gold_wall_shortfall(needy, other, short)
+                if short > 0 and peers:
+                    self._handle_gold_wall_shortfall(needy, peers[0], short)
             else:
                 self.ledger.post([
                     ("Fed", "discount_loans", +short), (needy, "fed_borrowing", -short),
@@ -1424,8 +1565,8 @@ class ClosedMacroEconomyV50:
     def _handle_gold_wall_shortfall(self, needy: str, other: str, short: int) -> None:
         """
         Handles genuine liquidity shortage when a commercial bank hits the statutory gold ceiling:
-          1. Fire-sale remaining T-bills at 15% distress discount to peer bank (realizing equity loss).
-          2. Tap peer bank's emergency reserves above a $10k floor at a 2.5% clearinghouse surcharge.
+          1. Fire-sale remaining T-bills at 12% distress discount to peer banks (realizing equity loss).
+          2. Tap peer banks' emergency reserves above floor.
           3. Leave any remaining shortfall unprinted (no fake central-bank overdrafts!).
         """
         if short <= 0:
@@ -1433,36 +1574,43 @@ class ClosedMacroEconomyV50:
         self.last_gold_wall_hits += 1
         self.last_gold_liquidity_shortfall_cents += short
 
-        # 1. Distress fire-sale of needy's remaining T-bills to peer bank at 12% fire-sale haircut
-        own_tb = self.ledger.get(needy, "tbills")
-        other_em = max(0, self.ledger.get(other, "reserves") - 15_000_00)
-        if own_tb > 0 and other_em > 0:
-            face = min(own_tb, int(math.ceil(short / 0.88)))
-            cash = max(0, min(other_em, face, int(round(face * 0.88))))
-            if face >= cash > 0:
-                mtm_fire = face - cash
-                legs_fs: List[Tuple[str, str, int]] = [
-                    (needy, "tbills", -face), (other, "tbills", +face),
-                    (other, "reserves", -cash), (needy, "reserves", +cash),
-                ]
-                if mtm_fire > 0:
-                    legs_fs.extend([
-                        (needy, "bank_equity", +mtm_fire),
-                        (other, "bank_equity", -mtm_fire),
-                    ])
-                    self.bank_q_losses_cents[needy] = self.bank_q_losses_cents.get(needy, 0) + mtm_fire
-                self.ledger.post(legs_fs)
-                short -= cash
+        peers = [other] if len(self.banks) <= 2 else self._peer_banks(needy, sort_by_reserves=True)
+        em_floor = int(round(15_000_00 * self._bank_floor_scale()))
+
+        # 1. Distress fire-sale of needy's remaining T-bills to peer banks at 12% fire-sale haircut
+        for pb in peers:
+            if short <= 0:
+                break
+            own_tb = self.ledger.get(needy, "tbills")
+            other_em = max(0, self.ledger.get(pb, "reserves") - em_floor)
+            if own_tb > 0 and other_em > 0:
+                face = min(own_tb, int(math.ceil(short / 0.88)))
+                cash = max(0, min(other_em, face, int(round(face * 0.88))))
+                if face >= cash > 0:
+                    mtm_fire = face - cash
+                    legs_fs: List[Tuple[str, str, int]] = [
+                        (needy, "tbills", -face), (pb, "tbills", +face),
+                        (pb, "reserves", -cash), (needy, "reserves", +cash),
+                    ]
+                    if mtm_fire > 0:
+                        legs_fs.extend([
+                            (needy, "bank_equity", +mtm_fire),
+                            (pb, "bank_equity", -mtm_fire),
+                        ])
+                        self.bank_q_losses_cents[needy] = self.bank_q_losses_cents.get(needy, 0) + mtm_fire
+                    self.ledger.post(legs_fs)
+                    short -= cash
 
         # 2. Emergency interbank clearinghouse borrowing below peer's RRR floor
-        # (interest is charged once per quarter in Step 1, NOT compounded per individual payment transfer!)
-        if short > 0:
-            other_em2 = max(0, self.ledger.get(other, "reserves") - 15_000_00)
+        for pb in peers:
+            if short <= 0:
+                break
+            other_em2 = max(0, self.ledger.get(pb, "reserves") - em_floor)
             ib_em = min(short, other_em2)
             if ib_em > 0:
                 self.ledger.post([
-                    (other, "reserves", -ib_em), (needy, "reserves", +ib_em),
-                    (other, "ib_asset", +ib_em), (needy, "ib_liab", -ib_em),
+                    (pb, "reserves", -ib_em), (needy, "reserves", +ib_em),
+                    (pb, "ib_asset", +ib_em), (needy, "ib_liab", -ib_em),
                 ])
                 short -= ib_em
 
@@ -1534,11 +1682,11 @@ class ClosedMacroEconomyV50:
         if rem <= 0:
             return 0
         bought = 0
-        other_b = "BankB" if c.bank == "BankA" else "BankA"
         spot_y = self._spot_tbill_yield()
         if self.pay_ior and spot_y <= self._ior_rate() + 0.002:
             return 0
-        for b in (c.bank, other_b):
+        ordered_b = [c.bank] + self._peer_banks(c.bank, sort_by_reserves=True)
+        for b in ordered_b:
             if rem <= 0:
                 break
             if self.ledger.get(b, "fed_borrowing") != 0:
@@ -1575,11 +1723,11 @@ class ClosedMacroEconomyV50:
         if spend <= 0:
             return 0
         bought_cash = 0
-        other_b = "BankB" if c.bank == "BankA" else "BankA"
         spot_y = self._spot_tbill_yield()
         if self.pay_ior and spot_y <= self._ior_rate() + 0.002:
             return 0
-        for b in (c.bank, other_b):
+        ordered_b = [c.bank] + [b for b in self.banks if b != c.bank]
+        for b in ordered_b:
             if spend <= 0:
                 break
             bank_tb = self.ledger.get(b, "tbills")
@@ -1856,7 +2004,10 @@ class ClosedMacroEconomyV50:
         # Market-clearing mode: first tap private primary auction (unless already exhausted this quarter)
         gap_exact = needed_cents - tsa
         if not self._q_priv_auction_exhausted:
-            batch_buf = max(30_000_00, int(0.25 * max(50_000_00, self._last_q_total_outlays_cents)))
+            batch_buf = max(
+                int(round(30_000_00 * self.town_scale)),
+                int(0.25 * max(int(round(50_000_00 * self.town_scale)), self._last_q_total_outlays_cents)),
+            )
             self.last_tbill_auction_need_cents += gap_exact
             issued_intra = self._auction_treasury_to_private(gap_exact + batch_buf, record_demand=False)
             if issued_intra < gap_exact:
@@ -1996,7 +2147,11 @@ class ClosedMacroEconomyV50:
 
         # 3. Redeem against Treasury surplus TSA if available above working buffer
         if rem > 0:
-            tsa_surp = max(0, self.ledger.get("Treasury", "tsa_fed") - max(150_000_00, self._last_q_total_outlays_cents))
+            tsa_surp = max(
+                0,
+                self.ledger.get("Treasury", "tsa_fed")
+                - max(int(round(150_000_00 * self.town_scale)), self._last_q_total_outlays_cents),
+            )
             tr_took = min(rem, tsa_surp)
             if tr_took > 0:
                 self.ledger.post([
@@ -2379,7 +2534,7 @@ class ClosedMacroEconomyV50:
             f.cross_know[s] += (LAMBDA_CROSS * absorptive) * max(0.0, ext_pool - f.cross_know[s])
 
     def _update_asset_valuations(self, p_const_cents: int) -> None:
-        avg_r_loan = 0.5 * (self._loan_rate("BankA") + self._loan_rate("BankB"))
+        avg_r_loan = sum(self._loan_rate(b) for b in self.banks) / max(1, len(self.banks))
         cap_rate_land = max(0.015, avg_r_loan + 0.020 - 0.5 * self.expected_infl)
         target_land_p = max(1, int(round((4.0 * self.last_avg_rent_per_parcel_cents) / cap_rate_land)))
         self.land_price_cents = max(1, int(round(0.65 * self.land_price_cents + 0.35 * target_land_p)))
@@ -2594,7 +2749,7 @@ class ClosedMacroEconomyV50:
             if self.ledger.get(b, "fed_borrowing") != 0:
                 continue
             req_b = int(round(max(0, -self.ledger.get(b, "deposit_liab")) * rrr))
-            ex_b = max(0, self.ledger.get(b, "reserves") - max(req_b, 50_000_00))
+            ex_b = max(0, self.ledger.get(b, "reserves") - max(req_b, int(round(50_000_00 * self._bank_floor_scale()))))
             if ex_b > 0:
                 bank_caps.append((b, ex_b))
         tot_bk = sum(a for _, a in bank_caps)
@@ -2851,7 +3006,7 @@ class ClosedMacroEconomyV50:
     def _graduate_child(self, parent: CitizenV5, school_quality: float) -> CitizenV5:
         hid = f"H{self.next_hid_seq}"
         self.next_hid_seq += 1
-        bank = self.banks[self.next_hid_seq % 2]
+        bank = self.banks[self.next_hid_seq % max(1, len(self.banks))]
         lit = min(0.99, 0.35 + 0.45 * school_quality + 0.20 * parent.literacy)
         child = CitizenV5(
             hid=hid, bank=bank, age_qtrs=72, parent_id=parent.hid, literacy=round(lit, 2),

@@ -60,6 +60,12 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         use_bea_depreciation: bool = True,
         enable_grain_futures: bool = True,
         enable_going_concern_ma: bool = True,
+        enable_dynamic_banking: bool = True,
+        init_banks: Optional[int] = None,
+        enable_smooth_fiscal_school: bool = True,
+        enable_gig_clearing: bool = True,
+        enable_organic_dynamics: bool = True,
+        init_adults: int = 1000,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -91,8 +97,18 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             use_bea_depreciation=use_bea_depreciation,
             enable_grain_futures=enable_grain_futures,
             enable_going_concern_ma=enable_going_concern_ma,
+            enable_dynamic_banking=enable_dynamic_banking,
+            init_banks=init_banks,
+            enable_smooth_fiscal_school=enable_smooth_fiscal_school,
+            enable_gig_clearing=enable_gig_clearing,
+            enable_organic_dynamics=enable_organic_dynamics,
+            init_adults=init_adults,
         )
-        self.gov_spend_mult = max(0.35, min(2.00, float(init_gov_spend_mult)))
+        self.gov_spend_mult = (
+            max(0.05, min(4.00, float(init_gov_spend_mult)))
+            if self.enable_smooth_fiscal_school
+            else max(0.35, min(2.00, float(init_gov_spend_mult)))
+        )
 
     def set_manual_policy(
         self,
@@ -122,6 +138,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         use_bea_depreciation: Optional[bool] = None,
         enable_grain_futures: Optional[bool] = None,
         enable_going_concern_ma: Optional[bool] = None,
+        enable_dynamic_banking: Optional[bool] = None,
+        enable_smooth_fiscal_school: Optional[bool] = None,
+        enable_gig_clearing: Optional[bool] = None,
+        enable_organic_dynamics: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -136,8 +156,14 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         if reserve_req_pct is not None:
             self._manual_rrr_pct = round(max(0.0, min(100.0, float(reserve_req_pct))), 2)
             self.reserve_req_rate = self._manual_rrr_pct / 100.0
+        if enable_smooth_fiscal_school is not None:
+            self.enable_smooth_fiscal_school = bool(enable_smooth_fiscal_school)
         if gov_spend_mult is not None:
-            self._manual_gov_spend_mult = round(max(0.35, min(2.00, float(gov_spend_mult))), 2)
+            self._manual_gov_spend_mult = (
+                round(max(0.05, min(4.00, float(gov_spend_mult))), 2)
+                if self.enable_smooth_fiscal_school
+                else round(max(0.35, min(2.00, float(gov_spend_mult))), 2)
+            )
             self.gov_spend_mult = self._manual_gov_spend_mult
         if market_clearing_treasury is not None:
             self.market_clearing_treasury = bool(market_clearing_treasury)
@@ -170,6 +196,12 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.enable_grain_futures = bool(enable_grain_futures)
         if enable_going_concern_ma is not None:
             self.enable_going_concern_ma = bool(enable_going_concern_ma)
+        if enable_dynamic_banking is not None:
+            self.enable_dynamic_banking = bool(enable_dynamic_banking)
+        if enable_gig_clearing is not None:
+            self.enable_gig_clearing = bool(enable_gig_clearing)
+        if enable_organic_dynamics is not None:
+            self.enable_organic_dynamics = bool(enable_organic_dynamics)
         if any(
             v is not None
             for v in (
@@ -222,16 +254,20 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         short -= self._liquidate_bank_tbills_mtm(needy, short)
         if short <= 0:
             return
-        other = "BankB" if needy == "BankA" else "BankA"
-        other_floor = max(80_000_00, self._required_reserves_cents(other))
-        excess = max(0, self.ledger.get(other, "reserves") - other_floor)
-        ib = min(short, excess)
-        if ib > 0:
-            self.ledger.post([
-                (other, "reserves", -ib), (needy, "reserves", +ib),
-                (other, "ib_asset", +ib), (needy, "ib_liab", -ib),
-            ])
-            short -= ib
+        ib_base_floor = int(round(80_000_00 * self._bank_floor_scale()))
+        peers = self._peer_banks(needy, sort_by_reserves=True)
+        for other in peers:
+            if short <= 0:
+                break
+            other_floor = max(ib_base_floor, self._required_reserves_cents(other))
+            excess = max(0, self.ledger.get(other, "reserves") - other_floor)
+            ib = min(short, excess)
+            if ib > 0:
+                self.ledger.post([
+                    (other, "reserves", -ib), (needy, "reserves", +ib),
+                    (other, "ib_asset", +ib), (needy, "ib_liab", -ib),
+                ])
+                short -= ib
         if short > 0:
             if self.monetary_regime == "gold_standard":
                 gold_hr = self._gold_fed_headroom_cents()
@@ -242,8 +278,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
                         (needy, "reserves", +dw_grant), ("Fed", "reserve_liab", -dw_grant),
                     ])
                     short -= dw_grant
-                if short > 0:
-                    self._handle_gold_wall_shortfall(needy, other, short)
+                if short > 0 and peers:
+                    self._handle_gold_wall_shortfall(needy, peers[0], short)
             else:
                 self.ledger.post([
                     ("Fed", "discount_loans", +short), (needy, "fed_borrowing", -short),
@@ -326,7 +362,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
 
     def step_town(self) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         state, diag = super().step_town()
-        avg_res_pct = round(50.0 * (self._bank_reserve_ratio("BankA") + self._bank_reserve_ratio("BankB")), 2)
+        if (not self.enable_dynamic_banking) and len(self.banks) == 2:
+            avg_res_pct = round(50.0 * (self._bank_reserve_ratio(self.banks[0]) + self._bank_reserve_ratio(self.banks[1])), 2)
+        else:
+            avg_res_pct = round(100.0 * sum(self._bank_reserve_ratio(b) for b in self.banks) / max(1, len(self.banks)), 2)
         diag["reserve_req_pct"] = round(self.reserve_req_rate * 100.0, 2)
         diag["actual_reserve_ratio_pct"] = avg_res_pct
         diag["gov_spend_mult"] = round(self.gov_spend_mult, 2)
@@ -466,6 +505,14 @@ def run_interactive_repl(sim: ControllableMacroEconomyV53, total_quarters: int) 
                         updates["enable_grain_futures"] = bool(int(v))  # type: ignore[assignment]
                     elif k in ("ma", "going_concern_ma", "enable_going_concern_ma"):
                         updates["enable_going_concern_ma"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("dyn_banks", "enable_dynamic_banking"):
+                        updates["enable_dynamic_banking"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("smooth_school", "enable_smooth_fiscal_school"):
+                        updates["enable_smooth_fiscal_school"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("gig", "gig_clearing", "enable_gig_clearing"):
+                        updates["enable_gig_clearing"] = bool(int(v))  # type: ignore[assignment]
+                    elif k in ("organic", "enable_organic_dynamics"):
+                        updates["enable_organic_dynamics"] = bool(int(v))  # type: ignore[assignment]
             new_p = sim.set_manual_policy(**updates)
             print(f"  -> Locked policy: {new_p}")
             continue
@@ -637,6 +684,42 @@ def main() -> None:
         help="Enable distressed going-concern M&A (peer firm or individual turnaround) + multi-buyer liquidation auction (default: True)",
     )
     parser.add_argument(
+        "--enable-dynamic-banking",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable dynamic multi-bank system (Bank1..BankN) with endogenous ROE-driven entry & P&A insolvency exit (default: True)",
+    )
+    parser.add_argument(
+        "--init-banks",
+        type=int,
+        default=None,
+        help="Initial commercial bank count when --enable-dynamic-banking is ON (default: auto 4 at 1,000 adults, 6 at 3,000)",
+    )
+    parser.add_argument(
+        "--enable-smooth-fiscal-school",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable smooth concave school_quality (0.35 floor), low-schooling crime penalty & uncapped fisc_scale (default: True)",
+    )
+    parser.add_argument(
+        "--enable-gig-clearing",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable Walrasian market-clearing gig services, guild_proficiency skill scarring & informal tax/crime friction (default: True)",
+    )
+    parser.add_argument(
+        "--enable-organic-dynamics",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable smooth firm CapEx, biological fertility clock (18-46), luxury-housing 4+ kid families & job-switching knowledge spillovers (default: True)",
+    )
+    parser.add_argument(
+        "--init-adults",
+        type=int,
+        default=1000,
+        help="Initial adult population size (default: 1000; 3000 cleanly supported)",
+    )
+    parser.add_argument(
         "--schedule",
         type=str,
         default="",
@@ -680,6 +763,12 @@ def main() -> None:
         use_bea_depreciation=bool(args.use_bea_depreciation),
         enable_grain_futures=bool(args.enable_grain_futures),
         enable_going_concern_ma=bool(args.enable_going_concern_ma),
+        enable_dynamic_banking=bool(args.enable_dynamic_banking),
+        init_banks=args.init_banks,
+        enable_smooth_fiscal_school=bool(args.enable_smooth_fiscal_school),
+        enable_gig_clearing=bool(args.enable_gig_clearing),
+        enable_organic_dynamics=bool(args.enable_organic_dynamics),
+        init_adults=int(args.init_adults),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:
