@@ -69,6 +69,36 @@ class ReportMeta:
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
     ReportMeta(
+        filename="exp11_v60_famine_resilience.html",
+        short_label="Exp 11: v6.0 Food Resilience",
+        title="Experiment 11 — v6.0 Food Resilience Ecosystem & Calibrated R&D (0.5× / 1.0× / 2.0×)",
+        category="v6.0 Agro-Ecosystem",
+        accent="green",
+        scale="24 paired century worlds (9,600q) · 279.2M zero-sum tx · 0 crashes · $0.00 drift",
+        commit="45d2176",
+        runner="run_v60_famine_resilience_experiment.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-firms-production",
+        finding=(
+            "8-cell paired century study (NGDP Level 4%, Tax 35%, RRR 10%, Built-In Deep Uncapped Grain Futures) "
+            "evaluating v6.0 calibrated R&D (rd_speed_mult=1.0 default = legacy 25% power; 0.5×/1.0×/2.0×) and "
+            "the complete natural/private food-resilience agro-ecosystem—0.85q initial merchant grain stock, "
+            "Livestock Herds & Feed/Vice Diversion + Emergency Slaughter, Heirloom Gardens (2× labor, no FarmTFP, "
+            "emergency conversion & 1q remediation), Consumer-Durables Cold-Chain Spoilage (25%→6% floor), ρ=0.82 "
+            "correlated weather shocks, Seasonal Food-for-Work, Wild Foraging, Extended-Family Kin Sharing & "
+            "Private Charity—plus optional Targeted Means-Tested Public Food Relief (default OFF; 100% bit-exact "
+            "v5.10 parity when legacy flags set): Natural/private v6.0 (V4) slashes total famines −84.5% vs. v5.10 "
+            "control (34.3→5.3q, p=0.080*), eliminates Decade 1–2 bootstrap famines 100% (19.3→0.0q, p=0.0293**), "
+            "cuts entitlement famines 8.3→2.0q (p=0.0696*), plunges perishable spoilage 25.0%→7.4% (p=0.0005***), "
+            "lifts Year-100 base-year real output/adult +79% (659→1,181, p=0.0453**) and population +1,337 souls "
+            "(3,792→5,129), and prevents starvation even through an episodic Y33–35 zero-debt banking panic (0 "
+            "famines during the panic). Adding optional Targeted Food Relief (V5, $125.6k/century) achieves absolute "
+            "0.0 famines across all 1,200 quarters (3/3 worlds, −34.3q, p=0.0380**; TFP 5.86×, MedTFP 2.73×, LE "
+            "96.0y, Y100 Gini 0.357). Even at 0.5× slow R&D (V6), famines stay 4.3q/century (Spoil 12.1%); at 2.0× "
+            "fast R&D (V7), supply famines hit 0.0q with TFP 9.13×, LE 113.8y, 6,609 souls, and 6.0% spoilage floor."
+        ),
+    ),
+    ReportMeta(
         filename="exp10_rd_futures_century.html",
         short_label="Exp 10: R&D & Deep Futures",
         title="Experiment 10 — R&D Power Calibration (25–100%) & Deep Uncapped Grain Futures (Joseph-in-Egypt)",
@@ -554,8 +584,8 @@ CHAPTERS: List[ChapterDef] = [
     ChapterDef(
         chapter_id="ch10-ngdp-gold-hub",
         number=10,
-        title="Experiments 4–10: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity, Stage 1–2 Realism, R&D Calibration & Deep Grain Futures",
-        short_title="10. Exp 4–10: NGDP, v5.9 & Deep Fut",
+        title="Experiments 4–11: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity, Stage 1–2 Realism, Deep Futures & v6.0 Food Resilience",
+        short_title="10. Exp 4–11: NGDP, v5.9 & v6.0",
         start_step=1187,
         end_step=999999,
         summary=(
@@ -567,13 +597,15 @@ CHAPTERS: List[ChapterDef] = [
             "the four v5.8 Stage 1 upgrades (Non-Rival R&D, BEA Depreciation, Grain Futures, Going-Concern M&A), "
             "the v5.9 Stage 2 upgrades (Dynamic Multi-Bank Entry/P&A Exit, Smooth Concave Schooling & Uncapped Fiscal, "
             "Walrasian Gig Clearing & Skill Scarring, Smooth CapEx / Biological Fertility / Job-Switch Diffusion, and "
-            "3,000-adult scaling), non-rival R&D power calibration (rd_power_mult), Deep Uncapped Multi-Quarter "
-            "Grain Futures & Leveraged Warehouses (enable_deep_futures), and the interactive 59-term glossary; "
-            "running Exp 4–10 (226 century worlds); and publishing this 16-report GitHub Pages Hub."
+            "3,000-adult scaling), v6.0 calibrated R&D speed (rd_speed_mult=1.0 default = legacy 25% power), permanent "
+            "built-in Deep Uncapped Multi-Quarter Grain Futures, the complete v6.0 natural food-resilience agro-ecosystem "
+            "(0.85q initial grain stock, Livestock Buffer, Heirloom Gardens, Cold-Chain Spoilage, ρ=0.82 correlated shocks, "
+            "Seasonal Food-for-Work, Wild Foraging, Kin/Charity & optional Targeted Food Relief), and the interactive "
+            "64-term glossary; running Exp 4–11 (250 century worlds); and publishing this 17-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9", "ece0b50"],
-        reports=["exp10_rd_futures_century.html", "exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
-        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Dynamic Multi-Banking & FDIC", "sec-banks-ior-fdic"), ("Firms, R&D Power & Deep Grain Futures", "sec-firms-production"), ("Illness Aging & Bio Fertility", "sec-citizens-demographics"), ("Tax Progressivity & Gig Clearing", "sec-citizens-consumption")],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9", "ece0b50", "45d2176"],
+        reports=["exp11_v60_famine_resilience.html", "exp10_rd_futures_century.html", "exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Dynamic Multi-Banking & FDIC", "sec-banks-ior-fdic"), ("Firms, v6.0 Agro-Ecosystem & Deep Futures", "sec-firms-production"), ("Illness Aging & Bio Fertility", "sec-citizens-demographics"), ("Tax Progressivity & Gig Clearing", "sec-citizens-consumption")],
     ),
 ]
 
@@ -616,6 +648,8 @@ def get_tracked_files() -> set[str]:
             "build_exp9_html.py",
             "run_rd_futures_experiment.py",
             "build_exp10_html.py",
+            "run_v60_famine_resilience_experiment.py",
+            "build_exp11_html.py",
             "build_dataset_v51.py",
             "eval_v51_benchmarks.py",
             "eval_v51_rollout_80q.py",
@@ -636,6 +670,8 @@ def get_tracked_files() -> set[str]:
             "results/exp9_structural_realism_s2.html",
             "results/exp10_rd_futures_century.json",
             "results/exp10_rd_futures_century.html",
+            "results/exp11_v60_famine_resilience.json",
+            "results/exp11_v60_famine_resilience.html",
         }
 
 
@@ -1091,7 +1127,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     items_html.append(
         '<button type="button" class="nav-link nav-gloss" '
         'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
-        'title="Open interactive 59-term economics glossary">Glossary</button>'
+        'title="Open interactive 64-term economics glossary">Glossary</button>'
     )
     items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
@@ -1101,7 +1137,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     <a class="brand" href="{prefix}index.html">
       <span class="brand-dot"></span>
       <span class="brand-name">Macro-Sim</span>
-      <span class="brand-tag">AB-SFC v5.6+</span>
+      <span class="brand-tag">AB-SFC v6.0</span>
     </a>
     <nav class="site-nav" aria-label="Main navigation">
       {''.join(items_html)}
@@ -1153,7 +1189,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
-    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 59-term economics glossary">Glossary</button>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 64-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -1195,7 +1231,7 @@ def page_shell(
 {body_html}
 <footer class="site-footer">
   <div class="footer-inner">
-    <div><strong>Macro-Sim (AB-SFC v5.6+)</strong> · Integer-cent zero-sum Stock-Flow Consistent closed macroeconomy</div>
+    <div><strong>Macro-Sim (AB-SFC v6.0)</strong> · Integer-cent zero-sum Stock-Flow Consistent closed macroeconomy</div>
     <div class="footer-links">
       <a href="index.html">Hub</a>
       <a href="guide.html">Guide</a>
@@ -1961,7 +1997,7 @@ GLOSSARY_CSS = """/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Scop
 
 
 def build_glossary_terms() -> List[Dict[str, Any]]:
-    """Builds the curated 59-term glossary with dynamically resolved HEAD GitHub source line anchors."""
+    """Builds the curated 64-term glossary with dynamically resolved HEAD GitHub source line anchors."""
     report_labels = {r.filename: r.short_label for r in REPORTS}
     chapter_labels = {c.chapter_id: f"Ch. {c.number}: {c.short_title}" for c in CHAPTERS}
 
@@ -3298,7 +3334,7 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "sources": [
                 src("clean_sfc_v5_3.py", r"# 4A\. Pre-Harvest Agricultural Grain Futures", "Step 4A: Pre-Harvest Contracting"),
                 src("clean_sfc_v5_3.py", r"# 5B\. Physical Delivery & Final Settlement", "Step 5B: Harvest Delivery & Settlement"),
-                src("explorer_v53.py", r"grainFuturesToggle", "Explorer Grain Futures Toggle"),
+                src("explorer_v53.py", r"--enable-grain-futures", "Explorer Grain Futures CLI Flag"),
             ],
             "findings": [
                 "Experiment 8 (18 century worlds, $0.00 drift): Alone (S3), dealers execute 1,681 forward contracts (18,701u delivered), lowering YoY food-price volatility (13.51% → 12.15%), cutting century famines −26% (82.7 → 61.0q), and reducing bank failures −28% (21.7 → 15.7).",
@@ -3478,59 +3514,59 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
         {
             "id": "R&D Power",
             "abbr": "R&D Power",
-            "matches": ["R&D Power", "R&D Power Multiplier", "rd_power_mult"],
+            "matches": ["R&D Power", "R&D Speed", "R&D Power Multiplier", "rd_speed_mult", "rd_power_mult"],
             "ci": False,
-            "full": "Non-Rival R&D Productivity Multiplier (rd_power_mult, 0.10–1.50, Default 1.00)",
+            "full": "Calibrated Non-Rival R&D Speed Multiplier (v6.0 rd_speed_mult = 1.0 Default = Legacy 25% Power)",
             "category": "Real Economy",
-            "short": "A continuous calibration dial (rd_power_mult, default 1.00 for bit-exact v5.9 parity; presets 25%/50%/75%/100%) scaling how rapidly non-rival researcher effort pushes out firm technological frontiers under Jones (1995) difficulty.",
-            "plain": "Once v5.8 switched to non-rival R&D (stopping the bug of dividing research output by firm capital stock), economy-wide TFP began multiplying 6.6×–8.6× over 100 years—driving life expectancy past 105–111 years. R&D Power cleanly tunes the innovation pace (25%, 50%, 75%, 100%) so researchers can calibrate simulated century productivity growth directly against real-world 20th-century Western history (~2×–4× TFP) or study accelerated biotech frontiers.",
-            "intuition": "Same endogenous research incentives, same direct doctor/engineer wages, and same Jones difficulty diminishing returns—just dialing the historical productivity of each unit of research effort.",
-            "model_rule": "In ClosedMacroEconomyV50._record_within_firm_rd(), whenever rd_divide_by_capital=False (v5.8+ default), delta_rd = (0.020 * rd_power_mult * last_rd_intensity) / (1.0 + 0.45 * intra_frontier[s]). When rd_power_mult == 1.0 (default), executes the exact v5.9 floating-point expression bit-for-bit. Wired across MacroEconomyV53, ControllableMacroEconomyV53 (--rd-power-mult), InstrumentedPolicyEconomyV53, and explorer_v53.py (0.10–1.50 slider + 25%/50%/75%/100% presets).",
-            "formula": "Δknow_rd = (0.020 · rd_power_mult · intensity) / (1 + 0.45 · frontier_s)",
-            "identifiers": ["rd_power_mult", "--rd-power-mult", "RD_FIXED_SCALE_NORM", "rdPowerSlider"],
+            "short": "A calibrated innovation-speed dial (v6.0 rd_speed_mult, default 1.00 = legacy rd_power_mult 0.25; Explorer presets 0.5×, 1.0× Default, 1.5×, 2.0×) scaling how rapidly non-rival researcher effort pushes out firm technological frontiers under Jones (1995) difficulty.",
+            "plain": "Once v5.8 switched to non-rival R&D (stopping the bug of dividing research output by firm capital stock), uncalibrated TFP multiplied 6.6×–8.6× over 100 years. Experiment 10 showed that 25% of that raw constant (~0.0050 base) matches real-world 20th-century Western economic history (~2×–5× TFP). In v6.0, that calibrated pace becomes the clean 1.0× default (rd_speed_mult=1.0), with intuitive presets from 0.5× (Half) up to 2.0× (Fast Biotech Frontier) and automatic backwards mapping for legacy rd_power_mult scripts.",
+            "intuition": "Same endogenous research incentives, same direct doctor/engineer wages, and same Jones difficulty diminishing returns—now centered cleanly at 1.0× = realistic 20th-century innovation speed.",
+            "model_rule": "In ClosedMacroEconomyV50._record_within_firm_rd(), whenever rd_divide_by_capital=False (v5.8+ default), delta_rd = (0.0050 * rd_speed_mult * last_rd_intensity) / (1.0 + 0.45 * intra_frontier[s]). Passing legacy rd_power_mult without rd_speed_mult auto-maps rd_speed_mult = 4.0 * rd_power_mult; rd_speed_mult == 4.0 preserves exact IEEE-754 v5.10 legacy parity. Wired across MacroEconomyV53, ControllableMacroEconomyV53 (--rd-speed-mult), InstrumentedPolicyEconomyV53, and explorer_v53.py (0.25–4.00 slider + 0.5×/1.0×/1.5×/2.0× presets).",
+            "formula": "Δknow_rd = (0.0050 · rd_speed_mult · intensity) / (1 + 0.45 · frontier_s)   [1.0× = legacy 25%]",
+            "identifiers": ["rd_speed_mult", "--rd-speed-mult", "rd_power_mult", "RD_FIXED_SCALE_NORM", "rdSpeedSlider"],
             "rules_anchor": "sec-firms-production",
-            "rules_label": "Non-Rival R&D Power Calibration",
+            "rules_label": "Calibrated Non-Rival R&D Speed",
             "sources": [
-                src("clean_sfc_v5_0.py", r"def _record_within_firm_rd", "_record_within_firm_rd() R&D Scaling"),
-                src("clean_sfc_v5_0.py", r"self\.rd_power_mult:", "rd_power_mult Parameter"),
-                src("explorer_v53.py", r"rdPowerSlider", "Explorer R&D Power Slider"),
+                src("clean_sfc_v5_0.py", r"def _record_within_firm_rd", "_record_within_firm_rd() Calibrated R&D"),
+                src("clean_sfc_v5_0.py", r"self\.rd_speed_mult:", "rd_speed_mult Parameter"),
+                src("explorer_v53.py", r"rdSpeedSlider", "Explorer R&D Speed Slider"),
             ],
             "findings": [
-                "Experiment 10 (30 century worlds, 281.4M tx, $0.00 drift): At rd_power_mult=0.25 with Deep Uncapped Grain Futures (B_rd25_deep), century Mean TFP hits 4.28× (MedTFP 2.32×, FarmTFP 4.61×, LE 78.1y median → 91.1y end, 3,792 souls, 34.3q famines)—the closest empirical match to 20th-century Western economic history (~2×–4× TFP).",
-                "Under Stage-1 Capped Futures alone, rd=0.25 suffers recurrent Malthusian collapses (104.7q famines, terminal LE 48.8y, 1,545 souls); rd=0.50 tracks a rapid catch-up century (5.19× TFP, LE 95.0y, 4,718 souls), while rd=0.75–1.00 models a frontier biotech century (6.57×–8.56× TFP, LE 102.5–111.5y).",
+                "Experiment 10 (30 century worlds): Calibrating to legacy 25% (= v6.0 1.0×) with Deep Futures hits 4.28× Mean TFP, 2.32× MedTFP, LE 78.1→91.1y—closely matching 20th-century Western economic history.",
+                "Experiment 11 (24 century worlds): Under full v6.0 food resilience, sweeping R&D Speed 0.5× (V6) → 1.0× Default (V4) → 2.0× (V7) scales Mean TFP cleanly 3.12× → 5.21× → 9.13× (MedTFP 1.72× → 2.33× → 3.82×; LE 85.6y → 86.0y → 113.8y; Souls 3,598 → 5,129 → 6,609; Perish Spoilage 12.1% → 7.4% → 6.0% floor) while keeping famines <= 5.3q/century at every innovation pace.",
             ],
-            "reports": [rep("exp10_rd_futures_century.html"), rep("exp8_structural_realism_s1.html"), rep("macro_explorer_v53.html")],
+            "reports": [rep("exp11_v60_famine_resilience.html"), rep("exp10_rd_futures_century.html"), rep("exp8_structural_realism_s1.html"), rep("macro_explorer_v53.html")],
             "chapters": [ch("ch04-first-principles"), ch("ch10-ngdp-gold-hub")],
-            "related": ["R&D", "TFP", "MedTFP", "FarmTFP", "LE", "Deep Grain Futures"],
+            "related": ["R&D", "TFP", "MedTFP", "FarmTFP", "LE", "Deep Grain Futures", "Cold-Chain Spoilage"],
         },
         {
             "id": "Deep Grain Futures",
             "abbr": "Deep Grain Futures",
             "matches": ["Deep Grain Futures", "Deep Uncapped Futures", "Joseph-in-Egypt", "enable_deep_futures", "merchant_grain_qtrs_cover", "futures_open_backlog_u", "merchant_grain_sell_markup"],
             "ci": False,
-            "full": "Deep Multi-Quarter Uncapped Grain Futures & Leveraged Warehouse Market (Joseph-in-Egypt, enable_deep_futures)",
+            "full": "Built-In Deep Multi-Quarter Uncapped Grain Futures & Leveraged Warehouse Market (v6.0 Default)",
             "category": "Real Economy",
-            "short": "Upgrades commodity grain markets (enable_deep_futures, default False for exact v5.9 parity) with 3.0-quarter strategic warehouse reserves, 70%-LTV bank inventory credit, a 1–4 quarter forward curve (40% upfront advances), uncapped shortage scarcity clearing, and household crisis bond/credit liquidity.",
-            "plain": "In Stage-1 Grain Futures, merchants faced an artificial 1.00×–1.04× selling-price cap, could only contract 1 quarter ahead, and were limited to 40% of idle cash—causing merchants to lose $1.9M–$4.4M/century holding grain and limiting reserves to ~0.65 quarters of town food. Deep Grain Futures removes those caps to test the classic 'Joseph-in-Egypt' hypothesis: solvent commodity dealers borrow bank warehouse loans to stockpile up to 3 full quarters of town grain during bumper years, lock 1–4 quarter forward contracts with 40% upfront cash advances to farms, hold reserves in gluts, and sell into droughts at an uncapped scarcity clearing price while cash-short households liquidate T-bills/bonds or borrow emergency subsistence credit to buy food.",
-            "intuition": "Genuine intertemporal speculation turns chronic famine insurance into a profitable business—dramatically slashing physical famines and bank failures while testing whether drought windfalls concentrate wealth in merchant shareholders' hands.",
-            "model_rule": "Active when enable_grain_futures=True and enable_deep_futures=True (False preserves 100% bit-exact v5.9 parity). Raises target town grain reserves from 0.65q to 3.0q; lets solvent FINANCE_BIZ dealers take collateralized bank warehouse loans (up to 70% LTV, 2.2× equity cap, respecting bank CAR/RRR via zero-sum _create_loan) in Step 4A (pre-harvest advances) and Step 7.3 (bumper-harvest stockpiling). Opens multi-quarter forward contracts across maturities h ∈ {0,1,2,3} (up to 60% quarterly staple harvest, 40% upfront cash advance, uncapped shortage backwardation, physical settlement only when matures_q == quarter). In Step 7.1, replaces the 1.04× cap with uncapped scarcity clearing scarcity_mult = 1 + 2.8d + 4.5d² + 1.2·depl·d (on farm_deficit_ratio d), holds stocks in gluts (>=1.05× town subsistence), and lets malnourished households liquidate T-bills/corporate bonds or take solvent emergency bank credit. Exact $0.00 SFC drift.",
-            "formula": "scarcity_mult = 1 + 2.8d + 4.5d² + 1.2·depl·d   |   h ∈ {0..3}q (40% adv)   |   Reserve target = 3.0q · TownSub   |   LTV ≤ 70%",
-            "identifiers": ["enable_deep_futures", "--enable-deep-futures", "merchant_grain_qtrs_cover", "futures_open_backlog_u", "merchant_grain_sell_markup", "merchant_grain_profit_k"],
+            "short": "Permanent built-in v6.0 commodity-market engine (enable_deep_futures=True default; init_merchant_grain_qtrs=0.85) providing 3.0-quarter strategic reserves, 70%-LTV bank inventory credit, a 1–4 quarter forward curve (40% upfront advances), uncapped shortage scarcity clearing, and household crisis liquidity.",
+            "plain": "In Stage-1 Grain Futures, merchants faced an artificial 1.00×–1.04× selling-price cap, could only contract 1 quarter ahead, and were limited to 40% of idle cash—causing merchants to lose $1.9M–$4.4M/century holding grain and limiting reserves to ~0.65 quarters of town food. Deep Grain Futures—promoted in v6.0 to a permanent built-in default seeded with 0.85 quarters of initial commercial grain stock—lets solvent commodity dealers borrow bank warehouse loans to stockpile up to 3 full quarters of town grain during bumper years, lock 1–4 quarter forward contracts with 40% upfront cash advances to farms, and sell into droughts at an uncapped scarcity clearing price while cash-short households liquidate T-bills/bonds or borrow emergency subsistence credit.",
+            "intuition": "Genuine intertemporal speculation turns chronic famine insurance into a profitable business—dramatically slashing physical famines and providing the commercial backbone beneath v6.0's biological & social food-resilience buffers.",
+            "model_rule": "Default ON in v6.0 (enable_grain_futures=True, enable_deep_futures=True, init_merchant_grain_qtrs=0.85; CLI/script overrides still reproduce Stage-1 and v5.10 bit-for-bit). Raises target town grain reserves from 0.65q to 3.0q; lets solvent FINANCE_BIZ dealers take collateralized bank warehouse loans (up to 70% LTV, 2.2× equity cap, respecting bank CAR/RRR via zero-sum _create_loan) in Step 4A (advances), Step 5B (harvest settlement), and Step 7.3 (bumper-harvest stockpiling). Opens multi-quarter forward contracts across maturities h ∈ {0,1,2,3} (up to 60% quarterly staple harvest, 40% upfront cash advance). In Step 7.1, quotes uncapped scarcity clearing scarcity_mult = 1 + 2.8d + 4.5d² + 1.2·depl·d while malnourished households liquidate T-bills/corporate bonds or take emergency credit. Exact $0.00 SFC drift.",
+            "formula": "scarcity_mult = 1 + 2.8d + 4.5d² + 1.2·depl·d   |   h ∈ {0..3}q (40% adv)   |   Init = 0.85q · TownSub   |   Target = 3.0q",
+            "identifiers": ["enable_deep_futures", "init_merchant_grain_qtrs", "merchant_grain_qtrs_cover", "futures_open_backlog_u", "merchant_grain_sell_markup", "merchant_grain_profit_k"],
             "rules_anchor": "sec-firms-production",
-            "rules_label": "Deep Uncapped Multi-Quarter Grain Futures",
+            "rules_label": "Built-In Deep Uncapped Multi-Quarter Grain Futures",
             "sources": [
                 src("clean_sfc_v5_3.py", r"deep_fut_on =", "Step 4A: 1–4Q Forward Book & 70%-LTV Credit"),
                 src("clean_sfc_v5_3.py", r"deep_scarcity_mult_71 =", "Step 7.1: Uncapped Scarcity Clearing Curve"),
                 src("clean_sfc_v5_3.py", r"merchant_grain_qtrs_cover_tel =", "Warehouse Cover & Backlog Telemetry"),
-                src("explorer_v53.py", r"deepFuturesToggle", "Explorer Deep Futures Toggle"),
+                src("explorer_v53.py", r"Deep Grain Futures: Built-In", "Explorer Built-In Deep Futures Badge"),
             ],
             "findings": [
-                "Experiment 10 (30 century worlds, 281.4M tx, $0.00 drift): Pooled across R&D 25–100%, Deep Futures slashes total famines −57.0% vs. Stage-1 (65.2→28.0q, t=−4.37, p=0.0011***) and −56.6% vs. No-Futures (78.0→33.8q, p=0.0108**), cuts physical supply famines −63.2% (p=0.0009***) without triggering entitlement famines (p=0.473), swings merchant P&L from −$3,289k to +$8,893k (p<0.0001***) at 1.85×–2.45× avg scarcity markups (peaks 6.1×–7.0×), lifts Year-100 souls +1,825 (p=0.0002***) and TFP +1.32× (p=0.0423**), and cuts bank failures −36% (13.9→8.9, p=0.0742*).",
-                "Joseph-in-Egypt Wealth Test: Produces a clear regime level-shift in century-average Wealth Gini (+0.030 vs. No-Futures, p=0.0059***; +0.042, p=0.0025*** and Y100 Top-1% +4.00 pp, p=0.0332** at R&D 25%), but NO runaway linear dose-response across individual seeds (r=+0.207, p=0.41) because averting famine collapses preserves broad working-age survival and homeownership while 35% progressive taxes and multi-heir estates continuously disperse merchant windfalls.",
+                "Experiment 10 (30 century worlds): Slashes total famines −57.0% vs. Stage-1 (65.2→28.0q, p=0.0011***) and physical supply famines −63.2% (p=0.0009***) with zero entitlement-famine spike (p=0.473), swinging merchant P&L to +$8.9M/century (p<0.0001***) and lifting Year-100 souls +1,825 (p=0.0002***).",
+                "Experiment 11 (24 century worlds): Adding 0.85q initial commercial warehouses + v6.0 natural buffers eliminates Decade 1–2 bootstrap famines completely (19.3→0.0q, p=0.0293**) and cuts century famines another −84.5% (34.3→5.3q in V4; 0.0q in V5 with Targeted Relief).",
             ],
-            "reports": [rep("exp10_rd_futures_century.html"), rep("exp8_structural_realism_s1.html"), rep("macro_explorer_v53.html")],
+            "reports": [rep("exp11_v60_famine_resilience.html"), rep("exp10_rd_futures_century.html"), rep("exp8_structural_realism_s1.html"), rep("macro_explorer_v53.html")],
             "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
-            "related": ["Grain Futures", "Entitlement Famine", "R&D Power", "Staple Food", "Staple Pantry", "Gini", "FarmTFP", "SFC"],
+            "related": ["Grain Futures", "Entitlement Famine", "R&D Power", "Livestock Buffer", "Heirloom Gardens", "Cold-Chain Spoilage", "Wild Foraging"],
         },
         {
             "id": "Entitlement Famine",
@@ -3540,9 +3576,9 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "full": "Sen Entitlement (Affordability) Famine vs. Physical Food-Supply Famine",
             "category": "Demographics",
             "short": "Separates quarters where average town nutrition falls below 0.85 into physical Supply Famines (total farm + warehouse food < town subsistence) versus Sen Entitlement Famines (adequate physical food exists in town, but prices or low liquidity block households from buying it).",
-            "plain": "Amartya Sen (1981) famously showed that famines can happen even when warehouses hold enough grain—if sudden price spikes or collapsed wages strip poor households of purchasing power ('entitlement failure'). Tracking Supply Famines and Entitlement Famines separately lets Macro-Sim test whether removing price caps on grain merchants creates affordability famines or whether household liquidity and deeper warehouses prevent both.",
+            "plain": "Amartya Sen (1981) famously showed that famines can happen even when warehouses hold enough grain—if sudden price spikes or collapsed wages strip poor households of purchasing power ('entitlement failure'). Tracking Supply Famines and Entitlement Famines separately lets Macro-Sim test whether removing price caps on grain merchants creates affordability famines and how private kin/charity, seasonal food-for-work, wild foraging, and optional targeted relief close every remaining gap.",
             "intuition": "A Supply Famine means the granary is genuinely empty; an Entitlement Famine means grain is sitting on the shelf, but families cannot afford the asking price.",
-            "model_rule": "Pure read-only quarterly diagnostic (zero behavioral impact when logged). At the start of Step 7.1 shopping, supply_famine_flag = (total_farm_food_avail + total_merchant_grain) < town_sub_food_u. After Step 7.1 nutrition accounting, entitlement_famine_flag = (mean_nutrition < 0.85) and (not supply_famine_flag). Under Deep Grain Futures, malnourished households can liquidate T-bills/corporate bonds or draw solvent emergency bank subsistence credit specifically to prevent avoidable entitlement famines during scarcity-price spikes.",
+            "model_rule": "Pure read-only quarterly diagnostic (zero behavioral impact when logged). At the start of Step 7.1 shopping, supply_famine_flag = (total_farm_food_avail + total_merchant_grain) < town_sub_food_u. After Step 7.1 nutrition accounting (and v6.0 foraging, kin sharing, private charity, and optional targeted relief), entitlement_famine_flag = (mean_nutrition < 0.85) and (not supply_famine_flag).",
             "formula": "SupplyFam = (FarmFood + MerchGrain < TownSub)   |   EntitlementFam = (MeanNutr < 0.85) ∧ ¬SupplyFam",
             "identifiers": ["entitlement_famine_flag", "supply_famine_flag", "mean_nutrition", "town_sub_food_u"],
             "rules_anchor": "sec-firms-production",
@@ -3552,11 +3588,151 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
                 src("clean_sfc_v5_3.py", r"entitlement_famine_flag_tel =", "Entitlement Famine Diagnostic"),
             ],
             "findings": [
-                "Experiment 10 (30 century worlds): Despite uncapped drought clearing markups averaging 1.85×–2.45× (spiking up to 6.1×–7.0×), Deep Uncapped Futures cuts physical supply famines −63.2% vs. Stage-1 (57.0→21.0q, p=0.0009***) and −65.0% vs. No-Futures (72.0→25.2q, p=0.0044***) while keeping entitlement famines flat and low (6.8q vs 8.0q Stage-1, p=0.473; 8.5q vs 5.8q No-Fut, p=0.228)—proving that deeper reserves + household crisis liquidity eliminate physical shortages without causing Sen price-spike famines.",
+                "Experiment 10 (30 century worlds): Deep Uncapped Futures cuts physical supply famines −63.2% vs. Stage-1 (p=0.0009***) while keeping entitlement famines flat (p=0.473).",
+                "Experiment 11 (24 century worlds): v6.0 natural/private buffers (V4) cut supply famines 26.0→3.3q and entitlement famines 8.3→2.0q (p=0.0696*); adding optional Targeted Food Relief (V5) drives BOTH supply and entitlement famines to 0.0q across all 3 century worlds (0/1,200 quarters).",
             ],
-            "reports": [rep("exp10_rd_futures_century.html"), rep("macro_explorer_v53.html")],
+            "reports": [rep("exp11_v60_famine_resilience.html"), rep("exp10_rd_futures_century.html"), rep("macro_explorer_v53.html")],
             "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
-            "related": ["Deep Grain Futures", "Grain Futures", "Staple Food", "Staple Pantry", "Gini", "LE", "UBI"],
+            "related": ["Deep Grain Futures", "Livestock Buffer", "Heirloom Gardens", "Wild Foraging", "Targeted Food Relief", "Gini", "LE"],
+        },
+        {
+            "id": "Livestock Buffer",
+            "abbr": "Livestock Buffer",
+            "matches": ["Livestock Buffer", "Livestock Herds", "Emergency Slaughter", "Feed-Grain Diversion", "enable_v60_livestock", "livestock_head", "livestock_slaughter_meat_u", "feed_grain_diverted_u"],
+            "ci": False,
+            "full": "Livestock Herds, Milk/Wool Joint Production, Feed-Grain & Vice Diversion, and Emergency Slaughter (v6.0)",
+            "category": "Real Economy",
+            "short": "Biological food-storage capital on FOOD farms (enable_v60_livestock=True default): in normal quarters herds eat surplus staple grain to breed and produce milk & B2B wool; in droughts farms cut feed grain & vice brewing and slaughter excess herd above a 25% breeding nucleus into emergency meat.",
+            "plain": "Historically, livestock acted as a living 'walking granary' and caloric shock absorber. In good harvests, feeding surplus grain to cattle and sheep builds biological capital that yields steady dairy protein and wool for textile mills. When a drought hits and food prices jump, cutting grain feed instantly redirects 3×–5× more human calories straight back to the bread market, while counter-cyclical slaughter converts herd inventory into high-calorie meat before breeding stocks naturally rebuild in the following bumper years.",
+            "intuition": "Animals turn cheap bumper-year grain into milk, wool, and a living emergency meat reserve—giving the food system elastic biological capacity without needing infinite concrete silos.",
+            "model_rule": "Active when enable_v60_livestock=True (default ON in v6.0; False for bit-exact v5.10 parity). Seeded at t=0 across FOOD firms (~0.55 head/adult proportional to land, carrying capacity max_herd = 0.65 * eff_farm_land; strictly 0.0 on non-FOOD firms and conserved on liquidation/M&A). Normal times (cur_rfp <= 1.20 * bench_rfp and no shortage): farms feed feed_u = min(0.20 * food_staple_inv, 0.14 * head), herds grow +4%–7%/qtr toward carrying capacity, adding 0.18 * head milk to food_perish_inv and selling 0.12 * head wool to solvent TEXTILES firms via zero-sum _transfer. Drought/spike (>1.20× RFP or shortage): feed drops to 0, vice-goods brewing/labor diversion dials back, and farms slaughter 15%–30% of herd above a 25% breeding nucleus, adding 2.4 * slaughter_head units of meat into food_perish_inv.",
+            "formula": "Normal: Milk = 0.18·H, Wool = 0.12·H, Feed ≤ 0.14·H   |   Drought: Feed = 0, Meat = 2.4 · Slaughter(H > 0.25·H_max)",
+            "identifiers": ["enable_v60_livestock", "livestock_head", "livestock_milk_u", "livestock_slaughter_meat_u", "feed_grain_diverted_u", "wool_rev_k"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Livestock Herds, Feed Diversion & Emergency Slaughter",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"livestock_head: float = 0\.0", "FirmV5 livestock_head State"),
+                src("clean_sfc_v5_3.py", r"# 5A-ii\. Livestock Herds:", "Step 5A-ii: Breeding, Milk, Wool & Drought Slaughter"),
+                src("explorer_v53.py", r"v60LivestockToggle", "Explorer Livestock Buffer Toggle"),
+            ],
+            "findings": [
+                "Experiment 11 (24 century worlds): Alone (V1), sustains ~846 head on average, produces 58,683u of milk and $3,783k of B2B textile wool, diverts 3,975u of feed grain and 8,777u of emergency slaughter meat during spikes, cuts physical supply famines 26.0→19.0q, and raises Year-100 base-year real output/adult +86% (659→1,226) and LE 89.9→94.3y.",
+                "In full v6.0 (V4), livestock combines with Cold-Chain Spoilage (preserving fresh milk and slaughter meat at 7.4%/qtr spoilage instead of 25%) and Heirloom Gardens to deliver 55,049u milk, 8,354u emergency meat, and $5,005k wool over 100 years.",
+            ],
+            "reports": [rep("exp11_v60_famine_resilience.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Heirloom Gardens", "Cold-Chain Spoilage", "Deep Grain Futures", "Wild Foraging", "Entitlement Famine"],
+        },
+        {
+            "id": "Heirloom Gardens",
+            "abbr": "Heirloom Gardens",
+            "matches": ["Heirloom Gardens", "Heirloom Garden", "Heirloom Food", "enable_v60_heirloom", "heirloom_share", "heirloom_converted", "heirloom_remediation_qtrs", "heirloom_food_u"],
+            "ci": False,
+            "full": "Dual Food-Luxury Heirloom Gardens with Emergency Market Conversion & 1-Quarter Remediation (v6.0)",
+            "category": "Real Economy",
+            "short": "Dedicated 18% farm share (enable_v60_heirloom=True default) producing labor-intensive luxury heirloom food (2× labor cost, strictly no FarmTFP R&D benefit) that grants dual nutrition + luxury + health utility in normal times, converts immediately to market food in droughts (>=1.28× RFP), and requires 1 quarter of remediation to switch back.",
+            "plain": "Wealthy economies devote substantial farmland and labor to artisanal, organic, and heirloom foods—costing much more labor per calorie without benefiting from industrial monoculture R&D, yet prized by prosperous households as both food and a health-enhancing luxury. During a severe food-price spike, that luxury agricultural capacity acts as a huge latent calorie reserve: farms convert heirloom acreage directly into standard market food, then take a full quarter of soil/crop remediation when prices normalize before resuming premium heirloom production.",
+            "intuition": "Artisanal luxury gardens give prosperous economies a productive use for surplus farm labor in good times—and an immediately convertible land & labor buffer when droughts strike.",
+            "model_rule": "Active when enable_v60_heirloom=True (default ON in v6.0; False for bit-exact v5.10 parity). FOOD firms allocate heirloom_share = 0.18 of capacity at 2× labor cost per unit (0.50× labor productivity) and strictly tfp = 1.0 (no FarmTFP benefit). In Heirloom Mode, prosperous households buy heirloom_inv at market-clearing luxury premium heirloom_price_cents—earning 1-for-1 nutrition, direct luxury comfort (lux_per_eq), AND a +0.015/qtr health bonus. When cur_rfp >= 1.28 * bench_rfp or farm shortage occurs, heirloom_converted flips True to produce standard food_perish_inv (at 2× labor, tfp = 1.0); once cur_rfp <= 1.05 * bench_rfp with no shortage, farms enter heirloom_remediation_qtrs = 1 (1 full quarter producing standard food/remediating) before resuming premium heirloom food.",
+            "formula": "Heirloom Mode: 2× labor, TFP=1.0, Dual(Nutr + Lux + 0.015 Health)   |   Convert ≥ 1.28× RFP   |   Remediate 1q ≤ 1.05× RFP",
+            "identifiers": ["enable_v60_heirloom", "heirloom_share", "heirloom_converted", "heirloom_remediation_qtrs", "heirloom_food_u", "heirloom_price_usd"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Heirloom Gardens, Conversion & 1Q Remediation",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"heirloom_converted: bool = False", "FirmV5 Heirloom Garden State"),
+                src("clean_sfc_v5_3.py", r"# 5A-i\. Heirloom Gardens:", "Step 5A-i: Heirloom Production, Conversion & Remediation"),
+                src("explorer_v53.py", r"v60HeirloomToggle", "Explorer Heirloom Gardens Toggle"),
+            ],
+            "findings": [
+                "Experiment 11 (24 century worlds): Paired with Cold-Chain Spoilage (V2), heirloom gardens produce 41,780u of premium dual-utility food over 100 years, convert into emergency market calories in 112 farm-quarters (9 remediations), cut physical supply famines 26.0→15.0q, and raise Essentials-real GDP/adult 2.4× ($2,421→$5,856).",
+                "In full v6.0 (V4), heirloom gardens produce 44,079u/century with 151 emergency conversion farm-quarters and 16 remediations, scaling cleanly across 0.5× (49,256u) to 2.0× (51,070u) R&D speeds.",
+            ],
+            "reports": [rep("exp11_v60_famine_resilience.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Livestock Buffer", "Cold-Chain Spoilage", "FarmTFP", "Deep Grain Futures", "LE"],
+        },
+        {
+            "id": "Cold-Chain Spoilage",
+            "abbr": "Cold-Chain Spoilage",
+            "matches": ["Cold-Chain Spoilage", "Cold Chain", "Cold-Chain", "enable_v60_cold_chain", "spoil_food_perish_eff", "spoil_food_perish_pct"],
+            "ci": False,
+            "full": "Endogenous Consumer-Durables & Engineering Cold-Chain Perishable Food Spoilage Reduction (v6.0)",
+            "category": "Real Economy",
+            "short": "Perishable food spoilage (enable_v60_cold_chain=True default) starts at 25.0%/qtr at t=0 and declines smoothly toward a 6.0%/qtr floor as LUXURY consumer-durables and MACHINERY engineering R&D invent refrigeration and canning.",
+            "plain": "Before canning, icehouses, and electric refrigeration, roughly a quarter of fresh produce, dairy, and meat spoiled every season—forcing pre-industrial towns to rely almost exclusively on dry grain. In v6.0, as consumer-durables (LUXURY) and engineering (MACHINERY) technology advances, quarterly perishable food spoilage drops endogenously across both farm cold storage and household refrigerators, directly compounding the food-security payoff of livestock milk/meat and fresh crops.",
+            "intuition": "Better appliances and engineering don't just make nicer gadgets—they preserve fresh milk, meat, and produce from rotting before families can eat them.",
+            "model_rule": "Active when enable_v60_cold_chain=True (default ON in v6.0; False keeps fixed 25.0%/qtr for bit-exact v5.10 parity). Every quarter computes dur_tech = max(0.0, intra_frontier['LUXURY'] + 0.50 * intra_frontier['MACHINERY'] + 0.50 * pub_cross_base['LUXURY']) and updates self.spoil_food_perish_eff = max(0.06, 0.25 / (1.0 + 0.45 * dur_tech)), applied identically to FirmV5.spoil_food() (farm food_perish_inv & heirloom_inv) and household pantry_perish spoilage. Logged quarterly via spoil_food_perish_pct.",
+            "formula": "spoil_perish(t) = max(6.0%,  25.0% / (1 + 0.45 · dur_tech))",
+            "identifiers": ["enable_v60_cold_chain", "spoil_food_perish_eff", "spoil_food_perish_pct", "SPOIL_FOOD_PERISH"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Consumer-Durables Cold-Chain Spoilage",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"self\.spoil_food_perish_eff =", "Quarterly Cold-Chain Spoilage Update"),
+                src("clean_sfc_v5_0.py", r"def spoil_food", "FirmV5.spoil_food() Dynamic Perish Decay"),
+                src("explorer_v53.py", r"v60ColdChainToggle", "Explorer Cold-Chain Toggle"),
+            ],
+            "findings": [
+                "Experiment 11 (24 century worlds): Slashes Year-100 perishable food spoilage from 25.0% → 7.4%/qtr in full v6.0 (V4, t=−44.81, p=0.0005***) and 25.0% → 8.3%/qtr in V2 (p=0.0051***).",
+                "Tracks innovation pace monotonically: declines to 12.1%/qtr under slow 0.5× R&D (V6), 7.4%/qtr at calibrated 1.0× default (V4), and hits the 6.0%/qtr fresh-produce floor under fast 2.0× R&D (V7, p<0.0001***).",
+            ],
+            "reports": [rep("exp11_v60_famine_resilience.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Livestock Buffer", "Heirloom Gardens", "R&D Power", "Staple Pantry", "TFP"],
+        },
+        {
+            "id": "Wild Foraging",
+            "abbr": "Wild Foraging",
+            "matches": ["Wild Foraging", "Foraging Commons", "Food-for-Work", "Kin Sharing", "Private Charity", "enable_v60_social_forage", "foraging_food_u", "ffw_food_u", "kin_food_transfers_cnt"],
+            "ci": False,
+            "full": "High-Correlation (ρ=0.82) Shocks, Wild Foraging Commons, Seasonal Food-for-Work & Kin/Private Charity (v6.0)",
+            "category": "Demographics",
+            "short": "Decentralized ecological & social resilience stack (enable_v60_social_forage=True default): combines ρ=0.82 correlated farm weather shocks with in-kind seasonal harvest Food-for-Work, diminishing-returns wild fisheries/foraging commons, extended-family (parent_id) kin grain/cash transfers, and voluntary private charity/alms.",
+            "plain": "Even before modern welfare states, real towns did not sit passively and starve when cash markets froze. Unemployed workers took seasonal harvest shifts paid directly in food (bypassing cash-in-advance bottlenecks); distressed families fished or foraged an uncorrelated wild commons (inefficient in boom times, life-saving in droughts); parents, adult children, and siblings shared pantry grain or emergency cash; and wealthy neighbors donated modest voluntary alms to prevent acute starvation—all operating under realistic ρ=0.82 regional farm weather shocks.",
+            "intuition": "Decentralized physical & social coping mechanisms eliminate cash-constraint and acute-tail famines organically—without printing money or forcing rigid central control.",
+            "model_rule": "Active when enable_v60_social_forage=True (default ON in v6.0; False for bit-exact v5.10 parity). (1) Farm harvests draw ρ=0.82 correlated weather shocks z_f = 0.82·z_common + sqrt(1−0.82²)·z_idio_f. (2) During tight food quarters (>=1.20× RFP or shortage), FOOD firms with spare capacity accept unemployed adults for in-kind harvest Food-for-Work paid directly into household pantries. (3) Unemployed low-runway (<1.5q) or residual malnourished (<0.80 nutrition) adults forage an uncorrelated diminishing-returns commons: yield = 0.65 / sqrt(1 + n_foragers / commons_cap). (4) Before Step 7 mortality checks, living parents, adult children, and siblings share surplus pantry_staple or transfer emergency food cash (_transfer), followed by voluntary private charity (<=1.2% of excess deposits above 8× natural wage). Exact $0.00 SFC drift.",
+            "formula": "z_f = 0.82·z_c + 0.572·z_i   |   Forage = 0.65 / √(1 + n / cap)   |   Kin Pantry/Cash + Voluntary Alms ≤ 1.2%",
+            "identifiers": ["enable_v60_social_forage", "foraging_food_u", "ffw_food_u", "kin_food_transfers_cnt", "private_charity_k"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Foraging Commons, Seasonal Food-for-Work & Kin/Charity",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"# 5A-iii\. Flexible Seasonal Harvest Food-for-Work", "Step 5A-iii: In-Kind Seasonal Food-for-Work"),
+                src("clean_sfc_v5_3.py", r"# Pass 7A-v6\.0 Natural Social & Ecological Food Resilience Buffers", "Step 7A-v6.0: Wild Foraging, Kin Sharing & Charity"),
+                src("explorer_v53.py", r"v60SocialForageToggle", "Explorer Kin / Forage / FFW Toggle"),
+            ],
+            "findings": [
+                "Experiment 11 (24 century worlds): Alone with 0.85q initial grain stock (V3), this decentralized social/foraging stack is the single largest famine killer—slashing total famines −91.3% (34.3→3.0q, p=0.0643*), eliminating Decade 1–2 famines (19.3→0.0q, p=0.0293**) and entitlement famines (8.3→0.0q, p=0.0741*), lifting souls +1,435 (3,792→5,226), and cutting bank failures −50% (9.3→4.7) via 79,169u FFW, 1,429u foraging, and 2,986 kin transfers.",
+                "In full v6.0 (V4), delivers 92,098u FFW, 1,586u wild foraging, 5,129 kin food/cash transfers, and $4.6k private charity across 100 years—decoupling an episodic Y33–35 banking crisis completely from starvation.",
+            ],
+            "reports": [rep("exp11_v60_famine_resilience.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Entitlement Famine", "Targeted Food Relief", "Livestock Buffer", "Deep Grain Futures", "SFC"],
+        },
+        {
+            "id": "Targeted Food Relief",
+            "abbr": "Targeted Food Relief",
+            "matches": ["Targeted Food Relief", "Emergency Food Relief", "Food Relief", "enable_targeted_food_relief", "targeted_food_relief_k"],
+            "ci": False,
+            "full": "Optional Means-Tested Public Emergency Food Vouchers (enable_targeted_food_relief, Default OFF)",
+            "category": "Fiscal Policy",
+            "short": "A toggleable fiscal safety net (enable_targeted_food_relief, default OFF) where Treasury pays means-tested emergency food vouchers strictly to households STILL below 0.80 nutrition after markets, kin sharing, foraging, and private charity—funded cleanly out of Treasury TSA under hard-budget rules ($0.00 SFC).",
+            "plain": "Macro-Sim keeps Targeted Food Relief OFF by default so researchers can first see how far pure market, biological, and private social buffers go on their own (cutting famines −84.5% to 5.3q/century). Turning it ON tests the marginal cost and impact of a strictly last-resort, means-tested public food voucher aimed solely at households who still fall short of subsistence after every private mechanism has run.",
+            "intuition": "Because natural/private buffers already handle ~85% of the crisis load, a strictly means-tested last-resort food voucher costs a tiny fraction of GDP yet closes the final residual tail to zero famines.",
+            "model_rule": "Active only when enable_targeted_food_relief=True (default False). Runs in Step 7A-Relief strictly after market shopping, wild foraging, kin sharing, and voluntary private charity: identifies any living citizen still at nutrition < 0.80, buys emergency staple/perishable food up to subsistence via zero-sum Treasury TSA disbursement (_gov_pay) strictly bounded by available TSA under normal hard-budget constraints (zero Fed monetization when fed_backstop=False). Logged quarterly via targeted_food_relief_k.",
+            "formula": "Voucher_i = min(TSA_avail,  p_food · max(0, sub_i − nutr_i))   strictly for nutr_i < 0.80 post-private",
+            "identifiers": ["enable_targeted_food_relief", "--enable-targeted-food-relief", "targeted_food_relief_k", "v60FoodReliefToggle"],
+            "rules_anchor": "sec-firms-production",
+            "rules_label": "Optional Targeted Means-Tested Food Relief",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"# Pass 7A-Relief:", "Step 7A-Relief: Hard-Budget Means-Tested Vouchers"),
+                src("explorer_v53.py", r"v60FoodReliefToggle", "Explorer Targeted Food Relief Toggle"),
+            ],
+            "findings": [
+                "Experiment 11 (24 century worlds): Adding Targeted Food Relief on top of full v6.0 (V5 vs V4) costs only $125.6k cumulative over 100 years (~$1.26k/yr, leaving Year-100 PubDebt/GDP at 0.0% in all 3 seeds!) yet drives BOTH supply and entitlement famines to absolute 0.0 across all 1,200 quarters (3/3 century worlds, −34.3q vs V0, p=0.0380**).",
+                "V5 also boosts Year-100 Mean TFP to 5.86×, MedTFP to 2.73×, Essentials-real GDP/adult to $6,373, LE to 96.0y (vs 86.0y in V4), and lowers Year-100 Wealth Gini from 0.463 → 0.357.",
+            ],
+            "reports": [rep("exp11_v60_famine_resilience.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Entitlement Famine", "Wild Foraging", "Livestock Buffer", "UBI", "SFC", "TSA"],
         },
     ]
 
@@ -4586,17 +4762,23 @@ def build_rules_page() -> None:
             False,
             [
                 ("clean_sfc_v5_3.py", r"# 5\. Physical-Capacity Production", "step_town: Physical Capacity"),
-                ("clean_sfc_v5_0.py", r"def _record_within_firm_rd", "Non-Rival Direct R&D & rd_power_mult"),
+                ("clean_sfc_v5_0.py", r"def _record_within_firm_rd", "Calibrated Non-Rival R&D (rd_speed_mult)"),
                 ("clean_sfc_v5_0.py", r"BEA_DEPR_HOUSING =", "BEA Depreciation Rates"),
-                ("clean_sfc_v5_3.py", r"# 4A\. Pre-Harvest Agricultural Grain Futures", "Grain Futures & 1–4Q Forward Book"),
+                ("clean_sfc_v5_3.py", r"# 4A\. Pre-Harvest Agricultural Grain Futures", "Built-In Deep Futures & 1–4Q Forward Book"),
+                ("clean_sfc_v5_3.py", r"self\.spoil_food_perish_eff =", "Cold-Chain Perishable Spoilage"),
+                ("clean_sfc_v5_3.py", r"# 5A-i\. Heirloom Gardens:", "Heirloom Gardens & Conversion"),
+                ("clean_sfc_v5_3.py", r"# 5A-ii\. Livestock Herds:", "Livestock Herds, Feed Div & Slaughter"),
+                ("clean_sfc_v5_3.py", r"# 5A-iii\. Flexible Seasonal Harvest Food-for-Work", "Seasonal Harvest Food-for-Work"),
+                ("clean_sfc_v5_3.py", r"# Pass 7A-v6\.0 Natural Social & Ecological Food Resilience Buffers", "Wild Foraging, Kin & Private Charity"),
+                ("clean_sfc_v5_3.py", r"# Pass 7A-Relief:", "Optional Targeted Food Relief"),
                 ("clean_sfc_v5_3.py", r"deep_scarcity_mult_71 =", "Deep Futures Uncapped Scarcity Clearing"),
                 ("clean_sfc_v5_3.py", r"def _effective_capital", "_effective_capital()"),
                 ("clean_sfc_v5_3.py", r"# 7\.3 FINANCE_BIZ Commodity Merchant", "Grain Merchant Arbitrage & 3.0q Reserves"),
                 ("clean_sfc_v5_3.py", r"def _close_firm_sfc", "Going-Concern M&A & Auction"),
                 ("clean_sfc_v5_3.py", r"def _spawn_entrant_firm", "_spawn_entrant_firm()"),
             ],
-            [("Ch. 4: Replacing Cobb–Douglas", "ch04-first-principles"), ("Ch. 5: 50/50 Grain & Pantries", "ch05-malthus-grain"), ("Ch. 10: Exp 8–10 Realism, R&D & Deep Futures", "ch10-ngdp-gold-hub")],
-            ["exp10_rd_futures_century.html", "exp8_structural_realism_s1.html", "macro_explorer_v53.html"],
+            [("Ch. 4: Replacing Cobb–Douglas", "ch04-first-principles"), ("Ch. 5: 50/50 Grain & Pantries", "ch05-malthus-grain"), ("Ch. 10: Exp 8–11 Realism, Deep Futures & v6.0", "ch10-ngdp-gold-hub")],
+            ["exp11_v60_famine_resilience.html", "exp10_rd_futures_century.html", "exp8_structural_realism_s1.html", "macro_explorer_v53.html"],
         ),
         (
             "## 4. Profit-Seeking Banks",
@@ -4849,25 +5031,27 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 16 Interactive Reports</a>
+      <a href="index.html#experiments">→ 17 Interactive Reports</a>
     </div>
   </aside>
 
   <main class="doc-main">
     <div class="doc-section">
       <h1>Macro-Sim Hyperlinked Instruction System</h1>
-      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v5.9)</strong> locally, explore
+      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v6.0)</strong> locally, explore
       counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
-      Regimes (including the first-principles Gold Standard), v5.8 Stage 1 &amp; v5.9 Stage 2 Structural
-      Realism toggles (Dynamic Multi-Banking, Smooth Schooling &amp; Fiscal, Gig Clearing &amp; Skill Scarring,
-      Organic Dynamics, 3,000-Adult Scale), Non-Rival R&amp;D Power Calibration (<code>rd_power_mult</code>),
-      Deep Uncapped Multi-Quarter Grain Futures (<code>enable_deep_futures</code>), and Fiscal/Vice dials,
-      audit exact double-entry ledgers, and run multi-seed century experiments.</p>
+      Regimes (including the first-principles Gold Standard), calibrated Non-Rival R&amp;D Speed
+      (<code>rd_speed_mult</code> = <code>1.0×</code> default), permanent Built-In Deep Grain Futures,
+      the complete <strong>v6.0 Natural Food-Resilience Agro-Ecosystem</strong> (0.85q Initial Warehouses,
+      Livestock Buffer, Heirloom Gardens, Cold-Chain Spoilage, ρ=0.82 Shocks, Seasonal Food-for-Work, Wild
+      Foraging, Kin/Charity &amp; optional Targeted Food Relief), v5.8/v5.9 Structural Realism toggles,
+      and Fiscal/Vice dials, audit exact double-entry ledgers, and run multi-seed century experiments.</p>
       <div class="pill-row">
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/exp10_rd_futures_century.html">📊 New: Exp 10 R&amp;D &amp; Deep Futures</a>
+        <a class="pill exp" href="reports/exp11_v60_famine_resilience.html">📊 New: Exp 11 v6.0 Food Resilience</a>
+        <a class="pill exp" href="reports/exp10_rd_futures_century.html">📊 Exp 10 R&amp;D &amp; Deep Futures</a>
         <a class="pill exp" href="reports/exp9_structural_realism_s2.html">📊 Exp 9 Stage 2 &amp; 3k Scale</a>
         <a class="pill exp" href="reports/exp8_structural_realism_s1.html">📊 Exp 8 Stage 1 Realism</a>
         <a class="pill exp" href="reports/exp7_tax_progressivity.html">📊 Exp 7 Tax Progressivity</a>
@@ -4958,7 +5142,7 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
         <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, <strong>continuous Tax Progressivity (<code>-0.50–2.50</code> slider + 7 presets + live <code>B1/B2/B3/B4</code> preview)</strong>, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
-        <li><strong>Interactive 56-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Dynamic Banking</code>, <code>Gig Clearing</code>, <code>Skill Scarring</code>, <code>Biological Fertility</code>, <code>Grain Futures</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
+        <li><strong>Interactive 64-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Livestock Buffer</code>, <code>Heirloom Gardens</code>, <code>Cold-Chain Spoilage</code>, <code>Wild Foraging</code>, <code>Targeted Food Relief</code>, <code>Deep Grain Futures</code>, <code>Dynamic Banking</code>, <code>Gig Clearing</code>, <code>Skill Scarring</code>, <code>Biological Fertility</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
         <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu (including the optional <strong>Realistic Age Pyramid (t=0)</strong> toggle, default OFF).</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
@@ -5123,16 +5307,22 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="rules.html#sec-banks-ior-fdic">Rules</a> · <a href="reports/exp9_structural_realism_s2.html">Exp 9 (19 Worlds)</a></td>
             </tr>
             <tr>
-              <td><strong>Non-Rival R&amp;D Power Calibration</strong></td>
-              <td><code>--rd-power-mult &lt;0.10..1.50&gt;</code><br/><em>(default: <code>1.00</code> = bit-exact v5.9)</em></td>
-              <td>Scales non-rival researcher innovation speed (<code>delta_rd = 0.020 * rd_power_mult * intensity / (1 + 0.45 * frontier)</code>; Explorer slider + <code>25%/50%/75%/100%</code> presets). In Exp 10, <code>0.25</code> paired with Deep Futures yields <code>4.28×</code> century TFP &amp; <code>78→91y</code> LE (closest to 20th-century Western history).</td>
-              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp10_rd_futures_century.html">Exp 10 (30 Worlds)</a></td>
+              <td><strong>v6.0 Calibrated R&amp;D Speed &amp; Built-In Deep Futures</strong></td>
+              <td><code>--rd-speed-mult &lt;0.25..4.0&gt;</code><br/><em>(default: <code>1.00×</code> = legacy <code>25%</code> power; presets <code>0.5×/1.0×/1.5×/2.0×</code>; legacy alias <code>--rd-power-mult</code>)</em><br/><code>--enable-deep-futures</code> <em>(built-in default ON)</em></td>
+              <td>Calibrates non-rival R&amp;D baseline to <code>0.0050 * rd_speed_mult</code> so <code>1.0×</code> matches 20th-century TFP (~<code>3×–5×</code>) and promotes <code>3.0q</code> leveraged Deep Uncapped Multi-Quarter Grain Futures (<code>1–4q</code> forward curve, <code>40%</code> upfront advances, <code>70%</code>-LTV bank inventory credit, uncapped scarcity clearing) to a permanent built-in feature. Passing <code>--rd-speed-mult 4.0 --no-enable-deep-futures</code> plus turning v6.0 buffers off reproduces <code>v5.10</code> 100% bit-for-bit.</td>
+              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp11_v60_famine_resilience.html">Exp 11 (24 Worlds)</a> · <a href="reports/exp10_rd_futures_century.html">Exp 10 (30 Worlds)</a></td>
             </tr>
             <tr>
-              <td><strong>Deep Uncapped Grain Futures (Joseph-in-Egypt)</strong></td>
-              <td><code>--enable-deep-futures</code><br/><em>(default: False = bit-exact v5.9; requires Grain Futures ON)</em></td>
-              <td>Upgrades commodity warehousing &amp; forward markets to <code>3.0q</code> strategic grain cover, <code>70%</code>-LTV bank inventory credit, a <code>1–4q</code> forward curve (<code>40%</code> upfront cash advances), uncapped shortage scarcity clearing (removing the <code>1.04×</code> cap), and household crisis bond/credit liquidity—slashing famines <code>−57%</code> (<code>p=0.0011***</code>) with <code>0</code> entitlement-famine spike.</td>
-              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp10_rd_futures_century.html">Exp 10 (30 Worlds)</a></td>
+              <td><strong>v6.0 Natural Food-Resilience Agro-Ecosystem (5 Controls)</strong></td>
+              <td><code>--init-merchant-grain-qtrs 0.85</code> (default)<br/><code>--enable-v60-livestock</code> (default)<br/><code>--enable-v60-heirloom</code> (default)<br/><code>--enable-v60-cold-chain</code> (default)<br/><code>--enable-v60-social-forage</code> (default)</td>
+              <td>Seeds <code>0.85q</code> commercial grain warehouses at <code>t=0</code> (eliminating Decade 1–2 bootstrap famines <code>19.3→0.0q</code>, <code>p=0.029**</code>), adds Livestock Herds (milk, wool B2B, drought feed/vice diversion &amp; emergency meat slaughter), Heirloom Gardens (<code>2×</code> labor, no FarmTFP, dual food+luxury+health, emergency conversion &amp; <code>1q</code> remediation), Consumer-Durables Cold-Chain Spoilage (<code>25%→7.4%</code>, <code>p=0.0005***</code>), and <code>ρ=0.82</code> correlated farm shocks + Seasonal Food-for-Work + Wild Foraging + Kin/Private Charity—cutting century famines <code>−84.5%</code> (<code>34.3→5.3q</code>) via pure natural/private buffers.</td>
+              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp11_v60_famine_resilience.html">Exp 11 (24 Worlds)</a></td>
+            </tr>
+            <tr>
+              <td><strong>Targeted Means-Tested Food Relief (Fiscal)</strong></td>
+              <td><code>--enable-targeted-food-relief</code><br/><em>(default: False / Off)</em></td>
+              <td>Optional last-resort Treasury food vouchers strictly for households still below <code>0.80</code> nutrition after markets, foraging, kin sharing, and charity (hard-budget TSA, exact <code>$0.00</code> SFC). In Exp 11 (V5), costs just <code>$125.6k</code>/century (<code>0.0%</code> terminal PubDebt/GDP) while eliminating <strong>100% of famines (<code>0.0q</code> across all 1,200 quarters, <code>p=0.038**</code>)</strong>.</td>
+              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp11_v60_famine_resilience.html">Exp 11 (V5 vs V4)</a></td>
             </tr>
             <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
@@ -5147,13 +5337,16 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">16-Report Atlas</a> has a standalone
+      <p>Every experiment in our <a href="index.html#experiments">17-Report Atlas</a> has a standalone
       multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 10: 30-world 100-year R&amp;D Power (25–100%) &amp; Deep Uncapped Grain Futures (Joseph-in-Egypt)
+<pre><code># Experiment 11: 24-world 100-year v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (0.5× / 1.0× / 2.0×)
+python run_v60_famine_resilience_experiment.py --workers 12 --out-json results/exp11_v60_famine_resilience.json
+
+# Experiment 10: 30-world 100-year R&amp;D Power (25–100%) &amp; Deep Uncapped Grain Futures (Joseph-in-Egypt)
 python run_rd_futures_experiment.py --workers 12 --out-json results/exp10_rd_futures_century.json
 
 # Experiment 9: 19-world 100-year Stage 2 Structural Realism &amp; 3,000-Adult Scale Study
@@ -5284,36 +5477,38 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">16 Interactive Browser Reports</span>
-      <span class="badge cyan">59-Term Interactive Glossary</span>
-      <span class="badge">Zero Crashes · &gt;4.1B Verified Tx</span>
+      <span class="badge amber">17 Interactive Browser Reports</span>
+      <span class="badge cyan">64-Term Interactive Glossary</span>
+      <span class="badge">Zero Crashes · &gt;4.4B Verified Tx</span>
     </div>
-    <h1>Macro-Sim (AB-SFC v5.9)</h1>
+    <h1>Macro-Sim (AB-SFC v6.0)</h1>
     <p class="lead">
       A penny-exact, bottom-up <strong>Agent-Based Stock-Flow Consistent (AB-SFC)</strong> closed
       macroeconomy—scalable 1,000–3,000+ overlapping-generations citizens, 9 physical-capacity production
-      sectors with calibrated non-rival R&amp;D (<code>rd_power_mult</code>), empirical U.S. BEA depreciation,
-      pre-harvest &amp; Deep Uncapped Multi-Quarter Agricultural Grain Futures (<code>enable_deep_futures</code>,
-      3.0q leveraged warehouses &amp; uncapped scarcity clearing), and going-concern distressed M&amp;A +
-      multi-buyer liquidation auctions, v5.9 Dynamic Banking (endogenous <code>Bank1..BankN</code>
-      citizen-syndicate entry &amp; P&amp;A merger exits), Smooth Concave Schooling (<code>0.35</code> floor)
-      &amp; Uncapped Fiscal, Walrasian Gig Clearing &amp; Skill Scarring, Smooth CapEx / Biological Fertility
-      (<code>18–46</code>) / Job-Switch Knowledge Diffusion, corporate &amp; market-clearing sovereign bond
-      markets, continuous Spending Coupling (<code>0.0–3.0</code>) &amp; revenue-pivoted Tax Progressivity
-      (<code>-0.5–2.5</code>), adult-only vice &amp; addiction medicine markets, and a unified 6-regime
-      Monetary Policy Menu (NGDP Level/Growth Targeting, Taylor Rule, Friedman Base Growth, first-principles
-      Convertible Gold Standard, and Treasury-sterilized IOR)—paired with a 24B RLVR world-model pipeline.
-      Hover or click any underlined economic abbreviation anywhere on this hub for an instant tooltip &amp;
-      4-tab deep dive.
+      sectors with calibrated non-rival R&amp;D speed (<code>rd_speed_mult=1.0</code> default = legacy 25% power),
+      empirical U.S. BEA depreciation, permanent built-in <strong>Deep Uncapped Multi-Quarter Grain Futures</strong>
+      (<code>3.0q</code> leveraged warehouses &amp; <code>0.85q</code> initial grain stock), the complete
+      <strong>v6.0 Natural Food-Resilience Agro-Ecosystem</strong> (<strong>Livestock Buffer</strong> &amp;
+      feed/vice diversion + emergency slaughter, <strong>Heirloom Gardens</strong> with emergency conversion &amp;
+      1q remediation, consumer-durables <strong>Cold-Chain Spoilage</strong> falling <code>25%→6%</code>,
+      <code>ρ=0.82</code> correlated shocks, seasonal Food-for-Work, <strong>Wild Foraging</strong>, extended-family
+      kin sharing &amp; private charity, plus optional <strong>Targeted Food Relief</strong>), going-concern
+      distressed M&amp;A + multi-buyer auctions, Dynamic Banking (<code>Bank1..BankN</code>), Smooth Schooling
+      &amp; Uncapped Fiscal, Walrasian Gig Clearing &amp; Skill Scarring, Biological Fertility (<code>18–46</code>),
+      corporate &amp; market-clearing sovereign bond markets, continuous Spending Coupling &amp; Tax Progressivity,
+      adult-only vice &amp; addiction medicine markets, and a unified 6-regime Monetary Policy Menu—paired with a
+      24B RLVR world-model pipeline. Hover or click any underlined economic abbreviation anywhere on this hub for
+      an instant tooltip &amp; 4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/exp10_rd_futures_century.html">New: Exp 10 R&amp;D Power &amp; Deep Grain Futures →</a>
+      <a class="btn primary" href="reports/exp11_v60_famine_resilience.html">New: Exp 11 v6.0 Food Resilience &amp; Calibrated R&amp;D →</a>
+      <a class="btn" href="reports/exp10_rd_futures_century.html">Exp 10 R&amp;D &amp; Deep Futures</a>
       <a class="btn" href="reports/exp9_structural_realism_s2.html">Exp 9 Stage 2 Realism &amp; 3k Scale</a>
       <a class="btn" href="reports/exp8_structural_realism_s1.html">Exp 8 Stage 1 Realism</a>
       <a class="btn" href="reports/exp7_tax_progressivity.html">Exp 7 Tax Progressivity</a>
       <a class="btn" href="reports/ngdp_vs_le_trajectories.html">NGDP vs. LE Trajectories (35 Models)</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 16 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 17 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
@@ -5324,22 +5519,22 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge cyan" style="align-self:flex-start;">Instructions</span>
       <h3>Hyperlinked User Guide</h3>
       <p>Install locally in 60 seconds, launch the live branching browser explorer
-      (<code>explorer_v53.py --serve</code>), master every monetary &amp; fiscal toggle, and audit
-      double-entry T-accounts.</p>
+      (<code>explorer_v53.py --serve</code>), master every monetary, fiscal &amp; v6.0 food-resilience toggle,
+      and audit double-entry T-accounts.</p>
       <a class="card-link" href="guide.html">Open Instruction Guide →</a>
     </div>
     <div class="card">
       <span class="badge purple" style="align-self:flex-start;">Architecture</span>
       <h3>Decision Rules &amp; Source Map</h3>
-      <p>Plain-English behavioral equations for households, firms, banks, sovereign auctions, and
-      monetary regimes—every subsystem linked straight to live GitHub source lines.</p>
+      <p>Plain-English behavioral equations for households, firms, agro-ecosystem buffers, banks, sovereign auctions,
+      and monetary regimes—every subsystem linked straight to live GitHub source lines.</p>
       <a class="card-link" href="rules.html">Explore Decision Rules →</a>
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>16 Interactive Explorers</h3>
+      <h3>17 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      R&amp;D Power Calibration &amp; Deep Uncapped Grain Futures (Exp 10), Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (Exp 11), R&amp;D Power &amp; Deep Uncapped Grain Futures (Exp 10), Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -5367,7 +5562,7 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (16 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (17 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
@@ -5375,20 +5570,20 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Experiment 10: R&amp;D Power Calibration (25–100%) &amp; Deep Uncapped Grain Futures (Report #16) &amp; 59-Term Interactive Glossary Are Live:</strong>
-    Explore the 4-tab <a href="reports/exp10_rd_futures_century.html"><strong>Experiment 10 R&amp;D &amp; Joseph-in-Egypt Deep Futures Dashboard</strong></a>
-    across 30 paired century worlds (281.4M zero-sum tx, 0 crashes, $0.00 drift) testing calibrated non-rival
-    <code>rd_power_mult</code> (25% / 50% / 75% / 100%) against Deep Uncapped Multi-Quarter Grain Futures
-    (<code>enable_deep_futures</code>: 3.0q leveraged warehouses, 70%-LTV bank inventory credit, 1–4q forward curve,
-    uncapped shortage scarcity clearing &amp; household crisis liquidity)—slashing total famines −57.0% vs. Stage-1
-    (p=0.0011***) and physical supply famines −63.2% (p=0.0009***) with ZERO entitlement-famine spike (p=0.473),
-    swinging merchant P&amp;L to +$8.9M/century (p&lt;0.0001***), lifting Year-100 population +1,825 souls (p=0.0002***),
-    showing a clean Joseph-in-Egypt Wealth Gini level-shift (+0.030 vs. No-Futures, p=0.0059***) without runaway
-    concentration, and calibrating <code>rd_power_mult=0.25</code> + Deep Futures to 20th-century Western TFP
-    (4.28× Mean TFP, LE 78→91y)—alongside
-    <a href="reports/exp9_structural_realism_s2.html"><strong>Exp 9 Stage 2 Realism &amp; 3k Scale</strong></a> and
-    <a href="reports/exp8_structural_realism_s1.html"><strong>Exp 8 Stage 1 Realism</strong></a>, with 59 clickable
-    glossary terms across the entire Hub &amp; all 16 reports.
+    <strong>New — Experiment 11: v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (Report #17) &amp; 64-Term Interactive Glossary Are Live:</strong>
+    Explore the 4-tab <a href="reports/exp11_v60_famine_resilience.html"><strong>Experiment 11 v6.0 Famine Resilience Dashboard</strong></a>
+    across 24 paired century worlds (279.2M zero-sum tx, 0 crashes, $0.00 drift) combining calibrated R&amp;D
+    (<code>rd_speed_mult=1.0×</code> default = old 25% power; 0.5×/1.0×/2.0×), permanent Built-In Deep Grain Futures,
+    0.85q initial grain stock, <strong>Livestock Buffer</strong> (milk, wool, feed/vice diversion &amp; emergency slaughter),
+    <strong>Heirloom Gardens</strong> (2× labor, no FarmTFP, emergency conversion &amp; 1q remediation),
+    <strong>Cold-Chain Spoilage</strong> (25%→7.4%, p=0.0005***), <code>ρ=0.82</code> correlated shocks, Food-for-Work,
+    <strong>Wild Foraging</strong>, and kin/private charity—slashing total famines −84.5% (34.3→5.3q, p=0.080*),
+    eliminating Decade 1–2 famines 100% (19.3→0.0q, p=0.0293**), lifting real output/adult +79% (p=0.0453**), and
+    achieving absolute <strong>0.0 famines across all 1,200 quarters (p=0.0380**)</strong> when optional
+    <strong>Targeted Food Relief</strong> ($125.6k/century, 0.0% PubDebt/GDP) is toggled ON—alongside
+    <a href="reports/exp10_rd_futures_century.html"><strong>Exp 10 R&amp;D &amp; Deep Futures</strong></a> and
+    <a href="reports/exp9_structural_realism_s2.html"><strong>Exp 9 Stage 2 Realism &amp; 3k Scale</strong></a>, with 64 clickable
+    glossary terms across the entire Hub &amp; all 17 reports.
   </div>
 </div>"""
 
@@ -5425,13 +5620,13 @@ def main() -> None:
     # 1. Disable Jekyll processing on GitHub Pages
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 2. Shared stylesheet + interactive 59-term abbreviation glossary assets
+    # 2. Shared stylesheet + interactive 64-term abbreviation glossary assets
     (ASSETS_OUT_DIR / "style.css").write_text(SHARED_CSS, encoding="utf-8")
     glossary_count = build_glossary_assets()
 
     tracked = get_tracked_files()
 
-    # 3. Copy & enhance all 16 interactive reports (navbar + glossary)
+    # 3. Copy & enhance all 17 interactive reports (navbar + glossary)
     processed_reports = process_reports(args.reports_dir, tracked)
 
     # 4. Extract / load & build conversation archive
