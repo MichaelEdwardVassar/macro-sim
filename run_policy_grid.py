@@ -79,10 +79,11 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         food_price_extrapolation: bool = False,
         tax_progressivity: float = 1.0,
         rd_divide_by_capital: bool = False,
-        rd_power_mult: float = 1.0,
+        rd_speed_mult: Optional[float] = None,
+        rd_power_mult: Optional[float] = None,
         use_bea_depreciation: bool = True,
         enable_grain_futures: bool = True,
-        enable_deep_futures: bool = False,
+        enable_deep_futures: bool = True,
         enable_going_concern_ma: bool = True,
         enable_dynamic_banking: bool = True,
         init_banks: Optional[int] = None,
@@ -90,6 +91,12 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         enable_gig_clearing: bool = True,
         enable_organic_dynamics: bool = True,
         init_adults: int = 1000,
+        init_merchant_grain_qtrs: float = 0.85,
+        enable_v60_livestock: bool = True,
+        enable_v60_heirloom: bool = True,
+        enable_v60_cold_chain: bool = True,
+        enable_v60_social_forage: bool = True,
+        enable_targeted_food_relief: bool = False,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -116,6 +123,7 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
             rd_divide_by_capital=rd_divide_by_capital,
+            rd_speed_mult=rd_speed_mult,
             rd_power_mult=rd_power_mult,
             use_bea_depreciation=use_bea_depreciation,
             enable_grain_futures=enable_grain_futures,
@@ -127,6 +135,12 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             enable_gig_clearing=enable_gig_clearing,
             enable_organic_dynamics=enable_organic_dynamics,
             init_adults=init_adults,
+            init_merchant_grain_qtrs=init_merchant_grain_qtrs,
+            enable_v60_livestock=enable_v60_livestock,
+            enable_v60_heirloom=enable_v60_heirloom,
+            enable_v60_cold_chain=enable_v60_cold_chain,
+            enable_v60_social_forage=enable_v60_social_forage,
+            enable_targeted_food_relief=enable_targeted_food_relief,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -252,6 +266,18 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             true_val = self.last_merchant_grain_sold_u * SECTOR_INIT_PRICE_CENTS["FOOD"]
             self._q_hh_cons_real_base_cents = max(0.0, self._q_hh_cons_real_base_cents - misval + true_val)
 
+        # Include v6.0 post-harvest agro-ecosystem food production (heirloom, milk, slaughter, FFW, foraging) in Laspeyres real output
+        extra_v60_food_u = (
+            float(getattr(self, "last_heirloom_prod_u", 0.0))
+            + float(getattr(self, "last_livestock_milk_u", 0.0))
+            + float(getattr(self, "last_livestock_slaughter_meat_u", 0.0))
+            + float(getattr(self, "last_ffw_food_u", 0.0))
+            + float(getattr(self, "last_foraging_food_u", 0.0))
+        )
+        if extra_v60_food_u > 0.0:
+            self._q_out_by_sector["FOOD"] += extra_v60_food_u
+            self._q_real_out_base_cents += extra_v60_food_u * SECTOR_INIT_PRICE_CENTS["FOOD"]
+
         return state, diag
 
 
@@ -283,11 +309,18 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     food_price_extrapolation = bool(spec.get("food_price_extrapolation", False))
     tax_progressivity = max(-0.5, min(2.5, float(spec.get("tax_progressivity", 1.0))))
     rd_divide_by_capital = bool(spec.get("rd_divide_by_capital", False))
-    rd_power_mult = max(0.0, min(3.0, float(spec.get("rd_power_mult", 1.0))))
+    rd_speed_mult = spec.get("rd_speed_mult", None)
+    rd_power_mult = spec.get("rd_power_mult", None)
     use_bea_depreciation = bool(spec.get("use_bea_depreciation", True))
     enable_grain_futures = bool(spec.get("enable_grain_futures", True))
-    enable_deep_futures = bool(spec.get("enable_deep_futures", False))
+    enable_deep_futures = bool(spec.get("enable_deep_futures", True))
     enable_going_concern_ma = bool(spec.get("enable_going_concern_ma", True))
+    init_merchant_grain_qtrs = float(spec.get("init_merchant_grain_qtrs", 0.85))
+    enable_v60_livestock = bool(spec.get("enable_v60_livestock", True))
+    enable_v60_heirloom = bool(spec.get("enable_v60_heirloom", True))
+    enable_v60_cold_chain = bool(spec.get("enable_v60_cold_chain", True))
+    enable_v60_social_forage = bool(spec.get("enable_v60_social_forage", True))
+    enable_targeted_food_relief = bool(spec.get("enable_targeted_food_relief", False))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
     quarters = int(spec.get("quarters", HORIZON_QUARTERS))
@@ -311,11 +344,18 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
             rd_divide_by_capital=rd_divide_by_capital,
+            rd_speed_mult=rd_speed_mult,
             rd_power_mult=rd_power_mult,
             use_bea_depreciation=use_bea_depreciation,
             enable_grain_futures=enable_grain_futures,
             enable_deep_futures=enable_deep_futures,
             enable_going_concern_ma=enable_going_concern_ma,
+            init_merchant_grain_qtrs=init_merchant_grain_qtrs,
+            enable_v60_livestock=enable_v60_livestock,
+            enable_v60_heirloom=enable_v60_heirloom,
+            enable_v60_cold_chain=enable_v60_cold_chain,
+            enable_v60_social_forage=enable_v60_social_forage,
+            enable_targeted_food_relief=enable_targeted_food_relief,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
@@ -333,11 +373,17 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
             rd_divide_by_capital=rd_divide_by_capital,
+            rd_speed_mult=rd_speed_mult,
             rd_power_mult=rd_power_mult,
             use_bea_depreciation=use_bea_depreciation,
             enable_grain_futures=enable_grain_futures,
             enable_deep_futures=enable_deep_futures,
             enable_going_concern_ma=enable_going_concern_ma,
+            enable_v60_livestock=enable_v60_livestock,
+            enable_v60_heirloom=enable_v60_heirloom,
+            enable_v60_cold_chain=enable_v60_cold_chain,
+            enable_v60_social_forage=enable_v60_social_forage,
+            enable_targeted_food_relief=enable_targeted_food_relief,
         )
 
         # Initial population baseline before Q1

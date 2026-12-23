@@ -333,6 +333,7 @@ class CitizenV5:
     gold_coin_oz: float = 0.0
     carried_know_sec: Optional[str] = None
     carried_know_val: float = 0.0
+    last_heirloom_u: float = 0.0
 
     @property
     def retired(self) -> bool:
@@ -354,6 +355,12 @@ class FirmV5:
     grain_avg_cost_cents: float = 0.0
     contracted_fwd_price_cents: int = 0
     contracted_fwd_qty_u: float = 0.0
+    livestock_head: float = 0.0
+    heirloom_share: float = 0.0
+    heirloom_converted: bool = False
+    heirloom_remediation_qtrs: int = 0
+    heirloom_inv: float = 0.0
+    heirloom_price_cents: int = 0
     price_cents: int = 12_00
     unskilled_wage_cents: int = 190_00
     guild_wage_cents: int = 400_00
@@ -426,10 +433,14 @@ class FirmV5:
         self.sync_food_inv()
         return dp, ds
 
-    def spoil_food(self) -> None:
+    def spoil_food(self, perish_rate: float = SPOIL_FOOD_PERISH) -> None:
         if self.sector == "FOOD":
-            self.food_perish_inv *= (1.0 - SPOIL_FOOD_PERISH)
+            self.food_perish_inv *= (1.0 - perish_rate)
             self.food_staple_inv *= (1.0 - SPOIL_FOOD_STAPLE)
+            if self.heirloom_inv > 0.0:
+                self.heirloom_inv *= (1.0 - perish_rate)
+                if self.heirloom_inv < 1e-6:
+                    self.heirloom_inv = 0.0
             self.sync_food_inv()
 
     def switch_sector(
@@ -447,6 +458,13 @@ class FirmV5:
         self.inventory = 0.0
         self.food_perish_inv = 0.0
         self.food_staple_inv = 0.0
+        if new_sec != "FOOD":
+            self.livestock_head = 0.0
+            self.heirloom_share = 0.0
+            self.heirloom_converted = False
+            self.heirloom_remediation_qtrs = 0
+            self.heirloom_inv = 0.0
+            self.heirloom_price_cents = 0
         if new_sec != "FINANCE_BIZ":
             self.grain_stock = 0.0
             self.grain_avg_cost_cents = 0.0
@@ -489,10 +507,11 @@ class ClosedMacroEconomyV50:
         food_price_extrapolation: bool = False,
         tax_progressivity: float = 1.0,
         rd_divide_by_capital: bool = False,
-        rd_power_mult: float = 1.0,
+        rd_speed_mult: Optional[float] = None,
+        rd_power_mult: Optional[float] = None,
         use_bea_depreciation: bool = True,
         enable_grain_futures: bool = True,
-        enable_deep_futures: bool = False,
+        enable_deep_futures: bool = True,
         enable_going_concern_ma: bool = True,
         enable_dynamic_banking: bool = True,
         init_banks: Optional[int] = None,
@@ -500,6 +519,12 @@ class ClosedMacroEconomyV50:
         enable_gig_clearing: bool = True,
         enable_organic_dynamics: bool = True,
         init_adults: int = 1000,
+        init_merchant_grain_qtrs: float = 0.85,
+        enable_v60_livestock: bool = True,
+        enable_v60_heirloom: bool = True,
+        enable_v60_cold_chain: bool = True,
+        enable_v60_social_forage: bool = True,
+        enable_targeted_food_relief: bool = False,
     ) -> None:
         if monetary_regime not in VALID_MONETARY_REGIMES:
             raise ValueError(
@@ -544,7 +569,15 @@ class ClosedMacroEconomyV50:
         self.food_price_extrapolation: bool = bool(food_price_extrapolation)
         self.tax_progressivity: float = max(-0.5, min(2.5, float(tax_progressivity)))
         self.rd_divide_by_capital: bool = bool(rd_divide_by_capital)
-        self.rd_power_mult: float = max(0.0, min(3.0, float(rd_power_mult)))
+        if rd_speed_mult is not None:
+            self.rd_speed_mult: float = max(0.0, min(6.0, float(rd_speed_mult)))
+            self.rd_power_mult: float = self.rd_speed_mult / 4.0
+        elif rd_power_mult is not None:
+            self.rd_power_mult = max(0.0, min(3.0, float(rd_power_mult)))
+            self.rd_speed_mult = 4.0 * self.rd_power_mult
+        else:
+            self.rd_speed_mult = 1.0
+            self.rd_power_mult = 0.25
         self.use_bea_depreciation: bool = bool(use_bea_depreciation)
         self.enable_grain_futures: bool = bool(enable_grain_futures)
         self.enable_deep_futures: bool = bool(enable_deep_futures)
@@ -559,6 +592,13 @@ class ClosedMacroEconomyV50:
         self.enable_smooth_fiscal_school: bool = bool(enable_smooth_fiscal_school)
         self.enable_gig_clearing: bool = bool(enable_gig_clearing)
         self.enable_organic_dynamics: bool = bool(enable_organic_dynamics)
+        self.init_merchant_grain_qtrs: float = max(0.0, float(init_merchant_grain_qtrs))
+        self.enable_v60_livestock: bool = bool(enable_v60_livestock)
+        self.enable_v60_heirloom: bool = bool(enable_v60_heirloom)
+        self.enable_v60_cold_chain: bool = bool(enable_v60_cold_chain)
+        self.enable_v60_social_forage: bool = bool(enable_v60_social_forage)
+        self.enable_targeted_food_relief: bool = bool(enable_targeted_food_relief)
+        self.spoil_food_perish_eff: float = SPOIL_FOOD_PERISH
         self._sync_depreciation_rates()
         self.gold_mint_price_cents: int = 20_67
         self.fed_gold_oz: float = 0.0
@@ -766,6 +806,23 @@ class ClosedMacroEconomyV50:
         self.last_salvage_proceeds_cents: int = 0
         self.last_salvage_book_cents: int = 0
         self.last_salvage_recovery_pct: float = 0.0
+
+        # v6.0 Natural Food-Resilience Agro-Ecosystem & Targeted Relief Telemetry
+        self.last_livestock_milk_u: float = 0.0
+        self.last_livestock_slaughter_meat_u: float = 0.0
+        self.last_feed_grain_diverted_u: float = 0.0
+        self.last_wool_rev_cents: int = 0
+        self.last_heirloom_prod_u: float = 0.0
+        self.last_heirloom_sold_u: float = 0.0
+        self.last_heirloom_converted_farms: int = 0
+        self.last_heirloom_remediating_farms: int = 0
+        self.last_foraging_food_u: float = 0.0
+        self.last_foraging_adults_cnt: int = 0
+        self.last_ffw_food_u: float = 0.0
+        self.last_ffw_workers_cnt: int = 0
+        self.last_kin_food_transfers_cnt: int = 0
+        self.last_private_charity_cents: int = 0
+        self.last_targeted_food_relief_cents: int = 0
 
         self.citizens: Dict[str, CitizenV5] = {}
         self.next_hid_seq = 0
@@ -1059,6 +1116,41 @@ class ClosedMacroEconomyV50:
                 )
                 self._create_loan(bank, fid, 5_500_00)
         self.next_fid_seq = fid_idx
+        # v6.0 Initial Commercial Grain Stock, Livestock Herds & Heirloom Gardens (ZERO RNG calls, exact $0.00 SFC!)
+        if self.init_merchant_grain_qtrs > 0.0:
+            fin_init = [f for f in self.firms.values() if f.sector == "FINANCE_BIZ"]
+            if fin_init:
+                init_town_sub_food_u = sum(
+                    0.78 * (1.0 + 0.45 * len(c_s.dependents_qtrs))
+                    for c_s in self.citizens.values()
+                    if c_s.alive
+                )
+                per_fin_grain = (self.init_merchant_grain_qtrs * init_town_sub_food_u) / float(len(fin_init))
+                init_food_p_f = float(SECTOR_INIT_PRICE_CENTS["FOOD"])
+                for f_fin in fin_init:
+                    f_fin.grain_stock = per_fin_grain
+                    f_fin.grain_avg_cost_cents = init_food_p_f
+        if self.enable_v60_livestock:
+            food_init = [f for f in self.firms.values() if f.sector == "FOOD"]
+            if food_init:
+                n_alive_init = sum(1 for c_s in self.citizens.values() if c_s.alive)
+                tot_init_herd = 0.55 * float(n_alive_init)
+                leased_pf_init = self.TOTAL_LAND / float(len(food_init))
+                avg_sq_init = self.average_soil_quality(self.cultivated_land)
+                eff_lands_init = [max(0.25, (f_a.land_owned + leased_pf_init) * avg_sq_init) for f_a in food_init]
+                tot_el_init = max(1e-6, sum(eff_lands_init))
+                for f_a, el_a in zip(food_init, eff_lands_init):
+                    max_h_a = 0.65 * el_a
+                    f_a.livestock_head = min(max_h_a, tot_init_herd * (el_a / tot_el_init))
+        if self.enable_v60_heirloom:
+            init_heir_p = max(1, int(round(1.9 * SECTOR_INIT_PRICE_CENTS["FOOD"])))
+            for f_a in self.firms.values():
+                if f_a.sector == "FOOD":
+                    f_a.heirloom_share = 0.18
+                    f_a.heirloom_converted = False
+                    f_a.heirloom_remediation_qtrs = 0
+                    f_a.heirloom_inv = 0.0
+                    f_a.heirloom_price_cents = init_heir_p
         if self.monetary_regime == "gold_standard":
             self._init_gold_standard_vault()
 
@@ -2515,12 +2607,13 @@ class ClosedMacroEconomyV50:
             scale_norm = RD_FIXED_SCALE_NORM
             f.last_rd_intensity = real_rd_units / scale_norm
             s = f.sector
-            rd_pm = float(getattr(self, "rd_power_mult", 1.0))
-            # Jones (1995) smooth frontier difficulty: prevents explosive runaway while keeping steady century-scale TFP growth
-            if rd_pm == 1.0:
+            rd_sm = float(getattr(self, "rd_speed_mult", 4.0 * float(getattr(self, "rd_power_mult", 0.25))))
+            # Calibrated v6.0 non-rival R&D baseline: rd_speed_mult=1.0 equals legacy rd_power_mult=0.25 (0.0050 base).
+            # Preserves exact IEEE-754 legacy v5.10 parity when rd_speed_mult == 4.0 (legacy rd_power_mult == 1.0).
+            if rd_sm == 4.0:
                 delta_rd = (0.020 * f.last_rd_intensity) / (1.0 + 0.45 * self.intra_frontier[s])
             else:
-                delta_rd = (0.020 * rd_pm * f.last_rd_intensity) / (1.0 + 0.45 * self.intra_frontier[s])
+                delta_rd = (0.0050 * rd_sm * f.last_rd_intensity) / (1.0 + 0.45 * self.intra_frontier[s])
 
         f.intra_know[s] += delta_rd
         if f.intra_know[s] > self.intra_frontier[s]:
@@ -3013,6 +3106,7 @@ class ClosedMacroEconomyV50:
         dec.last_vice_serv_buy_u = 0.0
         dec.last_vice_goods_prov_u = 0.0
         dec.last_vice_serv_prov_u = 0.0
+        dec.last_heirloom_u = 0.0
         dec.dependents_qtrs.clear()
 
     def _graduate_child(self, parent: CitizenV5, school_quality: float) -> CitizenV5:

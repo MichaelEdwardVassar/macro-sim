@@ -543,10 +543,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         food_price_extrapolation: bool = False,
         tax_progressivity: float = 1.0,
         rd_divide_by_capital: bool = False,
-        rd_power_mult: float = 1.0,
+        rd_speed_mult: Optional[float] = None,
+        rd_power_mult: Optional[float] = None,
         use_bea_depreciation: bool = True,
         enable_grain_futures: bool = True,
-        enable_deep_futures: bool = False,
+        enable_deep_futures: bool = True,
         enable_going_concern_ma: bool = True,
         enable_dynamic_banking: bool = True,
         init_banks: Optional[int] = None,
@@ -554,6 +555,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         enable_gig_clearing: bool = True,
         enable_organic_dynamics: bool = True,
         init_adults: int = 1000,
+        init_merchant_grain_qtrs: float = 0.85,
+        enable_v60_livestock: bool = True,
+        enable_v60_heirloom: bool = True,
+        enable_v60_cold_chain: bool = True,
+        enable_v60_social_forage: bool = True,
+        enable_targeted_food_relief: bool = False,
     ) -> None:
         self.rent_price_cents: int = 50_00
         super().__init__(
@@ -578,6 +585,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
             rd_divide_by_capital=rd_divide_by_capital,
+            rd_speed_mult=rd_speed_mult,
             rd_power_mult=rd_power_mult,
             use_bea_depreciation=use_bea_depreciation,
             enable_grain_futures=enable_grain_futures,
@@ -589,6 +597,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             enable_gig_clearing=enable_gig_clearing,
             enable_organic_dynamics=enable_organic_dynamics,
             init_adults=init_adults,
+            init_merchant_grain_qtrs=init_merchant_grain_qtrs,
+            enable_v60_livestock=enable_v60_livestock,
+            enable_v60_heirloom=enable_v60_heirloom,
+            enable_v60_cold_chain=enable_v60_cold_chain,
+            enable_v60_social_forage=enable_v60_social_forage,
+            enable_targeted_food_relief=enable_targeted_food_relief,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -1018,6 +1032,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         for f in self.firms.values():
             phys = int(round(f.structures * p_struct_u + f.machinery * p_mach + f.land_owned * self.land_price_cents))
             inv_v = int(round(f.inventory * f.price_cents + f.grain_stock * p_food))
+            if f.livestock_head > 0.0 or f.heirloom_inv > 0.0:
+                inv_v += int(round(f.livestock_head * p_food * 2.0 + f.heirloom_inv * max(p_food, f.heirloom_price_cents)))
             cash = self.ledger.get(f.fid, "deposit")
             debt = (-self.ledger.get(f.fid, "loan_liab")) + (-self.ledger.get(f.fid, "corp_bond_liab"))
             firm_net += max(0, phys + inv_v + cash - debt)
@@ -1246,6 +1262,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         if f.sector == "FOOD":
                             buyer_f.food_perish_inv += f.food_perish_inv * 0.50
                             buyer_f.food_staple_inv += f.food_staple_inv * 0.50
+                            if f.livestock_head > 0.0:
+                                buyer_f.livestock_head += f.livestock_head * 0.80
+                            if f.heirloom_inv > 0.0:
+                                buyer_f.heirloom_inv += f.heirloom_inv * 0.50
                             buyer_f.sync_food_inv()
                         else:
                             buyer_f.inventory += f.inventory * 0.50
@@ -1254,6 +1274,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         f.land_owned = 0.0
             f.food_perish_inv = 0.0
             f.food_staple_inv = 0.0
+            f.livestock_head = 0.0
+            f.heirloom_inv = 0.0
+            f.heirloom_share = 0.0
+            f.heirloom_converted = False
+            f.heirloom_remediation_qtrs = 0
+            f.heirloom_price_cents = 0
             f.grain_stock = 0.0
             f.grain_avg_cost_cents = 0.0
 
@@ -1326,6 +1352,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 + f.land_owned * self.land_price_cents
                 + f.inventory * f.price_cents
                 + f.grain_stock * p_food
+                + (
+                    f.livestock_head * p_food * 2.0 + f.heirloom_inv * max(p_food, f.heirloom_price_cents)
+                    if (f.livestock_head > 0.0 or f.heirloom_inv > 0.0)
+                    else 0.0
+                )
             )
         )
         avg_ann_rev_10y = (
@@ -1381,6 +1412,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     if f.sector == "FOOD":
                         buyer_gc.food_perish_inv += f.food_perish_inv
                         buyer_gc.food_staple_inv += f.food_staple_inv
+                        if f.livestock_head > 0.0:
+                            buyer_gc.livestock_head += f.livestock_head
+                        if f.heirloom_inv > 0.0:
+                            buyer_gc.heirloom_inv += f.heirloom_inv
                         buyer_gc.sync_food_inv()
                     else:
                         buyer_gc.inventory += f.inventory
@@ -1394,6 +1429,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
                     f.food_perish_inv = 0.0
                     f.food_staple_inv = 0.0
+                    f.livestock_head = 0.0
+                    f.heirloom_inv = 0.0
+                    f.heirloom_share = 0.0
+                    f.heirloom_converted = False
+                    f.heirloom_remediation_qtrs = 0
+                    f.heirloom_price_cents = 0
                     f.grain_stock = 0.0
                     f.grain_avg_cost_cents = 0.0
 
@@ -1490,12 +1531,16 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         rem_land = max(0.0, f.land_owned)
         rem_inv_p = max(0.0, f.food_perish_inv) if f.sector == "FOOD" else 0.0
         rem_inv_s = max(0.0, f.food_staple_inv) if f.sector == "FOOD" else 0.0
+        rem_herd = max(0.0, f.livestock_head) if f.sector == "FOOD" else 0.0
+        rem_heir = max(0.0, f.heirloom_inv) if f.sector == "FOOD" else 0.0
         rem_inv_o = max(0.0, f.inventory) if f.sector != "FOOD" else 0.0
 
         p_mach_auc = max(1, int(round(p_mach * 0.85)))
         p_struct_auc = max(1, int(round(p_struct_u * 0.80)))
         p_land_auc = max(1, int(round(self.land_price_cents * 0.90)))
         p_inv_auc = max(1, int(round(f.price_cents * 0.75)))
+        p_herd_auc = max(1, int(round(p_food * 1.80)))
+        p_heir_auc = max(1, int(round(max(p_food, f.heirloom_price_cents) * 0.70)))
 
         salv_book_tot = int(
             round(
@@ -1503,6 +1548,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 + rem_struct * p_struct_auc
                 + rem_land * p_land_auc
                 + (rem_inv_p + rem_inv_s + rem_inv_o) * p_inv_auc
+                + (rem_herd * p_herd_auc + rem_heir * p_heir_auc if (rem_herd > 0.0 or rem_heir > 0.0) else 0.0)
             )
         )
         salv_proceeds = 0
@@ -1529,6 +1575,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     and rem_inv_o <= 1e-4
                     and rem_inv_p <= 1e-4
                     and rem_inv_s <= 1e-4
+                    and rem_herd <= 1e-4
+                    and rem_heir <= 1e-4
                 ):
                     break
                 p_buf_b = _firm_pay_buf(pb, 1.5)
@@ -1547,6 +1595,17 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         rem_land = f.land_owned
                         avail_pb = max(0, avail_pb - c_l)
                         salv_proceeds += c_l
+                        bought_any = True
+
+                # Livestock herd -> FOOD peers first (conserved on peer farm!)
+                if pb.sector == "FOOD" and rem_herd > 1e-4 and avail_pb >= 10_00:
+                    q_hd = min(rem_herd, avail_pb / float(p_herd_auc))
+                    c_hd = int(round(q_hd * p_herd_auc))
+                    if q_hd > 1e-4 and c_hd > 0 and self._transfer(pb.fid, pb.bank, f.fid, f.bank, c_hd):
+                        pb.livestock_head += q_hd
+                        rem_herd = max(0.0, rem_herd - q_hd)
+                        avail_pb = max(0, avail_pb - c_hd)
+                        salv_proceeds += c_hd
                         bought_any = True
 
                 # Same-sector inventory (preserving 50/50 FOOD split cleanly)
@@ -1571,6 +1630,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                 rem_inv_p = max(0.0, rem_inv_p - q_ip)
                                 avail_pb = max(0, avail_pb - c_ip)
                                 salv_proceeds += c_ip
+                                bought_any = True
+                        if rem_heir > 1e-4 and avail_pb >= 10_00:
+                            q_ih = min(rem_heir, avail_pb / float(p_heir_auc))
+                            c_ih = int(round(q_ih * p_heir_auc))
+                            if q_ih > 1e-4 and c_ih > 0 and self._transfer(pb.fid, pb.bank, f.fid, f.bank, c_ih):
+                                pb.heirloom_inv += q_ih
+                                rem_heir = max(0.0, rem_heir - q_ih)
+                                avail_pb = max(0, avail_pb - c_ih)
+                                salv_proceeds += c_ih
                                 bought_any = True
                     elif rem_inv_o > 1e-4:
                         q_io = min(rem_inv_o, avail_pb / float(p_inv_auc))
@@ -1613,6 +1681,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         f.food_perish_inv = 0.0
         f.food_staple_inv = 0.0
+        f.livestock_head = 0.0
+        f.heirloom_inv = 0.0
+        f.heirloom_share = 0.0
+        f.heirloom_converted = False
+        f.heirloom_remediation_qtrs = 0
+        f.heirloom_price_cents = 0
         f.grain_stock = 0.0
         f.grain_avg_cost_cents = 0.0
 
@@ -1781,6 +1855,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             entrant, (self.public_infra / (1250.0 * self.town_scale)) ** 0.10
         )
         entrant.expected_demand = max(0.5, 0.85 * init_cap_k)
+        if entry_sec == "FOOD":
+            if self.enable_v60_livestock:
+                entrant.livestock_head = 3.0
+            if self.enable_v60_heirloom:
+                entrant.heirloom_share = 0.18
+                entrant.heirloom_price_cents = max(1, int(round(1.9 * ent_p)))
 
         self.firms[new_fid] = entrant
         return entrant, startup_capex
@@ -1934,6 +2014,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         avg_unskilled_w: float,
         police_ratio: float,
         hh_prov_row_map: Dict[str, List[Any]],
+        food_spike_divert: bool = False,
     ) -> Tuple[int, int]:
         """
         Clears toggleable adult-only Hazardous / Vice Luxury Markets (`vice_goods` intoxicants & `vice_services`
@@ -2020,13 +2101,16 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     )
                     res_p_g = max(1_00, int(round(unit_base_goods * pers_mult * cost_wedge * self.rng.uniform(0.97, 1.03))))
                     res_p_s = max(1_00, int(round(unit_base_serv * 1.12 * pers_mult * cost_wedge * self.rng.uniform(0.97, 1.03))))
+                    if food_spike_divert:
+                        # Acute food spike: grain/labor brewing diversion lifts intoxicant supply cost & reduces brewing volume
+                        res_p_g = max(1_00, int(round(res_p_g * 1.25)))
 
                     margin_g = (prev_pg - res_p_g) / max(100.0, float(res_p_g))
                     margin_s = (prev_ps - res_p_s) / max(100.0, float(res_p_s))
                     diff_ms = max(-2.2, min(2.2, 1.6 * (margin_g - margin_s)))
                     share_g = 1.0 / (1.0 + math.exp(-diff_ms))
 
-                    q_deliv_g = 11.5 * (eff_cap * share_g) * deliv_mult
+                    q_deliv_g = 11.5 * (eff_cap * share_g) * deliv_mult * (0.65 if food_spike_divert else 1.0)
                     q_deliv_s = 5.5 * (eff_cap * (1.0 - share_g)) * deliv_mult
                     if q_deliv_g > 1e-4:
                         sup_goods.append((c, q_deliv_g, res_p_g))
@@ -2536,6 +2620,16 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             del self.tax_mult_history[:-8]
 
         self._sync_depreciation_rates()
+        if getattr(self, "enable_v60_cold_chain", False):
+            dur_tech_cc = max(
+                0.0,
+                self.intra_frontier["LUXURY"]
+                + 0.50 * self.intra_frontier["MACHINERY"]
+                + 0.50 * self.pub_cross_base["LUXURY"],
+            )
+            self.spoil_food_perish_eff = max(0.06, SPOIL_FOOD_PERISH / (1.0 + 0.45 * dur_tech_cc))
+        else:
+            self.spoil_food_perish_eff = SPOIL_FOOD_PERISH
         p_food_est = min((f.price_cents for f in self.firms.values() if f.sector == "FOOD"), default=44_00)
         p_tex_est = min((f.price_cents for f in self.firms.values() if f.sector == "TEXTILES"), default=115_00)
         p_con_est = min((f.price_cents for f in self.firms.values() if f.sector == "CONSTRUCTION"), default=2_400_00)
@@ -2652,6 +2746,21 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_vice_goods_u = 0.0
         self.last_vice_serv_u = 0.0
         self.last_mean_vice_ill_q = 0.0
+        self.last_livestock_milk_u = 0.0
+        self.last_livestock_slaughter_meat_u = 0.0
+        self.last_feed_grain_diverted_u = 0.0
+        self.last_wool_rev_cents = 0
+        self.last_heirloom_prod_u = 0.0
+        self.last_heirloom_sold_u = 0.0
+        self.last_heirloom_converted_farms = 0
+        self.last_heirloom_remediating_farms = 0
+        self.last_foraging_food_u = 0.0
+        self.last_foraging_adults_cnt = 0
+        self.last_ffw_food_u = 0.0
+        self.last_ffw_workers_cnt = 0
+        self.last_kin_food_transfers_cnt = 0
+        self.last_private_charity_cents = 0
+        self.last_targeted_food_relief_cents = 0
         start_carry_gross_cents = sum(c.last_gross_cents for c in self.citizens.values() if c.alive)
         self._q_priv_auction_exhausted = False
         self._last_natural_wage_est = natural_wage_est
@@ -3172,6 +3281,23 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     if f.sector == "FINANCE_BIZ" and f.grain_stock > 0.0:
                         self._liquidate_merchant_grain(f, p_food_est)
 
+                    if f.sector == "FOOD" and best_sec != "FOOD" and f.livestock_head > 0.0:
+                        peer_herd_buyers = sorted(
+                            [x for x in self.firms.values() if x.sector == "FOOD" and x.fid != f.fid],
+                            key=lambda x: self.ledger.get(x.fid, "deposit"),
+                            reverse=True,
+                        )
+                        if peer_herd_buyers:
+                            hb = peer_herd_buyers[0]
+                            herd_pay = min(
+                                int(round(f.livestock_head * p_food_est * 1.60)),
+                                max(0, self.ledger.get(hb.fid, "deposit") - 1_500_00) // 3,
+                            )
+                            if herd_pay > 0:
+                                self._transfer(hb.fid, hb.bank, f.fid, f.bank, herd_pay)
+                            hb.livestock_head += f.livestock_head
+                        f.livestock_head = 0.0
+
                     # Clean up any open multi-quarter grain futures referencing a sector-switching firm (exact $0.00 SFC!)
                     if self.open_futures:
                         rem_sw_fut: List[Dict[str, Any]] = []
@@ -3207,6 +3333,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         self.citizens[wid].job_tenure_qtrs = 0
                     f.workers.clear()
                     f.switch_sector(best_sec, self.pub_intra_base, self.pub_cross_base, mkt_price_cents=best_sec_avg_p)
+                    if best_sec == "FOOD":
+                        if self.enable_v60_livestock:
+                            f.livestock_head = 3.0
+                        if self.enable_v60_heirloom:
+                            f.heirloom_share = 0.18
+                            f.heirloom_price_cents = max(1, int(round(1.9 * f.price_cents)))
                     f.stocked_out_last_q = False
 
         # 3. Multi-Sector Guild Apprenticeship & Self-Funded Retraining (Wages across ALL hiring sectors + R&D earnings!)
@@ -3906,10 +4038,31 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 margin_pre = (eff_plan_p - var_u_cost) / max(1.0, eff_plan_p)
                 if margin_pre > 0.18:
                     order_need = max(order_need, f.expected_demand * (1.0 + inv_buf_frac + 0.65 * (margin_pre - 0.18)) - f.inventory)
-                plan_out = min(cap_k, max(0.0, order_need))
-                if eff_plan_p < var_u_cost * 0.88 and f.inventory > f.expected_demand * 0.40:
-                    plan_out *= 0.50
-                need_eff_l = plan_out / max(1e-6, l_prod)
+                if self.enable_v60_heirloom and f.sector == "FOOD" and f.heirloom_share > 0.0:
+                    cap_k_main_4 = (1.0 - f.heirloom_share) * cap_k
+                    plan_out = min(cap_k_main_4, max(0.0, order_need))
+                    if eff_plan_p < var_u_cost * 0.88 and f.inventory > f.expected_demand * 0.40:
+                        plan_out *= 0.50
+                    need_eff_l = plan_out / max(1e-6, l_prod)
+                    cap_k_h_4 = f.heirloom_share * eff_k * SECTOR_CAPITAL_PROD["FOOD"]
+                    need_l_h_4 = cap_k_h_4 / max(1e-6, 0.50 * SECTOR_LABOR_PROD["FOOD"])
+                    heir_p_4 = (
+                        f.price_cents
+                        if (f.heirloom_converted or f.heirloom_remediation_qtrs > 0)
+                        else max(f.price_cents, f.heirloom_price_cents)
+                    )
+                    heir_var_u_4 = q_cost / max(1e-6, 0.50 * SECTOR_LABOR_PROD["FOOD"])
+                    if (
+                        f.heirloom_converted
+                        or f.heirloom_remediation_qtrs > 0
+                        or (f.heirloom_inv < max(3.5, 0.90 * cap_k_h_4) and heir_p_4 >= heir_var_u_4 * 0.80)
+                    ):
+                        need_eff_l += need_l_h_4
+                else:
+                    plan_out = min(cap_k, max(0.0, order_need))
+                    if eff_plan_p < var_u_cost * 0.88 and f.inventory > f.expected_demand * 0.40:
+                        plan_out *= 0.50
+                    need_eff_l = plan_out / max(1e-6, l_prod)
                 if need_eff_l > 0.05 and eff_plan_p >= var_u_cost * 0.82:
                     lt = max(1, int(math.ceil(need_eff_l)))
                 else:
@@ -4110,6 +4263,25 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         fin_firms = [f for f in self.firms.values() if f.sector == "FINANCE_BIZ"]
         infra_mult = (self.public_infra / (1250.0 * self.town_scale)) ** 0.10
 
+        # v6.0 High-Correlation Multi-Farm Weather Shocks (rho = 0.82; ZERO RNG calls when disabled!)
+        farm_weather_mult: Dict[str, float] = {}
+        if self.enable_v60_social_forage and food_firms:
+            z_common_w = self.rng.gauss(0.0, 1.0)
+            rho_w = 0.82
+            idio_w_scale = math.sqrt(1.0 - rho_w * rho_w)
+            sigma_w = 0.12
+            for f_w in sorted(food_firms, key=lambda x: x.fid):
+                z_idio_f = self.rng.gauss(0.0, 1.0)
+                z_f = rho_w * z_common_w + idio_w_scale * z_idio_f
+                farm_weather_mult[f_w.fid] = max(
+                    0.55,
+                    min(1.40, math.exp(sigma_w * z_f - 0.5 * sigma_w * sigma_w)),
+                )
+        pending_heir_out: Dict[str, float] = {}
+        firm_tfp_out_s5: Dict[str, float] = {}
+        firm_cap_k_s5: Dict[str, float] = {}
+        firm_out_main_s5: Dict[str, float] = {}
+
         for f in sorted(self.firms.values(), key=lambda x: {"RAW_MAT": 0, "ENERGY": 1, "FINANCE_BIZ": 2}.get(x.sector, 3)):
             if f.sector == "CONSTRUCTION":
                 eff_tr, eff_un = 0.0, 0.0
@@ -4145,10 +4317,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
             tfp_out = self._firm_tfp_out(f, infra_mult)
             eff_k = self._effective_capital(f, leased_per_farm, avg_soil_q)
-            cap_k = eff_k * SECTOR_CAPITAL_PROD[f.sector] * tfp_out
+            w_mult_f = farm_weather_mult.get(f.fid, 1.0) if f.sector == "FOOD" else 1.0
+            cap_k = eff_k * SECTOR_CAPITAL_PROD[f.sector] * tfp_out * w_mult_f
+            if f.sector == "FOOD":
+                firm_tfp_out_s5[f.fid] = tfp_out
+                firm_cap_k_s5[f.fid] = cap_k
+                firm_out_main_s5[f.fid] = 0.0
 
             if eff_l > 0.0 and cap_k > 0.0:
-                pot_cap_l = eff_l * SECTOR_LABOR_PROD[f.sector] * tfp_out
+                pot_cap_l = eff_l * SECTOR_LABOR_PROD[f.sector] * tfp_out * w_mult_f
                 pot_out = min(pot_cap_l, cap_k)
                 util_scale = max(0.20, min(1.0, pot_out / max(1e-6, cap_k)))
 
@@ -4198,14 +4375,40 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             units_sold[ff.fid] += qf
                             firm_b2b_cost[f.fid] += cf_cost
 
-                cap_l = (eff_l * in_util) * SECTOR_LABOR_PROD[f.sector] * tfp_out
-                out = min(cap_l, cap_k)
-                if f.sector == "FOOD":
+                if self.enable_v60_heirloom and f.sector == "FOOD" and f.heirloom_share > 0.0:
+                    h_sh_f = f.heirloom_share
+                    eff_l_in_f = eff_l * in_util
+                    cap_k_m = (1.0 - h_sh_f) * cap_k
+                    # Heirloom garden: 2x labor cost (0.50x labor prod) and strictly NO FarmTFP (tfp = 1.0!)
+                    cap_k_h = (h_sh_f * eff_k) * SECTOR_CAPITAL_PROD["FOOD"] * 1.0 * w_mult_f
+                    l_prod_m = SECTOR_LABOR_PROD["FOOD"] * tfp_out * w_mult_f
+                    l_prod_h = 0.50 * SECTOR_LABOR_PROD["FOOD"] * 1.0 * w_mult_f
+                    l_need_m = cap_k_m / max(1e-6, l_prod_m)
+                    l_need_h = cap_k_h / max(1e-6, l_prod_h)
+                    tot_l_need = max(1e-6, l_need_m + l_need_h)
+                    if eff_l_in_f >= tot_l_need:
+                        out = cap_k_m
+                        out_h = cap_k_h
+                    else:
+                        l_m = eff_l_in_f * (l_need_m / tot_l_need)
+                        l_h = max(0.0, eff_l_in_f - l_m)
+                        out = min(cap_k_m, l_m * l_prod_m)
+                        out_h = min(cap_k_h, l_h * l_prod_h)
                     f.add_food_production(out)
+                    pending_heir_out[f.fid] = out_h
+                    firm_out_units[f.fid] = out
+                    firm_out_main_s5[f.fid] = out
+                    firm_k_util[f.fid] = min(1.0, (out / max(1e-6, cap_k_m)) if cap_k_m > 1e-6 else 0.0)
                 else:
-                    f.inventory += out
-                firm_out_units[f.fid] = out
-                firm_k_util[f.fid] = min(1.0, out / max(1e-6, cap_k))
+                    cap_l = (eff_l * in_util) * SECTOR_LABOR_PROD[f.sector] * tfp_out * w_mult_f
+                    out = min(cap_l, cap_k)
+                    if f.sector == "FOOD":
+                        f.add_food_production(out)
+                        firm_out_main_s5[f.fid] = out
+                    else:
+                        f.inventory += out
+                    firm_out_units[f.fid] = out
+                    firm_k_util[f.fid] = min(1.0, out / max(1e-6, cap_k))
 
                 if f.sector == "FOOD" and land_owners and tot_ll_land > 1e-4:
                     farm_parcels = f.land_owned + leased_per_farm
@@ -4231,6 +4434,228 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         if total_land_rent_cents > 0 and tot_ll_land > 1e-4:
             self.last_avg_rent_per_parcel_cents = max(1, int(round(total_land_rent_cents / tot_ll_land)))
+
+        # 5A-v6.0 Agro-Ecosystem Post-Harvest Buffers: Heirloom Conversion, Livestock Herds & Seasonal Food-for-Work
+        # (Strictly inactive with ZERO RNG / ZERO ledger calls when respective flags are False!)
+        livestock_scarce_s5 = False
+        ffw_workers_set: set[str] = set()
+        if (self.enable_v60_heirloom or self.enable_v60_livestock or self.enable_v60_social_forage) and food_firms:
+            town_sub_s5 = sum(
+                0.78 * (1.0 + 0.45 * len(c_s.dependents_qtrs))
+                for c_s in self.citizens.values()
+                if c_s.alive
+            )
+            mean_fp_s5 = sum(f_f.price_cents for f_f in food_firms) / float(len(food_firms))
+            cur_rfp_s5 = mean_fp_s5 / max(1.0, float(avg_unskilled_w))
+            bench_rfp_s5 = (
+                sum(self.real_food_price_hist) / len(self.real_food_price_hist)
+                if self.real_food_price_hist
+                else cur_rfp_s5
+            )
+            tot_farm_food_s5 = sum(f_f.inventory for f_f in food_firms)
+            tot_heir_avail_s5 = (
+                sum(pending_heir_out.get(f_f.fid, 0.0) + f_f.heirloom_inv for f_f in food_firms)
+                if self.enable_v60_heirloom
+                else 0.0
+            )
+            est_milk_s5 = (
+                sum(0.18 * f_f.livestock_head for f_f in food_firms)
+                if self.enable_v60_livestock
+                else 0.0
+            )
+            tot_farm_food_incl_s5 = tot_farm_food_s5 + tot_heir_avail_s5 + est_milk_s5
+            farm_shortage_s5 = tot_farm_food_incl_s5 < 1.00 * town_sub_s5
+
+            # 5A-i. Heirloom Gardens: Luxury Heirloom Mode vs. Emergency Conversion (>=1.28x RFP or shortage) vs. 1q Remediation
+            if self.enable_v60_heirloom:
+                heir_short_s5 = (tot_farm_food_s5 + est_milk_s5) < 0.96 * town_sub_s5
+                heir_emerg_s5 = (
+                    ((len(self.real_food_price_hist) >= 3) and (cur_rfp_s5 >= 1.28 * bench_rfp_s5))
+                    or heir_short_s5
+                )
+                heir_norm_s5 = (not heir_short_s5) and (
+                    (len(self.real_food_price_hist) < 3) or (cur_rfp_s5 <= 1.05 * bench_rfp_s5)
+                )
+                for f_h in food_firms:
+                    if f_h.heirloom_share <= 0.0:
+                        continue
+                    out_h = pending_heir_out.get(f_h.fid, 0.0)
+                    if heir_emerg_s5:
+                        f_h.heirloom_converted = True
+                        f_h.heirloom_remediation_qtrs = 0
+                    elif f_h.heirloom_converted and heir_norm_s5:
+                        f_h.heirloom_converted = False
+                        f_h.heirloom_remediation_qtrs = 1
+
+                    if f_h.heirloom_converted:
+                        self.last_heirloom_converted_farms += 1
+                        div_h = out_h + f_h.heirloom_inv
+                        f_h.heirloom_inv = 0.0
+                        if div_h > 0.0:
+                            f_h.food_perish_inv += div_h
+                            f_h.sync_food_inv()
+                        firm_out_units[f_h.fid] = firm_out_units.get(f_h.fid, 0.0) + out_h
+                    elif f_h.heirloom_remediation_qtrs > 0:
+                        self.last_heirloom_remediating_farms += 1
+                        if out_h > 0.0:
+                            f_h.food_perish_inv += out_h
+                            f_h.sync_food_inv()
+                        firm_out_units[f_h.fid] = firm_out_units.get(f_h.fid, 0.0) + out_h
+                        f_h.heirloom_remediation_qtrs = max(0, f_h.heirloom_remediation_qtrs - 1)
+                    else:
+                        if out_h > 0.0:
+                            f_h.heirloom_inv += out_h
+                            self.last_heirloom_prod_u += out_h
+                        firm_out_units[f_h.fid] = firm_out_units.get(f_h.fid, 0.0) + out_h
+
+            # 5A-ii. Livestock Herds: Normal Feed/Breeding/Milk/Wool vs. Drought Feed Diversion & Emergency Slaughter
+            if self.enable_v60_livestock:
+                tot_farm_food_s5 = sum(f_f.inventory for f_f in food_firms)
+                tot_heir_post_s5 = (
+                    sum(f_f.heirloom_inv for f_f in food_firms)
+                    if self.enable_v60_heirloom
+                    else 0.0
+                )
+                farm_shortage_lv = (tot_farm_food_s5 + tot_heir_post_s5 + est_milk_s5) < 1.00 * town_sub_s5
+                livestock_scarce_s5 = (
+                    ((len(self.real_food_price_hist) >= 3) and (cur_rfp_s5 > 1.20 * bench_rfp_s5))
+                    or farm_shortage_lv
+                )
+                due_fut_by_farm: Dict[str, float] = {}
+                for fc_lv in self.open_futures:
+                    if int(fc_lv.get("matures_q", 0)) <= self.quarter:
+                        fid_lv = fc_lv["farm_fid"]
+                        due_fut_by_farm[fid_lv] = due_fut_by_farm.get(fid_lv, 0.0) + float(fc_lv.get("qty_u", 0.0))
+                tex_wool_buyers = sorted(
+                    [tf for tf in self.firms.values() if tf.sector == "TEXTILES" and tf.illiquid_streak == 0],
+                    key=lambda x: self.ledger.get(x.fid, "deposit"),
+                    reverse=True,
+                )
+                p_wool = max(1, int(round(0.85 * p_raw_est)))
+
+                for f_lv in food_firms:
+                    eff_farm_land = max(0.25, (f_lv.land_owned + leased_per_farm) * avg_soil_q)
+                    max_herd = 0.65 * eff_farm_land
+                    due_lv = due_fut_by_farm.get(f_lv.fid, 0.0)
+                    avail_feed_staple = max(0.0, f_lv.food_staple_inv - due_lv)
+                    if not livestock_scarce_s5:
+                        if f_lv.livestock_head < 0.5 and f_lv.food_staple_inv > 2.0:
+                            f_lv.livestock_head = min(max_herd, 1.0)
+                        feed_u = min(0.20 * avail_feed_staple, 0.14 * f_lv.livestock_head)
+                        if feed_u > 1e-4:
+                            f_lv.deduct_food(feed_u, mode="staple")
+                        feed_ratio = (feed_u / max(1e-6, 0.14 * f_lv.livestock_head)) if f_lv.livestock_head > 1e-4 else 0.0
+                        breed_r = 0.04 + 0.03 * min(1.0, feed_ratio)
+                        if f_lv.livestock_head < max_herd:
+                            f_lv.livestock_head = min(max_herd, f_lv.livestock_head * (1.0 + breed_r))
+                        milk_u = 0.18 * f_lv.livestock_head
+                        if milk_u > 0.0:
+                            f_lv.food_perish_inv += milk_u
+                            f_lv.sync_food_inv()
+                            self.last_livestock_milk_u += milk_u
+                            firm_out_units[f_lv.fid] = firm_out_units.get(f_lv.fid, 0.0) + milk_u
+                    else:
+                        saved_feed_u = min(0.20 * avail_feed_staple, 0.14 * f_lv.livestock_head)
+                        self.last_feed_grain_diverted_u += saved_feed_u
+                        nucleus_h = 0.25 * max_herd
+                        excess_h = max(0.0, f_lv.livestock_head - nucleus_h)
+                        rfp_ex_lv = (
+                            max(0.0, (cur_rfp_s5 / max(1e-6, bench_rfp_s5)) - 1.20)
+                            if len(self.real_food_price_hist) >= 3
+                            else 0.0
+                        )
+                        short_ex_lv = max(0.0, (town_sub_s5 - (tot_farm_food_s5 + tot_heir_post_s5 + est_milk_s5)) / max(1.0, town_sub_s5))
+                        slaughter_frac = min(0.30, 0.15 + 0.50 * (rfp_ex_lv + short_ex_lv))
+                        slaughter_head = excess_h * slaughter_frac
+                        if slaughter_head > 1e-4:
+                            f_lv.livestock_head = max(0.0, f_lv.livestock_head - slaughter_head)
+                            meat_u = slaughter_head * 2.4
+                            f_lv.food_perish_inv += meat_u
+                            f_lv.sync_food_inv()
+                            self.last_livestock_slaughter_meat_u += meat_u
+                            firm_out_units[f_lv.fid] = firm_out_units.get(f_lv.fid, 0.0) + meat_u
+                        milk_u = 0.12 * f_lv.livestock_head
+                        if milk_u > 0.0:
+                            f_lv.food_perish_inv += milk_u
+                            f_lv.sync_food_inv()
+                            self.last_livestock_milk_u += milk_u
+                            firm_out_units[f_lv.fid] = firm_out_units.get(f_lv.fid, 0.0) + milk_u
+
+                    wool_u = 0.12 * f_lv.livestock_head
+                    if wool_u > 0.05 and tex_wool_buyers:
+                        for tf_w in tex_wool_buyers:
+                            if wool_u <= 0.05:
+                                break
+                            tf_buf = max(tf_w.unskilled_wage_cents * 3, firm_wages_paid.get(tf_w.fid, 0) * 2)
+                            tf_avail = max(0, self.ledger.get(tf_w.fid, "deposit") - tf_buf) // 4
+                            if tf_avail < p_wool:
+                                continue
+                            q_w = min(wool_u, tf_avail / float(p_wool))
+                            cost_w = int(round(q_w * p_wool))
+                            if q_w > 1e-4 and cost_w > 0 and self._transfer(tf_w.fid, tf_w.bank, f_lv.fid, f_lv.bank, cost_w):
+                                firm_rev[f_lv.fid] = firm_rev.get(f_lv.fid, 0) + cost_w
+                                firm_b2b_cost[tf_w.fid] = firm_b2b_cost.get(tf_w.fid, 0) + cost_w
+                                self.last_wool_rev_cents += cost_w
+                                cloth_add = q_w * 0.55 * tf_w.tfp()
+                                tf_w.inventory += cloth_add
+                                firm_out_units[tf_w.fid] = firm_out_units.get(tf_w.fid, 0.0) + cloth_add
+                                wool_u -= q_w
+
+            # 5A-iii. Flexible Seasonal Harvest Food-for-Work (bypasses cash-in-advance bottlenecks, paid in-kind!)
+            if self.enable_v60_social_forage:
+                tot_farm_food_s5 = sum(f_f.inventory for f_f in food_firms)
+                tot_heir_ffw = sum(f_f.heirloom_inv for f_f in food_firms) if self.enable_v60_heirloom else 0.0
+                ffw_tight_s5 = ((tot_farm_food_s5 + tot_heir_ffw) < 1.02 * town_sub_s5) or (
+                    (len(self.real_food_price_hist) >= 3) and (cur_rfp_s5 >= 1.20 * bench_rfp_s5)
+                )
+                if ffw_tight_s5:
+                    spare_farms = []
+                    for f_ffw in food_firms:
+                        cap_eff_ffw = (
+                            (1.0 - f_ffw.heirloom_share) * firm_cap_k_s5.get(f_ffw.fid, 0.0)
+                            if (self.enable_v60_heirloom and f_ffw.heirloom_share > 0.0)
+                            else firm_cap_k_s5.get(f_ffw.fid, 0.0)
+                        )
+                        sp_k = 0.65 * max(0.0, cap_eff_ffw - firm_out_main_s5.get(f_ffw.fid, 0.0))
+                        if sp_k > 0.25:
+                            spare_farms.append([f_ffw, sp_k])
+                    if spare_farms:
+                        spare_farms.sort(key=lambda item: item[1], reverse=True)
+                        ffw_cands = sorted(
+                            [
+                                c_u for c_u in self.citizens.values()
+                                if c_u.alive
+                                and (not c_u.retired)
+                                and c_u.employed_at is None
+                                and c_u.apprentice_in is None
+                                and c_u.health >= 0.45
+                            ],
+                            key=lambda x: self.ledger.get(x.hid, "deposit"),
+                        )
+                        sf_idx = 0
+                        for c_u in ffw_cands:
+                            while sf_idx < len(spare_farms) and spare_farms[sf_idx][1] <= 0.25:
+                                sf_idx += 1
+                            if sf_idx >= len(spare_farms):
+                                break
+                            f_ffw, sp_k = spare_farms[sf_idx]
+                            w_m_ffw = farm_weather_mult.get(f_ffw.fid, 1.0)
+                            tfp_ffw = firm_tfp_out_s5.get(f_ffw.fid, 1.0)
+                            q_harv = min(sp_k, 0.55 * c_u.health * SECTOR_LABOR_PROD["FOOD"] * tfp_ffw * w_m_ffw)
+                            if q_harv <= 0.05:
+                                continue
+                            fam_eq_u = 1.0 + 0.45 * len(c_u.dependents_qtrs)
+                            w_in_kind = min(q_harv * 0.55, 1.10 * fam_eq_u)
+                            c_u.pantry_staple += 0.50 * w_in_kind
+                            c_u.pantry_perish += 0.50 * w_in_kind
+                            farm_sh_u = max(0.0, q_harv - w_in_kind)
+                            if farm_sh_u > 0.0:
+                                f_ffw.add_food_production(farm_sh_u)
+                                firm_out_units[f_ffw.fid] = firm_out_units.get(f_ffw.fid, 0.0) + farm_sh_u
+                            spare_farms[sf_idx][1] = max(0.0, sp_k - q_harv)
+                            ffw_workers_set.add(c_u.hid)
+                            self.last_ffw_food_u += q_harv
+                            self.last_ffw_workers_cnt += 1
 
         # 5B. Physical Delivery & Final Settlement of Maturing Agricultural Grain Futures (v5.8 Stage 1; exact $0.00 SFC!)
         if self.open_futures:
@@ -4724,7 +5149,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             mf.grain_stock for mf in self.firms.values()
             if mf.sector == "FINANCE_BIZ" and mf.grain_stock > 0.0
         )
-        supply_famine_flag_71 = (tot_farm_food_start + tot_merch_grain_71) < town_sub_food_u
+        tot_heirloom_start_71 = (
+            sum(f_f.heirloom_inv for f_f in self.firms.values() if f_f.sector == "FOOD")
+            if self.enable_v60_heirloom
+            else 0.0
+        )
+        supply_famine_flag_71 = (tot_farm_food_start + tot_heirloom_start_71 + tot_merch_grain_71) < town_sub_food_u
         farm_deficit_ratio_71 = max(0.0, (town_sub_food_u - tot_farm_food_start) / max(1.0, town_sub_food_u))
         merch_depl_71 = max(0.0, 1.0 - tot_merch_grain_71 / max(1.0, 1.5 * town_sub_food_u))
         deep_scarcity_mult_71 = (
@@ -5146,6 +5576,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         live_hids = [k for k, v in self.citizens.items() if v.alive]
         self.rng.shuffle(live_hids)
+        heirloom_pool_7a: List[FirmV5] = []
+        if self.enable_v60_heirloom:
+            for c_rh in self.citizens.values():
+                if c_rh.alive:
+                    c_rh.last_heirloom_u = 0.0
+            heirloom_pool_7a = sorted(
+                [f_h for f_h in self.firms.values() if f_h.sector == "FOOD" and f_h.heirloom_inv > 0.05],
+                key=lambda x: (x.heirloom_price_cents, x.fid),
+            )
         step7_ctx: Dict[str, Tuple[float, float, int, float, float, int, int, int, int, int]] = {}
         for hid in live_hids:
             c = self.citizens[hid]
@@ -5277,6 +5716,49 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 c.pantry_perish = max(0.0, c.pantry_perish - draw_p1)
                 eaten += draw_p1
                 pantry_used_hh += draw_p1
+            # 1B) v6.0 Heirloom Gardens Luxury-Food Shopping: counts 1-for-1 as BOTH nutrition AND a new luxury (+0.015 health)!
+            if (
+                self.enable_v60_heirloom
+                and heirloom_pool_7a
+                and pre_super_cash > 15_00
+                and disp_ratio > 0.20
+                and (not farm_shortage_mkt)
+                and eaten < want_food_tot
+            ):
+                want_heir = min(0.40 * fam_eq * min(1.0, 0.45 * disp_ratio), max(0.0, want_food_tot - eaten))
+                if want_heir > 0.02:
+                    avg_hp_7a = sum(hf.heirloom_price_cents for hf in heirloom_pool_7a) / float(len(heirloom_pool_7a))
+                    cur_dep_h = self.ledger.get(hid, "deposit")
+                    bgt_heir = min(
+                        max(0, cur_dep_h - min_prec_floor),
+                        int(round(want_heir * avg_hp_7a * 1.25)),
+                        int(round(0.25 * pre_super_cash)) + int(round(want_heir * p_food)),
+                    )
+                    got_heir_hh = 0.0
+                    if bgt_heir >= 5_00:
+                        rem_bh = bgt_heir
+                        for hf in heirloom_pool_7a:
+                            if want_heir - got_heir_hh <= 1e-4 or rem_bh <= 0:
+                                break
+                            if hf.heirloom_inv <= 1e-4:
+                                continue
+                            hp_u = max(1, hf.heirloom_price_cents)
+                            avail_ch = min(rem_bh, self.ledger.get(hid, "deposit"))
+                            q_h = min(want_heir - got_heir_hh, hf.heirloom_inv, avail_ch / float(hp_u))
+                            cost_h = int(round(q_h * hp_u))
+                            if q_h > 1e-5 and cost_h > 0 and self._transfer(hid, c.bank, hf.fid, hf.bank, cost_h):
+                                hf.heirloom_inv = max(0.0, hf.heirloom_inv - q_h)
+                                if hf.heirloom_inv < 1e-6:
+                                    hf.heirloom_inv = 0.0
+                                firm_rev[hf.fid] = firm_rev.get(hf.fid, 0) + cost_h
+                                units_sold[hf.fid] = units_sold.get(hf.fid, 0.0) + q_h
+                                rem_bh -= cost_h
+                                got_heir_hh += q_h
+                    if got_heir_hh > 0.0:
+                        eaten += got_heir_hh
+                        c.last_heirloom_u += got_heir_hh
+                        self.last_heirloom_sold_u += got_heir_hh
+                        bgt_food_tot = max(0, bgt_food_tot - int(round(got_heir_hh * p_food)))
             # 2) During food price spikes or bare-shelf farm shortages, stocked households draw on staple pantry instead of crowding market shelves.
             # When food_price_extrapolation=True: conserve staple pantry if expected price growth beats storage carry cost (~4%/qtr),
             # and draw down more readily if food prices are extrapolated to fall next quarter (< -2%/qtr).
@@ -5595,9 +6077,216 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 ces_lu_bgt, ces_ln_bgt, ces_sl_bgt, ces_sf_bgt, ces_shh_bgt,
             )
 
+        # Pass 7A-v6.0 Natural Social & Ecological Food Resilience Buffers (Foraging, Kin Sharing, Charity & Optional Public Relief)
+        # Strictly inactive with ZERO RNG / ZERO ledger calls when respective flags are False!
+        if self.enable_v60_social_forage:
+            # 1) Uncorrelated Wild Commons / Fisheries & Foraging Fallback (diminishing returns)
+            commons_cap = 22.0 * self.town_scale
+            eco_mult_fg = max(0.75, min(1.25, math.exp(0.08 * self.rng.gauss(0.0, 1.0))))
+            foragers_7a: List[CitizenV5] = []
+            runway_fg_thr = int(round(1.5 * natural_wage_cents))
+            for hid_fg in live_hids:
+                c_fg = self.citizens[hid_fg]
+                if not c_fg.alive or c_fg.health < 0.35:
+                    continue
+                if c_fg.nutrition < 0.80:
+                    foragers_7a.append(c_fg)
+                elif (
+                    (not c_fg.retired)
+                    and c_fg.employed_at is None
+                    and c_fg.apprentice_in is None
+                    and c_fg.hid not in ffw_workers_set
+                    and c_fg.nutrition < 0.92
+                ):
+                    fin_fg = (
+                        self.ledger.get(c_fg.hid, "deposit")
+                        + self.ledger.get(c_fg.hid, "tbills")
+                        + self.ledger.get(c_fg.hid, "corp_bonds")
+                    )
+                    if fin_fg < runway_fg_thr:
+                        foragers_7a.append(c_fg)
+            if foragers_7a:
+                y_per_fg = (0.65 * eco_mult_fg) / math.sqrt(1.0 + len(foragers_7a) / max(1.0, commons_cap))
+                for c_fg in foragers_7a:
+                    fam_eq_fg = 1.0 + 0.45 * len(c_fg.dependents_qtrs)
+                    eff_fg = 0.50 if (c_fg.hid in ffw_workers_set or c_fg.employed_at is not None) else 1.0
+                    got_fg = y_per_fg * eff_fg * max(0.45, c_fg.health)
+                    if got_fg > 0.0:
+                        full_nutr_u = 0.94 * fam_eq_fg
+                        new_eaten_fg = c_fg.nutrition * full_nutr_u + got_fg
+                        c_fg.nutrition = min(1.0, new_eaten_fg / full_nutr_u)
+                        if new_eaten_fg > full_nutr_u:
+                            c_fg.pantry_perish += (new_eaten_fg - full_nutr_u)
+                        self.last_foraging_food_u += got_fg
+                        self.last_foraging_adults_cnt += 1
+
+            # 2) Extended-Family (parent_id) Kin Food Sharing + Voluntary Private Charity / Alms
+            needy_kin_7a = [
+                self.citizens[h_n] for h_n in live_hids
+                if self.citizens[h_n].alive and self.citizens[h_n].nutrition < 0.80
+            ]
+            if needy_kin_7a:
+                children_by_p: Dict[str, List[str]] = {}
+                for c_k in self.citizens.values():
+                    if c_k.alive and c_k.parent_id:
+                        children_by_p.setdefault(c_k.parent_id, []).append(c_k.hid)
+                est_em_p_k = max(p_food, max(merchant_ask_cents.values(), default=p_food))
+                kin_cash_thr = int(round(2.5 * natural_wage_cents))
+
+                for nc in needy_kin_7a:
+                    if nc.nutrition >= 0.80:
+                        continue
+                    fam_eq_n = 1.0 + 0.45 * len(nc.dependents_qtrs)
+                    full_n_u = 0.94 * fam_eq_n
+                    need_u_n = max(0.0, 0.82 * full_n_u - nc.nutrition * full_n_u)
+                    kin_ids: List[str] = []
+                    if nc.parent_id and nc.parent_id != nc.hid:
+                        kin_ids.append(nc.parent_id)
+                    for ch_id in children_by_p.get(nc.hid, ()):
+                        if ch_id != nc.hid:
+                            kin_ids.append(ch_id)
+                    if nc.parent_id:
+                        for sib_id in children_by_p.get(nc.parent_id, ()):
+                            if sib_id != nc.hid:
+                                kin_ids.append(sib_id)
+
+                    # 2a) Physical staple pantry sharing from living kin with surplus (> 0.65 * kin_sub)
+                    for kid in kin_ids:
+                        if need_u_n <= 0.01 or nc.nutrition >= 0.80:
+                            break
+                        kc = self.citizens.get(kid)
+                        if kc is None or (not kc.alive) or kc.nutrition < 0.82:
+                            continue
+                        kin_sub = 0.78 * (1.0 + 0.45 * len(kc.dependents_qtrs))
+                        surp_g = max(0.0, kc.pantry_staple - 0.65 * kin_sub)
+                        if surp_g > 0.02:
+                            give_g = min(need_u_n, surp_g)
+                            kc.pantry_staple = max(0.0, kc.pantry_staple - give_g)
+                            new_eat_n = nc.nutrition * full_n_u + give_g
+                            nc.nutrition = min(1.0, new_eat_n / full_n_u)
+                            need_u_n = max(0.0, need_u_n - give_g)
+                            self.last_kin_food_transfers_cnt += 1
+
+                    # 2b) Emergency cash transfer from kin with deposit > 2.5 * natural_wage_cents to buy food immediately
+                    if nc.nutrition < 0.80 and need_u_n > 0.01:
+                        for kid in kin_ids:
+                            if need_u_n <= 0.01 or nc.nutrition >= 0.80:
+                                break
+                            kc = self.citizens.get(kid)
+                            if kc is None or (not kc.alive) or kc.nutrition < 0.85:
+                                continue
+                            ex_kc = max(0, self.ledger.get(kc.hid, "deposit") - kin_cash_thr)
+                            want_kc = int(round(need_u_n * est_em_p_k * 1.12))
+                            give_kc = min(ex_kc, want_kc)
+                            if give_kc >= 1_00 and self._transfer(kc.hid, kc.bank, nc.hid, nc.bank, give_kc):
+                                got_kf = buy_food(nc, need_u_n, give_kc, mode="general", allow_merchants=True, include_tail=True)
+                                if got_kf > 0.0:
+                                    new_eat_n = nc.nutrition * full_n_u + got_kf
+                                    nc.nutrition = min(1.0, new_eat_n / full_n_u)
+                                    need_u_n = max(0.0, need_u_n - got_kf)
+                                self.last_kin_food_transfers_cnt += 1
+
+                # 2c) Voluntary Private Charity / Alms from wealthy citizens (deposit > 8 * natural_wage_cents, <= 1.2% of excess)
+                still_needy_ch = [nc for nc in needy_kin_7a if nc.alive and nc.nutrition < 0.80]
+                has_mkt_food_ch = any(f.inventory > 1e-4 for f in sec_pool["FOOD"]) or any(
+                    mf.sector == "FINANCE_BIZ" and mf.grain_stock > 1e-4 for mf in self.firms.values()
+                )
+                if still_needy_ch and has_mkt_food_ch:
+                    wealth_thr_ch = int(round(8.0 * natural_wage_cents))
+                    donor_offers: List[Tuple[str, float]] = []
+                    donor_caps: Dict[str, int] = {}
+                    for d_c in self.citizens.values():
+                        if not d_c.alive or d_c.nutrition < 0.90:
+                            continue
+                        ex_d = self.ledger.get(d_c.hid, "deposit") - wealth_thr_ch
+                        if ex_d > 100_00:
+                            off_d = int(round(0.012 * ex_d))
+                            if off_d >= 1_00:
+                                donor_offers.append((d_c.hid, float(off_d)))
+                                donor_caps[d_c.hid] = off_d
+                    if donor_offers:
+                        needy_reqs: List[Tuple[str, float]] = []
+                        needy_caps: Dict[str, int] = {}
+                        needy_u_map: Dict[str, Tuple[float, float]] = {}
+                        for nc in still_needy_ch:
+                            fam_eq_n = 1.0 + 0.45 * len(nc.dependents_qtrs)
+                            full_n_u = 0.94 * fam_eq_n
+                            nu_c = max(0.0, 0.82 * full_n_u - nc.nutrition * full_n_u)
+                            need_ch_c = int(round(nu_c * est_em_p_k * 1.12))
+                            if nu_c > 0.01 and need_ch_c >= 1_00:
+                                needy_reqs.append((nc.hid, float(need_ch_c)))
+                                needy_caps[nc.hid] = need_ch_c
+                                needy_u_map[nc.hid] = (nu_c, full_n_u)
+                        tot_don_off = sum(donor_caps.values())
+                        tot_need_ch = sum(needy_caps.values())
+                        charity_pool = min(tot_don_off, tot_need_ch)
+                        if charity_pool >= 1_00 and needy_reqs:
+                            don_sh = self._pro_rata_shares(charity_pool, donor_offers, caps=donor_caps)
+                            rec_sh = self._pro_rata_shares(charity_pool, needy_reqs, caps=needy_caps)
+                            payers_ch = [(h, self.citizens[h].bank, a) for h, a in don_sh]
+                            payees_ch = [(h, self.citizens[h].bank, a) for h, a in rec_sh]
+                            sent_ch = self._match_two_pointer_transfers(payers_ch, payees_ch, credit_citizen_gross=False)
+                            self.last_private_charity_cents += sent_ch
+                            if sent_ch > 0:
+                                ratio_ch = sent_ch / float(charity_pool)
+                                for h_rec, amt_rec in rec_sh:
+                                    rc_n = self.citizens[h_rec]
+                                    nu_c, full_n_u = needy_u_map[h_rec]
+                                    bgt_rec = max(0, int(round(amt_rec * ratio_ch)))
+                                    if bgt_rec > 0:
+                                        got_ch = buy_food(rc_n, nu_c, bgt_rec, mode="general", allow_merchants=True, include_tail=True)
+                                        if got_ch > 0.0:
+                                            rc_n.nutrition = min(1.0, (rc_n.nutrition * full_n_u + got_ch) / full_n_u)
+
+        # Pass 7A-Relief: Toggleable Targeted Means-Tested Public Emergency Food Relief (default OFF; exact $0.00 SFC!)
+        if self.enable_targeted_food_relief:
+            relief_cands = [
+                self.citizens[h_r] for h_r in live_hids
+                if self.citizens[h_r].alive
+                and self.citizens[h_r].nutrition < 0.80
+                and self.ledger.get(h_r, "deposit") < int(round(1.5 * natural_wage_cents))
+            ]
+            has_mkt_food_r = any(f.inventory > 1e-4 for f in sec_pool["FOOD"]) or any(
+                mf.sector == "FINANCE_BIZ" and mf.grain_stock > 1e-4 for mf in self.firms.values()
+            )
+            if relief_cands and has_mkt_food_r:
+                est_em_p_r = max(p_food, max(merchant_ask_cents.values(), default=p_food))
+                vouch_plan: List[Tuple[CitizenV5, float, float, int]] = []
+                tot_vouch_c = 0
+                for rc_r in relief_cands:
+                    fam_eq_r = 1.0 + 0.45 * len(rc_r.dependents_qtrs)
+                    full_r_u = 0.94 * fam_eq_r
+                    short_r_u = max(0.0, 0.82 * full_r_u - rc_r.nutrition * full_r_u)
+                    v_c = int(round(short_r_u * est_em_p_r * 1.12))
+                    if short_r_u > 0.01 and v_c >= 1_00:
+                        vouch_plan.append((rc_r, short_r_u, full_r_u, v_c))
+                        tot_vouch_c += v_c
+                if tot_vouch_c > 0:
+                    v_scale = 1.0
+                    if self.market_clearing_treasury and (not self.fed_backstop):
+                        self._ensure_treasury_tsa(tot_vouch_c, mandatory=True)
+                        avail_tsa_r = max(0, self.ledger.get("Treasury", "tsa_fed"))
+                        if avail_tsa_r < tot_vouch_c:
+                            v_scale = avail_tsa_r / float(tot_vouch_c)
+                    for rc_r, short_r_u, full_r_u, v_c in vouch_plan:
+                        v_eff = int(math.floor(v_c * v_scale)) if v_scale < 1.0 else v_c
+                        if v_eff <= 0:
+                            continue
+                        paid_v = self._gov_pay(rc_r.hid, rc_r.bank, v_eff)
+                        if paid_v > 0:
+                            gov_outlays_cents += paid_v
+                            self.last_targeted_food_relief_cents += paid_v
+                            got_vr = buy_food(rc_r, short_r_u, paid_v, mode="general", allow_merchants=True, include_tail=True)
+                            if got_vr > 0.0:
+                                rc_r.nutrition = min(1.0, (rc_r.nutrition * full_r_u + got_vr) / full_r_u)
+
         # Pass 7B: Toggleable Adult-Only Hazardous / Vice Luxury Markets (2x Legal vs. 5x Illegal Aversion)
         vice_tax_fines_c, vice_crime_inc = self._clear_vice_markets(
-            natural_wage_cents, avg_unskilled_w, police_ratio_now, hh_prov_row_map
+            natural_wage_cents,
+            avg_unskilled_w,
+            police_ratio_now,
+            hh_prov_row_map,
+            food_spike_divert=(self.enable_v60_livestock and livestock_scarce_s5),
         )
         tax_rev_cents += vice_tax_fines_c
 
@@ -5645,7 +6334,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         lux_goods_flow = 0.16 * c_m.luxury_goods_stock + new_dur_m
                         lux_serv_flow = c_m.last_luxury_service_u
                         lux_house_flow = 0.32 * max(0.0, eff_sh_m - 0.90 * fam_eq_m)
-                        lux_per_eq = (lux_goods_flow + lux_serv_flow + lux_house_flow) / fam_eq_m
+                        lux_heir_flow = c_m.last_heirloom_u if self.enable_v60_heirloom else 0.0
+                        lux_per_eq = (lux_goods_flow + lux_serv_flow + lux_house_flow + lux_heir_flow) / fam_eq_m
                         lux_fert_mult = 0.20 + 1.95 * (1.0 - math.exp(-1.55 * lux_per_eq))
                         dimin_desire = 0.72 ** max(0, n_kids_m - 2)
                         p_birth = 0.0175 * lux_fert_mult * c_m.health * age_fert_m * dimin_desire
@@ -5663,7 +6353,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         lux_goods_flow = 0.16 * c_m.luxury_goods_stock + new_dur_m
                         lux_serv_flow = c_m.last_luxury_service_u
                         lux_house_flow = 0.32 * max(0.0, eff_sh_m - 0.90 * fam_eq_m)
-                        lux_per_eq = (lux_goods_flow + lux_serv_flow + lux_house_flow) / fam_eq_m
+                        lux_heir_flow = c_m.last_heirloom_u if self.enable_v60_heirloom else 0.0
+                        lux_per_eq = (lux_goods_flow + lux_serv_flow + lux_house_flow + lux_heir_flow) / fam_eq_m
                         lux_fert_mult = 0.20 + 1.95 * (1.0 - math.exp(-1.55 * lux_per_eq))
                         p_birth = 0.0175 * lux_fert_mult * c_m.health
                         if self.enable_vice_markets:
@@ -5763,7 +6454,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         self.last_vice_med_remissions_cnt += 1
 
             nat_heal = (0.08 + 0.03 * leisure_bonus) * (1.0 if c.nutrition >= 0.80 else 0.30) / (1.0 + 3.0 * c.illness_severity)
-            c.health = max(0.05, min(1.0, c.health - 0.18 * c.illness_severity - vice_health_drag + nat_heal + 0.18 * cure_frac))
+            heir_health_b = (
+                0.015 * min(1.0, c.last_heirloom_u / max(0.05, 0.20 * fam_eq))
+                if (self.enable_v60_heirloom and c.last_heirloom_u > 0.0)
+                else 0.0
+            )
+            c.health = max(0.05, min(1.0, c.health - 0.18 * c.illness_severity - vice_health_drag + nat_heal + 0.18 * cure_frac + heir_health_b))
 
             # Tier 2: Execute CES-Allocated Durable Luxury (Used vs. New), Firm Services & Direct Household Personal Services
             new_dur_lux_u = 0.0
@@ -6865,7 +7561,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         # Unconditional Value-Added Nominal GDP & Sovereign Loss EMA Update (for ALL Treasury modes!)
         tot_tb_liab_now = -self.ledger.get("Treasury", "tbill_liab")
-        gross_out_q_cents = sum(int(round(firm_out_units.get(f.fid, 0.0) * f.price_cents)) for f in self.firms.values())
+        gross_out_q_cents = (
+            sum(int(round(firm_out_units.get(f.fid, 0.0) * f.price_cents)) for f in self.firms.values())
+            + self.last_wool_rev_cents
+        )
         non_rent_b2b_cents = max(0, sum(firm_b2b_cost.values()) - total_land_rent_cents)
         legal_vice_rev_cents = (
             (self.last_vice_goods_rev_cents + self.last_vice_serv_rev_cents)
@@ -7165,7 +7864,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             f.stocked_out_last_q = ending_inv_before_reset < low_inv_thresh
 
             if f.sector == "FOOD":
-                f.spoil_food()
+                f.spoil_food(self.spoil_food_perish_eff)
             elif f.sector == "RAW_MAT":
                 f.inventory *= 0.985
             elif f.sector == "ENERGY":
@@ -7413,6 +8112,27 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             elif ending_inv_before_reset > f.expected_demand * 1.20 or f.illiquid_streak >= 1:
                 f.price_cents = max(1, int(round(f.price_cents * 0.975)))
 
+            # v6.0 Heirloom Garden Market-Clearing Luxury Price Adjustment (2x labor cost, no FarmTFP!)
+            if self.enable_v60_heirloom and f.sector == "FOOD" and f.heirloom_share > 0.0:
+                heir_cost_anchor = max(
+                    int(round(1.60 * f.price_cents)),
+                    int(round(2.0 * f.unskilled_wage_cents / max(1.0, SECTOR_LABOR_PROD["FOOD"]))),
+                )
+                if f.heirloom_price_cents <= 0:
+                    f.heirloom_price_cents = max(heir_cost_anchor, int(round(1.9 * f.price_cents)))
+                elif (not f.heirloom_converted) and f.heirloom_remediation_qtrs == 0:
+                    h_out_f = pending_heir_out.get(f.fid, 0.0)
+                    if h_out_f > 0.05:
+                        if f.heirloom_inv < 0.15 * h_out_f:
+                            f.heirloom_price_cents = max(heir_cost_anchor, int(round(f.heirloom_price_cents * 1.045)) + 1)
+                        elif f.heirloom_inv > 0.55 * h_out_f:
+                            f.heirloom_price_cents = max(
+                                int(round(0.85 * heir_cost_anchor)),
+                                int(round(f.heirloom_price_cents * 0.955)),
+                            )
+                        elif f.heirloom_price_cents < heir_cost_anchor:
+                            f.heirloom_price_cents = int(round(0.75 * f.heirloom_price_cents + 0.25 * heir_cost_anchor))
+
             # Fixed Vacancy- & Margin-Driven Wage Adjustment (tighter/empty pool bids UP faster; no arbitrary clamps!)
             var_u_c = firm_var_unit_cost.get(f.fid, unit_cost_cents)
             margin_room = max(0.0, (f.price_cents - var_u_c) / max(1.0, float(f.price_cents)))
@@ -7610,10 +8330,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         atrophy = min(0.15, 0.022 * sec_rd_excess + 0.65 * sec_rd_vel)
                         c.guild_proficiency = max(0.35, c.guild_proficiency * (1.0 - atrophy))
 
-        # End-of-quarter household pantry spoilage (25%/qtr high-spoilage perishables, 3%/qtr low-spoilage staples)
+        # End-of-quarter household pantry spoilage (dynamic cold-chain perishable spoilage, 3%/qtr low-spoilage staples)
         for c in self.citizens.values():
             if c.alive:
-                c.pantry_perish *= (1.0 - SPOIL_FOOD_PERISH)
+                c.pantry_perish *= (1.0 - self.spoil_food_perish_eff)
                 c.pantry_staple *= (1.0 - SPOIL_FOOD_STAPLE)
                 if c.pantry_perish < 1e-6:
                     c.pantry_perish = 0.0
@@ -8206,10 +8926,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "tax_q5_minus_q1_pp": tax_q5_minus_q1_pp,
             "specialist_work_hours_avg": specialist_work_hours_avg,
             "rd_divide_by_capital": bool(getattr(self, "rd_divide_by_capital", False)),
-            "rd_power_mult": round(float(getattr(self, "rd_power_mult", 1.0)), 4),
+            "rd_speed_mult": round(float(getattr(self, "rd_speed_mult", 1.0)), 4),
+            "rd_power_mult": round(float(getattr(self, "rd_power_mult", 0.25)), 4),
             "use_bea_depreciation": bool(getattr(self, "use_bea_depreciation", True)),
             "enable_grain_futures": bool(getattr(self, "enable_grain_futures", True)),
-            "enable_deep_futures": bool(getattr(self, "enable_deep_futures", False)),
+            "enable_deep_futures": bool(getattr(self, "enable_deep_futures", True)),
             "enable_going_concern_ma": bool(getattr(self, "enable_going_concern_ma", True)),
             "futures_contracts_cnt": int(self.last_futures_contracts_cnt),
             "futures_qty_u": round(self.last_futures_qty_u, 2),
@@ -8248,6 +8969,37 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "gig_crime_incidents": int(self.last_gig_crime_incidents),
             "job_switch_know_transfers_q": int(self.last_job_switch_know_transfers),
             "large_families_4plus_cnt": int(large_families_4plus_cnt),
+            # v6.0 Calibrated R&D + Natural Food-Resilience Agro-Ecosystem & Targeted Relief Telemetry
+            "init_merchant_grain_qtrs": round(float(self.init_merchant_grain_qtrs), 3),
+            "enable_v60_livestock": bool(self.enable_v60_livestock),
+            "enable_v60_heirloom": bool(self.enable_v60_heirloom),
+            "enable_v60_cold_chain": bool(self.enable_v60_cold_chain),
+            "enable_v60_social_forage": bool(self.enable_v60_social_forage),
+            "enable_targeted_food_relief": bool(self.enable_targeted_food_relief),
+            "spoil_food_perish_pct": round(self.spoil_food_perish_eff * 100.0, 2),
+            "livestock_total_head": round(sum(f.livestock_head for f in self.firms.values() if f.sector == "FOOD"), 2),
+            "livestock_milk_u": round(self.last_livestock_milk_u, 2),
+            "livestock_slaughter_meat_u": round(self.last_livestock_slaughter_meat_u, 2),
+            "feed_grain_diverted_u": round(self.last_feed_grain_diverted_u, 2),
+            "wool_rev_k": round(self.last_wool_rev_cents / 100_000.0, 2),
+            "heirloom_food_u": round(self.last_heirloom_sold_u, 2),
+            "heirloom_prod_u": round(self.last_heirloom_prod_u, 2),
+            "heirloom_price_usd": round(
+                (
+                    sum(f.heirloom_price_cents for f in self.firms.values() if f.sector == "FOOD" and f.heirloom_share > 0.0)
+                    / max(1, sum(1 for f in self.firms.values() if f.sector == "FOOD" and f.heirloom_share > 0.0))
+                ) / 100.0,
+                2,
+            ) if self.enable_v60_heirloom else 0.0,
+            "heirloom_converted_farms": int(self.last_heirloom_converted_farms),
+            "heirloom_remediating_farms": int(self.last_heirloom_remediating_farms),
+            "foraging_food_u": round(self.last_foraging_food_u, 2),
+            "foraging_adults_cnt": int(self.last_foraging_adults_cnt),
+            "ffw_food_u": round(self.last_ffw_food_u, 2),
+            "ffw_workers_cnt": int(self.last_ffw_workers_cnt),
+            "kin_food_transfers_cnt": int(self.last_kin_food_transfers_cnt),
+            "private_charity_k": round(self.last_private_charity_cents / 100_000.0, 2),
+            "targeted_food_relief_k": round(self.last_targeted_food_relief_cents / 100_000.0, 2),
         }
         self.history.append(state)
         return state, diag
@@ -8278,8 +9030,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 assert abs(f.inventory - (f.food_perish_inv + f.food_staple_inv)) < 1e-6, (
                     f"FOOD inventory desync on {f.fid}: {f.inventory} != {f.food_perish_inv} + {f.food_staple_inv}"
                 )
+                assert getattr(f, "livestock_head", 0.0) >= -1e-9, f"Negative livestock_head on {f.fid}: {f.livestock_head}!"
+                assert getattr(f, "heirloom_inv", 0.0) >= -1e-9, f"Negative heirloom_inv on {f.fid}: {f.heirloom_inv}!"
+                assert getattr(f, "heirloom_remediation_qtrs", 0) >= 0, f"Negative heirloom_remediation_qtrs on {f.fid}!"
             else:
                 assert f.food_perish_inv == 0.0 and f.food_staple_inv == 0.0, f"Non-FOOD firm {f.fid} holds food split!"
+                assert getattr(f, "livestock_head", 0.0) == 0.0, f"Non-FOOD firm {f.fid} holds livestock_head={f.livestock_head}!"
+                assert getattr(f, "heirloom_inv", 0.0) == 0.0 and getattr(f, "heirloom_share", 0.0) == 0.0, (
+                    f"Non-FOOD firm {f.fid} holds heirloom state!"
+                )
             if f.sector == "FINANCE_BIZ":
                 assert f.grain_stock >= -1e-9, f"Negative grain_stock on {f.fid}!"
             else:

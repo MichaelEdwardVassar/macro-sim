@@ -57,10 +57,11 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         food_price_extrapolation: bool = False,
         tax_progressivity: float = 1.0,
         rd_divide_by_capital: bool = False,
-        rd_power_mult: float = 1.0,
+        rd_speed_mult: Optional[float] = None,
+        rd_power_mult: Optional[float] = None,
         use_bea_depreciation: bool = True,
         enable_grain_futures: bool = True,
-        enable_deep_futures: bool = False,
+        enable_deep_futures: bool = True,
         enable_going_concern_ma: bool = True,
         enable_dynamic_banking: bool = True,
         init_banks: Optional[int] = None,
@@ -68,6 +69,12 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_gig_clearing: bool = True,
         enable_organic_dynamics: bool = True,
         init_adults: int = 1000,
+        init_merchant_grain_qtrs: float = 0.85,
+        enable_v60_livestock: bool = True,
+        enable_v60_heirloom: bool = True,
+        enable_v60_cold_chain: bool = True,
+        enable_v60_social_forage: bool = True,
+        enable_targeted_food_relief: bool = False,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -96,6 +103,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             food_price_extrapolation=food_price_extrapolation,
             tax_progressivity=tax_progressivity,
             rd_divide_by_capital=rd_divide_by_capital,
+            rd_speed_mult=rd_speed_mult,
             rd_power_mult=rd_power_mult,
             use_bea_depreciation=use_bea_depreciation,
             enable_grain_futures=enable_grain_futures,
@@ -107,6 +115,12 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             enable_gig_clearing=enable_gig_clearing,
             enable_organic_dynamics=enable_organic_dynamics,
             init_adults=init_adults,
+            init_merchant_grain_qtrs=init_merchant_grain_qtrs,
+            enable_v60_livestock=enable_v60_livestock,
+            enable_v60_heirloom=enable_v60_heirloom,
+            enable_v60_cold_chain=enable_v60_cold_chain,
+            enable_v60_social_forage=enable_v60_social_forage,
+            enable_targeted_food_relief=enable_targeted_food_relief,
         )
         self.gov_spend_mult = (
             max(0.05, min(4.00, float(init_gov_spend_mult)))
@@ -139,6 +153,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         food_price_extrapolation: Optional[bool] = None,
         tax_progressivity: Optional[float] = None,
         rd_divide_by_capital: Optional[bool] = None,
+        rd_speed_mult: Optional[float] = None,
         rd_power_mult: Optional[float] = None,
         use_bea_depreciation: Optional[bool] = None,
         enable_grain_futures: Optional[bool] = None,
@@ -148,6 +163,11 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_smooth_fiscal_school: Optional[bool] = None,
         enable_gig_clearing: Optional[bool] = None,
         enable_organic_dynamics: Optional[bool] = None,
+        enable_v60_livestock: Optional[bool] = None,
+        enable_v60_heirloom: Optional[bool] = None,
+        enable_v60_cold_chain: Optional[bool] = None,
+        enable_v60_social_forage: Optional[bool] = None,
+        enable_targeted_food_relief: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -195,8 +215,12 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.tax_progressivity = max(-0.5, min(2.5, float(tax_progressivity)))
         if rd_divide_by_capital is not None:
             self.rd_divide_by_capital = bool(rd_divide_by_capital)
-        if rd_power_mult is not None:
+        if rd_speed_mult is not None:
+            self.rd_speed_mult = max(0.0, min(6.0, float(rd_speed_mult)))
+            self.rd_power_mult = self.rd_speed_mult / 4.0
+        elif rd_power_mult is not None:
             self.rd_power_mult = max(0.0, min(3.0, float(rd_power_mult)))
+            self.rd_speed_mult = 4.0 * self.rd_power_mult
         if use_bea_depreciation is not None:
             self.use_bea_depreciation = bool(use_bea_depreciation)
             self._sync_depreciation_rates()
@@ -212,6 +236,16 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.enable_gig_clearing = bool(enable_gig_clearing)
         if enable_organic_dynamics is not None:
             self.enable_organic_dynamics = bool(enable_organic_dynamics)
+        if enable_v60_livestock is not None:
+            self.enable_v60_livestock = bool(enable_v60_livestock)
+        if enable_v60_heirloom is not None:
+            self.enable_v60_heirloom = bool(enable_v60_heirloom)
+        if enable_v60_cold_chain is not None:
+            self.enable_v60_cold_chain = bool(enable_v60_cold_chain)
+        if enable_v60_social_forage is not None:
+            self.enable_v60_social_forage = bool(enable_v60_social_forage)
+        if enable_targeted_food_relief is not None:
+            self.enable_targeted_food_relief = bool(enable_targeted_food_relief)
         if any(
             v is not None
             for v in (
@@ -688,16 +722,58 @@ def main() -> None:
         help="Enable pre-harvest agricultural grain futures contracting & 50%% working-capital advances (default: True)",
     )
     parser.add_argument(
+        "--rd-speed-mult",
+        type=float,
+        default=None,
+        help="Calibrated v6.0 R&D speed multiplier (default: 1.0 = old 25%% power; presets: 0.5, 1.0, 1.5, 2.0)",
+    )
+    parser.add_argument(
         "--rd-power-mult",
         type=float,
-        default=1.0,
-        help="Non-rival R&D power multiplier when rd_divide_by_capital=False (default: 1.0; e.g. 0.25, 0.50, 0.75, 1.00)",
+        default=None,
+        help="Legacy non-rival R&D power multiplier (maps to rd_speed_mult = 4 * rd_power_mult if --rd-speed-mult omitted)",
     )
     parser.add_argument(
         "--enable-deep-futures",
         action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable upgraded 'Joseph-in-Egypt' deep multi-quarter (1-4q) uncapped scarcity grain futures & 3q leveraged warehouses (default: True)",
+    )
+    parser.add_argument(
+        "--init-merchant-grain-qtrs",
+        type=float,
+        default=0.85,
+        help="Initial commercial merchant warehouse grain cover at t=0 in quarters of subsistence (default: 0.85; 0.0 legacy)",
+    )
+    parser.add_argument(
+        "--enable-v60-livestock",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable v6.0 livestock herds, milk/wool, feed-grain & vice-brewing diversion, and emergency slaughter (default: True)",
+    )
+    parser.add_argument(
+        "--enable-v60-heirloom",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable v6.0 heirloom gardens (2x labor, no FarmTFP, dual luxury+food+health, emergency conversion & 1q remediation; default: True)",
+    )
+    parser.add_argument(
+        "--enable-v60-cold-chain",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable v6.0 consumer-durables R&D cold-chain perishable spoilage decline (25%% -> ~10%%, floor 6%%; default: True)",
+    )
+    parser.add_argument(
+        "--enable-v60-social-forage",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable v6.0 correlated farm weather shocks (rho=0.82), seasonal food-for-work, wild foraging & kin/charity sharing (default: True)",
+    )
+    parser.add_argument(
+        "--enable-targeted-food-relief",
+        action=argparse.BooleanOptionalAction,
         default=False,
-        help="Enable upgraded 'Joseph-in-Egypt' deep multi-quarter (1-4q) uncapped scarcity grain futures & 3q leveraged warehouses (default: False)",
+        help="Enable optional means-tested public emergency food relief vouchers out of Treasury TSA (default: False)",
     )
     parser.add_argument(
         "--enable-going-concern-ma",
@@ -782,7 +858,8 @@ def main() -> None:
         food_price_extrapolation=bool(args.food_price_extrapolation),
         tax_progressivity=float(args.tax_progressivity),
         rd_divide_by_capital=bool(args.rd_divide_by_capital),
-        rd_power_mult=float(args.rd_power_mult),
+        rd_speed_mult=args.rd_speed_mult,
+        rd_power_mult=args.rd_power_mult,
         use_bea_depreciation=bool(args.use_bea_depreciation),
         enable_grain_futures=bool(args.enable_grain_futures),
         enable_deep_futures=bool(args.enable_deep_futures),
@@ -793,6 +870,12 @@ def main() -> None:
         enable_gig_clearing=bool(args.enable_gig_clearing),
         enable_organic_dynamics=bool(args.enable_organic_dynamics),
         init_adults=int(args.init_adults),
+        init_merchant_grain_qtrs=float(args.init_merchant_grain_qtrs),
+        enable_v60_livestock=bool(args.enable_v60_livestock),
+        enable_v60_heirloom=bool(args.enable_v60_heirloom),
+        enable_v60_cold_chain=bool(args.enable_v60_cold_chain),
+        enable_v60_social_forage=bool(args.enable_v60_social_forage),
+        enable_targeted_food_relief=bool(args.enable_targeted_food_relief),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:
