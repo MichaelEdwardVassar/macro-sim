@@ -69,6 +69,40 @@ class ReportMeta:
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
     ReportMeta(
+        filename="exp12_rent_evasion_flat_tax.html",
+        short_label="Exp 12: Rent Tax Evasion vs. Flat Tax",
+        title="Experiment 12 — Landlord Rent Tax Evasion vs. Source-Withheld Flat Tax (Clean v6.0, No Omniscient Charity)",
+        category="Tax Compliance & Evasion",
+        accent="red",
+        scale="27 paired century worlds (10,800q) · 343.1M zero-sum tx · 0 crashes · $0.00 drift · $0.00k private charity",
+        commit="a58d336",
+        runner="run_rent_evasion_experiment.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-citizens-consumption",
+        finding=(
+            "9-cell paired century study (NGDP Level 4%, RRR 10%, 4 Dynamic Banks, R&D 1.0×, halved cold-chain "
+            "0.225 / 12% floor, 100% off-the-books P2P services & illegal vice, omniscient private charity REMOVED "
+            "with private_charity_k == $0.00k everywhere while extended-family kin sharing stays intact) comparing "
+            "endogenous tenant-landlord cash-under-the-table rent tax evasion (enable_rent_tax_evasion) across "
+            "35% Flat/Std/Steep & 55% Flat/Steep brackets: (1) Evasion scales steeply with marginal tax brackets—"
+            "42.3% evaded at 35% Flat (23.0% mg, p<0.0001***, cutting Tax/GDP −2.43pp p=0.0033*** and turning "
+            "Q5−Q1 slightly regressive −0.08pp p=0.0019***), 61.0% at 35% Std (Mean TFP −0.61× p=0.042**, Avg Gini "
+            "+0.030 p=0.012**), 70.6% at 35% Steep ($1,539k tax lost vs $452k audit fines, $287k tenant cash "
+            "discounts, slashing Real UBI −$46.6 p=0.0034***, lifting Top-1% +7.01pp p=0.043**, dragging Mean TFP "
+            "−2.60× p=0.087*, MedTFP −0.83× p=0.073*, EssGDP −$1,766 p=0.084*), and 85.6% at 55% Steep (cutting "
+            "Tax/GDP −8.09pp p=0.032**, $652k lost vs $209k fines, 10.7% tenant discount share). (2) Horse Race: "
+            "At 35% tax, Source-Withheld Flat (R4) decisively beats Cheated Steep (R3) on Mean TFP (+1.28×, "
+            "p=0.0007***), MedTFP (+0.46×, p=0.053*), Period LE (+6.1y, 100.4y vs 94.3y, p=0.053*), Essentials GDP "
+            "(+$3,596, p=0.073*), and Year-100 equality (Gini 0.403 vs 0.472, Top-1% 15.4% vs 21.6%), and beats "
+            "Cheated Std (R1) on Essentials GDP (+$2,695, p=0.024**) & Rent (−$66/yr, p=0.028**)—at the cost of "
+            "−10.09pp lower Tax/GDP (p=0.008***) & 329% PubDebt/GDP. At 55% tax, Cheated Steep (R7) still beats "
+            "55% Flat Honest (R8) on Tax/GDP (+15.79pp, p=0.027**), debt-free UBI (+$80.9, p=0.058*), Avg Gini "
+            "(−0.060, p=0.061*), LE (99.2y vs 92.4y), and souls (4,853 vs 4,177) because non-rent top-bracket "
+            "revenue stays large while 55% Flat taxes Q1 at 36.2% (+12.85pp, p=0.032**). (3) Clean v6.0 famine "
+            "resilience holds without omniscient charity: 0.0q Y1–20 famines in 8/9 cells and 4.6q century mean."
+        ),
+    ),
+    ReportMeta(
         filename="exp11_v60_famine_resilience.html",
         short_label="Exp 11: v6.0 Food Resilience",
         title="Experiment 11 — v6.0 Food Resilience Ecosystem & Calibrated R&D (0.5× / 1.0× / 2.0×)",
@@ -584,8 +618,8 @@ CHAPTERS: List[ChapterDef] = [
     ChapterDef(
         chapter_id="ch10-ngdp-gold-hub",
         number=10,
-        title="Experiments 4–11: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity, Stage 1–2 Realism, Deep Futures & v6.0 Food Resilience",
-        short_title="10. Exp 4–11: NGDP, v5.9 & v6.0",
+        title="Experiments 4–12: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity, Realism, v6.0 Food Resilience & Rent Tax Evasion",
+        short_title="10. Exp 4–12: NGDP, v6.0 & Evasion",
         start_step=1187,
         end_step=999999,
         summary=(
@@ -598,13 +632,15 @@ CHAPTERS: List[ChapterDef] = [
             "the v5.9 Stage 2 upgrades (Dynamic Multi-Bank Entry/P&A Exit, Smooth Concave Schooling & Uncapped Fiscal, "
             "Walrasian Gig Clearing & Skill Scarring, Smooth CapEx / Biological Fertility / Job-Switch Diffusion, and "
             "3,000-adult scaling), v6.0 calibrated R&D speed (rd_speed_mult=1.0 default = legacy 25% power), permanent "
-            "built-in Deep Uncapped Multi-Quarter Grain Futures, the complete v6.0 natural food-resilience agro-ecosystem "
-            "(0.85q initial grain stock, Livestock Buffer, Heirloom Gardens, Cold-Chain Spoilage, ρ=0.82 correlated shocks, "
-            "Seasonal Food-for-Work, Wild Foraging, Kin/Charity & optional Targeted Food Relief), and the interactive "
-            "64-term glossary; running Exp 4–11 (250 century worlds); and publishing this 17-report GitHub Pages Hub."
+            "built-in Deep Uncapped Multi-Quarter Grain Futures, the clean v6.0 natural food-resilience agro-ecosystem "
+            "(0.85q initial grain stock, Livestock Buffer, Heirloom Gardens, halved-slope Cold-Chain Spoilage, ρ=0.82 "
+            "correlated shocks, Seasonal Food-for-Work, Wild Foraging, Extended-Family Kin Sharing with omniscient "
+            "private charity removed & optional Modern State Targeted Food Relief), 100% off-the-books P2P services, "
+            "endogenous tenant-landlord Rent Tax Evasion (enable_rent_tax_evasion), and the interactive 65-term "
+            "glossary; running Exp 4–12 (277 century worlds); and publishing this 18-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9", "ece0b50", "45d2176"],
-        reports=["exp11_v60_famine_resilience.html", "exp10_rd_futures_century.html", "exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9", "ece0b50", "45d2176", "b7d1522", "58038a5", "a58d336"],
+        reports=["exp12_rent_evasion_flat_tax.html", "exp11_v60_famine_resilience.html", "exp10_rd_futures_century.html", "exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
         rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Dynamic Multi-Banking & FDIC", "sec-banks-ior-fdic"), ("Firms, v6.0 Agro-Ecosystem & Deep Futures", "sec-firms-production"), ("Illness Aging & Bio Fertility", "sec-citizens-demographics"), ("Tax Progressivity & Gig Clearing", "sec-citizens-consumption")],
     ),
 ]
@@ -650,6 +686,8 @@ def get_tracked_files() -> set[str]:
             "build_exp10_html.py",
             "run_v60_famine_resilience_experiment.py",
             "build_exp11_html.py",
+            "run_rent_evasion_experiment.py",
+            "build_exp12_html.py",
             "build_dataset_v51.py",
             "eval_v51_benchmarks.py",
             "eval_v51_rollout_80q.py",
@@ -672,6 +710,8 @@ def get_tracked_files() -> set[str]:
             "results/exp10_rd_futures_century.html",
             "results/exp11_v60_famine_resilience.json",
             "results/exp11_v60_famine_resilience.html",
+            "results/exp12_rent_evasion_flat_tax.json",
+            "results/exp12_rent_evasion_flat_tax.html",
         }
 
 
@@ -1127,7 +1167,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     items_html.append(
         '<button type="button" class="nav-link nav-gloss" '
         'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
-        'title="Open interactive 64-term economics glossary">Glossary</button>'
+        'title="Open interactive 65-term economics glossary">Glossary</button>'
     )
     items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
@@ -1189,7 +1229,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
-    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 64-term economics glossary">Glossary</button>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 65-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -1997,7 +2037,7 @@ GLOSSARY_CSS = """/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Scop
 
 
 def build_glossary_terms() -> List[Dict[str, Any]]:
-    """Builds the curated 64-term glossary with dynamically resolved HEAD GitHub source line anchors."""
+    """Builds the curated 65-term glossary with dynamically resolved HEAD GitHub source line anchors."""
     report_labels = {r.filename: r.short_label for r in REPORTS}
     chapter_labels = {c.chapter_id: f"Ch. {c.number}: {c.short_title}" for c in CHAPTERS}
 
@@ -3576,9 +3616,9 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "full": "Sen Entitlement (Affordability) Famine vs. Physical Food-Supply Famine",
             "category": "Demographics",
             "short": "Separates quarters where average town nutrition falls below 0.85 into physical Supply Famines (total farm + warehouse food < town subsistence) versus Sen Entitlement Famines (adequate physical food exists in town, but prices or low liquidity block households from buying it).",
-            "plain": "Amartya Sen (1981) famously showed that famines can happen even when warehouses hold enough grain—if sudden price spikes or collapsed wages strip poor households of purchasing power ('entitlement failure'). Tracking Supply Famines and Entitlement Famines separately lets Macro-Sim test whether removing price caps on grain merchants creates affordability famines and how private kin/charity, seasonal food-for-work, wild foraging, and optional targeted relief close every remaining gap.",
+            "plain": "Amartya Sen (1981) famously showed that famines can happen even when warehouses hold enough grain—if sudden price spikes or collapsed wages strip poor households of purchasing power ('entitlement failure'). Tracking Supply Famines and Entitlement Famines separately lets Macro-Sim test whether removing price caps on grain merchants creates affordability famines and how extended-family kin sharing, seasonal food-for-work, wild foraging, and optional targeted relief close every remaining gap.",
             "intuition": "A Supply Famine means the granary is genuinely empty; an Entitlement Famine means grain is sitting on the shelf, but families cannot afford the asking price.",
-            "model_rule": "Pure read-only quarterly diagnostic (zero behavioral impact when logged). At the start of Step 7.1 shopping, supply_famine_flag = (total_farm_food_avail + total_merchant_grain) < town_sub_food_u. After Step 7.1 nutrition accounting (and v6.0 foraging, kin sharing, private charity, and optional targeted relief), entitlement_famine_flag = (mean_nutrition < 0.85) and (not supply_famine_flag).",
+            "model_rule": "Pure read-only quarterly diagnostic (zero behavioral impact when logged). At the start of Step 7.1 shopping, supply_famine_flag = (total_farm_food_avail + total_merchant_grain) < town_sub_food_u. After Step 7.1 nutrition accounting (and v6.0 foraging, extended-family kin sharing, and optional targeted relief), entitlement_famine_flag = (mean_nutrition < 0.85) and (not supply_famine_flag).",
             "formula": "SupplyFam = (FarmFood + MerchGrain < TownSub)   |   EntitlementFam = (MeanNutr < 0.85) ∧ ¬SupplyFam",
             "identifiers": ["entitlement_famine_flag", "supply_famine_flag", "mean_nutrition", "town_sub_food_u"],
             "rules_anchor": "sec-firms-production",
@@ -3682,28 +3722,28 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
         {
             "id": "Wild Foraging",
             "abbr": "Wild Foraging",
-            "matches": ["Wild Foraging", "Foraging Commons", "Food-for-Work", "Kin Sharing", "Private Charity", "enable_v60_social_forage", "foraging_food_u", "ffw_food_u", "kin_food_transfers_cnt"],
+            "matches": ["Wild Foraging", "Foraging Commons", "Food-for-Work", "Kin Sharing", "enable_v60_social_forage", "foraging_food_u", "ffw_food_u", "kin_food_transfers_cnt"],
             "ci": False,
-            "full": "High-Correlation (ρ=0.82) Shocks, Wild Foraging Commons, Seasonal Food-for-Work & Kin/Private Charity (v6.0)",
+            "full": "High-Correlation (ρ=0.82) Shocks, Wild Foraging Commons, Seasonal Food-for-Work & Extended-Family Kin Sharing (v6.0)",
             "category": "Demographics",
-            "short": "Decentralized ecological & social resilience stack (enable_v60_social_forage=True default): combines ρ=0.82 correlated farm weather shocks with in-kind seasonal harvest Food-for-Work, diminishing-returns wild fisheries/foraging commons, extended-family (parent_id) kin grain/cash transfers, and voluntary private charity/alms.",
-            "plain": "Even before modern welfare states, real towns did not sit passively and starve when cash markets froze. Unemployed workers took seasonal harvest shifts paid directly in food (bypassing cash-in-advance bottlenecks); distressed families fished or foraged an uncorrelated wild commons (inefficient in boom times, life-saving in droughts); parents, adult children, and siblings shared pantry grain or emergency cash; and wealthy neighbors donated modest voluntary alms to prevent acute starvation—all operating under realistic ρ=0.82 regional farm weather shocks.",
-            "intuition": "Decentralized physical & social coping mechanisms eliminate cash-constraint and acute-tail famines organically—without printing money or forcing rigid central control.",
-            "model_rule": "Active when enable_v60_social_forage=True (default ON in v6.0; False for bit-exact v5.10 parity). (1) Farm harvests draw ρ=0.82 correlated weather shocks z_f = 0.82·z_common + sqrt(1−0.82²)·z_idio_f. (2) During tight food quarters (>=1.20× RFP or shortage), FOOD firms with spare capacity accept unemployed adults for in-kind harvest Food-for-Work paid directly into household pantries. (3) Unemployed low-runway (<1.5q) or residual malnourished (<0.80 nutrition) adults forage an uncorrelated diminishing-returns commons: yield = 0.65 / sqrt(1 + n_foragers / commons_cap). (4) Before Step 7 mortality checks, living parents, adult children, and siblings share surplus pantry_staple or transfer emergency food cash (_transfer), followed by voluntary private charity (<=1.2% of excess deposits above 8× natural wage). Exact $0.00 SFC drift.",
-            "formula": "z_f = 0.82·z_c + 0.572·z_i   |   Forage = 0.65 / √(1 + n / cap)   |   Kin Pantry/Cash + Voluntary Alms ≤ 1.2%",
-            "identifiers": ["enable_v60_social_forage", "foraging_food_u", "ffw_food_u", "kin_food_transfers_cnt", "private_charity_k"],
+            "short": "Decentralized ecological & social resilience stack (enable_v60_social_forage=True default): combines ρ=0.82 correlated farm weather shocks with in-kind seasonal harvest Food-for-Work, diminishing-returns wild fisheries/foraging commons, and extended-family (parent_id) kin grain/cash transfers (omniscient stranger charity removed).",
+            "plain": "Even before modern welfare states, real towns did not sit passively and starve when cash markets froze. Unemployed workers took seasonal harvest shifts paid directly in food (bypassing cash-in-advance bottlenecks); distressed families fished or foraged an uncorrelated wild commons (inefficient in boom times, life-saving in droughts); and living parents, adult children, and siblings shared pantry grain or emergency cash via parent_id family ties—all operating under realistic ρ=0.82 regional farm weather shocks without requiring omniscient wealthy strangers to see every hungry household.",
+            "intuition": "Decentralized physical & extended-family coping mechanisms eliminate cash-constraint and acute-tail famines organically—without printing money, omniscient charity, or rigid central control.",
+            "model_rule": "Active when enable_v60_social_forage=True (default ON in v6.0; False for bit-exact v5.10 parity). (1) Farm harvests draw ρ=0.82 correlated weather shocks z_f = 0.82·z_common + sqrt(1−0.82²)·z_idio_f. (2) During tight food quarters (>=1.20× RFP or shortage), FOOD firms with spare capacity accept unemployed adults for in-kind harvest Food-for-Work paid directly into household pantries. (3) Unemployed low-runway (<1.5q) or residual malnourished (<0.80 nutrition) adults forage an uncorrelated diminishing-returns commons: yield = 0.65 / sqrt(1 + n_foragers / commons_cap). (4) Before Step 7 mortality checks, living parents, adult children, and siblings share surplus pantry_staple or transfer emergency food cash (_transfer). Omniscient stranger private charity has been removed (private_charity_k == 0.0). Exact $0.00 SFC drift.",
+            "formula": "z_f = 0.82·z_c + 0.572·z_i   |   Forage = 0.65 / √(1 + n / cap)   |   Extended-Family (parent_id) Kin Pantry/Cash",
+            "identifiers": ["enable_v60_social_forage", "foraging_food_u", "ffw_food_u", "kin_food_transfers_cnt"],
             "rules_anchor": "sec-firms-production",
-            "rules_label": "Foraging Commons, Seasonal Food-for-Work & Kin/Charity",
+            "rules_label": "Foraging Commons, Seasonal Food-for-Work & Extended-Family Kin Sharing",
             "sources": [
                 src("clean_sfc_v5_3.py", r"# 5A-iii\. Flexible Seasonal Harvest Food-for-Work", "Step 5A-iii: In-Kind Seasonal Food-for-Work"),
-                src("clean_sfc_v5_3.py", r"# Pass 7A-v6\.0 Natural Social & Ecological Food Resilience Buffers", "Step 7A-v6.0: Wild Foraging, Kin Sharing & Charity"),
+                src("clean_sfc_v5_3.py", r"# Pass 7A-v6\.0 Natural Social & Ecological Food Resilience Buffers", "Step 7A-v6.0: Wild Foraging & Extended-Family Kin Sharing"),
                 src("explorer_v53.py", r"v60SocialForageToggle", "Explorer Kin / Forage / FFW Toggle"),
             ],
             "findings": [
-                "Experiment 11 (24 century worlds): Alone with 0.85q initial grain stock (V3), this decentralized social/foraging stack is the single largest famine killer—slashing total famines −91.3% (34.3→3.0q, p=0.0643*), eliminating Decade 1–2 famines (19.3→0.0q, p=0.0293**) and entitlement famines (8.3→0.0q, p=0.0741*), lifting souls +1,435 (3,792→5,226), and cutting bank failures −50% (9.3→4.7) via 79,169u FFW, 1,429u foraging, and 2,986 kin transfers.",
-                "In full v6.0 (V4), delivers 92,098u FFW, 1,586u wild foraging, 5,129 kin food/cash transfers, and $4.6k private charity across 100 years—decoupling an episodic Y33–35 banking crisis completely from starvation.",
+                "Experiment 11 (24 century worlds): Alone with 0.85q initial grain stock (V3), this decentralized social/foraging stack is the single largest famine killer—slashing total famines −91.3% (34.3→3.0q, p=0.0643*), eliminating Decade 1–2 famines (19.3→0.0q, p=0.0293**) and entitlement famines (8.3→0.0q, p=0.0741*), lifting souls +1,435 (3,792→5,226), and cutting bank failures −50% (9.3→4.7).",
+                "Experiment 12 (27 century worlds, omniscient private charity completely stripped out, private_charity_k == $0.00k everywhere): Extended-family kin sharing (958–12,787 transfers/century) plus wild foraging, FFW, and v6.0 natural buffers still hold Decade 1–2 famines at 0.0q in 8 of 9 tax cells and keep century famines to just 4.6q mean across all 27 worlds.",
             ],
-            "reports": [rep("exp11_v60_famine_resilience.html"), rep("macro_explorer_v53.html")],
+            "reports": [rep("exp12_rent_evasion_flat_tax.html"), rep("exp11_v60_famine_resilience.html"), rep("macro_explorer_v53.html")],
             "chapters": [ch("ch05-malthus-grain"), ch("ch10-ngdp-gold-hub")],
             "related": ["Entitlement Famine", "Targeted Food Relief", "Livestock Buffer", "Deep Grain Futures", "SFC"],
         },
@@ -3714,10 +3754,10 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "ci": False,
             "full": "Optional Means-Tested Public Emergency Food Vouchers (enable_targeted_food_relief, Default OFF)",
             "category": "Fiscal Policy",
-            "short": "A toggleable fiscal safety net (enable_targeted_food_relief, default OFF) where Treasury pays means-tested emergency food vouchers strictly to households STILL below 0.80 nutrition after markets, kin sharing, foraging, and private charity—funded cleanly out of Treasury TSA under hard-budget rules ($0.00 SFC).",
-            "plain": "Grouped under Modern State Features (Default: Off) — policies requiring standing state bureaucracies or individual-need reporting/surveillance. Macro-Sim keeps Targeted Food Relief OFF by default so researchers can first see how far pure decentralized market, biological, and private social buffers go on their own (cutting famines −84.5% to 5.3q/century). Turning it ON tests the marginal fiscal cost and impact of a strictly last-resort, means-tested public food voucher aimed solely at households who still fall short of subsistence after every private mechanism has run.",
-            "intuition": "Because natural/private buffers already handle ~85% of the crisis load, a strictly means-tested last-resort food voucher costs a tiny fraction of GDP yet closes the final residual tail to zero famines.",
-            "model_rule": "Active only when enable_targeted_food_relief=True (default False). Runs in Step 7A-Relief strictly after market shopping, wild foraging, kin sharing, and voluntary private charity: identifies any living citizen still at nutrition < 0.80, buys emergency staple/perishable food up to subsistence via zero-sum Treasury TSA disbursement (_gov_pay) strictly bounded by available TSA under normal hard-budget constraints (zero Fed monetization when fed_backstop=False). Logged quarterly via targeted_food_relief_k.",
+            "short": "A toggleable Modern State fiscal safety net (enable_targeted_food_relief, default OFF) where Treasury pays means-tested emergency food vouchers strictly to households STILL below 0.80 nutrition after markets, wild foraging, and extended-family kin sharing—funded cleanly out of Treasury TSA under hard-budget rules ($0.00 SFC).",
+            "plain": "Grouped under Modern State Features (Default: Off) — policies requiring standing state bureaucracies or individual-need reporting/surveillance. Macro-Sim keeps Targeted Food Relief OFF by default so researchers can first see how far pure decentralized market, biological, and extended-family buffers go on their own (keeping century famines to ~4.6–5.3q). Turning it ON tests the marginal fiscal cost and impact of a strictly last-resort, means-tested public food voucher aimed solely at households who still fall short of subsistence after every private mechanism has run.",
+            "intuition": "Because natural and extended-family buffers already handle ~85% of the crisis load, a strictly means-tested last-resort food voucher costs a tiny fraction of GDP yet closes the final residual tail to zero famines.",
+            "model_rule": "Active only when enable_targeted_food_relief=True (default False). Runs in Step 7A-Relief strictly after market shopping, wild foraging, and extended-family kin sharing: identifies any living citizen still at nutrition < 0.80, buys emergency staple/perishable food up to subsistence via zero-sum Treasury TSA disbursement (_gov_pay) strictly bounded by available TSA under normal hard-budget constraints (zero Fed monetization when fed_backstop=False). Logged quarterly via targeted_food_relief_k.",
             "formula": "Voucher_i = min(TSA_avail,  p_food · max(0, sub_i − nutr_i))   strictly for nutr_i < 0.80 post-private",
             "identifiers": ["enable_targeted_food_relief", "--enable-targeted-food-relief", "targeted_food_relief_k", "v60FoodReliefToggle"],
             "rules_anchor": "sec-firms-production",
@@ -3733,6 +3773,33 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "reports": [rep("exp11_v60_famine_resilience.html"), rep("macro_explorer_v53.html")],
             "chapters": [ch("ch10-ngdp-gold-hub")],
             "related": ["Entitlement Famine", "Wild Foraging", "Livestock Buffer", "UBI", "SFC", "TSA"],
+        },
+        {
+            "id": "Rent Tax Evasion",
+            "abbr": "Rent Tax Evasion",
+            "matches": ["Rent Tax Evasion", "Rent Tax Cheating", "enable_rent_tax_evasion", "rent_evaded_share_pct", "rent_tax_lost_k", "rent_evasion_fines_k", "landlord_marg_tax_avg_pct"],
+            "ci": False,
+            "full": "Endogenous Tenant-Landlord Cash-Under-the-Table Rent Tax Cheating & Stochastic Audits (enable_rent_tax_evasion)",
+            "category": "Fiscal Policy",
+            "short": "Toggleable Allingham–Sandmo landlord tax compliance mechanism (enable_rent_tax_evasion, default OFF; CLI --rent-tax-evasion): landlords compare their exact finite-difference marginal bracket rate against random police/registry audits (2.5× fine) plus 6% collusion cost; when profitable, landlord & tenant split savings via an off-the-books cash rent discount (up to 18%) at exact $0.00 SFC drift.",
+            "plain": "Unlike formal firm payroll where taxes are easily withheld at the source, residential rent is paid person-to-person—creating a natural collusion incentive when wealthy landlords face steep top marginal income tax brackets. If the landlord's marginal tax savings exceed expected audit penalties plus cash-collusion friction, the landlord offers the tenant a cash-under-the-table rent discount so both parties cooperate to keep the payment off the tax books, unless caught by a random audit.",
+            "intuition": "Steep top income tax brackets amplify the payoff to informal collusion: at a 43%–67% marginal rate, hiding rent pays far more than at a 23% flat rate, eroding realized progressivity and compounding rentier wealth.",
+            "model_rule": "Active when enable_rent_tax_evasion=True (default False for clean baseline parity). In Step 7A, each landlord computes exact finite-difference marginal tax rate m_ll = [progressive_tax(est_gross + rent) − progressive_tax(est_gross)] / rent at their actual taxable bracket (step6_non_rent_gross + last_gross_cents). Audit probability p_audit = min(0.22, 0.04 + 0.08·police_ratio_now) with 2.5× evaded-tax penalty and collusion_cost = 0.06 gives net_gain = m_ll − 2.5·p_audit·m_ll − 0.06. When net_gain > 0, collusion occurs with smooth probability p_cheat = min(0.95, 1 − exp(−5.5·net_gain)): tenant receives discount disc = min(0.18, 0.30·net_gain), pays rent_eff = rent·(1 − disc) via zero-sum _transfer, rent_eff is NOT added to ll_c.last_gross_cents, and with probability p_audit Treasury collects min(deposit, 2.5·rent_eff·m_ll) via zero-sum _collect_tax ($0.00 SFC). Read-only quintile telemetry tracks true gross income (reported + evaded) so Q5−Q1 measures true realized progressivity erosion.",
+            "formula": "net_gain = m_ll·(1 − 2.5·p_audit) − 0.06   |   p_cheat = min(0.95, 1 − e^(−5.5·net_gain))   |   disc = min(0.18, 0.30·net_gain)",
+            "identifiers": ["enable_rent_tax_evasion", "--rent-tax-evasion", "rent_evaded_share_pct", "rent_tax_lost_k", "rent_evasion_fines_k", "landlord_marg_tax_avg_pct", "rentEvasionToggle"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "Progressive Taxes & Endogenous Rent Tax Cheating",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"if self\.enable_rent_tax_evasion:", "Step 7A: Endogenous Tenant-Landlord Rent Tax Cheating"),
+                src("explorer_v53.py", r"rentEvasionToggle", "Explorer Rent Tax Cheating Toggle"),
+            ],
+            "findings": [
+                "Experiment 12 (27 paired century worlds, Clean v6.0 without omniscient private charity): Evaded rent escalates steeply with bracket slope—42.3% at 35% Flat (turning Q5−Q1 regressive −0.08pp p=0.0019***, Tax/GDP −2.43pp p=0.0033***), 61.0% at 35% Std (Mean TFP −0.61× p=0.042**, Avg Gini +0.030 p=0.012**), 70.6% at 35% Steep ($1,539k lost vs $452k fines, Real UBI −$46.6 p=0.0034***, Top-1% +7.01pp p=0.043**, TFP −2.60× p=0.087*), and 85.6% at 55% Steep (Tax/GDP −8.09pp p=0.032**, 10.7% tenant discount share).",
+                "Horse Race: At 35% tax, Source-Withheld Flat (R4) beats Cheated Steep (R3) on Mean TFP (+1.28× p=0.0007***), MedTFP (+0.46× p=0.053*), Period LE (+6.1y, 100.4y vs 94.3y, p=0.053*), Essentials GDP (+$3,596 p=0.073*), and Year-100 Gini (0.403 vs 0.472), though collecting −10.09pp less Tax/GDP (p=0.008***). At 55% tax, Cheated Steep (R7) still outperforms 55% Flat Honest (R8) on Tax/GDP (+15.79pp p=0.027**), UBI (+$80.9 p=0.058*), and Avg Gini (−0.060 p=0.061*) because non-rent top-bracket tax still funds huge debt-free UBI while 55% Flat taxes Q1 at 36.2%.",
+            ],
+            "reports": [rep("exp12_rent_evasion_flat_tax.html"), rep("exp7_tax_progressivity.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch07-fiscal-ubi-optionc"), ch("ch10-ngdp-gold-hub")],
+            "related": ["Tax Progressivity", "Gini", "UBI", "Gig Clearing", "SFC", "TSA"],
         },
     ]
 
@@ -4707,13 +4774,14 @@ def build_rules_page() -> None:
             [
                 ("clean_sfc_v5_3.py", r"# 7\. Order-Book Housing", "step_town: Housing & CES"),
                 ("clean_sfc_v5_0.py", r"def progressive_tax", "progressive_tax() (r_pivot=0.250)"),
+                ("clean_sfc_v5_3.py", r"if self\.enable_rent_tax_evasion:", "Endogenous Rent Tax Cheating"),
                 ("clean_sfc_v5_3.py", r"staple_mult_cfg =", "2× Staple Pantry & Extrap"),
                 ("clean_sfc_v5_3.py", r"def _buy_whole_resale_listing", "_buy_whole_resale_listing()"),
                 ("clean_sfc_v5_0.py", r"def _household_default_aversion", "_household_default_aversion()"),
                 ("clean_sfc_v5_0.py", r"def _household_portfolio_shares", "_household_portfolio_shares()"),
             ],
-            [("Ch. 2: Whole-Home & Luxury", "ch02-repo-upgrades"), ("Ch. 7: Default Aversion & HH Services", "ch07-fiscal-ubi-optionc"), ("Ch. 10: Exp 7 Tax Progressivity", "ch10-ngdp-gold-hub")],
-            ["exp7_tax_progressivity.html", "macro_explorer_v53.html", "fiscal_v55_explorer.html"],
+            [("Ch. 2: Whole-Home & Luxury", "ch02-repo-upgrades"), ("Ch. 7: Default Aversion & HH Services", "ch07-fiscal-ubi-optionc"), ("Ch. 10: Exp 7 & Exp 12 Tax/Evasion", "ch10-ngdp-gold-hub")],
+            ["exp12_rent_evasion_flat_tax.html", "exp7_tax_progressivity.html", "macro_explorer_v53.html", "fiscal_v55_explorer.html"],
         ),
         (
             "### C. Illness-Driven Exponential Aging Mortality",
@@ -4769,7 +4837,7 @@ def build_rules_page() -> None:
                 ("clean_sfc_v5_3.py", r"# 5A-i\. Heirloom Gardens:", "Heirloom Gardens & Conversion"),
                 ("clean_sfc_v5_3.py", r"# 5A-ii\. Livestock Herds:", "Livestock Herds, Feed Div & Slaughter"),
                 ("clean_sfc_v5_3.py", r"# 5A-iii\. Flexible Seasonal Harvest Food-for-Work", "Seasonal Harvest Food-for-Work"),
-                ("clean_sfc_v5_3.py", r"# Pass 7A-v6\.0 Natural Social & Ecological Food Resilience Buffers", "Wild Foraging, Kin & Private Charity"),
+                ("clean_sfc_v5_3.py", r"# Pass 7A-v6\.0 Natural Social & Ecological Food Resilience Buffers", "Wild Foraging & Extended-Family Kin"),
                 ("clean_sfc_v5_3.py", r"# Pass 7A-Relief:", "Optional Targeted Food Relief"),
                 ("clean_sfc_v5_3.py", r"deep_scarcity_mult_71 =", "Deep Futures Uncapped Scarcity Clearing"),
                 ("clean_sfc_v5_3.py", r"def _effective_capital", "_effective_capital()"),
@@ -4895,6 +4963,7 @@ def build_rules_page() -> None:
         ("Going-Concern M&A & Liquidation", "Two-stage distressed firm resolution: peer firm absorption or Sec. 363 individual turnaround at max(50% book, 35% 10y rev), then multi-buyer auction", "clean_sfc_v5_3.py", r"def _close_firm_sfc"),
         ("Step 6 · Taxes, Transfers & Debt", "Wage-indexed 4-bracket progressive income tax with continuous revenue-pivoted tax_progressivity (-0.5..2.5, r_pivot=0.250), pensions/UI, mortgage servicing", "clean_sfc_v5_3.py", r"# 6\. Pensions, Child/Family Allowance"),
         ("Revenue-Pivoted Tax Progressivity", "Rotates 4 tax brackets around r_pivot=0.250 (-0.5 Regr → 0.0 Flat → 1.0 Bit-Exact Std → 2.5 Ultra) with Q1/Q5 effective rate & specialist work-hours telemetry", "clean_sfc_v5_0.py", r"def progressive_tax"),
+        ("Endogenous Rent Tax Evasion", "Optional enable_rent_tax_evasion (default OFF): landlords compare exact marginal bracket rate against 2.5× random audits + 6% collusion cost, splitting savings via cash-under-the-table rent discounts ($0.00 SFC)", "clean_sfc_v5_3.py", r"if self\.enable_rent_tax_evasion:"),
         ("Step 7 · Housing, CES & Pantries", "Order-book whole-home resales, rent-vs.-buy, Stone–Geary CES, 50/50 pantries & grain merchants", "clean_sfc_v5_3.py", r"# 7\. Order-Book Housing"),
         ("Step 7.5 · Vice Markets", "Adult-only Walrasian intoxicants & hazardous services (2× legal vs. 5× illegal), vice_habit", "clean_sfc_v5_3.py", r"def _clear_vice_markets"),
         ("Step 8 · Portfolio & Bond Auctions", "Net-worth default aversion, primary sovereign T-bill auctions, secondary corporate bond market", "clean_sfc_v5_3.py", r"# Smooth Household Financial Portfolio"),
@@ -5031,7 +5100,7 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 17 Interactive Reports</a>
+      <a href="index.html#experiments">→ 18 Interactive Reports</a>
     </div>
   </aside>
 
@@ -5044,13 +5113,15 @@ def build_guide_page() -> None:
       (<code>rd_speed_mult</code> = <code>1.0×</code> default), permanent Built-In Deep Grain Futures,
       the complete <strong>v6.0 Natural Food-Resilience Agro-Ecosystem</strong> (0.85q Initial Warehouses,
       Livestock Buffer, Heirloom Gardens, Cold-Chain Spoilage, ρ=0.82 Shocks, Seasonal Food-for-Work, Wild
-      Foraging, Kin/Charity &amp; optional Targeted Food Relief), v5.8/v5.9 Structural Realism toggles,
+      Foraging, Extended-Family Kin Sharing &amp; optional Modern State Targeted Food Relief),
+      endogenous <strong>Rent Tax Evasion</strong>, v5.8/v5.9 Structural Realism toggles,
       and Fiscal/Vice dials, audit exact double-entry ledgers, and run multi-seed century experiments.</p>
       <div class="pill-row">
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/exp11_v60_famine_resilience.html">📊 New: Exp 11 v6.0 Food Resilience</a>
+        <a class="pill exp" href="reports/exp12_rent_evasion_flat_tax.html">📊 New: Exp 12 Rent Tax Evasion</a>
+        <a class="pill exp" href="reports/exp11_v60_famine_resilience.html">📊 Exp 11 v6.0 Food Resilience</a>
         <a class="pill exp" href="reports/exp10_rd_futures_century.html">📊 Exp 10 R&amp;D &amp; Deep Futures</a>
         <a class="pill exp" href="reports/exp9_structural_realism_s2.html">📊 Exp 9 Stage 2 &amp; 3k Scale</a>
         <a class="pill exp" href="reports/exp8_structural_realism_s1.html">📊 Exp 8 Stage 1 Realism</a>
@@ -5142,7 +5213,7 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
         <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, <strong>continuous Tax Progressivity (<code>-0.50–2.50</code> slider + 7 presets + live <code>B1/B2/B3/B4</code> preview)</strong>, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
-        <li><strong>Interactive 64-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Livestock Buffer</code>, <code>Heirloom Gardens</code>, <code>Cold-Chain Spoilage</code>, <code>Wild Foraging</code>, <code>Targeted Food Relief</code>, <code>Deep Grain Futures</code>, <code>Dynamic Banking</code>, <code>Gig Clearing</code>, <code>Skill Scarring</code>, <code>Biological Fertility</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
+        <li><strong>Interactive 65-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Rent Tax Evasion</code>, <code>Livestock Buffer</code>, <code>Heirloom Gardens</code>, <code>Cold-Chain Spoilage</code>, <code>Wild Foraging</code>, <code>Targeted Food Relief</code>, <code>Deep Grain Futures</code>, <code>Dynamic Banking</code>, <code>Gig Clearing</code>, <code>Skill Scarring</code>, <code>Biological Fertility</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
         <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu (including the optional <strong>Realistic Age Pyramid (t=0)</strong> toggle, default OFF).</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
@@ -5268,7 +5339,13 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><strong>Revenue-Pivoted Tax Progressivity</strong></td>
               <td><code>--tax-progressivity &lt;-0.5..2.5&gt;</code><br/><em>(default: <code>1.0</code> Standard, bit-exact)</em></td>
               <td>Rotates all 4 income tax brackets around revenue-neutral pivot <code>r_pivot = 0.250</code>: <code>-0.5</code> Regressive, <code>0.0</code> Flat, <code>1.0</code> Standard (exact legacy rates), <code>2.0</code> Postwar Steep, <code>2.5</code> Ultra Steep—keeping century <code>Tax/GDP</code> within <code>0.6–1.0 pp</code> while steering Step 4 leisure, Step 6 taxes, and Step 7 vice without confounding <code>spending_coupling</code> (slider + 7 presets + live <code>B1/B2/B3/B4</code> preview in <code>explorer_v53.py</code>).</td>
-              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="reports/exp7_tax_progressivity.html">Exp 7 (36 Worlds)</a></td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="reports/exp7_tax_progressivity.html">Exp 7 (36 Worlds)</a> · <a href="reports/exp12_rent_evasion_flat_tax.html">Exp 12 (27 Worlds)</a></td>
+            </tr>
+            <tr>
+              <td><strong>Endogenous Rent Tax Cheating</strong></td>
+              <td><code>--rent-tax-evasion</code><br/><em>(default: False / Off)</em></td>
+              <td>Landlords evaluate their exact finite-difference marginal bracket tax rate against random police/registry audits (<code>p_audit = min(22%, 4% + 8%·police_ratio)</code>, <code>2.5×</code> penalty) plus <code>6%</code> collusion friction; when profitable, tenant &amp; landlord collude via a cash-under-the-table rent discount (up to <code>18%</code>) keeping rent off <code>last_gross_cents</code> at exact <code>$0.00</code> SFC drift.</td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="reports/exp12_rent_evasion_flat_tax.html">Exp 12 (27 Worlds)</a></td>
             </tr>
             <tr>
               <td><strong>Vice Markets &amp; Legality</strong></td>
@@ -5315,13 +5392,13 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
             <tr>
               <td><strong>v6.0 Natural Food-Resilience Agro-Ecosystem (5 Controls)</strong></td>
               <td><code>--init-merchant-grain-qtrs 0.85</code> (default)<br/><code>--enable-v60-livestock</code> (default)<br/><code>--enable-v60-heirloom</code> (default)<br/><code>--enable-v60-cold-chain</code> (default)<br/><code>--enable-v60-social-forage</code> (default)</td>
-              <td>Seeds <code>0.85q</code> commercial grain warehouses at <code>t=0</code> (eliminating Decade 1–2 bootstrap famines <code>19.3→0.0q</code>, <code>p=0.029**</code>), adds Livestock Herds (milk, wool B2B, drought feed/vice diversion &amp; emergency meat slaughter), Heirloom Gardens (<code>2×</code> labor, no FarmTFP, dual food+luxury+health, emergency conversion &amp; <code>1q</code> remediation), Consumer-Durables Cold-Chain Spoilage (<code>25%→7.4%</code>, <code>p=0.0005***</code>), and <code>ρ=0.82</code> correlated farm shocks + Seasonal Food-for-Work + Wild Foraging + Kin/Private Charity—cutting century famines <code>−84.5%</code> (<code>34.3→5.3q</code>) via pure natural/private buffers.</td>
-              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp11_v60_famine_resilience.html">Exp 11 (24 Worlds)</a></td>
+              <td>Seeds <code>0.85q</code> commercial grain warehouses at <code>t=0</code> (eliminating Decade 1–2 bootstrap famines <code>19.3→0.0q</code>, <code>p=0.029**</code>), adds Livestock Herds (milk, wool B2B, drought feed/vice diversion &amp; emergency meat slaughter), Heirloom Gardens (<code>2×</code> labor, no FarmTFP, dual food+luxury+health, emergency conversion &amp; <code>1q</code> remediation), Consumer-Durables Cold-Chain Spoilage (<code>25%→12%</code> halved-slope floor), and <code>ρ=0.82</code> correlated farm shocks + Seasonal Food-for-Work + Wild Foraging + Extended-Family (<code>parent_id</code>) Kin Sharing (omniscient private charity removed)—keeping century famines down at <code>~4.6–5.3q</code> via pure natural/kin buffers.</td>
+              <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp11_v60_famine_resilience.html">Exp 11 (24 Worlds)</a> · <a href="reports/exp12_rent_evasion_flat_tax.html">Exp 12 (27 Worlds)</a></td>
             </tr>
             <tr>
-              <td><strong>Targeted Means-Tested Food Relief (Fiscal)</strong></td>
+              <td><strong>Targeted Means-Tested Food Relief (Modern State)</strong></td>
               <td><code>--enable-targeted-food-relief</code><br/><em>(default: False / Off)</em></td>
-              <td>Optional last-resort Treasury food vouchers strictly for households still below <code>0.80</code> nutrition after markets, foraging, kin sharing, and charity (hard-budget TSA, exact <code>$0.00</code> SFC). In Exp 11 (V5), costs just <code>$125.6k</code>/century (<code>0.0%</code> terminal PubDebt/GDP) while eliminating <strong>100% of famines (<code>0.0q</code> across all 1,200 quarters, <code>p=0.038**</code>)</strong>.</td>
+              <td>Optional last-resort Treasury food vouchers strictly for households still below <code>0.80</code> nutrition after markets, foraging, and extended-family kin sharing (hard-budget TSA, exact <code>$0.00</code> SFC). In Exp 11 (V5), costs just <code>$125.6k</code>/century (<code>0.0%</code> terminal PubDebt/GDP) while eliminating <strong>100% of famines (<code>0.0q</code> across all 1,200 quarters, <code>p=0.038**</code>)</strong>.</td>
               <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp11_v60_famine_resilience.html">Exp 11 (V5 vs V4)</a></td>
             </tr>
             <tr>
@@ -5337,13 +5414,16 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">17-Report Atlas</a> has a standalone
+      <p>Every experiment in our <a href="index.html#experiments">18-Report Atlas</a> has a standalone
       multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 11: 24-world 100-year v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (0.5× / 1.0× / 2.0×)
+<pre><code># Experiment 12: 27-world 100-year Landlord Rent Tax Evasion vs. Source-Withheld Flat Tax (Clean v6.0)
+python run_rent_evasion_experiment.py --workers 12 --out-json results/exp12_rent_evasion_flat_tax.json
+
+# Experiment 11: 24-world 100-year v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (0.5× / 1.0× / 2.0×)
 python run_v60_famine_resilience_experiment.py --workers 12 --out-json results/exp11_v60_famine_resilience.json
 
 # Experiment 10: 30-world 100-year R&amp;D Power (25–100%) &amp; Deep Uncapped Grain Futures (Joseph-in-Egypt)
@@ -5477,9 +5557,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">17 Interactive Browser Reports</span>
-      <span class="badge cyan">64-Term Interactive Glossary</span>
-      <span class="badge">Zero Crashes · &gt;4.4B Verified Tx</span>
+      <span class="badge amber">18 Interactive Browser Reports</span>
+      <span class="badge cyan">65-Term Interactive Glossary</span>
+      <span class="badge">Zero Crashes · &gt;4.7B Verified Tx</span>
     </div>
     <h1>Macro-Sim (AB-SFC v6.0)</h1>
     <p class="lead">
@@ -5487,28 +5567,31 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       macroeconomy—scalable 1,000–3,000+ overlapping-generations citizens, 9 physical-capacity production
       sectors with calibrated non-rival R&amp;D speed (<code>rd_speed_mult=1.0</code> default = legacy 25% power),
       empirical U.S. BEA depreciation, permanent built-in <strong>Deep Uncapped Multi-Quarter Grain Futures</strong>
-      (<code>3.0q</code> leveraged warehouses &amp; <code>0.85q</code> initial grain stock), the complete
+      (<code>3.0q</code> leveraged warehouses &amp; <code>0.85q</code> initial grain stock), the clean
       <strong>v6.0 Natural Food-Resilience Agro-Ecosystem</strong> (<strong>Livestock Buffer</strong> &amp;
       feed/vice diversion + emergency slaughter, <strong>Heirloom Gardens</strong> with emergency conversion &amp;
       1q remediation, consumer-durables <strong>Cold-Chain Spoilage</strong> falling <code>25%→12%</code>,
-      <code>ρ=0.82</code> correlated shocks, seasonal Food-for-Work, <strong>Wild Foraging</strong>, extended-family
-      kin sharing &amp; private charity, plus optional <strong>Targeted Food Relief</strong>), going-concern
+      <code>ρ=0.82</code> correlated shocks, seasonal Food-for-Work, <strong>Wild Foraging</strong>, and
+      extended-family <code>parent_id</code> kin sharing—with omniscient private charity removed—plus optional
+      Modern State <strong>Targeted Food Relief</strong>), going-concern
       distressed M&amp;A + multi-buyer auctions, Dynamic Banking (<code>Bank1..BankN</code>), Smooth Schooling
-      &amp; Uncapped Fiscal, Walrasian Gig Clearing &amp; Skill Scarring, Biological Fertility (<code>18–46</code>),
-      corporate &amp; market-clearing sovereign bond markets, continuous Spending Coupling &amp; Tax Progressivity,
+      &amp; Uncapped Fiscal, 100% off-the-books Walrasian Gig Clearing &amp; Skill Scarring, Biological Fertility (<code>18–46</code>),
+      corporate &amp; market-clearing sovereign bond markets, continuous Spending Coupling, Tax Progressivity &amp;
+      endogenous <strong>Rent Tax Evasion</strong>,
       adult-only vice &amp; addiction medicine markets, and a unified 6-regime Monetary Policy Menu—paired with a
       24B RLVR world-model pipeline. Hover or click any underlined economic abbreviation anywhere on this hub for
       an instant tooltip &amp; 4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/exp11_v60_famine_resilience.html">New: Exp 11 v6.0 Food Resilience &amp; Calibrated R&amp;D →</a>
+      <a class="btn primary" href="reports/exp12_rent_evasion_flat_tax.html">New: Exp 12 Rent Tax Evasion vs. Flat Tax →</a>
+      <a class="btn" href="reports/exp11_v60_famine_resilience.html">Exp 11 v6.0 Food Resilience</a>
       <a class="btn" href="reports/exp10_rd_futures_century.html">Exp 10 R&amp;D &amp; Deep Futures</a>
       <a class="btn" href="reports/exp9_structural_realism_s2.html">Exp 9 Stage 2 Realism &amp; 3k Scale</a>
       <a class="btn" href="reports/exp8_structural_realism_s1.html">Exp 8 Stage 1 Realism</a>
       <a class="btn" href="reports/exp7_tax_progressivity.html">Exp 7 Tax Progressivity</a>
       <a class="btn" href="reports/ngdp_vs_le_trajectories.html">NGDP vs. LE Trajectories (35 Models)</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 17 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 18 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
@@ -5532,9 +5615,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>17 Interactive Explorers</h3>
+      <h3>18 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (Exp 11), R&amp;D Power &amp; Deep Uncapped Grain Futures (Exp 10), Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      Rent Tax Evasion vs. Source-Withheld Flat Tax (Exp 12), v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (Exp 11), R&amp;D Power &amp; Deep Uncapped Grain Futures (Exp 10), Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -5562,7 +5645,7 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (17 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (18 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
@@ -5570,20 +5653,23 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Experiment 11: v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (Report #17) &amp; 64-Term Interactive Glossary Are Live:</strong>
-    Explore the 4-tab <a href="reports/exp11_v60_famine_resilience.html"><strong>Experiment 11 v6.0 Famine Resilience Dashboard</strong></a>
-    across 24 paired century worlds (279.2M zero-sum tx, 0 crashes, $0.00 drift) combining calibrated R&amp;D
-    (<code>rd_speed_mult=1.0×</code> default = old 25% power; 0.5×/1.0×/2.0×), permanent Built-In Deep Grain Futures,
-    0.85q initial grain stock, <strong>Livestock Buffer</strong> (milk, wool, feed/vice diversion &amp; emergency slaughter),
-    <strong>Heirloom Gardens</strong> (2× labor, no FarmTFP, emergency conversion &amp; 1q remediation),
-    <strong>Cold-Chain Spoilage</strong> (25%→7.4%, p=0.0005***), <code>ρ=0.82</code> correlated shocks, Food-for-Work,
-    <strong>Wild Foraging</strong>, and kin/private charity—slashing total famines −84.5% (34.3→5.3q, p=0.080*),
-    eliminating Decade 1–2 famines 100% (19.3→0.0q, p=0.0293**), lifting real output/adult +79% (p=0.0453**), and
-    achieving absolute <strong>0.0 famines across all 1,200 quarters (p=0.0380**)</strong> when optional
-    <strong>Targeted Food Relief</strong> ($125.6k/century, 0.0% PubDebt/GDP) is toggled ON—alongside
-    <a href="reports/exp10_rd_futures_century.html"><strong>Exp 10 R&amp;D &amp; Deep Futures</strong></a> and
-    <a href="reports/exp9_structural_realism_s2.html"><strong>Exp 9 Stage 2 Realism &amp; 3k Scale</strong></a>, with 64 clickable
-    glossary terms across the entire Hub &amp; all 17 reports.
+    <strong>New — Experiment 12: Landlord Rent Tax Evasion vs. Source-Withheld Flat Tax (Report #18) &amp; 65-Term Interactive Glossary Are Live:</strong>
+    Explore the 4-tab <a href="reports/exp12_rent_evasion_flat_tax.html"><strong>Experiment 12 Rent Tax Evasion vs. Flat Tax Dashboard</strong></a>
+    across 27 paired century worlds (343.1M zero-sum tx, 0 crashes, $0.00 drift, $0.00k private charity—omniscient
+    stranger charity completely removed while extended-family kin sharing stays intact) comparing endogenous
+    <strong>Rent Tax Evasion</strong> under 35% Flat/Std/Steep &amp; 55% Flat/Steep brackets: evaded rent scales from
+    <code>42.3%</code> (35% Flat) → <code>61.0%</code> (35% Std) → <code>70.6%</code> (35% Steep, slashing Real UBI
+    <code>−$46.6</code>, <code>p=0.0034***</code> &amp; lifting Top-1% <code>+7.0pp</code>, <code>p=0.043**</code>) →
+    <code>85.6%</code> (55% Steep, Tax/GDP <code>−8.09pp</code>, <code>p=0.032**</code>). At 35% tax, Source-Withheld
+    Flat (<code>R4</code>) beats Cheated Steep (<code>R3</code>) on Mean TFP (<code>+1.28×</code>, <code>p=0.0007***</code>),
+    Period LE (<code>+6.1y</code>, <code>100.4y vs 94.3y</code>, <code>p=0.053*</code>), Essentials GDP
+    (<code>+$3,596</code>, <code>p=0.073*</code>), and Year-100 Gini (<code>0.403 vs 0.472</code>)—while at 55% tax,
+    Cheated Steep (<code>R7</code>) still leads on Tax/GDP (<code>+15.79pp</code>, <code>p=0.027**</code>) and debt-free
+    UBI (<code>+$80.9</code>, <code>p=0.058*</code>), and clean <code>v6.0</code> holds century famines to just
+    <code>4.6q</code> mean without omniscient private charity—alongside
+    <a href="reports/exp11_v60_famine_resilience.html"><strong>Exp 11 v6.0 Food Resilience</strong></a> and
+    <a href="reports/exp7_tax_progressivity.html"><strong>Exp 7 Tax Progressivity</strong></a>, with 65 clickable
+    glossary terms across the entire Hub &amp; all 18 reports.
   </div>
 </div>"""
 
@@ -5620,13 +5706,13 @@ def main() -> None:
     # 1. Disable Jekyll processing on GitHub Pages
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 2. Shared stylesheet + interactive 64-term abbreviation glossary assets
+    # 2. Shared stylesheet + interactive 65-term abbreviation glossary assets
     (ASSETS_OUT_DIR / "style.css").write_text(SHARED_CSS, encoding="utf-8")
     glossary_count = build_glossary_assets()
 
     tracked = get_tracked_files()
 
-    # 3. Copy & enhance all 17 interactive reports (navbar + glossary)
+    # 3. Copy & enhance all 18 interactive reports (navbar + glossary)
     processed_reports = process_reports(args.reports_dir, tracked)
 
     # 4. Extract / load & build conversation archive
