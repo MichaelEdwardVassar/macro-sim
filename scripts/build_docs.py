@@ -3661,7 +3661,7 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "short": "Perishable food spoilage (enable_v60_cold_chain=True default) starts at 25.0%/qtr at t=0 and declines smoothly toward a 6.0%/qtr floor as LUXURY consumer-durables and MACHINERY engineering R&D invent refrigeration and canning.",
             "plain": "Before canning, icehouses, and electric refrigeration, roughly a quarter of fresh produce, dairy, and meat spoiled every season—forcing pre-industrial towns to rely almost exclusively on dry grain. In v6.0, as consumer-durables (LUXURY) and engineering (MACHINERY) technology advances, quarterly perishable food spoilage drops endogenously across both farm cold storage and household refrigerators, directly compounding the food-security payoff of livestock milk/meat and fresh crops.",
             "intuition": "Better appliances and engineering don't just make nicer gadgets—they preserve fresh milk, meat, and produce from rotting before families can eat them.",
-            "model_rule": "Active when enable_v60_cold_chain=True (default ON in v6.0; False keeps fixed 25.0%/qtr for bit-exact v5.10 parity). Every quarter computes dur_tech = max(0.0, intra_frontier['LUXURY'] + 0.50 * intra_frontier['MACHINERY'] + 0.50 * pub_cross_base['LUXURY']) and updates self.spoil_food_perish_eff = max(0.06, 0.25 / (1.0 + 0.45 * dur_tech)), applied identically to FirmV5.spoil_food() (farm food_perish_inv & heirloom_inv) and household pantry_perish spoilage. Logged quarterly via spoil_food_perish_pct.",
+            "model_rule": "Active when enable_v60_cold_chain=True (default ON in v6.0; False keeps fixed 25.0%/qtr for bit-exact v5.10 parity). Every quarter computes dur_tech = max(0.0, intra_frontier['LUXURY'] + 0.50 * intra_frontier['MACHINERY'] + 0.50 * pub_cross_base['LUXURY']) and updates self.spoil_food_perish_eff = max(0.12, 0.25 / (1.0 + 0.225 * dur_tech)) (tuned to half the original Exp 11 slope so fresh perishables retain a realistic 12%/qtr floor — 4× dry grain's 3%/qtr), applied identically to FirmV5.spoil_food() (farm food_perish_inv & heirloom_inv) and household pantry_perish spoilage. Logged quarterly via spoil_food_perish_pct.",
             "formula": "spoil_perish(t) = max(6.0%,  25.0% / (1 + 0.45 · dur_tech))",
             "identifiers": ["enable_v60_cold_chain", "spoil_food_perish_eff", "spoil_food_perish_pct", "SPOIL_FOOD_PERISH"],
             "rules_anchor": "sec-firms-production",
@@ -5490,7 +5490,7 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       (<code>3.0q</code> leveraged warehouses &amp; <code>0.85q</code> initial grain stock), the complete
       <strong>v6.0 Natural Food-Resilience Agro-Ecosystem</strong> (<strong>Livestock Buffer</strong> &amp;
       feed/vice diversion + emergency slaughter, <strong>Heirloom Gardens</strong> with emergency conversion &amp;
-      1q remediation, consumer-durables <strong>Cold-Chain Spoilage</strong> falling <code>25%→6%</code>,
+      1q remediation, consumer-durables <strong>Cold-Chain Spoilage</strong> falling <code>25%→12%</code>,
       <code>ρ=0.82</code> correlated shocks, seasonal Food-for-Work, <strong>Wild Foraging</strong>, extended-family
       kin sharing &amp; private charity, plus optional <strong>Targeted Food Relief</strong>), going-concern
       distressed M&amp;A + multi-buyer auctions, Dynamic Banking (<code>Bank1..BankN</code>), Smooth Schooling
