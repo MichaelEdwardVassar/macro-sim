@@ -48,7 +48,7 @@
       Foraging, Kin/Charity &amp; optional Targeted Food Relief), v5.8/v5.9 Structural Realism toggles,
       and Fiscal/Vice dials, audit exact double-entry ledgers, and run multi-seed century experiments.</p>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3197" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3205" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
         <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L573" target="_blank" rel="noopener noreferrer">⌥ manual_policy_sim_v53.py</a>
         <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/stress_test_v5_0.py#L98" target="_blank" rel="noopener noreferrer">⌥ stress_test_v5_0.py</a>
         <a class="pill exp" href="reports/exp11_v60_famine_resilience.html">📊 New: Exp 11 v6.0 Food Resilience</a>
@@ -110,8 +110,8 @@ python stress_test_v5_0.py --market-clearing-treasury --no-fed-backstop --both-v
     <section class="doc-section" id="explorer">
       <h2>2. Using the Interactive Browser Explorer (<code>explorer_v53.py</code>)</h2>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3197" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3641" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3205" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3649" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
         <a class="pill exp" href="reports/macro_explorer_v53.html">📊 Example Explorer Output</a>
         <a class="pill chat" href="conversation.html#ch03-explorer-banks">💬 Explorer Architecture Discussion</a>
       </div>
@@ -281,19 +281,19 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><strong>Realistic Init Demographics</strong></td>
               <td><code>--realistic-init-demographics</code><br/><em>(default: False / Off)</em></td>
               <td>Samples starting <code>t=0</code> adults (ages 18–98) &amp; initial <code>illness_severity</code> directly from the model's exact stationary illness-mortality Markov chain with matching <code>0–17</code> child cohort density and older established landlords—eliminating the legacy 63–65 gap &amp; Decade-1 death wave while preserving exact <code>$0.00</code> SFC (default OFF is 100% bit-for-bit identical).</td>
-              <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3197" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
+              <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3205" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
               <td><strong>Non-Perishable Staple Pantry Mult</strong></td>
               <td><code>--staple-pantry-mult &lt;0.5..4.0&gt;</code><br/><em>(default: <code>2.0</code>; <code>1.0</code> = legacy)</em></td>
               <td>Scales household initial <code>t=0</code> and Step 7.2 target non-perishable staple food reserves (<code>3%/qtr</code> spoilage, leaving high-spoilage <code>25%/qtr</code> perishables unchanged). Default <code>2.0×</code> doubles realized staple holdings (<code>0.366u → 0.743u/ad</code>, <code>p=0.0134</code>), cuts century famine quarters <code>−25%</code>, and lifts Year-100 population <code>+432</code> souls; setting <code>1.0</code> with extrapolation OFF reproduces legacy runs 100% bit-for-bit.</td>
-              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3197" target="_blank" rel="noopener noreferrer">Explorer Slider</a></td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3205" target="_blank" rel="noopener noreferrer">Explorer Slider</a></td>
             </tr>
             <tr>
               <td><strong>Food-Price Extrapolation (1q)</strong></td>
               <td><code>--food-price-extrapolation</code><br/><em>(default: False / Off)</em></td>
               <td>When ON, households forecast 1-quarter food-price log growth via 8Q AR(1) against storage carry (<code>~4%/qtr</code>): conserving &amp; stockpiling non-perishable staples when expected price growth beats carry, and drawing down &amp; deferring restocking when prices fall. Dampens volatility at <code>1×</code> (<code>−1.97 pp</code>, <code>p=0.053</code>), but turns pro-cyclical at <code>2×</code> (crowding out merchant grain <code>−54%</code> and cutting mean staple holdings <code>−0.150u</code>, <code>p=0.020</code>).</td>
-              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3197" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3205" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
               <td><strong>v5.8 Stage 1 Structural Realism (4 Toggles)</strong></td>
