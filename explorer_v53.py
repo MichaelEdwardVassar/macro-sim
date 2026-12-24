@@ -1316,7 +1316,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <input id="v60HeirloomToggle" type="checkbox" checked class="accent-[var(--primary)]" />
             <span>Heirloom Gardens</span>
           </label>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Consumer-durables & engineering R&D slowly lowers perishable food spoilage from 25%/qtr down toward 6%/qtr (refrigeration & canning).">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Consumer-durables &amp; engineering R&amp;D gently lowers perishable food spoilage from 25%/qtr down toward 12%/qtr (refrigeration &amp; canning; halved R&amp;D slope).">
             <input id="v60ColdChainToggle" type="checkbox" checked class="accent-[var(--primary)]" />
             <span>Cold-Chain Spoilage</span>
           </label>
@@ -1324,11 +1324,19 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <input id="v60SocialForageToggle" type="checkbox" checked class="accent-[var(--primary)]" />
             <span>Kin / Forage / FFW / 0.85q Stock</span>
           </label>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60 ml-auto" title="Optional fiscal toggle (default OFF): means-tested Treasury emergency food vouchers strictly for households still below 0.80 nutrition after markets, kin, and private charity (hard-budget TSA, $0.00 SFC).">
-            <input id="v60FoodReliefToggle" type="checkbox" class="accent-[var(--primary)]" />
-            <span>Targeted Food Relief (Fiscal)</span>
-          </label>
         </div>
+        <!-- Modern State Features (All Default OFF — policies requiring standing state bureaucracies or individual-need reporting/surveillance) -->
+        <details class="text-xs pt-1.5 border-t border-[var(--border)]/60" id="modernStateSection">
+          <summary class="cursor-pointer select-none font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+            Modern State Features <span class="font-normal opacity-80">(Default: Off — bureaucratic / individual-reporting policies)</span>
+          </summary>
+          <div class="flex flex-wrap items-center gap-2 pt-1.5 pl-2">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Modern State Feature (default OFF): means-tested Treasury emergency food vouchers strictly for households below 0.80 nutrition after markets, kin, and private charity (requires real-time individual need tracking; hard-budget TSA, $0.00 SFC).">
+              <input id="v60FoodReliefToggle" type="checkbox" class="accent-[var(--primary)]" />
+              <span>Targeted Emergency Food Relief</span>
+            </label>
+          </div>
+        </details>
         <!-- v5.9 Stage 2 First-Principles Structural Realism & Town Scale (Default ON; toggleable to reproduce v5.8 bit-for-bit) -->
         <div class="flex flex-wrap items-center gap-2 text-xs pt-1.5 border-t border-[var(--border)]/60" id="realismStage2Bar">
           <span class="font-semibold text-[var(--muted-foreground)] shrink-0">v5.9 Stage 2:</span>

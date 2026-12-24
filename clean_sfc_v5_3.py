@@ -2562,8 +2562,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             if pay_s <= 0:
                 continue
             cs = self.citizens[hid_s]
-            # Element 3: Only 55% of informal household gig income is reported to taxable gross income (45% off-the-books cash!)
-            cs.last_gross_cents += int(round(pay_s * 0.55))
+            # Informal household P2P services stay 100% off the books (no reporting mechanism -> zero taxation, excluded from official GDP)
             paid_providers.append((cs, pay_s))
 
         prov_cnt = len(paid_providers)
@@ -6533,7 +6532,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             q_svc = min(prov_cap, rem_shh / max(100, prov_p))
                             cost_svc = int(round(q_svc * prov_p))
                             if cost_svc > 0 and self._transfer(hid, c.bank, prov_c.hid, prov_c.bank, cost_svc):
-                                prov_c.last_gross_cents += cost_svc
+                                # Informal household P2P services stay 100% off the books (no reporting mechanism -> zero taxation)
                                 row_p[1] = max(0.0, prov_cap - q_svc)
                                 rem_shh -= cost_svc
                                 s_hh += q_svc * (0.85 + 0.35 * prov_edu)
@@ -7572,9 +7571,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             else 0
         )
         gold_mint_va_cents = self.last_gold_mint_cents if self.monetary_regime == "gold_standard" else 0
+        # Official measured Nominal GDP excludes unrecorded off-the-books activity (household P2P services & illegal vice)
         va_gdp_q_cents_exact = max(
             1_00,
-            gross_out_q_cents - non_rent_b2b_cents + gov_wages_q_cents + self.last_hh_service_cents + legal_vice_rev_cents + gold_mint_va_cents,
+            gross_out_q_cents - non_rent_b2b_cents + gov_wages_q_cents + legal_vice_rev_cents + gold_mint_va_cents,
         )
         if self.monetary_regime == "gold_standard" and self.gold_mining_mode == "elastic":
             self._gold_mining_labor_drag = min(0.15, 0.85 * (gold_mint_va_cents / float(va_gdp_q_cents_exact)))
