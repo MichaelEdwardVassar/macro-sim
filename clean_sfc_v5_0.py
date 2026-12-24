@@ -525,6 +525,7 @@ class ClosedMacroEconomyV50:
         enable_v60_cold_chain: bool = True,
         enable_v60_social_forage: bool = True,
         enable_targeted_food_relief: bool = False,
+        enable_rent_tax_evasion: bool = False,
     ) -> None:
         if monetary_regime not in VALID_MONETARY_REGIMES:
             raise ValueError(
@@ -598,6 +599,7 @@ class ClosedMacroEconomyV50:
         self.enable_v60_cold_chain: bool = bool(enable_v60_cold_chain)
         self.enable_v60_social_forage: bool = bool(enable_v60_social_forage)
         self.enable_targeted_food_relief: bool = bool(enable_targeted_food_relief)
+        self.enable_rent_tax_evasion: bool = bool(enable_rent_tax_evasion)
         self.spoil_food_perish_eff: float = SPOIL_FOOD_PERISH
         self._sync_depreciation_rates()
         self.gold_mint_price_cents: int = 20_67

@@ -561,8 +561,18 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         enable_v60_cold_chain: bool = True,
         enable_v60_social_forage: bool = True,
         enable_targeted_food_relief: bool = False,
+        enable_rent_tax_evasion: bool = False,
     ) -> None:
         self.rent_price_cents: int = 50_00
+        self._evaded_rent_carry_by_hid: Dict[str, int] = {}
+        self._evaded_fine_carry_by_hid: Dict[str, int] = {}
+        self.last_rent_total_cents: int = 0
+        self.last_rent_evaded_cents: int = 0
+        self.last_rent_tax_lost_est_cents: int = 0
+        self.last_rent_evasion_fines_cents: int = 0
+        self.last_rent_evasion_catches: int = 0
+        self.last_rent_discount_cents: int = 0
+        self.last_landlord_marg_tax_avg_pct: float = 0.0
         super().__init__(
             world_seed=world_seed,
             nat_seed=nat_seed,
@@ -603,6 +613,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             enable_v60_cold_chain=enable_v60_cold_chain,
             enable_v60_social_forage=enable_v60_social_forage,
             enable_targeted_food_relief=enable_targeted_food_relief,
+            enable_rent_tax_evasion=enable_rent_tax_evasion,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -2758,9 +2769,17 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_ffw_food_u = 0.0
         self.last_ffw_workers_cnt = 0
         self.last_kin_food_transfers_cnt = 0
-        self.last_private_charity_cents = 0
+        self.last_private_charity_cents = 0  # Omniscient stranger charity removed; kept at 0 for schema compatibility
         self.last_targeted_food_relief_cents = 0
-        start_carry_gross_cents = sum(c.last_gross_cents for c in self.citizens.values() if c.alive)
+        self.last_rent_total_cents = 0
+        self.last_rent_evaded_cents = 0
+        self.last_rent_tax_lost_est_cents = 0
+        self.last_rent_evasion_fines_cents = 0
+        self.last_rent_evasion_catches = 0
+        self.last_rent_discount_cents = 0
+        self.last_landlord_marg_tax_avg_pct = 0.0
+        start_carry_by_hid = {c.hid: c.last_gross_cents for c in self.citizens.values() if c.alive}
+        start_carry_gross_cents = sum(start_carry_by_hid.values())
         self._q_priv_auction_exhausted = False
         self._last_natural_wage_est = natural_wage_est
         tot_tb_start_q = -self.ledger.get("Treasury", "tbill_liab")
@@ -4833,7 +4852,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 tr_pay_scale = avail_tr_tsa / float(tot_tr_plan)
 
         step6_hh_gross_cents = 0
+        step6_non_rent_gross: Dict[str, int] = {}
         step6_adult_tax_pairs: List[Tuple[int, int]] = []
+        ev_rent_carry_map: Dict[str, int] = getattr(self, "_evaded_rent_carry_by_hid", {})
+        ev_fine_carry_map: Dict[str, int] = getattr(self, "_evaded_fine_carry_by_hid", {})
         for c in self.citizens.values():
             if not c.alive:
                 continue
@@ -4858,11 +4880,16 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 pensions_ui_cents += paid_ch
 
             gross_c = c.last_gross_cents
+            step6_non_rent_gross[c.hid] = max(0, gross_c - start_carry_by_hid.get(c.hid, 0))
             tax_paid = self._collect_tax(
                 c.hid, self.progressive_tax(gross_c, self.tax_mult, natural_wage_est, self.tax_progressivity)
             )
-            if gross_c > 0:
-                step6_adult_tax_pairs.append((gross_c, tax_paid))
+            ev_rent_c = ev_rent_carry_map.pop(c.hid, 0)
+            ev_fine_c = ev_fine_carry_map.pop(c.hid, 0)
+            true_gross_c = gross_c + ev_rent_c
+            true_tax_c = tax_paid + ev_fine_c
+            if true_gross_c > 0:
+                step6_adult_tax_pairs.append((true_gross_c, true_tax_c))
             tax_rev_cents += tax_paid
             step6_hh_gross_cents += gross_c + paid_ch
             c.last_net_cents = (gross_c - tax_paid) + paid_ch
@@ -5505,6 +5532,15 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         rent_vs_buy_deferrals = 0
         co_residing_adults, active_tenants = 0, 0
         total_rental_units_leased = 0.0
+        rent_total_cents = 0
+        rent_evaded_cents = 0
+        rent_tax_lost_est_cents = 0
+        rent_discount_cents = 0
+        ll_marg_tax_weighted = 0.0
+        if ev_rent_carry_map:
+            ev_rent_carry_map.clear()
+        if ev_fine_carry_map:
+            ev_fine_carry_map.clear()
         resale_units_traded = 0.0
         whole_homes_resold, luxury_home_upgrades = 0, 0
         used_lux_traded_u, total_lux_serv_u = 0.0, 0.0
@@ -5982,11 +6018,58 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                 continue
                             q_lease = min(want_rent_u - leased_u, av_rent_u, rent_budget / max(100, self.rent_price_cents))
                             rent_cost = int(round(q_lease * self.rent_price_cents))
-                            if rent_cost <= 0 or not self._transfer(hid, c.bank, ll_c.hid, ll_c.bank, rent_cost):
+                            if rent_cost <= 0:
                                 break
-                            ll_c.last_gross_cents += rent_cost
+                            # Exact finite-difference marginal income tax rate at landlord's actual income bracket
+                            est_gross_ll = step6_non_rent_gross.get(ll_c.hid, 0) + ll_c.last_gross_cents
+                            m_tax_ll = (
+                                self.progressive_tax(est_gross_ll + rent_cost, self.tax_mult, natural_wage_est, self.tax_progressivity)
+                                - self.progressive_tax(est_gross_ll, self.tax_mult, natural_wage_est, self.tax_progressivity)
+                            ) / float(rent_cost)
+                            m_tax_ll = max(0.0, min(0.95, m_tax_ll))
+                            evaded_this = False
+                            rent_eff = rent_cost
+                            p_audit_ll = 0.0
+                            if self.enable_rent_tax_evasion:
+                                p_audit_ll = min(0.22, 0.04 + 0.08 * police_ratio_now)
+                                expected_fine_rate = p_audit_ll * 2.5 * m_tax_ll
+                                collusion_cost = 0.06
+                                net_evasion_gain = m_tax_ll - expected_fine_rate - collusion_cost
+                                if net_evasion_gain > 0.0:
+                                    p_cheat = min(0.95, 1.0 - math.exp(-5.5 * net_evasion_gain))
+                                    if self.rng.random() < p_cheat:
+                                        disc_frac = min(0.18, 0.30 * net_evasion_gain)
+                                        rent_eff = max(1, int(round(rent_cost * (1.0 - disc_frac))))
+                                        evaded_this = True
+                            if not self._transfer(hid, c.bank, ll_c.hid, ll_c.bank, rent_eff):
+                                break
+                            rent_total_cents += rent_eff
+                            ll_marg_tax_weighted += m_tax_ll * rent_eff
+                            if evaded_this:
+                                # Cash-under-the-table collusion: rent_eff hidden off-the-books (NOT added to ll_c.last_gross_cents)
+                                rent_evaded_cents += rent_eff
+                                rent_tax_lost_est_cents += int(round(rent_eff * m_tax_ll))
+                                rent_discount_cents += max(0, rent_cost - rent_eff)
+                                if hasattr(self, "_evaded_rent_carry_by_hid"):
+                                    self._evaded_rent_carry_by_hid[ll_c.hid] = (
+                                        self._evaded_rent_carry_by_hid.get(ll_c.hid, 0) + rent_eff
+                                    )
+                                if self.rng.random() < p_audit_ll:
+                                    ll_avail_deposit = max(0, self.ledger.get(ll_c.hid, "deposit"))
+                                    fine_c = min(ll_avail_deposit, int(round(rent_eff * m_tax_ll * 2.5)))
+                                    if fine_c > 0:
+                                        fine_paid = self._collect_tax(ll_c.hid, fine_c)
+                                        tax_rev_cents += fine_paid
+                                        self.last_rent_evasion_fines_cents += fine_paid
+                                        self.last_rent_evasion_catches += 1
+                                        if hasattr(self, "_evaded_fine_carry_by_hid"):
+                                            self._evaded_fine_carry_by_hid[ll_c.hid] = (
+                                                self._evaded_fine_carry_by_hid.get(ll_c.hid, 0) + fine_paid
+                                            )
+                            else:
+                                ll_c.last_gross_cents += rent_eff
                             leased_u += q_lease
-                            rent_budget -= rent_cost
+                            rent_budget -= rent_eff
                             rental_providers[0][1] -= q_lease
                             if rental_providers[0][1] <= 0.02:
                                 rental_providers.pop(0)
@@ -6076,7 +6159,17 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 ces_lu_bgt, ces_ln_bgt, ces_sl_bgt, ces_sf_bgt, ces_shh_bgt,
             )
 
-        # Pass 7A-v6.0 Natural Social & Ecological Food Resilience Buffers (Foraging, Kin Sharing, Charity & Optional Public Relief)
+        self.last_rent_total_cents = rent_total_cents
+        self.last_rent_evaded_cents = rent_evaded_cents
+        self.last_rent_tax_lost_est_cents = rent_tax_lost_est_cents
+        self.last_rent_discount_cents = rent_discount_cents
+        self.last_landlord_marg_tax_avg_pct = (
+            round(100.0 * ll_marg_tax_weighted / float(rent_total_cents), 2)
+            if rent_total_cents > 0
+            else 0.0
+        )
+
+        # Pass 7A-v6.0 Natural Social & Ecological Food Resilience Buffers (Foraging, Kin Sharing & Optional Public Relief)
         # Strictly inactive with ZERO RNG / ZERO ledger calls when respective flags are False!
         if self.enable_v60_social_forage:
             # 1) Uncorrelated Wild Commons / Fisheries & Foraging Fallback (diminishing returns)
@@ -6119,7 +6212,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         self.last_foraging_food_u += got_fg
                         self.last_foraging_adults_cnt += 1
 
-            # 2) Extended-Family (parent_id) Kin Food Sharing + Voluntary Private Charity / Alms
+            # 2) Extended-Family (parent_id) Kin Food Sharing (omniscient stranger charity removed; kin networks only)
             needy_kin_7a = [
                 self.citizens[h_n] for h_n in live_hids
                 if self.citizens[h_n].alive and self.citizens[h_n].nutrition < 0.80
@@ -6184,58 +6277,6 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                     nc.nutrition = min(1.0, new_eat_n / full_n_u)
                                     need_u_n = max(0.0, need_u_n - got_kf)
                                 self.last_kin_food_transfers_cnt += 1
-
-                # 2c) Voluntary Private Charity / Alms from wealthy citizens (deposit > 8 * natural_wage_cents, <= 1.2% of excess)
-                still_needy_ch = [nc for nc in needy_kin_7a if nc.alive and nc.nutrition < 0.80]
-                has_mkt_food_ch = any(f.inventory > 1e-4 for f in sec_pool["FOOD"]) or any(
-                    mf.sector == "FINANCE_BIZ" and mf.grain_stock > 1e-4 for mf in self.firms.values()
-                )
-                if still_needy_ch and has_mkt_food_ch:
-                    wealth_thr_ch = int(round(8.0 * natural_wage_cents))
-                    donor_offers: List[Tuple[str, float]] = []
-                    donor_caps: Dict[str, int] = {}
-                    for d_c in self.citizens.values():
-                        if not d_c.alive or d_c.nutrition < 0.90:
-                            continue
-                        ex_d = self.ledger.get(d_c.hid, "deposit") - wealth_thr_ch
-                        if ex_d > 100_00:
-                            off_d = int(round(0.012 * ex_d))
-                            if off_d >= 1_00:
-                                donor_offers.append((d_c.hid, float(off_d)))
-                                donor_caps[d_c.hid] = off_d
-                    if donor_offers:
-                        needy_reqs: List[Tuple[str, float]] = []
-                        needy_caps: Dict[str, int] = {}
-                        needy_u_map: Dict[str, Tuple[float, float]] = {}
-                        for nc in still_needy_ch:
-                            fam_eq_n = 1.0 + 0.45 * len(nc.dependents_qtrs)
-                            full_n_u = 0.94 * fam_eq_n
-                            nu_c = max(0.0, 0.82 * full_n_u - nc.nutrition * full_n_u)
-                            need_ch_c = int(round(nu_c * est_em_p_k * 1.12))
-                            if nu_c > 0.01 and need_ch_c >= 1_00:
-                                needy_reqs.append((nc.hid, float(need_ch_c)))
-                                needy_caps[nc.hid] = need_ch_c
-                                needy_u_map[nc.hid] = (nu_c, full_n_u)
-                        tot_don_off = sum(donor_caps.values())
-                        tot_need_ch = sum(needy_caps.values())
-                        charity_pool = min(tot_don_off, tot_need_ch)
-                        if charity_pool >= 1_00 and needy_reqs:
-                            don_sh = self._pro_rata_shares(charity_pool, donor_offers, caps=donor_caps)
-                            rec_sh = self._pro_rata_shares(charity_pool, needy_reqs, caps=needy_caps)
-                            payers_ch = [(h, self.citizens[h].bank, a) for h, a in don_sh]
-                            payees_ch = [(h, self.citizens[h].bank, a) for h, a in rec_sh]
-                            sent_ch = self._match_two_pointer_transfers(payers_ch, payees_ch, credit_citizen_gross=False)
-                            self.last_private_charity_cents += sent_ch
-                            if sent_ch > 0:
-                                ratio_ch = sent_ch / float(charity_pool)
-                                for h_rec, amt_rec in rec_sh:
-                                    rc_n = self.citizens[h_rec]
-                                    nu_c, full_n_u = needy_u_map[h_rec]
-                                    bgt_rec = max(0, int(round(amt_rec * ratio_ch)))
-                                    if bgt_rec > 0:
-                                        got_ch = buy_food(rc_n, nu_c, bgt_rec, mode="general", allow_merchants=True, include_tail=True)
-                                        if got_ch > 0.0:
-                                            rc_n.nutrition = min(1.0, (rc_n.nutrition * full_n_u + got_ch) / full_n_u)
 
         # Pass 7A-Relief: Toggleable Targeted Means-Tested Public Emergency Food Relief (default OFF; exact $0.00 SFC!)
         if self.enable_targeted_food_relief:
@@ -8662,6 +8703,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             max(0, step6_hh_gross_cents - start_carry_gross_cents)
             + self.last_ubi_cents
             + end_carry_gross_cents
+            + self.last_rent_evaded_cents
         )
         ann_hh_inc_cents = 4.0 * float(q_hh_gross_inc_cents)
         nom_gdp_pa_cents = float(ann_gdp_cents_exact) / float(n_adults_tel)
@@ -9000,6 +9042,20 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "kin_food_transfers_cnt": int(self.last_kin_food_transfers_cnt),
             "private_charity_k": round(self.last_private_charity_cents / 100_000.0, 2),
             "targeted_food_relief_k": round(self.last_targeted_food_relief_cents / 100_000.0, 2),
+            # Endogenous Tenant-Landlord Rent Tax Cheating Telemetry (pure read-only)
+            "enable_rent_tax_evasion": bool(self.enable_rent_tax_evasion),
+            "rent_total_k": round(self.last_rent_total_cents / 100_000.0, 2),
+            "rent_evaded_k": round(self.last_rent_evaded_cents / 100_000.0, 2),
+            "rent_evaded_share_pct": (
+                round(100.0 * self.last_rent_evaded_cents / float(max(1, self.last_rent_total_cents)), 2)
+                if self.last_rent_total_cents > 0
+                else 0.0
+            ),
+            "rent_tax_lost_k": round(self.last_rent_tax_lost_est_cents / 100_000.0, 2),
+            "rent_evasion_fines_k": round(self.last_rent_evasion_fines_cents / 100_000.0, 2),
+            "rent_evasion_catches": int(self.last_rent_evasion_catches),
+            "rent_discount_k": round(self.last_rent_discount_cents / 100_000.0, 2),
+            "landlord_marg_tax_avg_pct": float(self.last_landlord_marg_tax_avg_pct),
         }
         self.history.append(state)
         return state, diag

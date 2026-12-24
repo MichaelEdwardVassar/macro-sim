@@ -189,6 +189,7 @@ def _format_policy_desc(
     enable_v60_cold_chain: Optional[bool] = None,
     enable_v60_social_forage: Optional[bool] = None,
     enable_targeted_food_relief: Optional[bool] = None,
+    enable_rent_tax_evasion: Optional[bool] = None,
 ) -> str:
     parts: List[str] = []
     reg_eff = monetary_regime or "fixed_rate"
@@ -292,6 +293,8 @@ def _format_policy_desc(
         parts.append("SocialForage(Off)")
     if enable_targeted_food_relief is True:
         parts.append("FoodRelief(On)")
+    if enable_rent_tax_evasion is True:
+        parts.append("RentCheat(On)")
     if schedule_spec:
         parts.append(f"Sched({schedule_spec})")
     pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
@@ -349,6 +352,7 @@ def collect_simulation_telemetry(
     enable_v60_cold_chain: Optional[bool] = None,
     enable_v60_social_forage: Optional[bool] = None,
     enable_targeted_food_relief: Optional[bool] = None,
+    enable_rent_tax_evasion: Optional[bool] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -450,6 +454,8 @@ def collect_simulation_telemetry(
                 sim.enable_v60_social_forage = bool(enable_v60_social_forage)
             if enable_targeted_food_relief is not None:
                 sim.enable_targeted_food_relief = bool(enable_targeted_food_relief)
+            if enable_rent_tax_evasion is not None:
+                sim.enable_rent_tax_evasion = bool(enable_rent_tax_evasion)
             if any(
                 v is not None
                 for v in (
@@ -476,7 +482,7 @@ def collect_simulation_telemetry(
                 staple_pantry_mult, food_price_extrapolation, tax_progressivity,
                 rd_divide_by_capital, rd_speed_mult, rd_power_mult, use_bea_depreciation, enable_grain_futures, enable_deep_futures, enable_going_concern_ma,
                 enable_dynamic_banking, enable_smooth_fiscal_school, enable_gig_clearing, enable_organic_dynamics,
-                enable_v60_livestock, enable_v60_heirloom, enable_v60_cold_chain, enable_v60_social_forage, enable_targeted_food_relief,
+                enable_v60_livestock, enable_v60_heirloom, enable_v60_cold_chain, enable_v60_social_forage, enable_targeted_food_relief, enable_rent_tax_evasion,
             )
         ):
             sim.set_manual_policy(
@@ -517,6 +523,7 @@ def collect_simulation_telemetry(
                 enable_v60_cold_chain=enable_v60_cold_chain,
                 enable_v60_social_forage=enable_v60_social_forage,
                 enable_targeted_food_relief=enable_targeted_food_relief,
+                enable_rent_tax_evasion=enable_rent_tax_evasion,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -563,6 +570,7 @@ def collect_simulation_telemetry(
             enable_v60_cold_chain=bool(enable_v60_cold_chain) if enable_v60_cold_chain is not None else True,
             enable_v60_social_forage=bool(enable_v60_social_forage) if enable_v60_social_forage is not None else True,
             enable_targeted_food_relief=bool(enable_targeted_food_relief) if enable_targeted_food_relief is not None else False,
+            enable_rent_tax_evasion=bool(enable_rent_tax_evasion) if enable_rent_tax_evasion is not None else False,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -889,6 +897,14 @@ def collect_simulation_telemetry(
                 "eff_tax_q5_pct": diag.get("eff_tax_q5_pct", 0.0),
                 "tax_q5_minus_q1_pp": diag.get("tax_q5_minus_q1_pp", 0.0),
                 "specialist_work_hours_avg": diag.get("specialist_work_hours_avg", 1.0),
+                "enable_rent_tax_evasion": bool(diag.get("enable_rent_tax_evasion", getattr(sim, "enable_rent_tax_evasion", False))),
+                "rent_total_k": diag.get("rent_total_k", 0.0),
+                "rent_evaded_k": diag.get("rent_evaded_k", 0.0),
+                "rent_evaded_share_pct": diag.get("rent_evaded_share_pct", 0.0),
+                "rent_tax_lost_k": diag.get("rent_tax_lost_k", 0.0),
+                "rent_evasion_fines_k": diag.get("rent_evasion_fines_k", 0.0),
+                "rent_evasion_catches": int(diag.get("rent_evasion_catches", 0)),
+                "landlord_marg_tax_avg_pct": diag.get("landlord_marg_tax_avg_pct", 0.0),
             },
             "vice": {
                 "enable_vice_markets": diag.get("enable_vice_markets", True),
@@ -986,6 +1002,7 @@ def collect_simulation_telemetry(
                 "enable_v60_cold_chain": bool(diag.get("enable_v60_cold_chain", getattr(sim, "enable_v60_cold_chain", True))),
                 "enable_v60_social_forage": bool(diag.get("enable_v60_social_forage", getattr(sim, "enable_v60_social_forage", True))),
                 "enable_targeted_food_relief": bool(diag.get("enable_targeted_food_relief", getattr(sim, "enable_targeted_food_relief", False))),
+                "enable_rent_tax_evasion": bool(diag.get("enable_rent_tax_evasion", getattr(sim, "enable_rent_tax_evasion", False))),
                 "active_banks_cnt": int(diag.get("active_banks_cnt", len(sim.banks))),
                 "bank_entries_q": int(diag.get("bank_entries_q", 0)),
                 "bank_exits_q": int(diag.get("bank_exits_q", 0)),
@@ -1074,6 +1091,7 @@ def collect_simulation_telemetry(
         enable_v60_cold_chain=bool(getattr(sim, "enable_v60_cold_chain", True)),
         enable_v60_social_forage=bool(getattr(sim, "enable_v60_social_forage", True)),
         enable_targeted_food_relief=bool(getattr(sim, "enable_targeted_food_relief", False)),
+        enable_rent_tax_evasion=bool(getattr(sim, "enable_rent_tax_evasion", False)),
     )
     branch_meta = {
         "name": branch_name,
@@ -1114,6 +1132,7 @@ def collect_simulation_telemetry(
         "enable_v60_cold_chain": bool(getattr(sim, "enable_v60_cold_chain", True)),
         "enable_v60_social_forage": bool(getattr(sim, "enable_v60_social_forage", True)),
         "enable_targeted_food_relief": bool(getattr(sim, "enable_targeted_food_relief", False)),
+        "enable_rent_tax_evasion": bool(getattr(sim, "enable_rent_tax_evasion", False)),
     }
     summary = {
         "branch": branch_name,
@@ -1253,6 +1272,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <button type="button" data-tp="2.5" class="tp-preset px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">2.5 Ultra</button>
           </div>
           <span id="taxProgBrackets" class="font-mono text-[11px] text-[var(--muted-foreground)] ml-auto">B1 15.2% / B2 22.1% / B3 29.0% / B4 35.0%</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Endogenous Tenant-Landlord Rent Tax Cheating (default OFF): landlords compare exact marginal bracket tax rate against expected audit penalty (2.5× tax, p_audit=min(22%, 4%+8%·police_ratio)) + 6% collusion cost; when profitable, tenant receives up to an 18% cash-under-the-table rent discount and the rent stays off the books ($0.00 SFC).">
+            <input id="rentEvasionToggle" type="checkbox" class="accent-[var(--primary)]" />
+            <span>Rent Tax Cheating</span>
+          </label>
         </div>
         <!-- Household Non-Perishable Pantry Holdings (default 2.0×) & Toggleable 1-Quarter Food-Price Trend Extrapolation -->
         <div class="flex flex-wrap items-center gap-2.5 text-xs pt-1.5 border-t border-[var(--border)]/60" id="foodPantryBar">
@@ -1320,7 +1343,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <input id="v60ColdChainToggle" type="checkbox" checked class="accent-[var(--primary)]" />
             <span>Cold-Chain Spoilage</span>
           </label>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="High-correlation (ρ=0.82) farm weather shocks, extended-family kin food/cash sharing, voluntary private charity, wild foraging commons, seasonal food-for-work, and 0.85q initial merchant grain stock.">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="High-correlation (ρ=0.82) farm weather shocks, extended-family kin food/cash sharing, wild foraging commons, seasonal food-for-work, and 0.85q initial merchant grain stock.">
             <input id="v60SocialForageToggle" type="checkbox" checked class="accent-[var(--primary)]" />
             <span>Kin / Forage / FFW / 0.85q Stock</span>
           </label>
@@ -1331,7 +1354,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             Modern State Features <span class="font-normal opacity-80">(Default: Off — bureaucratic / individual-reporting policies)</span>
           </summary>
           <div class="flex flex-wrap items-center gap-2 pt-1.5 pl-2">
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Modern State Feature (default OFF): means-tested Treasury emergency food vouchers strictly for households below 0.80 nutrition after markets, kin, and private charity (requires real-time individual need tracking; hard-budget TSA, $0.00 SFC).">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Modern State Feature (default OFF): means-tested Treasury emergency food vouchers strictly for households below 0.80 nutrition after markets, foraging, and extended-family kin sharing (requires real-time individual need tracking; hard-budget TSA, $0.00 SFC).">
               <input id="v60FoodReliefToggle" type="checkbox" class="accent-[var(--primary)]" />
               <span>Targeted Emergency Food Relief</span>
             </label>
@@ -1752,6 +1775,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const baseSoc = (dBase.diag && dBase.diag.enable_v60_social_forage !== undefined) ? Boolean(dBase.diag.enable_v60_social_forage) : ((baseB.branch_meta && baseB.branch_meta.enable_v60_social_forage !== undefined) ? Boolean(baseB.branch_meta.enable_v60_social_forage) : true);
         const actRel = Boolean((dAct.diag && dAct.diag.enable_targeted_food_relief !== undefined) ? dAct.diag.enable_targeted_food_relief : (actB.branch_meta && actB.branch_meta.enable_targeted_food_relief));
         const baseRel = Boolean((dBase.diag && dBase.diag.enable_targeted_food_relief !== undefined) ? dBase.diag.enable_targeted_food_relief : (baseB.branch_meta && baseB.branch_meta.enable_targeted_food_relief));
+        const actRentEv = Boolean((dAct.diag && dAct.diag.enable_rent_tax_evasion !== undefined) ? dAct.diag.enable_rent_tax_evasion : (actB.branch_meta && actB.branch_meta.enable_rent_tax_evasion));
+        const baseRentEv = Boolean((dBase.diag && dBase.diag.enable_rent_tax_evasion !== undefined) ? dBase.diag.enable_rent_tax_evasion : (baseB.branch_meta && baseB.branch_meta.enable_rent_tax_evasion));
         const rDiffParts = [];
         if (actRdLeg !== baseRdLeg) rDiffParts.push(`R&D ${actRdLeg ? 'Legacy/K' : 'Non-Rival'}`);
         if (Math.abs(actRdSpd - baseRdSpd) > 1e-6) rDiffParts.push(`R&D Speed ${fmtNum(actRdSpd, 2)}× vs ${fmtNum(baseRdSpd, 2)}×`);
@@ -1768,6 +1793,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (actCold !== baseCold) rDiffParts.push(`ColdChain ${actCold ? 'ON' : 'OFF'}`);
         if (actSoc !== baseSoc) rDiffParts.push(`KinForageFFW ${actSoc ? 'ON' : 'OFF'}`);
         if (actRel !== baseRel) rDiffParts.push(`FoodRelief ${actRel ? 'ON' : 'OFF'}`);
+        if (actRentEv !== baseRentEv) rDiffParts.push(`RentCheat ${actRentEv ? 'ON' : 'OFF'}`);
         if (actAd0 !== baseAd0) rDiffParts.push(`InitAdults ${actAd0} vs ${baseAd0}`);
         const realismDiffBit = rDiffParts.length ? `<span>Realism: ${rDiffParts.join(' • ')}</span>` : '';
         const actQ5Q1 = (dAct.diag && dAct.diag.tax_q5_minus_q1_pp !== undefined) ? dAct.diag.tax_q5_minus_q1_pp : ((dAct.debt && dAct.debt.tax_q5_minus_q1_pp) || 0);
@@ -2185,9 +2211,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                   <div class="font-mono text-[11px] text-[var(--muted-foreground)]">Whse Cover ${fmtNum(d.food.merchant_grain_qtrs_cover ?? (d.diag && d.diag.merchant_grain_qtrs_cover) ?? 0, 2)}q · FeedDiv ${fmtNum(d.food.feed_grain_diverted_u ?? (d.diag && d.diag.feed_grain_diverted_u) ?? 0, 1)}u</div>
                 </div>
                 <div class="rounded-lg bg-[var(--secondary)]/60 p-2">
-                  <div class="text-[var(--muted-foreground)] text-[11px]">Kin / Charity / Forage / FFW</div>
+                  <div class="text-[var(--muted-foreground)] text-[11px]">Kin / Forage / FFW / Relief</div>
                   <div class="font-mono font-semibold">For ${fmtNum(d.food.foraging_food_u ?? (d.diag && d.diag.foraging_food_u) ?? 0, 1)}u · FFW ${fmtNum(d.food.ffw_food_u ?? (d.diag && d.diag.ffw_food_u) ?? 0, 1)}u</div>
-                  <div class="font-mono text-[11px] text-[var(--muted-foreground)]">Kin ${d.food.kin_food_transfers_cnt ?? (d.diag && d.diag.kin_food_transfers_cnt) ?? 0} · Char $${fmtNum(d.food.private_charity_k ?? (d.diag && d.diag.private_charity_k) ?? 0, 2)}k · Rel $${fmtNum(d.food.targeted_food_relief_k ?? (d.diag && d.diag.targeted_food_relief_k) ?? 0, 2)}k</div>
+                  <div class="font-mono text-[11px] text-[var(--muted-foreground)]">Kin ${d.food.kin_food_transfers_cnt ?? (d.diag && d.diag.kin_food_transfers_cnt) ?? 0} · Rel $${fmtNum(d.food.targeted_food_relief_k ?? (d.diag && d.diag.targeted_food_relief_k) ?? 0, 2)}k</div>
                 </div>
               </div>
               ${makeSvgChart({
@@ -2254,7 +2280,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 { label: 'BTL Fire-Sale Listings', values: Q.map(x => x.diag.btl_fire_sale_listings), color: c4 }
               ],
               yFmt: v => fmtNum(v, 0)
-            }), `Vacancy: ${d.diag.rental_vacancy_pct}% | Unclamped Rent: $${fmtNum(d.diag.market_rent_usd, 2)}`)}
+            }), `Vacancy: ${d.diag.rental_vacancy_pct}% | Unclamped Rent: $${fmtNum(d.diag.market_rent_usd, 2)}${d.diag.enable_rent_tax_evasion ? ` | Evaded: ${fmtNum(d.diag.rent_evaded_share_pct || 0, 1)}% (Lost $${fmtNum(d.diag.rent_tax_lost_k || 0, 2)}k, Fines $${fmtNum(d.diag.rent_evasion_fines_k || 0, 2)}k, LL MargTax ${fmtNum(d.diag.landlord_marg_tax_avg_pct || 0, 1)}%)` : ''}`)}
           </div>`;
       } else if (activeTab === 'firms') {
         const secOrder = Object.keys(d.sectors);
@@ -2500,6 +2526,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const coldDisp = (d.diag && d.diag.enable_v60_cold_chain !== undefined) ? Boolean(d.diag.enable_v60_cold_chain) : ((activeB.branch_meta && activeB.branch_meta.enable_v60_cold_chain !== undefined) ? Boolean(activeB.branch_meta.enable_v60_cold_chain) : true);
       const socDisp = (d.diag && d.diag.enable_v60_social_forage !== undefined) ? Boolean(d.diag.enable_v60_social_forage) : ((activeB.branch_meta && activeB.branch_meta.enable_v60_social_forage !== undefined) ? Boolean(activeB.branch_meta.enable_v60_social_forage) : true);
       const relDisp = Boolean((d.diag && d.diag.enable_targeted_food_relief !== undefined) ? d.diag.enable_targeted_food_relief : (activeB.branch_meta && activeB.branch_meta.enable_targeted_food_relief));
+      const rentEvDisp = Boolean((d.diag && d.diag.enable_rent_tax_evasion !== undefined) ? d.diag.enable_rent_tax_evasion : (activeB.branch_meta && activeB.branch_meta.enable_rent_tax_evasion));
       const ad0Disp = (d.diag && d.diag.init_adults) || (activeB.branch_meta && activeB.branch_meta.init_adults) || 1000;
       const actBanksNow = (d.diag && d.diag.active_banks_cnt) || Object.keys(d.banks || {}).length || 2;
       const legTags = [];
@@ -2519,13 +2546,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (!socDisp) v60OffTags.push('NoSoc');
       const rdSpdTag = (!rdLegDisp && Math.abs(rdSpdDisp - 1.0) > 1e-6) ? ` • R&D ${fmtNum(rdSpdDisp, 2)}×` : '';
       const relTag = relDisp ? ' • FoodRelief' : '';
+      const rentEvTag = rentEvDisp ? ` • RentCheat(${fmtNum((d.diag && d.diag.rent_evaded_share_pct) || 0, 0)}%)` : '';
       const v60BadgeStr = (legTags.length === 0 && v60OffTags.length === 0
         ? ` • v6.0 (${actBanksNow} Banks${ad0Disp !== 1000 ? `, ${ad0Disp}ad` : ''})`
         : (legTags.length === 0 && v60OffTags.length > 0
           ? ` • v6.0(${v60OffTags.join(',')})`
           : ((!dynBDisp && !schDisp && !gigDisp && !orgDisp && !rdLegDisp && beaDisp && futDisp && maDisp)
             ? ' • v5.8 Realism'
-            : ` • Legacy(${legTags.concat(v60OffTags).join(',')})`))) + rdSpdTag + relTag;
+            : ` • Legacy(${legTags.concat(v60OffTags).join(',')})`))) + rdSpdTag + relTag + rentEvTag;
       document.getElementById('regimeLiveBadge').textContent =
         `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}×${tpBadgeStr} • Pantry ${fmtNum(spDisp, 1)}×${feDisp ? ' • FoodExtrap(1q)' : ''}${realDemoDisp ? ' • RealPop(t=0)' : ''}${v60BadgeStr}`;
       updateForkHint(actName, selYear, activeB.summary.years);
@@ -2666,6 +2694,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const enableV60Cold = document.getElementById('v60ColdChainToggle').checked;
       const enableV60Soc = document.getElementById('v60SocialForageToggle').checked;
       const enableFoodRel = document.getElementById('v60FoodReliefToggle').checked;
+      const enableRentEv = document.getElementById('rentEvasionToggle').checked;
       const initGrainQtrs = enableV60Soc ? 0.85 : 0.0;
       const defTgt = reg === 'taylor_rule' ? 2.0 : (reg === 'gold_standard' ? 1.5 : 4.0);
       return {
@@ -2704,6 +2733,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         enable_v60_cold_chain: enableV60Cold,
         enable_v60_social_forage: enableV60Soc,
         enable_targeted_food_relief: enableFoodRel,
+        enable_rent_tax_evasion: enableRentEv,
       };
     }
 
@@ -2871,8 +2901,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const coldFlag = !p.enable_v60_cold_chain ? ' --no-enable-v60-cold-chain' : '';
       const socFlag = !p.enable_v60_social_forage ? ' --no-enable-v60-social-forage --init-merchant-grain-qtrs 0.0' : '';
       const relFlag = p.enable_targeted_food_relief ? ' --enable-targeted-food-relief' : '';
+      const rentEvFlag = p.enable_rent_tax_evasion ? ' --rent-tax-evasion' : '';
       document.getElementById('forkHint').textContent =
-        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top}${tpFlag} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}${rdFlag}${beaFlag}${maFlag}${dynBFlag}${schFlag}${gigFlag}${orgFlag}${adFlag}${livFlag}${heirFlag}${coldFlag}${socFlag}${relFlag}`;
+        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top}${tpFlag} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}${rdFlag}${beaFlag}${maFlag}${dynBFlag}${schFlag}${gigFlag}${orgFlag}${adFlag}${livFlag}${heirFlag}${coldFlag}${socFlag}${relFlag}${rentEvFlag}`;
     }
 
     async function callLiveApi(endpoint, body) {
@@ -2918,7 +2949,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       syncMenuControlsUI();
     });
     document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
-    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'rdSpeedSlider', 'beaDeprToggle', 'goingConcernMaToggle', 'dynBanksToggle', 'initBanksInput', 'smoothFiscSchoolToggle', 'gigClearingToggle', 'organicDynToggle', 'initAdultsSelect', 'v60LivestockToggle', 'v60HeirloomToggle', 'v60ColdChainToggle', 'v60SocialForageToggle', 'v60FoodReliefToggle'].forEach(id => {
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'rentEvasionToggle', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'rdSpeedSlider', 'beaDeprToggle', 'goingConcernMaToggle', 'dynBanksToggle', 'initBanksInput', 'smoothFiscSchoolToggle', 'gigClearingToggle', 'organicDynToggle', 'initAdultsSelect', 'v60LivestockToggle', 'v60HeirloomToggle', 'v60ColdChainToggle', 'v60SocialForageToggle', 'v60FoodReliefToggle'].forEach(id => {
       document.getElementById(id).addEventListener('change', syncMenuControlsUI);
       document.getElementById(id).addEventListener('input', syncMenuControlsUI);
     });
@@ -3081,11 +3112,16 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         (initB && initB.branch_meta && initB.branch_meta.enable_targeted_food_relief)
         || lastDInit.enable_targeted_food_relief
       );
+      const initRentEv = Boolean(
+        (initB && initB.branch_meta && initB.branch_meta.enable_rent_tax_evasion)
+        || lastDInit.enable_rent_tax_evasion
+      );
       document.getElementById('v60LivestockToggle').checked = initLiv;
       document.getElementById('v60HeirloomToggle').checked = initHeir;
       document.getElementById('v60ColdChainToggle').checked = initCold;
       document.getElementById('v60SocialForageToggle').checked = initSoc;
       document.getElementById('v60FoodReliefToggle').checked = initRel;
+      document.getElementById('rentEvasionToggle').checked = initRentEv;
       const initDynB = (initB && initB.branch_meta && initB.branch_meta.enable_dynamic_banking !== undefined)
         ? Boolean(initB.branch_meta.enable_dynamic_banking)
         : (lastDInit.enable_dynamic_banking !== undefined ? Boolean(lastDInit.enable_dynamic_banking) : true);
@@ -3406,13 +3442,21 @@ def main() -> None:
         "--enable-v60-social-forage",
         action=argparse.BooleanOptionalAction,
         default=None,
-        help="Enable v6.0 ρ=0.82 correlated farm shocks, kin food/cash sharing, private charity, wild foraging, and food-for-work (default: True)",
+        help="Enable v6.0 ρ=0.82 correlated farm shocks, extended-family kin food/cash sharing, wild foraging, and food-for-work (default: True)",
     )
     parser.add_argument(
         "--enable-targeted-food-relief",
         action=argparse.BooleanOptionalAction,
         default=None,
         help="Enable optional means-tested Treasury emergency food vouchers for residual malnourished households (default: False)",
+    )
+    parser.add_argument(
+        "--rent-tax-evasion",
+        "--enable-rent-tax-evasion",
+        dest="enable_rent_tax_evasion",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable endogenous tenant-landlord cash-under-the-table rent tax cheating & stochastic audits (default: False; inherited on fork)",
     )
     parser.add_argument(
         "--enable-going-concern-ma",
@@ -3581,6 +3625,7 @@ def main() -> None:
         enable_v60_cold_chain=args.enable_v60_cold_chain,
         enable_v60_social_forage=args.enable_v60_social_forage,
         enable_targeted_food_relief=args.enable_targeted_food_relief,
+        enable_rent_tax_evasion=args.enable_rent_tax_evasion,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)
@@ -3712,6 +3757,7 @@ def main() -> None:
                             enable_v60_cold_chain=req.get("enable_v60_cold_chain"),
                             enable_v60_social_forage=req.get("enable_v60_social_forage"),
                             enable_targeted_food_relief=req.get("enable_targeted_food_relief"),
+                            enable_rent_tax_evasion=req.get("enable_rent_tax_evasion"),
                         )
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
                         self._send_json(_bundle_response(b_name))
@@ -3802,6 +3848,7 @@ def main() -> None:
                                 enable_v60_cold_chain=req.get("enable_v60_cold_chain"),
                                 enable_v60_social_forage=req.get("enable_v60_social_forage"),
                                 enable_targeted_food_relief=req.get("enable_targeted_food_relief"),
+                                enable_rent_tax_evasion=req.get("enable_rent_tax_evasion"),
                             )
                         else:
                             fork_yr = max(1, raw_fork_yr)
@@ -3852,6 +3899,7 @@ def main() -> None:
                                 enable_v60_cold_chain=req.get("enable_v60_cold_chain"),
                                 enable_v60_social_forage=req.get("enable_v60_social_forage"),
                                 enable_targeted_food_relief=req.get("enable_targeted_food_relief"),
+                                enable_rent_tax_evasion=req.get("enable_rent_tax_evasion"),
                             )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
@@ -3909,6 +3957,7 @@ def main() -> None:
                             enable_v60_cold_chain=bool(req.get("enable_v60_cold_chain", True)),
                             enable_v60_social_forage=bool(req.get("enable_v60_social_forage", True)),
                             enable_targeted_food_relief=bool(req.get("enable_targeted_food_relief", False)),
+                            enable_rent_tax_evasion=bool(req.get("enable_rent_tax_evasion", False)),
                         )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")

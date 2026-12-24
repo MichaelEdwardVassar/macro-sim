@@ -97,6 +97,7 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         enable_v60_cold_chain: bool = True,
         enable_v60_social_forage: bool = True,
         enable_targeted_food_relief: bool = False,
+        enable_rent_tax_evasion: bool = False,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -141,6 +142,7 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             enable_v60_cold_chain=enable_v60_cold_chain,
             enable_v60_social_forage=enable_v60_social_forage,
             enable_targeted_food_relief=enable_targeted_food_relief,
+            enable_rent_tax_evasion=enable_rent_tax_evasion,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -321,6 +323,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     enable_v60_cold_chain = bool(spec.get("enable_v60_cold_chain", True))
     enable_v60_social_forage = bool(spec.get("enable_v60_social_forage", True))
     enable_targeted_food_relief = bool(spec.get("enable_targeted_food_relief", False))
+    enable_rent_tax_evasion = bool(spec.get("enable_rent_tax_evasion", False))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
     quarters = int(spec.get("quarters", HORIZON_QUARTERS))
@@ -356,6 +359,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             enable_v60_cold_chain=enable_v60_cold_chain,
             enable_v60_social_forage=enable_v60_social_forage,
             enable_targeted_food_relief=enable_targeted_food_relief,
+            enable_rent_tax_evasion=enable_rent_tax_evasion,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
@@ -384,6 +388,7 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             enable_v60_cold_chain=enable_v60_cold_chain,
             enable_v60_social_forage=enable_v60_social_forage,
             enable_targeted_food_relief=enable_targeted_food_relief,
+            enable_rent_tax_evasion=enable_rent_tax_evasion,
         )
 
         # Initial population baseline before Q1

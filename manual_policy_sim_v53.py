@@ -75,6 +75,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_v60_cold_chain: bool = True,
         enable_v60_social_forage: bool = True,
         enable_targeted_food_relief: bool = False,
+        enable_rent_tax_evasion: bool = False,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -121,6 +122,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             enable_v60_cold_chain=enable_v60_cold_chain,
             enable_v60_social_forage=enable_v60_social_forage,
             enable_targeted_food_relief=enable_targeted_food_relief,
+            enable_rent_tax_evasion=enable_rent_tax_evasion,
         )
         self.gov_spend_mult = (
             max(0.05, min(4.00, float(init_gov_spend_mult)))
@@ -168,6 +170,7 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_v60_cold_chain: Optional[bool] = None,
         enable_v60_social_forage: Optional[bool] = None,
         enable_targeted_food_relief: Optional[bool] = None,
+        enable_rent_tax_evasion: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -246,6 +249,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.enable_v60_social_forage = bool(enable_v60_social_forage)
         if enable_targeted_food_relief is not None:
             self.enable_targeted_food_relief = bool(enable_targeted_food_relief)
+        if enable_rent_tax_evasion is not None:
+            self.enable_rent_tax_evasion = bool(enable_rent_tax_evasion)
         if any(
             v is not None
             for v in (
@@ -767,13 +772,21 @@ def main() -> None:
         "--enable-v60-social-forage",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Enable v6.0 correlated farm weather shocks (rho=0.82), seasonal food-for-work, wild foraging & kin/charity sharing (default: True)",
+        help="Enable v6.0 correlated farm weather shocks (rho=0.82), seasonal food-for-work, wild foraging & extended-family kin sharing (default: True)",
     )
     parser.add_argument(
         "--enable-targeted-food-relief",
         action=argparse.BooleanOptionalAction,
         default=False,
         help="Enable optional means-tested public emergency food relief vouchers out of Treasury TSA (default: False)",
+    )
+    parser.add_argument(
+        "--rent-tax-evasion",
+        "--enable-rent-tax-evasion",
+        dest="enable_rent_tax_evasion",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Enable endogenous tenant-landlord cash-under-the-table rent tax cheating & stochastic audits (default: False)",
     )
     parser.add_argument(
         "--enable-going-concern-ma",
@@ -876,6 +889,7 @@ def main() -> None:
         enable_v60_cold_chain=bool(args.enable_v60_cold_chain),
         enable_v60_social_forage=bool(args.enable_v60_social_forage),
         enable_targeted_food_relief=bool(args.enable_targeted_food_relief),
+        enable_rent_tax_evasion=bool(args.enable_rent_tax_evasion),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:
