@@ -2627,7 +2627,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 + 0.50 * self.intra_frontier["MACHINERY"]
                 + 0.50 * self.pub_cross_base["LUXURY"],
             )
-            self.spoil_food_perish_eff = max(0.06, SPOIL_FOOD_PERISH / (1.0 + 0.45 * dur_tech_cc))
+            self.spoil_food_perish_eff = max(0.12, SPOIL_FOOD_PERISH / (1.0 + 0.225 * dur_tech_cc))
         else:
             self.spoil_food_perish_eff = SPOIL_FOOD_PERISH
         p_food_est = min((f.price_cents for f in self.firms.values() if f.sector == "FOOD"), default=44_00)
