@@ -69,6 +69,40 @@ class ReportMeta:
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
     ReportMeta(
+        filename="exp15_eras_speculator_credit.html",
+        short_label="Exp 15: Historical Eras & Speculator Credit",
+        title="Experiment 15 — Three-Era Endogenous Historical Regimes, Speculator Permissive Banks, Usury Caps & Underground Tracks (v6.3)",
+        category="Historical Eras & Credit (v6.3)",
+        accent="purple",
+        scale="24 paired century worlds (9,600q) · 353.3M zero-sum tx · 0 crashes · 0 ghost zombies · $0.00 drift",
+        commit="6d260b7",
+        runner="scripts/run_exp15_eras_speculator_credit.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-banks-ior-fdic",
+        finding=(
+            "8-cell paired century study (24 worlds × 400q = 9,600q, 100% exact per-bank loan attribution, 0 zombie bank "
+            "quarters across 23/24 worlds & 12/12 endogenous worlds minCAR >= 11.09%, 9 transient Y89 low-CAR quarters in 1 "
+            "locked Gold+Spec seed L1s s=303) spanning Block A Endogenous 3-Era Evolution × Usury Cap Sweep (H0 No-Spec, "
+            "H1 15%, H2 36% v6.3 Default, H3 100%) and Block B Locked Single-Era Baselines (L1 19th-C High-Equity Gold ± "
+            "Speculator Banks, L2 Bretton Woods, L3 Modern Fiat): (1) 12/12 endogenous worlds organically traverse Era 1 → Era 2 "
+            "(Q69–90, mean Q77.8, triggered by depression/deflation + gold/banking strain, par gold-coin settlement) and "
+            "Era 2 → Era 3 (Q113–149, mean Q126.8, stagflation/fiscal squeeze/stagnation) with zero hardcoded dates. "
+            "(2) Usury-Cap Laffer Curve: Moderate 15% cap (H1, 3,057 rejects p=0.0097***, APR 14.8%) cuts total bank fails −52% "
+            "(211.0→101.3), achieves 0.0q riots & 0.0q famines in 3/3 worlds, cuts vice −31% (p=0.0656*), and leads Real Output/Ad "
+            "($523 vs $339) & Homeownership (73.9%); loosening to 36% (H2) and 100% (H3, APR 48.2%) unleashes $180k/$150k unsecured "
+            "credit, quadruples pawn foreclosures (75→306/209, H3−H1 p=0.0033***, cutting H2 homeownership −21.3pp p=0.0918*), "
+            "doubles irreversible repayment_unintended underground exits (14.3→33.0/33.3), raises spec bank fails (22.7→32.7→43.3, "
+            "p=0.0488** vs H0) & bail-ins (+$15.0M H2−H1 p=0.0795*), lifts H3 criminal record (0.104, +0.011 vs H2 p=0.0811*), and "
+            "drags H3 Real Output/Ad −41% vs H1 ($310, p=0.0708*). (3) 19th-C High-Equity Gold Rehab & Locked Eras: Replacing v6.2 "
+            "thin-CAR Gold (G2: 189.7 bank fails, 22.7q riots, $559.7k merch loss) with 19th-C 20%-CAR Gold (L1_nospec) cuts bank "
+            "fails −61% (73.3), riots −65% (8.0q), and merch loss −62% ($214.2k); adding Speculator Banks (L1s) hits 0.0q riots & "
+            "famines at the price of 102.7 pawn foreclosures (p=0.0010***) & 16.7 underground exits (p=0.0028***). Across locked "
+            "eras, Era 2 Bretton Woods (L2) dominates (40.3 bank fails, 92.4y LE +7.3y vs L1 p=0.0013***, 5,146 souls, $519 Real Y/Ad, "
+            "0.068 crim record p=0.0236**), while Era 3 Modern Fiat (L3) suffers 200.3 bank fails (+160 vs L2 p=0.0534*), 14.0q riots, "
+            "0.677 Gini, and −52% Essentials GDP (p=0.0546*)."
+        ),
+    ),
+    ReportMeta(
         filename="exp14_active_survival_riots.html",
         short_label="Exp 14: Active Survival & Food Riots",
         title="Experiment 14 — Active Survival Economy & Endogenous Food Riots (v6.2: Fiat NGDPLT vs. Gold 40%)",
@@ -679,8 +713,8 @@ CHAPTERS: List[ChapterDef] = [
     ChapterDef(
         chapter_id="ch10-ngdp-gold-hub",
         number=10,
-        title="Experiments 4–14: NGDP, Gold, Longevity, Tax, Realism, v6.0 Food, Evasion, v6.1 Visibility & v6.2 Riots",
-        short_title="10. Exp 4–14: NGDP, v6.0–v6.2",
+        title="Experiments 4–15: NGDP, Gold, Longevity, Tax, Realism, v6.0 Food, Evasion, v6.1 Visibility, v6.2 Riots & v6.3 Historical Eras",
+        short_title="10. Exp 4–15: NGDP, v6.0–v6.3",
         start_step=1187,
         end_step=999999,
         summary=(
@@ -701,11 +735,14 @@ CHAPTERS: List[ChapterDef] = [
             "(4q lagged/noisy bank solvency disclosures + live stress signals + HTM dealer solvency + zero-lag local "
             "K=4 sampling) & optional paid Modern State Bank Audits (GOV_AUDIT + Early PCA) and Stats Bureau "
             "(GOV_STATS), v6.2 Active Survival Economy & Endogenous Food Riots + speculator_riot_policy_fn hook, "
-            "and the interactive 70-term glossary; running Exp 4–14 (316 century worlds); and publishing "
-            "this 20-report GitHub Pages Hub."
+            "v6.3 Three-Era Endogenous Historical Regimes (19th-C High-Equity Gold -> Bretton Woods -> Modern Fiat), "
+            "Speculator-Chartered Permissive Banks, Statutory Usury Caps, Formal-Wage-Only Garnishment, Irreversible "
+            "Repayment Tracks, Home Pawn Foreclosures & Criminal Record Scarring, "
+            "and the interactive 75-term glossary; running Exp 4–15 (340 century worlds); and publishing "
+            "this 21-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9", "ece0b50", "45d2176", "b7d1522", "58038a5", "a58d336", "170b411", "46c6b89"],
-        reports=["exp14_active_survival_riots.html", "exp13_visibility_modern_state.html", "exp12_rent_evasion_flat_tax.html", "exp11_v60_famine_resilience.html", "exp10_rd_futures_century.html", "exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9", "ece0b50", "45d2176", "b7d1522", "58038a5", "a58d336", "170b411", "46c6b89", "6d260b7"],
+        reports=["exp15_eras_speculator_credit.html", "exp14_active_survival_riots.html", "exp13_visibility_modern_state.html", "exp12_rent_evasion_flat_tax.html", "exp11_v60_famine_resilience.html", "exp10_rd_futures_century.html", "exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
         rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Dynamic Multi-Banking, Visibility & Bank Audits", "sec-banks-ior-fdic"), ("Firms, v6.0 Agro-Ecosystem & Deep Futures", "sec-firms-production"), ("Illness Aging & Bio Fertility", "sec-citizens-demographics"), ("Labor, Local Sampling & Stats Bureau", "sec-citizens-labor"), ("Tax Progressivity & Rent Evasion", "sec-citizens-consumption")],
     ),
 ]
@@ -757,6 +794,8 @@ def get_tracked_files() -> set[str]:
             "build_exp13_html.py",
             "scripts/run_exp14_active_survival_riots.py",
             "build_exp14_html.py",
+            "scripts/run_exp15_eras_speculator_credit.py",
+            "build_exp15_html.py",
             "build_dataset_v51.py",
             "eval_v51_benchmarks.py",
             "eval_v51_rollout_80q.py",
@@ -785,6 +824,8 @@ def get_tracked_files() -> set[str]:
             "results/exp13_visibility_modern_state.html",
             "results/exp14_active_survival_riots.json",
             "results/exp14_active_survival_riots.html",
+            "results/exp15_eras_speculator_credit.json",
+            "results/exp15_eras_speculator_credit.html",
         }
 
 
@@ -1244,7 +1285,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     items_html.append(
         '<button type="button" class="nav-link nav-gloss" '
         'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
-        'title="Open interactive 70-term economics glossary">Glossary</button>'
+        'title="Open interactive 75-term economics glossary">Glossary</button>'
     )
     items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
@@ -1254,7 +1295,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     <a class="brand" href="{prefix}index.html">
       <span class="brand-dot"></span>
       <span class="brand-name">Macro-Sim</span>
-      <span class="brand-tag">AB-SFC v6.2</span>
+      <span class="brand-tag">AB-SFC v6.3</span>
     </a>
     <nav class="site-nav" aria-label="Main navigation">
       {''.join(items_html)}
@@ -1306,7 +1347,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
-    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 70-term economics glossary">Glossary</button>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 75-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -1348,7 +1389,7 @@ def page_shell(
 {body_html}
 <footer class="site-footer">
   <div class="footer-inner">
-    <div><strong>Macro-Sim (AB-SFC v6.2)</strong> · Integer-cent zero-sum Stock-Flow Consistent closed macroeconomy</div>
+    <div><strong>Macro-Sim (AB-SFC v6.3)</strong> · Integer-cent zero-sum Stock-Flow Consistent closed macroeconomy</div>
     <div class="footer-links">
       <a href="index.html">Hub</a>
       <a href="guide.html">Guide</a>
@@ -4019,6 +4060,138 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "chapters": [ch("ch10-ngdp-gold-hub")],
             "related": ["Active Survival", "Entitlement Famine", "Deep Grain Futures", "Golden Fetters", "SFC"],
         },
+        {
+            "id": "Historical Eras",
+            "abbr": "Historical Eras",
+            "matches": ["Historical Eras", "enable_historical_eras", "historical_era_mode", "current_era", "era_tenure_qtrs", "era_transition_event", "era1_gold", "era2_bretton_woods", "era3_modern_fiat"],
+            "ci": False,
+            "full": "Three-Era Endogenous Historical U.S. Fiscal-Monetary Regimes (v6.3)",
+            "category": "Policy & Regimes",
+            "short": "Default-ON endogenous regime evolution (enable_historical_eras=True) across Era 1 (Pre-1933 Classical Gold Standard with 20% CAR / 12% leverage / 22% deposit pass-through / 38% double-liability clawback & lean balanced budgets), Era 2 (1933-1970 New Deal / Bretton Woods progressive stabilization & postwar debt paydown), and Era 3 (1971+ Modern Pure Fiat Taylor 2.0% + IOR & asymmetric deficit ratchet), transitioning strictly on rolling 8q structural crisis triggers with zero hardcoded dates.",
+            "plain": "Instead of holding one fixed policy rule forever, Historical Eras lets an economy evolve across the three major historical U.S. fiscal-monetary regimes purely in response to endogenous structural crises. Era 1 mirrors pre-1933 Classical Gold banking (thick 20% CAR equity, 12% leverage floor, low 22% deposit pass-through, 38% double-liability shareholder clawback, lean pro-cyclical balanced budgets). When >=2 of 3 rolling 8-quarter crisis triggers hit (depression/deflation, gold/banking strain, social crisis), the economy smoothly depegs gold (settling household gold coins back into deposits at par with $0.00 SFC drift) into Era 2 (New Deal / Bretton Woods progressive taxes & symmetric Keynesian stabilization). When >=2 of 3 rolling 8-quarter stagflation/fiscal/stagnation triggers hit, it transitions into Era 3 (Modern Pure Fiat Taylor 2.0% + sterilized IOR, flatter post-1986 taxes, and an asymmetric political deficit ratchet).",
+            "intuition": "Monetary and fiscal institutions are themselves endogenous responses to macro crises: 19th-century gold orthodoxy survived through high bank equity until a multi-front depression forced depegging, and postwar progressive stabilization gave way to modern fiat & deficits after stagflation.",
+            "model_rule": "Active when enable_historical_eras=True (default True; 100% bit-exact v6.2 parity when False). Modes: endogenous, era1_gold, era2_bretton_woods, era3_modern_fiat. Era 1 -> Era 2 (tenure >= 16q): >=2 of {avg_8q_unemp >= 20% or avg_8q_cpi <= -1.5%, bank_fails_8q >= 4 or gold_stress_8q >= 3 or avg_8q_r >= 12%, riots_8q >= 2 or famines_8q >= 3}. Era 2 -> Era 3 (tenure >= 40q): >=2 of {(cpi >= 5.5% & unemp >= 12%) or cpi >= 8.5%, PubDebt/GDP >= 85% or austerity_8q >= 3 or (tbill >= 9.5% & PubDebt/GDP >= 45%), real_gdp_g <= -1.5% or riots_8q >= 2 or unemp >= 22%}. Exact $0.00 SFC.",
+            "formula": "Era 1 (Gold 40%, CAR 20%, pass 0.22)  --[crisis >=2/3]-->  Era 2 (Taylor 2.5%, Prog 1.75)  --[stagfl/fiscal >=2/3]-->  Era 3 (Taylor 2.0%+IOR, Prog 0.85, ratchet)",
+            "identifiers": ["enable_historical_eras", "historical_era_mode", "current_era", "era_tenure_qtrs", "era_transition_event", "era_transitions_cum", "historicalErasToggle"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Three-Era Historical Regimes & Endogenous Transitions",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def _init_historical_era_state", "Era 1/2/3 Initialization & Banking Parameters"),
+                src("clean_sfc_v5_3.py", r"def _transition_historical_era", "Endogenous Era Transitions & Gold Coin Par Settlement"),
+                src("explorer_v53.py", r"historicalErasToggle", "Explorer Historical Eras Control"),
+            ],
+            "findings": [
+                "Experiment 15 (24 paired century worlds, v6.3): 12/12 endogenous worlds organically traverse Era 1 -> Era 2 (Q69–Q90, mean Q77.8) and Era 2 -> Era 3 (Q113–Q149, mean Q126.8) with zero hardcoded dates. 19th-century high-equity Gold (L1_nospec) cuts century bank failures −61% (189.7→73.3) and riots −65% (22.7→8.0q) vs. old v6.2 thin-CAR Gold (G2), while Locked Era 2 Bretton Woods (L2) leads all eras on LE (92.4y, +7.3y vs L1 p=0.0013***), Souls (5,146), Real Y/Ad ($519), and low bank failures (40.3 vs 200.3 in L3 Fiat, p=0.0534*).",
+            ],
+            "reports": [rep("exp15_eras_speculator_credit.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Golden Fetters", "Taylor Rule", "Speculator Banks", "Dynamic Banking", "IOR", "SFC"],
+        },
+        {
+            "id": "Speculator Banks",
+            "abbr": "Speculator Banks",
+            "matches": ["Speculator Banks", "enable_speculator_banks", "speculator_banks_cnt", "spec_unsec_issued_k", "spec_pawn_issued_k", "spec_garnished_k", "spec_voluntary_dole_u", "repayment_track", "repay_intended_cnt", "repay_unintended_cnt"],
+            "ci": False,
+            "full": "Speculator-Chartered Permissive Banks, Dual Survival Loans & Irreversible Repayment Tracks (v6.3)",
+            "category": "Banking & Credit",
+            "short": "Default-ON permissive credit ecosystem (enable_speculator_banks=True): wealthy speculators endogenously charter up to 3 permissive banks (6% CAR floor, profitability gated by usury_cap_pct) offering Type A unsecured formal-wage-garnished loans (30% on-the-books garnishment ONLY) and Type B home-equity pawn loans (85% LTV) before riots & mortality, plus irreversible borrower repayment tracks and voluntary bread-dole fallback.",
+            "plain": "When conservative banks refuse hungry unemployed households, wealthy speculators have a strong profit and self-preservation incentive to charter permissive survival banks—provided the external usury cap leaves lending profitable. Speculator banks issue two survival products right before riots and mortality: (A) unsecured high-APR loans garnished strictly from on-the-books formal wages (never off-the-books gig, work-for-food, vice, or crime!), and (B) home-equity pawn loans up to 85% combined LTV. Borrowers make a one-time irreversible commitment to either repayment_intended (stay formal and pay off debt) or repayment_unintended (permanently exit formal wage labor into off-the-books gigs/vice and strategically default). When usury caps choke lending and riot risk exceeds 25%, merchants fall back to voluntary bread doles whenever cheaper than expected granary seizure losses.",
+            "intuition": "Permissive survival credit converts acute hunger riots into cash-flow bridges—at the price of predatory debt traps, formal-work exit into the underground economy, pawned home losses, and Minsky instability on speculator banks.",
+            "model_rule": "Active when enable_speculator_banks=True (default True; 100% bit-exact v6.2 parity when False). Charter trigger: riot_prob >= 8% or unmet_borrowers >= 8 or (0 spec banks & Q >= 8), gated by usury_cap >= r_policy + 8% + exp_loss. Type A rate = min(cap, max(r+14%, r_loan+10%) + 1.4*loss), hurdle r+7%+1.1*loss; Type B rate = min(cap, max(r+8%, r_loan+5%) + 0.9*loss), hurdle r+4%+0.7*loss. Garnishment hits ONLY formal_wage_paid_q (30% above 0.45x natural wage). Repayment track is set once on origination and NEVER reverses. Exact $0.00 SFC.",
+            "formula": "r_unsec = min(cap, max(r+14%, r_loan+10%) + 1.4·loss)   |   Garnish = 30% × max(0, formal_wage − 0.45·w_nat)",
+            "identifiers": ["enable_speculator_banks", "speculator_banks_cnt", "spec_unsec_issued_k", "spec_pawn_issued_k", "spec_garnished_k", "spec_voluntary_dole_u", "repay_intended_cnt", "repay_unintended_cnt", "speculatorBanksToggle"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Speculator Permissive Banks & Irreversible Repayment Tracks",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"def _spawn_speculator_bank", "Endogenous Speculator Bank Chartering"),
+                src("clean_sfc_v5_3.py", r"def _assign_repayment_track_if_needed", "Irreversible Dual Repayment Track Assignment"),
+                src("explorer_v53.py", r"speculatorBanksToggle", "Explorer Speculator Banks Control"),
+            ],
+            "findings": [
+                "Experiment 15 (24 paired century worlds, v6.3): On Era 1 Gold (L1s vs L1), speculator banks eliminate food riots (8.0→0.0q) and famines (0.7→0.0q) via $38.4k unsecured (p=0.0021***) + $54.4k pawn credit (p=0.0241**) at 29.2% APR, at the price of 102.7 pawn foreclosures (p=0.0010***) and 16.7 irreversible repayment_unintended underground exits (p=0.0028***). Across endogenous 3-era worlds, 36%–100% caps trigger 32.7–43.3 speculator bank failures (p<=0.049**) and 33.0–33.3 underground exits.",
+            ],
+            "reports": [rep("exp15_eras_speculator_credit.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Usury Cap", "Pawn Foreclosure", "Criminal Record", "Food Riots", "SFC"],
+        },
+        {
+            "id": "Usury Cap",
+            "abbr": "Usury Cap",
+            "matches": ["Usury Cap", "usury_cap_pct", "spec_usury_cap_binding", "spec_usury_rejected_cnt"],
+            "ci": False,
+            "full": "External Statutory Usury Cap on Permissive Survival Loans (v6.3)",
+            "category": "Policy & Regimes",
+            "short": "External statutory APR ceiling (usury_cap_pct, default 36.0%) capping speculator bank interest rates; binding tight caps (e.g. 12-15%) choke off high-risk unsecured lending and chartering, trading fewer debt traps & underground exits for higher acute riot/bread-dole reliance.",
+            "plain": "Governments frequently cap maximum legal consumer interest rates (usury laws). Because survival loans to hungry unemployed citizens carry substantial default risk, setting the statutory cap below a bank's funding cost plus expected loss rate forces speculator banks either to reject risky unsecured borrowers or not charter at all—testing the classic tradeoff between preventing predatory debt traps and cutting off emergency survival liquidity.",
+            "intuition": "Tight usury caps protect vulnerable households from compounding 36%+ debt traps that push them permanently underground, but when crisis hits they also dry up emergency credit unless public relief or merchant bread doles step in.",
+            "model_rule": "Parameter usury_cap_pct (default 36.0%; CLI --usury-cap-pct). Caps both Type A unsecured and Type B pawn APRs; lending is rejected whenever capped APR falls below bank hurdle rate (r + 7% + 1.1*loss for unsecured; r + 4% + 0.7*loss for pawn), and new speculator bank charters require cap >= r + 8% + exp_loss. Flags spec_usury_cap_binding and counts spec_usury_rejected_cnt each quarter.",
+            "formula": "r_offered = min(usury_cap, r_desired)   ;   approved iff r_offered >= r_hurdle",
+            "identifiers": ["usury_cap_pct", "--usury-cap-pct", "spec_usury_cap_binding", "spec_usury_rejected_cnt", "usuryCapSlider"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Statutory Usury Cap & Credit Rationing",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"usury_cap = self\.usury_cap_pct / 100\.0", "Step 7: Usury Cap Rate Ceiling & Rationing Gate"),
+                src("explorer_v53.py", r"usuryCapSlider", "Explorer Usury Cap Slider & Presets"),
+            ],
+            "findings": [
+                "Experiment 15 Usury-Cap Laffer Curve (H0→H1 15%→H2 36%→H3 100%): A moderate 15% cap (H1, 3,057 rejections p=0.0097***, APR 14.8%) cuts bank failures −52% (211→101), hits 0.0q riots/famines, cuts vice −31% (p=0.0656*), and maximizes Year-100 Real Output/Adult ($523); raising the cap to 100% (H3, APR 48.2%) surges pawn foreclosures (+133, p=0.0033***), spec bank failures (43.3), bail-ins (+$7.7M, p=0.060*), and drags Real Output/Adult down −41% ($310, p=0.0708*).",
+            ],
+            "reports": [rep("exp15_eras_speculator_credit.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Speculator Banks", "Pawn Foreclosure", "Food Riots"],
+        },
+        {
+            "id": "Pawn Foreclosure",
+            "abbr": "Pawn Foreclosure",
+            "matches": ["Pawn Foreclosure", "spec_pawn_foreclosures_cnt", "spec_pawn_housing_seized_u", "spec_pawn_wo_k"],
+            "ci": False,
+            "full": "Collateralized Home/Land Pawn Foreclosure & Speculator Rental Concentration (v6.3)",
+            "category": "Housing & Real Assets",
+            "short": "Default resolution on Type B collateralized survival pawn loans after 3 missed quarters: seizes pledged housing units into wealthy speculator shareholders' rental_housing_stock (paying REO cash recovery to the speculator bank) and writes off any net shortfall against bank equity ($0.00 SFC).",
+            "plain": "Cash-poor homeowners who cannot qualify for conservative mortgages can pledge unencumbered home equity (up to 85% combined LTV) to a speculator bank to buy food or bridge distress. If they miss 3 quarters of pawn payments, the speculator bank forecloses the pledged housing fraction, transferring real housing stock into the rental portfolios of wealthy equity shareholders (who pay cash REO recovery into the bank) and writing off the defaulted loan principal cleanly.",
+            "intuition": "Pawn survival credit turns short-term distress among small homeowners into secular wealth and rental-housing concentration among liquid speculators—while still exposing the bank to real equity losses whenever house prices fall.",
+            "model_rule": "Triggered in Step 6 when spec_pawn_missed_q >= 3: seized_u = min(c.housing_stock, (pawn_debt * 1.10) / house_price_cents) transfers physically into top equity shareholder's rental_housing_stock; buyer pays min(0.82 * seized_u * house_price, dep // 3) to speculator bank equity, and pawn principal is written off via _write_off_bank_claim. Exact $0.00 SFC.",
+            "formula": "seized_u = min(housing_stock, 1.10 · pawn_debt / P_house)   ->   speculator rental_housing_stock",
+            "identifiers": ["spec_pawn_foreclosures_cnt", "spec_pawn_housing_seized_u", "spec_pawn_wo_k", "spec_pawn_issued_k"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Collateralized Home Pawn Lending & Foreclosure",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"spec_pawn_missed_q >= 3", "Step 6: Pawn Loan Foreclosure & REO Transfer"),
+            ],
+            "findings": [
+                "Experiment 15 (24 paired century worlds, v6.3): Pawn foreclosures jump from 75.3 (19.6u seized) at a 15% usury cap to 306.3 (347.5u seized, cutting homeownership −21.3pp, p=0.0918*) at 36% and 208.7 (+133 vs 15%, p=0.0033***) at 100%, while on Era 1 Gold (L1s) 102.7 foreclosures (p=0.0010***, 78.7u seized) transfer housing from distressed owner-occupiers into speculator landlords at exact $0.00 SFC.",
+            ],
+            "reports": [rep("exp15_eras_speculator_credit.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Speculator Banks", "Usury Cap", "Gini", "SFC"],
+        },
+        {
+            "id": "Criminal Record",
+            "abbr": "Criminal Record",
+            "matches": ["Criminal Record", "enable_criminal_record", "avg_criminal_record", "high_crim_record_cnt", "crime_rev_to_dmg_ratio"],
+            "ci": False,
+            "full": "Gradual Criminal Record Accumulation, Formal-Hiring Scarring & Crime Professionalism (v6.3)",
+            "category": "Labor & Crime",
+            "short": "Default-ON labor-scarring and illicit-skill accumulation (enable_criminal_record=True): illegal vice trading (+0.045/qtr, +0.16 on police seizure) and property crime (+0.07/incident) build criminal_record, raising formal hiring rejection & disqualifying GOV_* jobs while shifting crime from clumsy vandalism toward higher revenue-to-damage extraction.",
+            "plain": "Operating in illegal vice markets or committing property crimes gradually builds a criminal record and street proficiency. On the formal labor side, background checks increasingly reject repeat offenders at private firms and bar them from civil-service GOV_* roles once crim_eff >= 0.30—locking them into informal gigs, vice, and crime. On the illicit side, experience makes property crime far more efficient: higher cash/till extraction and luxury fencing recovery (58% -> 90%) with up to 62% less clumsy structural and housing collateral destruction.",
+            "intuition": "Formal labor scarring and criminal learning-by-doing form a self-reinforcing underground hysteresis loop: once debt traps or prohibition push a worker into illegal trade, returning to formal payrolls gets harder every quarter while illicit returns rise.",
+            "model_rule": "Active when enable_criminal_record=True (default True; 100% bit-exact v6.2 parity when False). Accumulation: +0.045/qtr for illegal vice provision, +0.16 on vice seizure/fine, +0.07 per 7A-Crime incident. Index crim_eff = 1 - exp(-1.15 * criminal_record). Formal scarring: private hiring reject_prob = min(0.88, 0.78 * crim_eff); GOV_* disqualifies at crim_eff >= 0.30. Crime efficiency: victim cash steal 5.5%->9.5% (0.42->0.65x wage), firm till 1/28->1/15 (0.38->0.62x wage), luxury fence 58%->90%, collateral damage scaled by (1 - 0.62 * crim_eff).",
+            "formula": "crim_eff = 1 − exp(−1.15 · record)   |   P_reject = min(0.88, 0.78·crim_eff)   |   dmg_scale = 1 − 0.62·crim_eff",
+            "identifiers": ["enable_criminal_record", "--enable-criminal-record", "avg_criminal_record", "high_crim_record_cnt", "crime_rev_to_dmg_ratio", "criminalRecordToggle"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "Criminal Record Scarring & Crime Efficiency",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def _crim_eff", "Criminal Record Scarring / Proficiency Index"),
+                src("clean_sfc_v5_3.py", r"rej_p = min\(0\.88, 0\.78 \* self\._crim_eff", "Step 4: Formal Hiring Background-Check Rejection"),
+                src("explorer_v53.py", r"criminalRecordToggle", "Explorer Criminal Record Toggle"),
+            ],
+            "findings": [
+                "Experiment 15 (24 paired century worlds, v6.3): High-APR 100% usury cap (H3) lifts avg_criminal_record to 0.104 (+0.011 vs H2 36%, p=0.0811*) and high_crim_record_cnt >=0.35 by +22.3 vs H0 (p=0.0565*); across locked eras, Era 2 Bretton Woods slashes avg_criminal_record −44% vs Era 1 Gold (0.121→0.068, p=0.0236**) whereas Era 3 Modern Fiat rebounds +56% (0.106, p=0.0596*) with the highest crime revenue-to-damage ratio (1.71×).",
+            ],
+            "reports": [rep("exp15_eras_speculator_credit.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Speculator Banks", "Usury Cap", "Gig Clearing", "Skill Scarring", "Food Riots"],
+        },
     ]
 
 
@@ -5002,9 +5175,10 @@ def build_rules_page() -> None:
                 ("clean_sfc_v5_3.py", r"if self\.enable_active_survival:", "Active Survival Economy (v6.2)"),
                 ("clean_sfc_v5_3.py", r"if self\.enable_food_riots:", "Endogenous Food Riots (v6.2)"),
                 ("clean_sfc_v5_3.py", r"def _apply_voluntary_grain_dole", "Speculator Riot Hook (v6.2)"),
+                ("clean_sfc_v5_0.py", r"def _crim_eff", "Criminal Record Scarring (v6.3)"),
             ],
-            [("Ch. 2: Whole-Home & Luxury", "ch02-repo-upgrades"), ("Ch. 7: Default Aversion & HH Services", "ch07-fiscal-ubi-optionc"), ("Ch. 10: Exp 7, 12 & 14 Tax, Evasion & Riots", "ch10-ngdp-gold-hub")],
-            ["exp14_active_survival_riots.html", "exp12_rent_evasion_flat_tax.html", "exp7_tax_progressivity.html", "macro_explorer_v53.html", "fiscal_v55_explorer.html"],
+            [("Ch. 2: Whole-Home & Luxury", "ch02-repo-upgrades"), ("Ch. 7: Default Aversion & HH Services", "ch07-fiscal-ubi-optionc"), ("Ch. 10: Exp 7, 12, 14 & 15 Tax, Riots & Criminal Record", "ch10-ngdp-gold-hub")],
+            ["exp15_eras_speculator_credit.html", "exp14_active_survival_riots.html", "exp12_rent_evasion_flat_tax.html", "exp7_tax_progressivity.html", "macro_explorer_v53.html"],
         ),
         (
             "### C. Illness-Driven Exponential Aging Mortality",
@@ -5091,6 +5265,10 @@ def build_rules_page() -> None:
                 ("clean_sfc_v5_3.py", r"def _step_gold_standard_operations", "_step_gold_standard_operations()"),
                 ("clean_sfc_v5_0.py", r"def _auction_treasury_to_private", "_auction_treasury_to_private()"),
                 ("clean_sfc_v5_3.py", r"def _execute_sovereign_default_haircut", "_execute_sovereign_default_haircut()"),
+                ("clean_sfc_v5_0.py", r"def _init_historical_era_state", "Three-Era Historical Regimes (v6.3)"),
+                ("clean_sfc_v5_3.py", r"def _transition_historical_era", "Endogenous Era Transitions (v6.3)"),
+                ("clean_sfc_v5_3.py", r"def _spawn_speculator_bank", "Speculator Permissive Banks (v6.3)"),
+                ("clean_sfc_v5_3.py", r"def _assign_repayment_track_if_needed", "Irreversible Repayment Tracks (v6.3)"),
                 ("clean_sfc_v5_3.py", r"c_sc = 0\.0 if not self\.coupled_spending", "Spending Coupling (0.0–3.0)"),
                 ("clean_sfc_v5_3.py", r"essentials_price_idx_raw =", "Food & Housing Real Numéraires"),
             ],
@@ -5098,9 +5276,9 @@ def build_rules_page() -> None:
                 ("Ch. 6: Sovereign Bond Market", "ch06-policy-grid-sovereign"),
                 ("Ch. 7: Zero-Debt UBI & Option C", "ch07-fiscal-ubi-optionc"),
                 ("Ch. 9: Exp 1–3 IOR & Fed Dominance", "ch09-exp1-3-ior-fed"),
-                ("Ch. 10: Exp 4–6 NGDP, Gold & Longevity", "ch10-ngdp-gold-hub"),
+                ("Ch. 10: Exp 4–15 NGDP, Gold & v6.3 Eras", "ch10-ngdp-gold-hub"),
             ],
-            ["exp13_visibility_modern_state.html", "exp9_structural_realism_s2.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html", "exp3_fed_dominance.html", "exp1_ior_rrr.html", "fiscal_v55_explorer.html"],
+            ["exp15_eras_speculator_credit.html", "exp13_visibility_modern_state.html", "exp9_structural_realism_s2.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html", "exp3_fed_dominance.html", "exp1_ior_rrr.html", "fiscal_v55_explorer.html"],
         ),
     ]
 
@@ -5194,6 +5372,9 @@ def build_rules_page() -> None:
         ("Step 7 · Housing, CES & Pantries", "Order-book whole-home resales, rent-vs.-buy, Stone–Geary CES, 50/50 pantries & grain merchants", "clean_sfc_v5_3.py", r"# 7\. Order-Book Housing"),
         ("Active Survival Economy (v6.2)", "Default-ON off-the-books pre-mortality survival margins: health>=0.30 desperate gigs + same-quarter gig-to-food spend, household work-for-food barter, and 85% edible survival pilfering ($0.00 SFC)", "clean_sfc_v5_3.py", r"if self\.enable_active_survival:"),
         ("Endogenous Food Riots & Speculator Hook (v6.2)", "Default-ON collective hunger tipping-point hazard vs. policing + visible hoards: storms FINANCE_BIZ granaries then farms, collateral damage, casualties, 3q +150bp CapEx chill, non-omniscient last_riot_obs & speculator_riot_policy_fn", "clean_sfc_v5_3.py", r"if self\.enable_food_riots:"),
+        ("Three-Era Endogenous Historical Regimes (v6.3)", "Default-ON endogenous regime evolution across Era 1 (19th-C 20%-CAR Classical Gold), Era 2 (New Deal / Bretton Woods Taylor 2.5%, Prog 1.75), and Era 3 (Modern Pure Fiat Taylor 2.0%+IOR, asymmetric deficit ratchet) on rolling 8q >=2/3 crisis triggers with par gold-coin settlement ($0.00 SFC)", "clean_sfc_v5_3.py", r"def _transition_historical_era"),
+        ("Speculator Banks, Usury Caps & Pawn Foreclosures (v6.3)", "Endogenous speculator bank charters gated by usury_cap_pct (default 36%), Type A formal-wage-only garnished loans, Type B 85%-LTV home pawn loans (3q default REO seizure into speculator rentals), irreversible repayment_intended/unintended tracks & bread-dole fallback ($0.00 SFC)", "clean_sfc_v5_3.py", r"def _spawn_speculator_bank"),
+        ("Criminal Record Scarring & Crime Professionalism (v6.3)", "Gradual criminal_record from illegal vice & property crime (crim_eff = 1 - exp(-1.15*rec)): background-check formal hiring rejection, GOV_* disqualification >=0.30, higher cash/till/fence extraction & up to −62% collateral damage", "clean_sfc_v5_0.py", r"def _crim_eff"),
         ("Step 7.5 · Vice Markets", "Adult-only Walrasian intoxicants & hazardous services (2× legal vs. 5× illegal), vice_habit", "clean_sfc_v5_3.py", r"def _clear_vice_markets"),
         ("Step 8 · Portfolio & Bond Auctions", "Net-worth default aversion, primary sovereign T-bill auctions, secondary corporate bond market", "clean_sfc_v5_3.py", r"# Smooth Household Financial Portfolio"),
         ("Step 8.5 · Monetary Policy OMOs", "Zero-sum SFC Open-Market Purchases/Sales (ZLB QE & Friedman Base Growth rule)", "clean_sfc_v5_3.py", r"# Automatic Monetary Policy Open-Market"),
@@ -5329,14 +5510,14 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 20 Interactive Reports</a>
+      <a href="index.html#experiments">→ 21 Interactive Reports</a>
     </div>
   </aside>
 
   <main class="doc-main">
     <div class="doc-section">
       <h1>Macro-Sim Hyperlinked Instruction System</h1>
-      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v6.2)</strong> locally, explore
+      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v6.3)</strong> locally, explore
       counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
       Regimes (including the first-principles Gold Standard), calibrated Non-Rival R&amp;D Speed
       (<code>rd_speed_mult</code> = <code>1.0×</code> default), permanent Built-In Deep Grain Futures,
@@ -5345,7 +5526,8 @@ def build_guide_page() -> None:
       Foraging &amp; Extended-Family Kin Sharing), <strong>v6.1 Epistemic Visibility</strong> (4q lagged/noisy
       bank disclosures + live stress signals + zero-lag local <code>K=4</code> sampling), <strong>v6.2 Organic
       Survival &amp; Civil Unrest</strong> (<strong>Active Survival</strong> &amp; endogenous <strong>Food
-      Riots</strong> + <code>speculator_riot_policy_fn</code>), optional
+      Riots</strong> + <code>speculator_riot_policy_fn</code>), <strong>v6.3 Three-Era Endogenous Historical
+      Regimes, Speculator Permissive Banks, Statutory Usury Caps &amp; Criminal Record Scarring</strong>, optional
       <strong>Modern State Features (Default: Off)</strong> (Targeted Food Relief, Bank Audits
       <code>GOV_AUDIT</code> &amp; Stats Bureau <code>GOV_STATS</code>), endogenous <strong>Rent Tax
       Evasion</strong>, v5.8/v5.9 Structural Realism toggles, and Fiscal/Vice dials, audit exact double-entry
@@ -5354,7 +5536,8 @@ def build_guide_page() -> None:
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/exp14_active_survival_riots.html">📊 New: Exp 14 Active Survival &amp; Food Riots</a>
+        <a class="pill exp" href="reports/exp15_eras_speculator_credit.html">📊 New: Exp 15 Historical Eras &amp; Speculator Credit</a>
+        <a class="pill exp" href="reports/exp14_active_survival_riots.html">📊 Exp 14 Active Survival &amp; Food Riots</a>
         <a class="pill exp" href="reports/exp13_visibility_modern_state.html">📊 Exp 13 Visibility &amp; Modern State</a>
         <a class="pill exp" href="reports/exp12_rent_evasion_flat_tax.html">📊 Exp 12 Rent Tax Evasion</a>
         <a class="pill exp" href="reports/exp11_v60_famine_resilience.html">📊 Exp 11 v6.0 Food Resilience</a>
@@ -5449,7 +5632,7 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
         <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, <strong>continuous Tax Progressivity (<code>-0.50–2.50</code> slider + 7 presets + live <code>B1/B2/B3/B4</code> preview)</strong>, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
-        <li><strong>Interactive 70-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Active Survival</code>, <code>Food Riots</code>, <code>Perceived CAR</code>, <code>Bank Audits</code>, <code>Stats Bureau</code>, <code>Rent Tax Evasion</code>, <code>Livestock Buffer</code>, <code>Heirloom Gardens</code>, <code>Cold-Chain Spoilage</code>, <code>Wild Foraging</code>, <code>Targeted Food Relief</code>, <code>Deep Grain Futures</code>, <code>Dynamic Banking</code>, <code>Gig Clearing</code>, <code>Skill Scarring</code>, <code>Biological Fertility</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
+        <li><strong>Interactive 75-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Historical Eras</code>, <code>Speculator Banks</code>, <code>Usury Cap</code>, <code>Pawn Foreclosure</code>, <code>Criminal Record</code>, <code>Active Survival</code>, <code>Food Riots</code>, <code>Perceived CAR</code>, <code>Bank Audits</code>, <code>Stats Bureau</code>, <code>Rent Tax Evasion</code>, <code>Livestock Buffer</code>, <code>Heirloom Gardens</code>, <code>Cold-Chain Spoilage</code>, <code>Wild Foraging</code>, <code>Targeted Food Relief</code>, <code>Deep Grain Futures</code>, <code>Dynamic Banking</code>, <code>Gig Clearing</code>, <code>Skill Scarring</code>, <code>Biological Fertility</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
         <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu (including the optional <strong>Realistic Age Pyramid (t=0)</strong> toggle, default OFF).</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
@@ -5668,6 +5851,24 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="reports/exp14_active_survival_riots.html">Exp 14 (S2 &amp; G2)</a></td>
             </tr>
             <tr>
+              <td><strong>v6.3 Three-Era Historical Regimes</strong></td>
+              <td><code>--enable-historical-eras</code><br/><code>--historical-era-mode endogenous</code><br/><em>(modes: <code>endogenous</code>, <code>era1_gold</code>, <code>era2_bretton_woods</code>, <code>era3_modern_fiat</code>; <code>--no-enable-historical-eras</code> = exact v6.2 parity)</em></td>
+              <td>Evolves organically from <strong>Era 1</strong> (19th-C 20%-CAR Classical Gold, 22% deposit pass-through, 38% double-liability clawback, lean balanced budget) → <strong>Era 2</strong> (New Deal / Bretton Woods Taylor 2.5%, Prog 1.75, symmetric stabilization &amp; postwar paydown) → <strong>Era 3</strong> (Modern Pure Fiat Taylor 2.0%+IOR, Prog 0.85, asymmetric deficit ratchet) strictly on rolling 8q <code>≥2/3</code> crisis triggers with par gold-coin settlement (<code>$0.00</code> SFC). Rehabilitates Classical Gold bank failures <code>−61%</code> vs. old thin-CAR Gold (<code>189.7→73.3</code>).</td>
+              <td><a href="rules.html#sec-banks-ior-fdic">Rules</a> · <a href="reports/exp15_eras_speculator_credit.html">Exp 15 (24 Worlds)</a></td>
+            </tr>
+            <tr>
+              <td><strong>v6.3 Speculator Permissive Banks &amp; Usury Cap</strong></td>
+              <td><code>--enable-speculator-banks</code><br/><code>--usury-cap-pct 36.0</code><br/><em>(default: True, 36.0% APR; <code>--no-enable-speculator-banks</code> = exact v6.2 parity)</em></td>
+              <td>Endogenous speculator bank charters (profitability gated by external <code>usury_cap_pct</code>) issuing Type A unsecured formal-wage-only garnished loans (<code>30%</code> of <code>formal_wage_paid_q</code> above <code>0.45w</code>, never off-the-books gig/vice/crime) and Type B <code>85%</code>-LTV home pawn loans (3q default REO seizure into speculator rentals), with irreversible <code>repayment_intended/unintended</code> tracks &amp; bread-dole fallback. In Exp 15, a moderate <code>15%</code> cap peaks Real Output/Ad (<code>$523</code>) with <code>0.0q</code> riots/famines, while <code>36%–100%</code> unleashes pawn foreclosures (<code>306/209</code>), underground exits (<code>33</code>), and spec bank failures (<code>32.7–43.3</code>).</td>
+              <td><a href="rules.html#sec-banks-ior-fdic">Rules</a> · <a href="reports/exp15_eras_speculator_credit.html">Exp 15 (H0–H3 &amp; L1s)</a></td>
+            </tr>
+            <tr>
+              <td><strong>v6.3 Criminal Record Scarring &amp; Professionalism</strong></td>
+              <td><code>--enable-criminal-record</code><br/><em>(default: True / On; <code>--no-enable-criminal-record</code> = exact v6.2 parity)</em></td>
+              <td>Illegal vice trading (<code>+0.045/q</code>, <code>+0.16</code> on seizure) and property crime (<code>+0.07/inc</code>) accumulate <code>criminal_record</code> (<code>crim_eff = 1 − exp(−1.15·rec)</code>), increasing private formal-hiring rejection (up to <code>88%</code>), barring <code>GOV_*</code> jobs at <code>crim_eff &gt;= 0.30</code>, and professionalizing crime toward higher revenue-to-damage ratios (<code>−62%</code> clumsy vandalism).</td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="reports/exp15_eras_speculator_credit.html">Exp 15</a></td>
+            </tr>
+            <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
               <td><code>--tax-top 35 --reserve-req 10 --gov-spend 1.0</code><br/><code>--schedule "21:fed=14.0,tax_top=24,rrr=20,gov=0.55"</code></td>
               <td>Pin top tax bracket (~10%/23%/35% Tax/GDP at 15/35/55), statutory RRR (<code>0%–100%</code> narrow banking), government scale, or schedule mid-run regime shifts. Use <code>--interactive</code> in <code>manual_policy_sim_v53.py</code> for a live quarter-by-quarter REPL.</td>
@@ -5680,13 +5881,16 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">20-Report Atlas</a> has a standalone
+      <p>Every experiment in our <a href="index.html#experiments">21-Report Atlas</a> has a standalone
       multiprocessing Python runner. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 14: 18-world 100-year v6.2 Active Survival Economy &amp; Endogenous Food Riots (Fiat NGDPLT 4% vs. Gold 40%)
+<pre><code># Experiment 15: 24-world 100-year v6.3 Three-Era Historical Regimes, Speculator Banks, Usury Caps &amp; Underground Tracks
+python scripts/run_exp15_eras_speculator_credit.py --workers 6 --out-json results/exp15_eras_speculator_credit.json
+
+# Experiment 14: 18-world 100-year v6.2 Active Survival Economy &amp; Endogenous Food Riots (Fiat NGDPLT 4% vs. Gold 40%)
 python scripts/run_exp14_active_survival_riots.py --workers 6 --out-json results/exp14_active_survival_riots.json
 
 # Experiment 13: 21-world 100-year v6.1 Epistemic Visibility &amp; Modern State Bureaucracies (Bank Audits &amp; Stats Bureau)
@@ -5829,11 +6033,11 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">20 Interactive Browser Reports</span>
-      <span class="badge cyan">70-Term Interactive Glossary</span>
-      <span class="badge">Zero Crashes · &gt;5.1B Verified Tx</span>
+      <span class="badge amber">21 Interactive Browser Reports</span>
+      <span class="badge cyan">75-Term Interactive Glossary</span>
+      <span class="badge">Zero Crashes · &gt;5.4B Verified Tx</span>
     </div>
-    <h1>Macro-Sim (AB-SFC v6.2)</h1>
+    <h1>Macro-Sim (AB-SFC v6.3)</h1>
     <p class="lead">
       A penny-exact, bottom-up <strong>Agent-Based Stock-Flow Consistent (AB-SFC)</strong> closed
       macroeconomy—scalable 1,000–3,000+ overlapping-generations citizens, 9 physical-capacity production
@@ -5849,7 +6053,11 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       signals + zero-lag local <code>K=4</code> sampling), <strong>v6.2 Organic Survival &amp; Civil Unrest</strong>
       (<strong>Active Survival</strong> — same-quarter gig food, household Work-for-Food barter, edible pilfering —
       and endogenous <strong>Food Riots</strong> &amp; granary storming with non-omniscient
-      <code>speculator_riot_policy_fn</code> hook), optional paid <strong>Modern State Features
+      <code>speculator_riot_policy_fn</code> hook), <strong>v6.3 Three-Era Endogenous Historical Regimes</strong>
+      (<strong>Historical Eras</strong> evolving organically across 19th-C 20%-CAR Gold → Bretton Woods → Modern Fiat),
+      <strong>Speculator Banks</strong> &amp; external <strong>Usury Cap</strong> (formal-wage-only garnishment,
+      <strong>Pawn Foreclosure</strong>, irreversible underground tracks &amp; gradual <strong>Criminal Record</strong>
+      scarring/professionalization), optional paid <strong>Modern State Features
       (Default: Off)</strong> (<strong>Targeted Food Relief</strong>, <strong>Bank Audits</strong>
       <code>GOV_AUDIT</code> + Early PCA, and <strong>Stats Bureau</strong> <code>GOV_STATS</code>), going-concern
       distressed M&amp;A + multi-buyer auctions, Dynamic Banking (<code>Bank1..BankN</code>), Smooth Schooling
@@ -5861,7 +6069,8 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       an instant tooltip &amp; 4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/exp14_active_survival_riots.html">New: Exp 14 Active Survival &amp; Food Riots →</a>
+      <a class="btn primary" href="reports/exp15_eras_speculator_credit.html">New: Exp 15 Historical Eras &amp; Speculator Credit →</a>
+      <a class="btn" href="reports/exp14_active_survival_riots.html">Exp 14 Active Survival &amp; Riots</a>
       <a class="btn" href="reports/exp13_visibility_modern_state.html">Exp 13 Visibility &amp; Modern State</a>
       <a class="btn" href="reports/exp12_rent_evasion_flat_tax.html">Exp 12 Rent Tax Evasion</a>
       <a class="btn" href="reports/exp11_v60_famine_resilience.html">Exp 11 v6.0 Food Resilience</a>
@@ -5871,7 +6080,7 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <a class="btn" href="reports/exp7_tax_progressivity.html">Exp 7 Tax Progressivity</a>
       <a class="btn" href="reports/ngdp_vs_le_trajectories.html">NGDP vs. LE Trajectories (35 Models)</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 20 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 21 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
@@ -5895,9 +6104,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>20 Interactive Explorers</h3>
+      <h3>21 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      Active Survival Economy &amp; Endogenous Food Riots (Exp 14), Epistemic Visibility &amp; Modern State Bureaucracies (Exp 13), Rent Tax Evasion vs. Source-Withheld Flat Tax (Exp 12), v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (Exp 11), R&amp;D Power &amp; Deep Uncapped Grain Futures (Exp 10), Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      Three-Era Historical Regimes, Speculator Permissive Banks &amp; Usury Caps (Exp 15), Active Survival Economy &amp; Endogenous Food Riots (Exp 14), Epistemic Visibility &amp; Modern State Bureaucracies (Exp 13), Rent Tax Evasion vs. Source-Withheld Flat Tax (Exp 12), v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (Exp 11), R&amp;D Power &amp; Deep Uncapped Grain Futures (Exp 10), Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -5925,7 +6134,7 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (20 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (21 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
@@ -5933,28 +6142,34 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Experiment 14: v6.2 Active Survival Economy &amp; Endogenous Food Riots (Report #20) &amp; 70-Term Interactive Glossary Are Live:</strong>
-    Explore the 4-tab Plotly <a href="reports/exp14_active_survival_riots.html"><strong>Experiment 14 Active Survival &amp; Food Riots Dashboard</strong></a>
-    across 18 paired century worlds (228.2M zero-sum tx, 0 crashes, 0 NaN/Inf, 0 ghost zombies, $0.00 drift, $0.00k private
-    charity) comparing <code>v6.1</code> baselines (<code>S0/G0</code>), <strong>Active Survival</strong> only
-    (<code>S1/G1</code>: same-quarter gig food, household Work-for-Food barter, edible pilfering), and full
-    <code>v6.2</code> with endogenous <strong>Food Riots</strong> (<code>S2/G2</code>): under Fiat <code>NGDPLT 4%</code>,
-    <strong>Active Survival</strong> cuts total famines <code>−58%</code> (<code>8.0→3.3q</code>, <code>p=0.0339**</code>)
-    and full <code>v6.2</code> slashes famines <strong><code>−96%</code> (<code>8.0→0.3q</code> [0/1/0],
-    <code>p=0.0491**</code>)</strong> and bail-ins <code>−60%</code> (<code>p=0.051*</code>) with almost zero unrest
-    (<code>0.7q</code> riots [0/2/0], <code>$9.0k</code> merchant loss). Under a 40% <strong>Gold Standard</strong>,
-    <strong>Active Survival</strong> alone (<code>G1</code>) cuts Entitlement Famines <code>−65%</code>
-    (<code>27.3→9.7q</code>, reaching <code>0.0q</code> in 2/3 worlds) and lifts Year-100 LE <code>+14.7y</code>
-    (<code>72.5→87.2y</code>), Real Output <code>+55%</code>, and Souls <code>+979</code>—while enabling
-    <strong>Food Riots</strong> (<code>G2</code>) erupts in all 3 Gold worlds (<strong><code>22.7q</code></strong>
-    [26/5/37]), driving Entitlement Famines down <code>−81%</code> (<code>5.3q</code>) but inflicting
-    <strong><code>$559.7k</code> direct speculator granary seizure losses</strong> (<code>[$453k / $106k / $1,120k]</code> —
-    <strong>62× Fiat</strong>, directly sizing the economic budget for the upcoming Finance Speculator / JEB agent!)
-    plus <code>$534.4k</code> collateral damage, <code>2,136</code> casualties, and <code>30.3q</code> of
-    <code>+150 bp</code> investment chills—alongside
-    <a href="reports/exp13_visibility_modern_state.html"><strong>Exp 13 Visibility &amp; Modern State</strong></a> and
-    <a href="reports/exp12_rent_evasion_flat_tax.html"><strong>Exp 12 Rent Tax Evasion</strong></a>, with 70 clickable
-    glossary terms across the entire Hub &amp; all 20 reports.
+    <strong>New — Experiment 15: v6.3 Three-Era Historical Regimes, Speculator Permissive Banks, Usury Caps &amp; Underground Tracks (Report #21) &amp; 75-Term Interactive Glossary Are Live:</strong>
+    Explore the 5-tab Plotly <a href="reports/exp15_eras_speculator_credit.html"><strong>Experiment 15 Historical Eras &amp; Speculator Credit Dashboard</strong></a>
+    across 24 paired century worlds (353.3M zero-sum tx, 0 crashes, 0 NaN/Inf, 0 ghost zombies, $0.00 drift, 100% exact
+    per-bank loan attribution, 0 zombie bank quarters in 23/24 worlds &amp; 12/12 endogenous worlds):
+    <strong>(1) Endogenous 3-Era Evolution:</strong> <code>12/12</code> Block A worlds organically traverse
+    <code>Era 1 → Era 2</code> (<code>Q69–90</code>, mean <code>Q77.8</code>, depression/deflation + gold/banking strain,
+    par gold-coin settlement) and <code>Era 2 → Era 3</code> (<code>Q113–149</code>, mean <code>Q126.8</code>, stagflation /
+    fiscal squeeze / stagnation) with zero hardcoded dates.
+    <strong>(2) The Usury-Cap Laffer Curve (<code>H0 → H1 15% → H2 36% → H3 100%</code>):</strong> A moderate
+    <code>15%</code> cap (<code>H1</code>, <code>3,057</code> rejects <code>p=0.0097***</code>, APR <code>14.8%</code>) cuts
+    total bank failures <code>−52%</code> (<code>211.0→101.3</code>), achieves <code>0.0q</code> riots &amp; <code>0.0q</code>
+    famines in 3/3 worlds, cuts vice <code>−31%</code> (<code>p=0.0656*</code>), and peaks Year-100 Real Output/Adult
+    (<code>$523</code> vs <code>$339</code>) &amp; Homeownership (<code>73.9%</code>); loosening to <code>36%</code>
+    (<code>H2</code>) and <code>100%</code> (<code>H3</code>, APR <code>48.2%</code>) quadruples <strong>Pawn Foreclosures</strong>
+    (<code>75→306/209</code>, <code>H3−H1 p=0.0033***</code>, cutting <code>H2</code> homeownership <code>−21.3pp</code>),
+    doubles irreversible <code>repayment_unintended</code> underground exits (<code>14.3→33.0/33.3</code>), escalates spec
+    bank failures (<code>22.7→32.7→43.3</code>, <code>p=0.0488**</code>) &amp; bail-ins (<code>+$15.0M</code>), lifts
+    <code>H3</code> <strong>Criminal Record</strong> (<code>0.104</code>, <code>p=0.0811*</code> vs <code>H2</code>), and drags
+    <code>H3</code> Real Output/Adult down <code>−41%</code> vs <code>H1</code> (<code>$310</code>, <code>p=0.0708*</code>).
+    <strong>(3) 19th-Century Classical Gold Rehab &amp; Locked Eras:</strong> 19th-C 20%-CAR Gold (<code>L1_nospec</code>)
+    slashes bank failures <strong><code>−61%</code> (<code>189.7→73.3</code>)</strong> and riots <code>−65%</code>
+    (<code>22.7→8.0q</code>) vs. old <code>v6.2</code> thin-CAR Gold (<code>G2</code>), while Locked Era 2 Bretton Woods
+    (<code>L2</code>) dominates all locked eras (<code>40.3</code> bank fails, <code>92.4y</code> LE <code>+7.3y p=0.0013***</code>,
+    <code>5,146</code> souls, <code>$519</code> Real Y/Ad, <code>0.068</code> crim record <code>p=0.0236**</code>) vs. Era 3
+    Modern Fiat (<code>L3</code>: <code>200.3</code> bank fails <code>p=0.0534*</code>, <code>14.0q</code> riots,
+    <code>0.677</code> Gini)—alongside <a href="reports/exp14_active_survival_riots.html"><strong>Exp 14 Active Survival &amp; Food Riots</strong></a>
+    and <a href="reports/exp13_visibility_modern_state.html"><strong>Exp 13 Visibility &amp; Modern State</strong></a>, with 75
+    clickable glossary terms across the entire Hub &amp; all 21 reports.
   </div>
 </div>"""
 
