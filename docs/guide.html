@@ -17,10 +17,10 @@
     <a class="brand" href="index.html">
       <span class="brand-dot"></span>
       <span class="brand-name">Macro-Sim</span>
-      <span class="brand-tag">AB-SFC v6.0</span>
+      <span class="brand-tag">AB-SFC v6.1</span>
     </a>
     <nav class="site-nav" aria-label="Main navigation">
-      <a class="nav-link" href="index.html">Hub & Atlas</a><a class="nav-link active" href="guide.html">Instruction Guide</a><a class="nav-link" href="rules.html">Decision Rules</a><a class="nav-link" href="conversation.html">Conversation</a><button type="button" class="nav-link nav-gloss" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 65-term economics glossary">Glossary</button><a class="nav-link nav-gh" href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
+      <a class="nav-link" href="index.html">Hub & Atlas</a><a class="nav-link active" href="guide.html">Instruction Guide</a><a class="nav-link" href="rules.html">Decision Rules</a><a class="nav-link" href="conversation.html">Conversation</a><button type="button" class="nav-link nav-gloss" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 68-term economics glossary">Glossary</button><a class="nav-link nav-gh" href="https://github.com/MichaelEdwardVassar/macro-sim" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
     </nav>
   </div>
 </header>
@@ -32,27 +32,31 @@
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 18 Interactive Reports</a>
+      <a href="index.html#experiments">→ 19 Interactive Reports</a>
     </div>
   </aside>
 
   <main class="doc-main">
     <div class="doc-section">
       <h1>Macro-Sim Hyperlinked Instruction System</h1>
-      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v6.0)</strong> locally, explore
+      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v6.1)</strong> locally, explore
       counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
       Regimes (including the first-principles Gold Standard), calibrated Non-Rival R&amp;D Speed
       (<code>rd_speed_mult</code> = <code>1.0×</code> default), permanent Built-In Deep Grain Futures,
       the complete <strong>v6.0 Natural Food-Resilience Agro-Ecosystem</strong> (0.85q Initial Warehouses,
       Livestock Buffer, Heirloom Gardens, Cold-Chain Spoilage, ρ=0.82 Shocks, Seasonal Food-for-Work, Wild
-      Foraging, Extended-Family Kin Sharing &amp; optional Modern State Targeted Food Relief),
-      endogenous <strong>Rent Tax Evasion</strong>, v5.8/v5.9 Structural Realism toggles,
-      and Fiscal/Vice dials, audit exact double-entry ledgers, and run multi-seed century experiments.</p>
+      Foraging &amp; Extended-Family Kin Sharing), <strong>v6.1 Epistemic Visibility</strong> (4q lagged/noisy
+      bank disclosures + live stress signals + zero-lag local <code>K=4</code> sampling) and optional
+      <strong>Modern State Features (Default: Off)</strong> (Targeted Food Relief, Bank Audits
+      <code>GOV_AUDIT</code> &amp; Stats Bureau <code>GOV_STATS</code>), endogenous <strong>Rent Tax
+      Evasion</strong>, v5.8/v5.9 Structural Realism toggles, and Fiscal/Vice dials, audit exact double-entry
+      ledgers, and run multi-seed century experiments.</p>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3241" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L578" target="_blank" rel="noopener noreferrer">⌥ manual_policy_sim_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3379" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L593" target="_blank" rel="noopener noreferrer">⌥ manual_policy_sim_v53.py</a>
         <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/stress_test_v5_0.py#L98" target="_blank" rel="noopener noreferrer">⌥ stress_test_v5_0.py</a>
-        <a class="pill exp" href="reports/exp12_rent_evasion_flat_tax.html">📊 New: Exp 12 Rent Tax Evasion</a>
+        <a class="pill exp" href="reports/exp13_visibility_modern_state.html">📊 New: Exp 13 Visibility &amp; Modern State</a>
+        <a class="pill exp" href="reports/exp12_rent_evasion_flat_tax.html">📊 Exp 12 Rent Tax Evasion</a>
         <a class="pill exp" href="reports/exp11_v60_famine_resilience.html">📊 Exp 11 v6.0 Food Resilience</a>
         <a class="pill exp" href="reports/exp10_rd_futures_century.html">📊 Exp 10 R&amp;D &amp; Deep Futures</a>
         <a class="pill exp" href="reports/exp9_structural_realism_s2.html">📊 Exp 9 Stage 2 &amp; 3k Scale</a>
@@ -112,8 +116,8 @@ python stress_test_v5_0.py --market-clearing-treasury --no-fed-backstop --both-v
     <section class="doc-section" id="explorer">
       <h2>2. Using the Interactive Browser Explorer (<code>explorer_v53.py</code>)</h2>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3241" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3694" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3379" target="_blank" rel="noopener noreferrer">⌥ explorer_v53.py</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3853" target="_blank" rel="noopener noreferrer">⌥ Live HTTP API (/api/*)</a>
         <a class="pill exp" href="reports/macro_explorer_v53.html">📊 Example Explorer Output</a>
         <a class="pill chat" href="conversation.html#ch03-explorer-banks">💬 Explorer Architecture Discussion</a>
       </div>
@@ -161,8 +165,8 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
     <section class="doc-section" id="monetary-menu">
       <h2>3. Unified Monetary Policy Regime Menu</h2>
       <div class="pill-row">
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2675" target="_blank" rel="noopener noreferrer">⌥ set_monetary_regime()</a>
-        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2779" target="_blank" rel="noopener noreferrer">⌥ _fed_omo_buy_tbills()</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2807" target="_blank" rel="noopener noreferrer">⌥ set_monetary_regime()</a>
+        <a class="pill src" href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/clean_sfc_v5_0.py#L2911" target="_blank" rel="noopener noreferrer">⌥ _fed_omo_buy_tbills()</a>
         <a class="pill src" href="rules.html#sec-monetary-regimes">📐 Monetary &amp; Gold Rules</a>
         <a class="pill exp" href="reports/exp5_gold_standard.html">📊 Exp 5: Gold Standard vs. History</a>
         <a class="pill exp" href="reports/exp4_ngdp_century.html">📊 Exp 4: 5-Way Century Horse Race</a>
@@ -289,19 +293,19 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><strong>Realistic Init Demographics</strong></td>
               <td><code>--realistic-init-demographics</code><br/><em>(default: False / Off)</em></td>
               <td>Samples starting <code>t=0</code> adults (ages 18–98) &amp; initial <code>illness_severity</code> directly from the model's exact stationary illness-mortality Markov chain with matching <code>0–17</code> child cohort density and older established landlords—eliminating the legacy 63–65 gap &amp; Decade-1 death wave while preserving exact <code>$0.00</code> SFC (default OFF is 100% bit-for-bit identical).</td>
-              <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3241" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
+              <td><a href="rules.html#sec-citizens-demographics">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3379" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
               <td><strong>Non-Perishable Staple Pantry Mult</strong></td>
               <td><code>--staple-pantry-mult &lt;0.5..4.0&gt;</code><br/><em>(default: <code>2.0</code>; <code>1.0</code> = legacy)</em></td>
               <td>Scales household initial <code>t=0</code> and Step 7.2 target non-perishable staple food reserves (<code>3%/qtr</code> spoilage, leaving high-spoilage <code>25%/qtr</code> perishables unchanged). Default <code>2.0×</code> doubles realized staple holdings (<code>0.366u → 0.743u/ad</code>, <code>p=0.0134</code>), cuts century famine quarters <code>−25%</code>, and lifts Year-100 population <code>+432</code> souls; setting <code>1.0</code> with extrapolation OFF reproduces legacy runs 100% bit-for-bit.</td>
-              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3241" target="_blank" rel="noopener noreferrer">Explorer Slider</a></td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3379" target="_blank" rel="noopener noreferrer">Explorer Slider</a></td>
             </tr>
             <tr>
               <td><strong>Food-Price Extrapolation (1q)</strong></td>
               <td><code>--food-price-extrapolation</code><br/><em>(default: False / Off)</em></td>
               <td>When ON, households forecast 1-quarter food-price log growth via 8Q AR(1) against storage carry (<code>~4%/qtr</code>): conserving &amp; stockpiling non-perishable staples when expected price growth beats carry, and drawing down &amp; deferring restocking when prices fall. Dampens volatility at <code>1×</code> (<code>−1.97 pp</code>, <code>p=0.053</code>), but turns pro-cyclical at <code>2×</code> (crowding out merchant grain <code>−54%</code> and cutting mean staple holdings <code>−0.150u</code>, <code>p=0.020</code>).</td>
-              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3241" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/explorer_v53.py#L3379" target="_blank" rel="noopener noreferrer">Explorer Toggle</a></td>
             </tr>
             <tr>
               <td><strong>v5.8 Stage 1 Structural Realism (4 Toggles)</strong></td>
@@ -334,10 +338,28 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp11_v60_famine_resilience.html">Exp 11 (V5 vs V4)</a></td>
             </tr>
             <tr>
+              <td><strong>v6.1 Realistic Epistemic Visibility</strong></td>
+              <td><code>--enable-realistic-visibility</code><br/><em>(default: True / On; <code>--no-enable-realistic-visibility</code> = exact v6.0 parity)</em></td>
+              <td>Replaces omniscient balances &amp; census stats with (1) 4-quarter lagged/noisy <code>bank_reported_car</code> (<code>±1.5pp</code> noise + <code>+0.6pp</code> window-dressing) offset immediately by live receivership/failure events &amp; desperation deposit-rate spreads (<code>&gt;150bp</code>) + HTM dealer solvency, and (2) <strong>zero-lag</strong> current-quarter local <code>K=4</code> firm sampling for wages, vacancies &amp; sector ROIs—preserving famine resilience (<code>8.0q</code> vs <code>9.7q</code>) while making bank opacity real (<code>3.88pp</code> CAR RMSE).</td>
+              <td><a href="rules.html#sec-banks-ior-fdic">Rules</a> · <a href="reports/exp13_visibility_modern_state.html">Exp 13 (21 Worlds)</a></td>
+            </tr>
+            <tr>
+              <td><strong>Modern State: Bank Audits (<code>GOV_AUDIT</code>)</strong></td>
+              <td><code>--enable-bank-audits</code><br/><em>(default: False / Off inside collapsed Modern State menu)</em></td>
+              <td>Hires standing civil-service bank examiners (<code>max(3, round(1.5·N_banks))</code> @ <code>1.35w</code> via hard-budget TSA, <code>$0.00</code> SFC) cutting bank CAR reporting lag <code>4q→1q</code> (<code>0.40pp</code> unbiased RMSE) + <strong>Early PCA</strong> dividend freeze &amp; <code>+1.5pp</code> CAR floor below <code>6.5%</code> CAR / <code>3.8%</code> leverage. Cuts Fiat bank failures <code>−49%</code> &amp; FDIC bailouts <code>−74%</code>, and slashes Gold-40% peak coin hoarding <strong><code>−42.8%</code> (<code>p=0.0057***</code>)</strong> while lifting Gold LE <code>+12.2y</code>.</td>
+              <td><a href="rules.html#sec-banks-ior-fdic">Rules</a> · <a href="reports/exp13_visibility_modern_state.html">Exp 13 (E2 &amp; E6)</a></td>
+            </tr>
+            <tr>
+              <td><strong>Modern State: Stats Bureau (<code>GOV_STATS</code>)</strong></td>
+              <td><code>--enable-mkt-stats-bureau</code><br/><em>(default: False / Off inside collapsed Modern State menu)</em></td>
+              <td>Hires standing statistical staff (<code>max(4, round(6·pop_scale))</code> @ <code>1.25w</code> via hard-budget TSA, <code>$0.00</code> SFC) replacing local <code>K=4</code> sampling with current-quarter low-noise town surveys (<code>0.90%</code> wage / <code>0.42pp</code> ROI residual error). At <code>0.422%</code> GDP payroll, significantly cuts Fiat century bank failures <strong><code>−56%</code> (<code>p=0.0091***</code>)</strong> and bail-in haircuts <code>−75%</code> (<code>p=0.052*</code>).</td>
+              <td><a href="rules.html#sec-citizens-labor">Rules</a> · <a href="reports/exp13_visibility_modern_state.html">Exp 13 (E3 &amp; E4)</a></td>
+            </tr>
+            <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
               <td><code>--tax-top 35 --reserve-req 10 --gov-spend 1.0</code><br/><code>--schedule "21:fed=14.0,tax_top=24,rrr=20,gov=0.55"</code></td>
               <td>Pin top tax bracket (~10%/23%/35% Tax/GDP at 15/35/55), statutory RRR (<code>0%–100%</code> narrow banking), government scale, or schedule mid-run regime shifts. Use <code>--interactive</code> in <code>manual_policy_sim_v53.py</code> for a live quarter-by-quarter REPL.</td>
-              <td><a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L578" target="_blank" rel="noopener noreferrer">manual_policy_sim_v53.py</a></td>
+              <td><a href="https://github.com/MichaelEdwardVassar/macro-sim/blob/main/manual_policy_sim_v53.py#L593" target="_blank" rel="noopener noreferrer">manual_policy_sim_v53.py</a></td>
             </tr>
           </tbody>
         </table>
@@ -346,13 +368,16 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">18-Report Atlas</a> has a standalone
+      <p>Every experiment in our <a href="index.html#experiments">19-Report Atlas</a> has a standalone
       multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 12: 27-world 100-year Landlord Rent Tax Evasion vs. Source-Withheld Flat Tax (Clean v6.0)
+<pre><code># Experiment 13: 21-world 100-year v6.1 Epistemic Visibility &amp; Modern State Bureaucracies (Bank Audits &amp; Stats Bureau)
+python run_visibility_audits_experiment.py --workers 12 --out-json results/exp13_visibility_modern_state.json
+
+# Experiment 12: 27-world 100-year Landlord Rent Tax Evasion vs. Source-Withheld Flat Tax (Clean v6.0)
 python run_rent_evasion_experiment.py --workers 12 --out-json results/exp12_rent_evasion_flat_tax.json
 
 # Experiment 11: 24-world 100-year v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (0.5× / 1.0× / 2.0×)
@@ -452,7 +477,7 @@ python tx_inspector_v53.py --years 10 --inspect-quarter 12 --entity BankA --expo
 </div>
 <footer class="site-footer">
   <div class="footer-inner">
-    <div><strong>Macro-Sim (AB-SFC v6.0)</strong> · Integer-cent zero-sum Stock-Flow Consistent closed macroeconomy</div>
+    <div><strong>Macro-Sim (AB-SFC v6.1)</strong> · Integer-cent zero-sum Stock-Flow Consistent closed macroeconomy</div>
     <div class="footer-links">
       <a href="index.html">Hub</a>
       <a href="guide.html">Guide</a>

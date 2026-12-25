@@ -69,6 +69,39 @@ class ReportMeta:
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
     ReportMeta(
+        filename="exp13_visibility_modern_state.html",
+        short_label="Exp 13: Visibility & Modern State",
+        title="Experiment 13 — Epistemic Visibility & Modern State Bureaucracies (v6.1: Bank Audits & Stats Bureau)",
+        category="Epistemic Visibility (v6.1)",
+        accent="cyan",
+        scale="21 paired century worlds (8,400q) · 248.7M zero-sum tx · 0 crashes · 0 zombie banks · $0.00 drift",
+        commit="170b411",
+        runner="run_visibility_audits_experiment.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-banks-ior-fdic",
+        finding=(
+            "7-cell paired century study on clean v6.0/v6.1 (NO omniscient charity, halved cold-chain 12% floor, "
+            "100% off-the-books P2P services & illegal vice, Tax 35%, RRR 10%, 4 Dynamic Banks) across Fiat NGDP "
+            "Level 4% (E0–E4) and Gold Standard 40% Cover + Hoarding Runs (E5–E6), verifying 100% bit-for-bit v6.0 "
+            "parity when realistic visibility is toggled off: (1) Zero-lag current-quarter local K=4 sampling "
+            "(E1 vs E0) keeps famine resilience 100% intact (8.0q vs 9.7q, p=0.87; Y1–20 = 0.0q), while 4q lagged/"
+            "noisy bank disclosures (CAR RMSE +3.88pp, p=0.010**; Wage Err +11.76%, p=0.0037***; ROI Err +5.10pp, "
+            "p=0.0024***) raise Fiat bank failures +59% (52.3→83.3) and FDIC bailouts $115.9k→$558.7k. (2) Paid "
+            "Modern State bureaucracies (all default OFF, funded from hard-budget TSA at $0.00 SFC) deliver strong "
+            "stability dividends: Bank Audits (E2, GOV_AUDIT, 0.767% GDP / $5,485k, 1,822 PCA bank-qtrs) slash CAR "
+            "RMSE −90% (3.88→0.40pp, p=0.0127**), cut bank failures −49% (83.3→42.7), FDIC bailouts −74% ($559k→"
+            "$145k), and famines −83% (8.0→1.3q) while lifting TFP (5.45→5.75×), Essentials GDP (+16.4%), LE (+2.8y "
+            "to 98.5y), and Souls (+227); Stats Bureau (E3, GOV_STATS, 0.422% GDP / $3,523k) cuts Wage/ROI errors "
+            "−92% (p<=0.0044***), significantly slashes bank failures −56% (83.3→36.3, p=0.0091***) and uninsured "
+            "bail-ins −75% (−$2,217k, p=0.052*) by curbing malinvestment loan waves; Both Bureaus (E4, 0.771% GDP) "
+            "achieves the fewest bank failures (32.7), lowest FDIC bailouts ($101.2k), and significantly calmer "
+            "policy rates (−3.72pp Std, p=0.0292**). (3) Gold 40% Audit Stress Test (E6 vs E5): Paid quarterly Bank "
+            "Audits (1.367% GDP, 979 PCA bank-qtrs) significantly slash peak household gold-coin hoarding runs −42.8% "
+            "(22,564→12,911 oz, down in all 3 seeds, t=−13.19, p=0.0057***), cut bail-ins −40% and FDIC bailouts "
+            "−36%, and lift Year-100 Gold-Standard Period LE +12.2 years (72.5→84.7y)."
+        ),
+    ),
+    ReportMeta(
         filename="exp12_rent_evasion_flat_tax.html",
         short_label="Exp 12: Rent Tax Evasion vs. Flat Tax",
         title="Experiment 12 — Landlord Rent Tax Evasion vs. Source-Withheld Flat Tax (Clean v6.0, No Omniscient Charity)",
@@ -618,8 +651,8 @@ CHAPTERS: List[ChapterDef] = [
     ChapterDef(
         chapter_id="ch10-ngdp-gold-hub",
         number=10,
-        title="Experiments 4–12: NGDP Targeting, Gold Standard, Longevity, Tax Progressivity, Realism, v6.0 Food Resilience & Rent Tax Evasion",
-        short_title="10. Exp 4–12: NGDP, v6.0 & Evasion",
+        title="Experiments 4–13: NGDP, Gold, Longevity, Tax, Realism, v6.0 Food, Evasion & v6.1 Epistemic Visibility",
+        short_title="10. Exp 4–13: NGDP, v6.0 & v6.1",
         start_step=1187,
         end_step=999999,
         summary=(
@@ -636,12 +669,15 @@ CHAPTERS: List[ChapterDef] = [
             "(0.85q initial grain stock, Livestock Buffer, Heirloom Gardens, halved-slope Cold-Chain Spoilage, ρ=0.82 "
             "correlated shocks, Seasonal Food-for-Work, Wild Foraging, Extended-Family Kin Sharing with omniscient "
             "private charity removed & optional Modern State Targeted Food Relief), 100% off-the-books P2P services, "
-            "endogenous tenant-landlord Rent Tax Evasion (enable_rent_tax_evasion), and the interactive 65-term "
-            "glossary; running Exp 4–12 (277 century worlds); and publishing this 18-report GitHub Pages Hub."
+            "endogenous tenant-landlord Rent Tax Evasion (enable_rent_tax_evasion), v6.1 Epistemic Visibility "
+            "(4q lagged/noisy bank solvency disclosures + live stress signals + HTM dealer solvency + zero-lag local "
+            "K=4 sampling) & optional paid Modern State Bank Audits (GOV_AUDIT + Early PCA) and Stats Bureau "
+            "(GOV_STATS), and the interactive 68-term glossary; running Exp 4–13 (298 century worlds); and publishing "
+            "this 19-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9", "ece0b50", "45d2176", "b7d1522", "58038a5", "a58d336"],
-        reports=["exp12_rent_evasion_flat_tax.html", "exp11_v60_famine_resilience.html", "exp10_rd_futures_century.html", "exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
-        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Dynamic Multi-Banking & FDIC", "sec-banks-ior-fdic"), ("Firms, v6.0 Agro-Ecosystem & Deep Futures", "sec-firms-production"), ("Illness Aging & Bio Fertility", "sec-citizens-demographics"), ("Tax Progressivity & Gig Clearing", "sec-citizens-consumption")],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9", "ece0b50", "45d2176", "b7d1522", "58038a5", "a58d336", "170b411"],
+        reports=["exp13_visibility_modern_state.html", "exp12_rent_evasion_flat_tax.html", "exp11_v60_famine_resilience.html", "exp10_rd_futures_century.html", "exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Dynamic Multi-Banking, Visibility & Bank Audits", "sec-banks-ior-fdic"), ("Firms, v6.0 Agro-Ecosystem & Deep Futures", "sec-firms-production"), ("Illness Aging & Bio Fertility", "sec-citizens-demographics"), ("Labor, Local Sampling & Stats Bureau", "sec-citizens-labor"), ("Tax Progressivity & Rent Evasion", "sec-citizens-consumption")],
     ),
 ]
 
@@ -688,6 +724,8 @@ def get_tracked_files() -> set[str]:
             "build_exp11_html.py",
             "run_rent_evasion_experiment.py",
             "build_exp12_html.py",
+            "run_visibility_audits_experiment.py",
+            "build_exp13_html.py",
             "build_dataset_v51.py",
             "eval_v51_benchmarks.py",
             "eval_v51_rollout_80q.py",
@@ -712,6 +750,8 @@ def get_tracked_files() -> set[str]:
             "results/exp11_v60_famine_resilience.html",
             "results/exp12_rent_evasion_flat_tax.json",
             "results/exp12_rent_evasion_flat_tax.html",
+            "results/exp13_visibility_modern_state.json",
+            "results/exp13_visibility_modern_state.html",
         }
 
 
@@ -1167,7 +1207,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     items_html.append(
         '<button type="button" class="nav-link nav-gloss" '
         'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
-        'title="Open interactive 65-term economics glossary">Glossary</button>'
+        'title="Open interactive 68-term economics glossary">Glossary</button>'
     )
     items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
@@ -1177,7 +1217,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     <a class="brand" href="{prefix}index.html">
       <span class="brand-dot"></span>
       <span class="brand-name">Macro-Sim</span>
-      <span class="brand-tag">AB-SFC v6.0</span>
+      <span class="brand-tag">AB-SFC v6.1</span>
     </a>
     <nav class="site-nav" aria-label="Main navigation">
       {''.join(items_html)}
@@ -1229,7 +1269,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
-    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 65-term economics glossary">Glossary</button>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 68-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -1271,7 +1311,7 @@ def page_shell(
 {body_html}
 <footer class="site-footer">
   <div class="footer-inner">
-    <div><strong>Macro-Sim (AB-SFC v6.0)</strong> · Integer-cent zero-sum Stock-Flow Consistent closed macroeconomy</div>
+    <div><strong>Macro-Sim (AB-SFC v6.1)</strong> · Integer-cent zero-sum Stock-Flow Consistent closed macroeconomy</div>
     <div class="footer-links">
       <a href="index.html">Hub</a>
       <a href="guide.html">Guide</a>
@@ -2037,7 +2077,7 @@ GLOSSARY_CSS = """/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Scop
 
 
 def build_glossary_terms() -> List[Dict[str, Any]]:
-    """Builds the curated 65-term glossary with dynamically resolved HEAD GitHub source line anchors."""
+    """Builds the curated 68-term glossary with dynamically resolved HEAD GitHub source line anchors."""
     report_labels = {r.filename: r.short_label for r in REPORTS}
     chapter_labels = {c.chapter_id: f"Ch. {c.number}: {c.short_title}" for c in CHAPTERS}
 
@@ -3801,6 +3841,92 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "chapters": [ch("ch07-fiscal-ubi-optionc"), ch("ch10-ngdp-gold-hub")],
             "related": ["Tax Progressivity", "Gini", "UBI", "Gig Clearing", "SFC", "TSA"],
         },
+        {
+            "id": "Perceived CAR",
+            "abbr": "Perceived CAR",
+            "matches": ["Perceived CAR", "bank_reported_car", "bank_car_report_rmse_pp", "_perceived_bank_car", "enable_realistic_visibility", "Realistic Visibility"],
+            "ci": False,
+            "full": "Lagged & Noisy Public Bank Solvency Perception + Live Market Stress Signals (v6.1)",
+            "category": "Banking & Credit",
+            "short": "Under v6.1 Realistic Visibility (enable_realistic_visibility=True default), depositors and Gold-Standard coin hoarders observe 4-quarter lagged/noisy bank_reported_car (±1.5 pp noise + +0.6 pp weak-bank window-dressing) updated immediately by live public failure/receivership events and desperation deposit-rate spreads (>150 bp above median)—never real-time omniscient bank books.",
+            "plain": "In the real world, depositors cannot see a bank's live mark-to-market balance sheet every afternoon. Without paid quarterly examiners, banks publish annual accounting statements that can be stale or mildly window-dressed when capital gets thin. Depositors only realize trouble immediately when a bank publicly enters FDIC receivership, suffers a recent failure/bail-in, or begins offering suspiciously desperate deposit rates far above peers to stem reserve withdrawals.",
+            "intuition": "Delayed accounting disclosure creates sudden confidence cliffs (SVB-style delayed runs) when hidden capital erosion finally surfaces—while live market stress signals prevent depositors from staying completely blind after a public failure.",
+            "model_rule": "In _perceived_bank_car(bank), when enable_realistic_visibility=False the simulator returns exact _bank_car(bank) bit-for-bit (v6.0 parity). When True: (1) starts from bank_reported_car[b] (updated every 4q with N(0, 1.5pp) noise + +0.6pp window-dressing when actual CAR < 9% unless Bank Audits are ON); (2) if bank is in FDIC receivership or failed within the past 4q (bank_last_fail_q >= q − 4), clamps immediately to min(rep_car, max(0, actual_car)); (3) if r_dep(b) − median_r_dep > 150 bp, docks perceived CAR by 1.5× excess spread. Used in depositor logit choice, bank switching, and Gold-Standard coin hoarding (never replacing true legal solvency checks in _resolve_bank_if_failed). Voluntary dealer T-bill sales also enforce Held-to-Maturity (HTM) solvency.",
+            "formula": "CAR_perc = max(0, CAR_rep − 1.5·max(0, r_dep − med(r_dep) − 1.5%))   [clamped to actual CAR on recent fail/receivership]",
+            "identifiers": ["_perceived_bank_car", "bank_reported_car", "bank_car_report_rmse_pp", "enable_realistic_visibility", "realisticVisToggle"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Lagged & Noisy Bank Solvency Disclosure & Live Stress Signals",
+            "sources": [
+                src("clean_sfc_v5_0.py", r"def _perceived_bank_car", "_perceived_bank_car(): Lagged CAR + Live Signals"),
+                src("clean_sfc_v5_0.py", r"# Voluntary dealer sales respect Held-to-Maturity", "HTM Dealer Solvency Guard"),
+                src("clean_sfc_v5_3.py", r"# v6\.1 Bank Solvency Disclosure", "Step 1: Disclosure Schedule, Audits & PCA"),
+                src("explorer_v53.py", r"realisticVisToggle", "Explorer Realistic Visibility Toggle"),
+            ],
+            "findings": [
+                "Experiment 13 (21 paired century worlds, v6.1): Replacing omniscient visibility (E0) with 4q lagged/noisy bank disclosures + zero-lag local K=4 sampling (E1) creates a +3.88 pp CAR RMSE (p=0.0103**), raising Fiat bank failures +59% (52.3→83.3) and FDIC bailouts $115.9k→$558.7k—while zero-lag K=4 local sampling preserves famine resilience 100% intact (8.0q vs 9.7q, p=0.87; Y1–20 = 0.0q).",
+                "Under a 40% Gold Standard with coin hoarding runs (E5), 4q bank opacity drives 3.82 pp CAR RMSE, 173.7 century bank failures, and 22,564 oz peak household gold hoarding.",
+            ],
+            "reports": [rep("exp13_visibility_modern_state.html"), rep("exp5_gold_standard.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Bank Audits", "Stats Bureau", "CAR", "FDIC", "SVB", "Dynamic Banking", "Golden Fetters"],
+        },
+        {
+            "id": "Bank Audits",
+            "abbr": "Bank Audits",
+            "matches": ["Bank Audits", "GOV_AUDIT", "enable_bank_audits", "gov_auditors_cnt", "gov_audit_payroll_k", "bank_pca_interventions_q", "Early PCA", "Prompt Corrective Action"],
+            "ci": False,
+            "full": "Modern State Standing Bank Examiners (GOV_AUDIT), Quarterly Solvency Audits & Early Prompt Corrective Action (PCA)",
+            "category": "Banking & Credit",
+            "short": "Optional Modern State bureaucracy (enable_bank_audits=False default): hires standing civil-service bank examiners (GOV_AUDIT, ~1.5 per bank at 1.35× unskilled wage from hard-budget TSA, $0.00 SFC) who cut bank CAR reporting lag 4q→1q with unbiased residual audit error (~0.40 pp RMSE) and trigger Early PCA dividend freezes + +1.5 pp CAR floors below 6.5% CAR / 3.8% leverage.",
+            "plain": "Grouped under Modern State Features (Default: Off). Rather than granting citizens free omniscient visibility into bank balance sheets, Bank Audits require the state to recruit and pay real standing examiners out of Treasury taxes every quarter. In exchange, examiners audit every commercial bank quarterly (removing window-dressing bias while retaining realistic residual audit noise) and intervene early via Prompt Corrective Action—freezing bank shareholder dividends and tightening lending capital floors before a weakened bank collapses into FDIC receivership.",
+            "intuition": "Auditing is neither free nor magical: it draws skilled workers out of the private sector and costs ~0.77%–1.37% of GDP in Treasury payroll, yet under both Fiat NGDPLT and a 40% Gold Standard it dramatically tames banking panics and coin-hoarding runs.",
+            "model_rule": "Active when enable_bank_audits=True (default False). In Step 4, Treasury hires target_audit = max(3, round(1.5·N_banks)) standing GOV_AUDIT workers paid 1.35× avg_unskilled_w via hard-budget _gov_pay ($0.00 SFC, pro-rated if TSA runs tight). Scaled by staffing coverage audit_cov = min(1, n_aud / target_audit), Step 1 updates bank_reported_car every quarter with unbiased error σ = 0.4pp + 1.1pp·(1 − audit_cov) and activates Early PCA whenever audit_cov >= 0.50 and audited CAR < 6.5% or Tier-1 leverage < 3.8% (4q window until CAR >= 9.5% and leverage >= 4.8%), freezing dividends and adding +1.5 pp to _bank_lending_car_floor().",
+            "formula": "target_audit = max(3, round(1.5·N_banks)) @ 1.35w   |   σ_audit = 0.4pp + 1.1pp·(1−cov)   |   PCA: CAR < 6.5% or Lev < 3.8%",
+            "identifiers": ["enable_bank_audits", "--enable-bank-audits", "GOV_AUDIT", "gov_auditors_cnt", "gov_audit_payroll_k", "bank_pca_interventions_q", "bankAuditsToggle"],
+            "rules_anchor": "sec-banks-ior-fdic",
+            "rules_label": "Modern State Bank Audits & Early Prompt Corrective Action",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"# v6\.1 Bank Solvency Disclosure", "Step 1: Quarterly Bank Audits & Early PCA"),
+                src("clean_sfc_v5_0.py", r"def _bank_lending_car_floor", "_bank_lending_car_floor(): +1.5 pp PCA Capital Floor"),
+                src("clean_sfc_v5_3.py", r'hire\.employed_at, hire\.job_tenure_qtrs = "GOV_AUDIT"', "Step 4: GOV_AUDIT Civil-Service Hiring"),
+                src("explorer_v53.py", r"bankAuditsToggle", "Explorer Bank Audits Toggle (Modern State)"),
+            ],
+            "findings": [
+                "Experiment 13 — Fiat NGDP 4% (E2 vs E1): Paying 11.2 standing examiners (0.767% GDP, $5,485k/100y) slashes Bank CAR RMSE −90% (3.88→0.40pp, p=0.0127**), executes 1,822 PCA bank-quarters (p=0.092*), cuts century bank failures −49% (83.3→42.7), FDIC bailouts −74% ($559k→$145k), and famines −83% (8.0→1.3q), while lifting TFP (5.45→5.75×), Essentials GDP (+16.4%), LE (+2.8y to 98.5y), and Souls (+227).",
+                "Experiment 13 — Gold Standard 40% Stress Test (E6 vs E5): Paying 15.1 examiners (1.367% GDP, $3,543k/100y, 979 PCA bank-qtrs) SIGNIFICANTLY slashes peak household gold-coin hoarding runs −42.8% (22,564→12,911 oz, down in all 3 seeds, t=−13.19, p=0.0057***), trims bail-ins −40% ($9,935k→$5,989k) and FDIC bailouts −36%, and lifts Year-100 Gold-Standard Period LE +12.2 years (72.5→84.7y).",
+            ],
+            "reports": [rep("exp13_visibility_modern_state.html"), rep("exp5_gold_standard.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Perceived CAR", "Stats Bureau", "CAR", "FDIC", "SVB", "Golden Fetters", "Dynamic Banking"],
+        },
+        {
+            "id": "Stats Bureau",
+            "abbr": "Stats Bureau",
+            "matches": ["Stats Bureau", "GOV_STATS", "enable_mkt_stats_bureau", "gov_stats_cnt", "gov_stats_payroll_k", "wage_signal_err_pct", "roi_signal_err_pp"],
+            "ci": False,
+            "full": "Modern State Labor & Industry Statistical Bureau (GOV_STATS) vs. Zero-Lag Local K=4 Sampling (v6.1)",
+            "category": "Fiscal Policy",
+            "short": "Optional Modern State bureaucracy (enable_mkt_stats_bureau=False default): hires standing civil-service statistical staff (GOV_STATS, ~6·pop_scale workers at 1.25× unskilled wage from hard-budget TSA, $0.00 SFC) who replace noisy zero-lag K=4 firm sampling with published current-quarter town surveys (~0.9% wage / ~0.42 pp ROI residual error).",
+            "plain": "Grouped under Modern State Features (Default: Off). Without a public statistics agency, workers choosing apprenticeships or voluntary quits and entrepreneurs choosing which sector to enter sample only K = 4 local current-quarter firms—fast enough to catch famine wage spikes immediately with zero lag, yet noisy enough (±11.8% wage error, ±5.1 pp ROI error) to cause sector malinvestment waves. Paying standing GOV_STATS staff publishes low-noise current-quarter labor and industry surveys (still retaining realistic residual survey error).",
+            "intuition": "Accurate current-quarter sector-ROI bulletins turn out to be a surprisingly potent macro-prudential stabilizer: even without Bank Audits, cutting ROI noise −92% prevents entrepreneurs and lenders from piling into misread sectors—slashing century bank failures by more than half!",
+            "model_rule": "Active when enable_mkt_stats_bureau=True (default False). In Step 4, Treasury hires target_stats = max(4, round(6.0·pop_scale)) standing GOV_STATS workers paid 1.25× avg_unskilled_w via hard-budget _gov_pay ($0.00 SFC). Scaled smoothly by stats_cov = min(1, n_stats / target_stats), Step 2/8B sector-ROI sampling and Step 3/4 guild wage & vacancy sampling expand effective sample size from K = 4 toward full active-firm coverage and shrink residual estimation noise to ±1.0% wage / ±0.5 pp ROI (zero time lag in both modes; statutory government payroll/tax formulas always read the deterministic ledger).",
+            "formula": "target_stats = max(4, round(6·pop_scale)) @ 1.25w   |   σ_wage → 1.0%, σ_ROI → 0.5pp as cov → 1",
+            "identifiers": ["enable_mkt_stats_bureau", "--enable-mkt-stats-bureau", "GOV_STATS", "gov_stats_cnt", "gov_stats_payroll_k", "wage_signal_err_pct", "roi_signal_err_pp", "statsBureauToggle"],
+            "rules_anchor": "sec-citizens-labor",
+            "rules_label": "Zero-Lag Local Market Sampling vs. Modern State Stats Bureau",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"if self\.enable_realistic_visibility and self\.enable_mkt_stats_bureau:", "Step 2: Sector-ROI Local K=4 vs. Stats Bureau Survey"),
+                src("clean_sfc_v5_3.py", r'hire\.employed_at, hire\.job_tenure_qtrs = "GOV_STATS"', "Step 4: GOV_STATS Civil-Service Hiring"),
+                src("explorer_v53.py", r"statsBureauToggle", "Explorer Stats Bureau Toggle (Modern State)"),
+            ],
+            "findings": [
+                "Experiment 13 — Fiat NGDP 4% (E3 vs E1): Paying 9.1 standing statistical staff (0.422% GDP, $3,523k/100y, p=0.0087***) slashes wage error −92% (11.76%→0.90%, p=0.0044***) and sector-ROI error −92% (5.10→0.42pp, p=0.0028***), SIGNIFICANTLY cutting century bank failures −56% (83.3→36.3, t=−10.42, p=0.0091***) and uninsured bail-in haircuts −75% ($2,959k→$742k, p=0.0524*) while lifting Real Y/Ad ($1,269→$1,310), TFP (5.45→5.64×), and LE (95.7→97.8y).",
+                "Combining BOTH bureaus (E4: Bank Audits + Stats Bureau, 0.771% GDP) yields the lowest bank failures (32.7), lowest FDIC bailouts ($101.2k), and significantly calmer policy rates (−3.72 pp Std, p=0.0292**).",
+            ],
+            "reports": [rep("exp13_visibility_modern_state.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Perceived CAR", "Bank Audits", "Targeted Food Relief", "TFP", "SFC", "TSA"],
+        },
     ]
 
 
@@ -4762,9 +4888,11 @@ def build_rules_page() -> None:
                 ("clean_sfc_v5_3.py", r"# 4\. Labor Market", "step_town: Labor Market"),
                 ("clean_sfc_v5_3.py", r"# 3\. Multi-Sector Guild", "step_town: Guild Apprenticeships"),
                 ("clean_sfc_v5_3.py", r"def _guild_weighted_wage", "_guild_weighted_wage()"),
+                ("clean_sfc_v5_3.py", r"if self\.enable_realistic_visibility and self\.enable_mkt_stats_bureau:", "Zero-Lag K=4 Sampling vs. GOV_STATS"),
+                ("clean_sfc_v5_3.py", r'hire\.employed_at, hire\.job_tenure_qtrs = "GOV_STATS"', "GOV_STATS Civil-Service Hiring"),
             ],
-            [("Ch. 4: Uncapped Labor & Guilds", "ch04-first-principles"), ("Ch. 6: Labor Income Effect", "ch06-policy-grid-sovereign")],
-            ["policy_grid_tax_rrr.html", "exp2_v56_tax_rrr.html"],
+            [("Ch. 4: Uncapped Labor & Guilds", "ch04-first-principles"), ("Ch. 6: Labor Income Effect", "ch06-policy-grid-sovereign"), ("Ch. 10: Exp 13 Visibility & Stats Bureau", "ch10-ngdp-gold-hub")],
+            ["exp13_visibility_modern_state.html", "policy_grid_tax_rrr.html", "exp2_v56_tax_rrr.html"],
         ),
         (
             "### B. Stone–Geary Minimum Subsistence",
@@ -4855,6 +4983,10 @@ def build_rules_page() -> None:
             False,
             [
                 ("clean_sfc_v5_3.py", r"def _resolve_bank_if_failed", "_resolve_bank_if_failed()"),
+                ("clean_sfc_v5_0.py", r"def _perceived_bank_car", "_perceived_bank_car() (v6.1 Visibility)"),
+                ("clean_sfc_v5_0.py", r"# Voluntary dealer sales respect Held-to-Maturity", "HTM Dealer Solvency Guard"),
+                ("clean_sfc_v5_3.py", r"# v6\.1 Bank Solvency Disclosure", "Step 1: Bank Audits (GOV_AUDIT) & Early PCA"),
+                ("clean_sfc_v5_0.py", r"def _bank_lending_car_floor", "_bank_lending_car_floor() (+1.5pp PCA)"),
                 ("clean_sfc_v5_3.py", r"def _execute_bank_pa_merger", "Dynamic Bank P&A Merger"),
                 ("clean_sfc_v5_3.py", r"def _spawn_entrant_bank", "Citizen-Syndicate Bank Entry"),
                 ("clean_sfc_v5_3.py", r"# 1\. Quarterly Interest on Reserves", "Step 1: IOR & Coupons"),
@@ -4873,7 +5005,7 @@ def build_rules_page() -> None:
                 ("Ch. 9: Exp 1–3 IOR & Fed Dominance", "ch09-exp1-3-ior-fed"),
                 ("Ch. 10: Exp 4–6 NGDP, Gold & Longevity", "ch10-ngdp-gold-hub"),
             ],
-            ["exp9_structural_realism_s2.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html", "exp3_fed_dominance.html", "exp1_ior_rrr.html", "fiscal_v55_explorer.html"],
+            ["exp13_visibility_modern_state.html", "exp9_structural_realism_s2.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html", "exp3_fed_dominance.html", "exp1_ior_rrr.html", "fiscal_v55_explorer.html"],
         ),
     ]
 
@@ -5100,27 +5232,31 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 18 Interactive Reports</a>
+      <a href="index.html#experiments">→ 19 Interactive Reports</a>
     </div>
   </aside>
 
   <main class="doc-main">
     <div class="doc-section">
       <h1>Macro-Sim Hyperlinked Instruction System</h1>
-      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v6.0)</strong> locally, explore
+      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v6.1)</strong> locally, explore
       counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
       Regimes (including the first-principles Gold Standard), calibrated Non-Rival R&amp;D Speed
       (<code>rd_speed_mult</code> = <code>1.0×</code> default), permanent Built-In Deep Grain Futures,
       the complete <strong>v6.0 Natural Food-Resilience Agro-Ecosystem</strong> (0.85q Initial Warehouses,
       Livestock Buffer, Heirloom Gardens, Cold-Chain Spoilage, ρ=0.82 Shocks, Seasonal Food-for-Work, Wild
-      Foraging, Extended-Family Kin Sharing &amp; optional Modern State Targeted Food Relief),
-      endogenous <strong>Rent Tax Evasion</strong>, v5.8/v5.9 Structural Realism toggles,
-      and Fiscal/Vice dials, audit exact double-entry ledgers, and run multi-seed century experiments.</p>
+      Foraging &amp; Extended-Family Kin Sharing), <strong>v6.1 Epistemic Visibility</strong> (4q lagged/noisy
+      bank disclosures + live stress signals + zero-lag local <code>K=4</code> sampling) and optional
+      <strong>Modern State Features (Default: Off)</strong> (Targeted Food Relief, Bank Audits
+      <code>GOV_AUDIT</code> &amp; Stats Bureau <code>GOV_STATS</code>), endogenous <strong>Rent Tax
+      Evasion</strong>, v5.8/v5.9 Structural Realism toggles, and Fiscal/Vice dials, audit exact double-entry
+      ledgers, and run multi-seed century experiments.</p>
       <div class="pill-row">
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/exp12_rent_evasion_flat_tax.html">📊 New: Exp 12 Rent Tax Evasion</a>
+        <a class="pill exp" href="reports/exp13_visibility_modern_state.html">📊 New: Exp 13 Visibility &amp; Modern State</a>
+        <a class="pill exp" href="reports/exp12_rent_evasion_flat_tax.html">📊 Exp 12 Rent Tax Evasion</a>
         <a class="pill exp" href="reports/exp11_v60_famine_resilience.html">📊 Exp 11 v6.0 Food Resilience</a>
         <a class="pill exp" href="reports/exp10_rd_futures_century.html">📊 Exp 10 R&amp;D &amp; Deep Futures</a>
         <a class="pill exp" href="reports/exp9_structural_realism_s2.html">📊 Exp 9 Stage 2 &amp; 3k Scale</a>
@@ -5402,6 +5538,24 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="rules.html#sec-firms-production">Rules</a> · <a href="reports/exp11_v60_famine_resilience.html">Exp 11 (V5 vs V4)</a></td>
             </tr>
             <tr>
+              <td><strong>v6.1 Realistic Epistemic Visibility</strong></td>
+              <td><code>--enable-realistic-visibility</code><br/><em>(default: True / On; <code>--no-enable-realistic-visibility</code> = exact v6.0 parity)</em></td>
+              <td>Replaces omniscient balances &amp; census stats with (1) 4-quarter lagged/noisy <code>bank_reported_car</code> (<code>±1.5pp</code> noise + <code>+0.6pp</code> window-dressing) offset immediately by live receivership/failure events &amp; desperation deposit-rate spreads (<code>&gt;150bp</code>) + HTM dealer solvency, and (2) <strong>zero-lag</strong> current-quarter local <code>K=4</code> firm sampling for wages, vacancies &amp; sector ROIs—preserving famine resilience (<code>8.0q</code> vs <code>9.7q</code>) while making bank opacity real (<code>3.88pp</code> CAR RMSE).</td>
+              <td><a href="rules.html#sec-banks-ior-fdic">Rules</a> · <a href="reports/exp13_visibility_modern_state.html">Exp 13 (21 Worlds)</a></td>
+            </tr>
+            <tr>
+              <td><strong>Modern State: Bank Audits (<code>GOV_AUDIT</code>)</strong></td>
+              <td><code>--enable-bank-audits</code><br/><em>(default: False / Off inside collapsed Modern State menu)</em></td>
+              <td>Hires standing civil-service bank examiners (<code>max(3, round(1.5·N_banks))</code> @ <code>1.35w</code> via hard-budget TSA, <code>$0.00</code> SFC) cutting bank CAR reporting lag <code>4q→1q</code> (<code>0.40pp</code> unbiased RMSE) + <strong>Early PCA</strong> dividend freeze &amp; <code>+1.5pp</code> CAR floor below <code>6.5%</code> CAR / <code>3.8%</code> leverage. Cuts Fiat bank failures <code>−49%</code> &amp; FDIC bailouts <code>−74%</code>, and slashes Gold-40% peak coin hoarding <strong><code>−42.8%</code> (<code>p=0.0057***</code>)</strong> while lifting Gold LE <code>+12.2y</code>.</td>
+              <td><a href="rules.html#sec-banks-ior-fdic">Rules</a> · <a href="reports/exp13_visibility_modern_state.html">Exp 13 (E2 &amp; E6)</a></td>
+            </tr>
+            <tr>
+              <td><strong>Modern State: Stats Bureau (<code>GOV_STATS</code>)</strong></td>
+              <td><code>--enable-mkt-stats-bureau</code><br/><em>(default: False / Off inside collapsed Modern State menu)</em></td>
+              <td>Hires standing statistical staff (<code>max(4, round(6·pop_scale))</code> @ <code>1.25w</code> via hard-budget TSA, <code>$0.00</code> SFC) replacing local <code>K=4</code> sampling with current-quarter low-noise town surveys (<code>0.90%</code> wage / <code>0.42pp</code> ROI residual error). At <code>0.422%</code> GDP payroll, significantly cuts Fiat century bank failures <strong><code>−56%</code> (<code>p=0.0091***</code>)</strong> and bail-in haircuts <code>−75%</code> (<code>p=0.052*</code>).</td>
+              <td><a href="rules.html#sec-citizens-labor">Rules</a> · <a href="reports/exp13_visibility_modern_state.html">Exp 13 (E3 &amp; E4)</a></td>
+            </tr>
+            <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
               <td><code>--tax-top 35 --reserve-req 10 --gov-spend 1.0</code><br/><code>--schedule "21:fed=14.0,tax_top=24,rrr=20,gov=0.55"</code></td>
               <td>Pin top tax bracket (~10%/23%/35% Tax/GDP at 15/35/55), statutory RRR (<code>0%–100%</code> narrow banking), government scale, or schedule mid-run regime shifts. Use <code>--interactive</code> in <code>manual_policy_sim_v53.py</code> for a live quarter-by-quarter REPL.</td>
@@ -5414,13 +5568,16 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">18-Report Atlas</a> has a standalone
+      <p>Every experiment in our <a href="index.html#experiments">19-Report Atlas</a> has a standalone
       multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 12: 27-world 100-year Landlord Rent Tax Evasion vs. Source-Withheld Flat Tax (Clean v6.0)
+<pre><code># Experiment 13: 21-world 100-year v6.1 Epistemic Visibility &amp; Modern State Bureaucracies (Bank Audits &amp; Stats Bureau)
+python run_visibility_audits_experiment.py --workers 12 --out-json results/exp13_visibility_modern_state.json
+
+# Experiment 12: 27-world 100-year Landlord Rent Tax Evasion vs. Source-Withheld Flat Tax (Clean v6.0)
 python run_rent_evasion_experiment.py --workers 12 --out-json results/exp12_rent_evasion_flat_tax.json
 
 # Experiment 11: 24-world 100-year v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (0.5× / 1.0× / 2.0×)
@@ -5557,11 +5714,11 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">18 Interactive Browser Reports</span>
-      <span class="badge cyan">65-Term Interactive Glossary</span>
-      <span class="badge">Zero Crashes · &gt;4.7B Verified Tx</span>
+      <span class="badge amber">19 Interactive Browser Reports</span>
+      <span class="badge cyan">68-Term Interactive Glossary</span>
+      <span class="badge">Zero Crashes · &gt;4.9B Verified Tx</span>
     </div>
-    <h1>Macro-Sim (AB-SFC v6.0)</h1>
+    <h1>Macro-Sim (AB-SFC v6.1)</h1>
     <p class="lead">
       A penny-exact, bottom-up <strong>Agent-Based Stock-Flow Consistent (AB-SFC)</strong> closed
       macroeconomy—scalable 1,000–3,000+ overlapping-generations citizens, 9 physical-capacity production
@@ -5572,8 +5729,11 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       feed/vice diversion + emergency slaughter, <strong>Heirloom Gardens</strong> with emergency conversion &amp;
       1q remediation, consumer-durables <strong>Cold-Chain Spoilage</strong> falling <code>25%→12%</code>,
       <code>ρ=0.82</code> correlated shocks, seasonal Food-for-Work, <strong>Wild Foraging</strong>, and
-      extended-family <code>parent_id</code> kin sharing—with omniscient private charity removed—plus optional
-      Modern State <strong>Targeted Food Relief</strong>), going-concern
+      extended-family <code>parent_id</code> kin sharing—with omniscient private charity removed),
+      <strong>v6.1 Epistemic Visibility</strong> (4q lagged/noisy <strong>Perceived CAR</strong> + live stress
+      signals + zero-lag local <code>K=4</code> sampling) and optional paid <strong>Modern State Features
+      (Default: Off)</strong> (<strong>Targeted Food Relief</strong>, <strong>Bank Audits</strong>
+      <code>GOV_AUDIT</code> + Early PCA, and <strong>Stats Bureau</strong> <code>GOV_STATS</code>), going-concern
       distressed M&amp;A + multi-buyer auctions, Dynamic Banking (<code>Bank1..BankN</code>), Smooth Schooling
       &amp; Uncapped Fiscal, 100% off-the-books Walrasian Gig Clearing &amp; Skill Scarring, Biological Fertility (<code>18–46</code>),
       corporate &amp; market-clearing sovereign bond markets, continuous Spending Coupling, Tax Progressivity &amp;
@@ -5583,7 +5743,8 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       an instant tooltip &amp; 4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/exp12_rent_evasion_flat_tax.html">New: Exp 12 Rent Tax Evasion vs. Flat Tax →</a>
+      <a class="btn primary" href="reports/exp13_visibility_modern_state.html">New: Exp 13 Visibility &amp; Modern State →</a>
+      <a class="btn" href="reports/exp12_rent_evasion_flat_tax.html">Exp 12 Rent Tax Evasion</a>
       <a class="btn" href="reports/exp11_v60_famine_resilience.html">Exp 11 v6.0 Food Resilience</a>
       <a class="btn" href="reports/exp10_rd_futures_century.html">Exp 10 R&amp;D &amp; Deep Futures</a>
       <a class="btn" href="reports/exp9_structural_realism_s2.html">Exp 9 Stage 2 Realism &amp; 3k Scale</a>
@@ -5591,7 +5752,7 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <a class="btn" href="reports/exp7_tax_progressivity.html">Exp 7 Tax Progressivity</a>
       <a class="btn" href="reports/ngdp_vs_le_trajectories.html">NGDP vs. LE Trajectories (35 Models)</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 18 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 19 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
@@ -5615,9 +5776,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>18 Interactive Explorers</h3>
+      <h3>19 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      Rent Tax Evasion vs. Source-Withheld Flat Tax (Exp 12), v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (Exp 11), R&amp;D Power &amp; Deep Uncapped Grain Futures (Exp 10), Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      Epistemic Visibility &amp; Modern State Bureaucracies (Exp 13), Rent Tax Evasion vs. Source-Withheld Flat Tax (Exp 12), v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (Exp 11), R&amp;D Power &amp; Deep Uncapped Grain Futures (Exp 10), Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -5645,7 +5806,7 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (18 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (19 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
@@ -5653,23 +5814,28 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Experiment 12: Landlord Rent Tax Evasion vs. Source-Withheld Flat Tax (Report #18) &amp; 65-Term Interactive Glossary Are Live:</strong>
-    Explore the 4-tab <a href="reports/exp12_rent_evasion_flat_tax.html"><strong>Experiment 12 Rent Tax Evasion vs. Flat Tax Dashboard</strong></a>
-    across 27 paired century worlds (343.1M zero-sum tx, 0 crashes, $0.00 drift, $0.00k private charity—omniscient
-    stranger charity completely removed while extended-family kin sharing stays intact) comparing endogenous
-    <strong>Rent Tax Evasion</strong> under 35% Flat/Std/Steep &amp; 55% Flat/Steep brackets: evaded rent scales from
-    <code>42.3%</code> (35% Flat) → <code>61.0%</code> (35% Std) → <code>70.6%</code> (35% Steep, slashing Real UBI
-    <code>−$46.6</code>, <code>p=0.0034***</code> &amp; lifting Top-1% <code>+7.0pp</code>, <code>p=0.043**</code>) →
-    <code>85.6%</code> (55% Steep, Tax/GDP <code>−8.09pp</code>, <code>p=0.032**</code>). At 35% tax, Source-Withheld
-    Flat (<code>R4</code>) beats Cheated Steep (<code>R3</code>) on Mean TFP (<code>+1.28×</code>, <code>p=0.0007***</code>),
-    Period LE (<code>+6.1y</code>, <code>100.4y vs 94.3y</code>, <code>p=0.053*</code>), Essentials GDP
-    (<code>+$3,596</code>, <code>p=0.073*</code>), and Year-100 Gini (<code>0.403 vs 0.472</code>)—while at 55% tax,
-    Cheated Steep (<code>R7</code>) still leads on Tax/GDP (<code>+15.79pp</code>, <code>p=0.027**</code>) and debt-free
-    UBI (<code>+$80.9</code>, <code>p=0.058*</code>), and clean <code>v6.0</code> holds century famines to just
-    <code>4.6q</code> mean without omniscient private charity—alongside
-    <a href="reports/exp11_v60_famine_resilience.html"><strong>Exp 11 v6.0 Food Resilience</strong></a> and
-    <a href="reports/exp7_tax_progressivity.html"><strong>Exp 7 Tax Progressivity</strong></a>, with 65 clickable
-    glossary terms across the entire Hub &amp; all 18 reports.
+    <strong>New — Experiment 13: v6.1 Epistemic Visibility &amp; Modern State Bureaucracies (Report #19) &amp; 68-Term Interactive Glossary Are Live:</strong>
+    Explore the 4-tab <a href="reports/exp13_visibility_modern_state.html"><strong>Experiment 13 Epistemic Visibility &amp; Modern State Dashboard</strong></a>
+    across 21 paired century worlds (248.7M zero-sum tx, 0 crashes, 0 zombie banks, $0.00 drift, $0.00k private
+    charity) comparing omniscient <code>v6.0</code> (<code>E0</code>), new <code>v6.1</code> realistic visibility
+    (<code>E1</code>: 4q lagged/noisy <strong>Perceived CAR</strong> + live stress signals + zero-lag local
+    <code>K=4</code> sampling), and paid standing civil-service bureaucracies (all default OFF under
+    <em>Modern State Features</em>): zero-lag local sampling preserves famine resilience 100% (<code>8.0q</code>
+    vs <code>9.7q</code>, <code>p=0.87</code>; <code>Y1–20 = 0.0q</code>), while bank opacity raises Fiat bank
+    failures <code>+59%</code> (<code>52.3→83.3</code>). Paying <strong>Bank Audits</strong> (<code>GOV_AUDIT</code>,
+    <code>0.767%</code> GDP, <code>1,822</code> Early PCA bank-qtrs) slashes CAR RMSE <code>−90%</code>
+    (<code>3.88→0.40pp</code>, <code>p=0.0127**</code>), cuts Fiat failures <code>−49%</code>, FDIC bailouts
+    <code>−74%</code>, and famines <code>−83%</code> (<code>1.3q</code>), and lifts TFP, Essentials GDP, LE
+    (<code>98.5y</code>), and Souls—while under a 40% Gold Standard (<code>E6 vs E5</code>), <strong>Bank Audits</strong>
+    significantly slash peak household gold-coin hoarding runs <strong><code>−42.8%</code> (<code>22,564→12,911 oz</code>,
+    <code>p=0.0057***</code>)</strong> and lift Year-100 LE <code>+12.2 years</code> (<code>72.5→84.7y</code>).
+    Paying the <strong>Stats Bureau</strong> (<code>GOV_STATS</code>, <code>0.422%</code> GDP) cuts Wage/ROI errors
+    <code>−92%</code> (<code>p&lt;=0.0044***</code>) and significantly slashes Fiat bank failures
+    <strong><code>−56%</code> (<code>83.3→36.3</code>, <code>p=0.0091***</code>)</strong> and bail-ins
+    <code>−75%</code> (<code>p=0.052*</code>)—alongside
+    <a href="reports/exp12_rent_evasion_flat_tax.html"><strong>Exp 12 Rent Tax Evasion</strong></a> and
+    <a href="reports/exp11_v60_famine_resilience.html"><strong>Exp 11 v6.0 Food Resilience</strong></a>, with 68 clickable
+    glossary terms across the entire Hub &amp; all 19 reports.
   </div>
 </div>"""
 
@@ -5706,13 +5872,13 @@ def main() -> None:
     # 1. Disable Jekyll processing on GitHub Pages
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 2. Shared stylesheet + interactive 65-term abbreviation glossary assets
+    # 2. Shared stylesheet + interactive 68-term abbreviation glossary assets
     (ASSETS_OUT_DIR / "style.css").write_text(SHARED_CSS, encoding="utf-8")
     glossary_count = build_glossary_assets()
 
     tracked = get_tracked_files()
 
-    # 3. Copy & enhance all 18 interactive reports (navbar + glossary)
+    # 3. Copy & enhance all 19 interactive reports (navbar + glossary)
     processed_reports = process_reports(args.reports_dir, tracked)
 
     # 4. Extract / load & build conversation archive
