@@ -79,6 +79,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_realistic_visibility: bool = True,
         enable_bank_audits: bool = False,
         enable_mkt_stats_bureau: bool = False,
+        enable_active_survival: bool = True,
+        enable_food_riots: bool = True,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -129,6 +131,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             enable_realistic_visibility=enable_realistic_visibility,
             enable_bank_audits=enable_bank_audits,
             enable_mkt_stats_bureau=enable_mkt_stats_bureau,
+            enable_active_survival=enable_active_survival,
+            enable_food_riots=enable_food_riots,
         )
         self.gov_spend_mult = (
             max(0.05, min(4.00, float(init_gov_spend_mult)))
@@ -180,6 +184,8 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_realistic_visibility: Optional[bool] = None,
         enable_bank_audits: Optional[bool] = None,
         enable_mkt_stats_bureau: Optional[bool] = None,
+        enable_active_survival: Optional[bool] = None,
+        enable_food_riots: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -266,6 +272,10 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.enable_bank_audits = bool(enable_bank_audits)
         if enable_mkt_stats_bureau is not None:
             self.enable_mkt_stats_bureau = bool(enable_mkt_stats_bureau)
+        if enable_active_survival is not None:
+            self.enable_active_survival = bool(enable_active_survival)
+        if enable_food_riots is not None:
+            self.enable_food_riots = bool(enable_food_riots)
         if any(
             v is not None
             for v in (
@@ -822,6 +832,18 @@ def main() -> None:
         help="Modern State Feature (default: False): fund standing GOV_STATS civil-service bureau for current-quarter town-wide wage/vacancy/ROI surveys",
     )
     parser.add_argument(
+        "--enable-active-survival",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable v6.2 Active Survival Economy (same-quarter gig-to-food spend, health>=0.30 desperate gigs, household work-for-food barter, edible food pilfering; default: True)",
+    )
+    parser.add_argument(
+        "--enable-food-riots",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable v6.2 Endogenous Food Riots & Granary Storming (collective hunger tipping point, warehouse seizure, collateral damage, 3q investment/lending chill; default: True)",
+    )
+    parser.add_argument(
         "--enable-going-concern-ma",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -926,6 +948,8 @@ def main() -> None:
         enable_realistic_visibility=bool(args.enable_realistic_visibility),
         enable_bank_audits=bool(args.enable_bank_audits),
         enable_mkt_stats_bureau=bool(args.enable_mkt_stats_bureau),
+        enable_active_survival=bool(args.enable_active_survival),
+        enable_food_riots=bool(args.enable_food_riots),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:

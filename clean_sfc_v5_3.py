@@ -576,6 +576,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         enable_realistic_visibility: bool = True,
         enable_bank_audits: bool = False,
         enable_mkt_stats_bureau: bool = False,
+        enable_active_survival: bool = True,
+        enable_food_riots: bool = True,
     ) -> None:
         self.rent_price_cents: int = 50_00
         self._evaded_rent_carry_by_hid: Dict[str, int] = {}
@@ -631,6 +633,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             enable_realistic_visibility=enable_realistic_visibility,
             enable_bank_audits=enable_bank_audits,
             enable_mkt_stats_bureau=enable_mkt_stats_bureau,
+            enable_active_survival=enable_active_survival,
+            enable_food_riots=enable_food_riots,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -2620,6 +2624,67 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_gig_crime_incidents = gig_crime_inc
         return p_clear, sent_c, total_s_hh_u, prov_cnt, gig_crime_inc, gig_crime_stolen_c
 
+    def _apply_voluntary_grain_dole(
+        self,
+        dole_u: float,
+        recipients: List[CitizenV5],
+        p_food: int,
+    ) -> Tuple[float, Dict[str, int]]:
+        """
+        Voluntary merchant grain release / bread dole invoked by `speculator_riot_policy_fn`
+        prior to riot resolution. Deducts physically pro-rata from FINANCE_BIZ grain stocks
+        and feeds hungriest recipients up to 0.85 nutrition (excess to pantry_staple). Exact $0.00 SFC.
+        """
+        if dole_u <= 1e-4 or not recipients:
+            return 0.0, {}
+        merch_with_g = [
+            mf for mf in self.firms.values()
+            if mf.sector == "FINANCE_BIZ" and mf.grain_stock > 0.05
+        ]
+        tot_avail = sum(mf.grain_stock for mf in merch_with_g)
+        if tot_avail <= 1e-4:
+            return 0.0, {}
+        take_tot = min(dole_u, tot_avail)
+        cost_by_fid: Dict[str, int] = {}
+        actual_taken = 0.0
+        for mf in merch_with_g:
+            share_m = mf.grain_stock / tot_avail
+            q_m = min(mf.grain_stock, take_tot * share_m)
+            if q_m <= 1e-5:
+                continue
+            basis = mf.grain_avg_cost_cents if mf.grain_avg_cost_cents > 0.0 else float(p_food)
+            mf.grain_stock = max(0.0, mf.grain_stock - q_m)
+            if mf.grain_stock <= 1e-6:
+                mf.grain_stock = 0.0
+                mf.grain_avg_cost_cents = 0.0
+            cost_by_fid[mf.fid] = cost_by_fid.get(mf.fid, 0) + int(round(q_m * basis))
+            actual_taken += q_m
+
+        if actual_taken <= 1e-5:
+            return 0.0, cost_by_fid
+
+        ordered_rec = sorted(
+            [rc for rc in recipients if rc.alive],
+            key=lambda x: (x.nutrition, x.hid),
+        )
+        rem_dole = actual_taken
+        for rc in ordered_rec:
+            if rem_dole <= 1e-5:
+                break
+            fam_eq_d = 1.0 + 0.45 * len(rc.dependents_qtrs)
+            full_n_d = 0.94 * fam_eq_d
+            gap_d = max(0.0, 0.85 * full_n_d - rc.nutrition * full_n_d)
+            if gap_d <= 1e-4:
+                continue
+            give_d = min(rem_dole, gap_d)
+            rc.nutrition = min(1.0, (rc.nutrition * full_n_d + give_d) / full_n_d)
+            rem_dole -= give_d
+        if rem_dole > 1e-4 and ordered_rec:
+            per_rec = rem_dole / float(len(ordered_rec))
+            for rc in ordered_rec:
+                rc.pantry_staple += per_rec
+        return actual_taken, cost_by_fid
+
     def step_town(self) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         prev_policy_rate = self.policy_rate
         prev_tax_mult = self.tax_mult
@@ -2803,6 +2868,26 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_gov_stats_payroll_cents = 0
         self.last_wage_signal_err_pct = 0.0
         self.last_roi_signal_err_pp = 0.0
+        self.last_gig_food_bought_u = 0.0
+        self.last_wff_food_u = 0.0
+        self.last_wff_helpers_cnt = 0
+        self.last_wff_cash_cents = 0
+        self.last_crime_food_stolen_u = 0.0
+        self.last_riot_triggered = False
+        self.last_riot_risk_prob = 0.0
+        self.last_riot_mob_cnt = 0
+        self.last_riot_merch_seized_u = 0.0
+        self.last_riot_farm_seized_u = 0.0
+        self.last_riot_merch_loss_cents = 0
+        self.last_riot_damage_cents = 0
+        self.last_riot_casualties = 0
+        self.last_riot_obs = {}
+        if self.enable_food_riots:
+            if self.riot_chill_qtrs > 0:
+                self.riot_chill_qtrs -= 1
+        else:
+            self.riot_chill_qtrs = 0
+            self.riot_unrest_momentum = 0.0
         start_carry_by_hid = {c.hid: c.last_gross_cents for c in self.citizens.values() if c.alive}
         start_carry_gross_cents = sum(start_carry_by_hid.values())
         self._q_priv_auction_exhausted = False
@@ -4482,6 +4567,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         firm_grain_units_sold = {fid: 0.0 for fid in self.firms}
         firm_grain_cogs = {fid: 0 for fid in self.firms}
         firm_grain_spoil_loss = {fid: 0 for fid in self.firms}
+        firm_riot_grain_loss: Dict[str, int] = {}
         firm_out_units = {fid: 0.0 for fid in self.firms}
         firm_k_util = {fid: 0.0 for fid in self.firms}
         land_owners = [c for c in self.citizens.values() if c.alive and c.land_parcels > 0.0]
@@ -5779,7 +5865,21 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         # Direct Household-to-Household Part-Time Personal Service Market (tutors, advisors, artisans, caregiving)
         hh_service_providers: List[List[Any]] = []
         for p_c in self.citizens.values():
-            if not p_c.alive or p_c.retired or p_c.health < 0.45 or p_c.apprentice_in is not None:
+            if not p_c.alive or p_c.retired or p_c.apprentice_in is not None:
+                continue
+            if self.enable_active_survival:
+                min_h_prov = (
+                    0.30
+                    if (
+                        p_c.employed_at is None
+                        or p_c.nutrition < 0.85
+                        or self.ledger.get(p_c.hid, "deposit") < int(0.75 * natural_wage_cents)
+                    )
+                    else 0.45
+                )
+                if p_c.health < min_h_prov:
+                    continue
+            elif p_c.health < 0.45:
                 continue
             spare_cap = 1.0 if p_c.employed_at is None else max(0.0, 1.0 - 0.65 * p_c.work_hours_frac)
             eff_cap = spare_cap * p_c.health
@@ -6799,7 +6899,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 c.last_luxury_service_u = s_hosp + s_conc + s_hh
                 total_lux_serv_u += c.last_luxury_service_u
 
-            if self.enable_gig_clearing:
+            if self.enable_gig_clearing or self.enable_active_survival or self.enable_food_riots:
                 new_dur_lux_map_7c[hid] = new_dur_lux_u
             else:
                 _run_mortality_grad_fertility(hid, c, fam_eq, effective_shelter, new_dur_lux_u)
@@ -6816,15 +6916,502 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             self.last_hh_service_cents = gig_sent_c
             self.last_hh_service_providers = gig_prov_cnt
             total_lux_serv_u += gig_s_hh_u
+        else:
+            self.last_hh_service_providers = len(hh_service_providers_used)
+            self.last_hh_serv_clear_price_cents = int(round(avg_hh_serv_price))
+
+        # v6.2 Active Survival Economy (Post-Gig Emergency Food Spend, Household Work-for-Food Barter, Edible Food Pilfering)
+        # Strictly inactive with ZERO RNG / ZERO ledger calls when enable_active_survival=False!
+        pilfered_hids_7a: set[str] = set()
+        pre_crime_incidents = 0
+        pre_crime_stolen_cents = 0
+        pre_crime_destroyed_cents = 0
+        if self.enable_active_survival:
+            # (A) Same-Quarter Gig-to-Food Emergency Spend: hungry citizens with fresh gig/liquid cash buy calories before mortality!
+            for hid_gf in live_hids:
+                c_gf = self.citizens[hid_gf]
+                if not c_gf.alive or c_gf.nutrition >= 0.85:
+                    continue
+                dep_avail_gf = self.ledger.get(hid_gf, "deposit")
+                if dep_avail_gf <= 0:
+                    continue
+                fam_eq_gf = 1.0 + 0.45 * len(c_gf.dependents_qtrs)
+                full_n_gf = 0.94 * fam_eq_gf
+                short_u_gf = max(0.0, 0.90 * full_n_gf - c_gf.nutrition * full_n_gf)
+                if short_u_gf > 1e-3:
+                    got_gf = buy_food(
+                        c_gf,
+                        short_u_gf,
+                        dep_avail_gf,
+                        mode="general",
+                        allow_merchants=True,
+                        include_tail=True,
+                    )
+                    if got_gf > 0.0:
+                        c_gf.nutrition = min(1.0, (c_gf.nutrition * full_n_gf + got_gf) / full_n_gf)
+                        self.last_gig_food_bought_u += got_gf
+
+            # (B) Direct Household Work-for-Food (Subsistence Domestic Labor / Barter; 100% off-the-books, exact $0.00 SFC!)
+            wff_helpers = [
+                self.citizens[h_w] for h_w in live_hids
+                if self.citizens[h_w].alive
+                and (not self.citizens[h_w].retired)
+                and self.citizens[h_w].health >= 0.30
+                and self.citizens[h_w].nutrition < 0.82
+                and self.ledger.get(h_w, "deposit") < int(natural_wage_cents)
+            ]
+            if wff_helpers:
+                wff_helpers.sort(key=lambda x: (x.nutrition, x.hid))
+                farm_has_food_wff = any(f.inventory > 1e-4 for f in sec_pool["FOOD"])
+                merch_has_food_wff = any(
+                    mf.sector == "FINANCE_BIZ" and mf.grain_stock > 1e-4 for mf in self.firms.values()
+                )
+                has_mkt_food_wff = farm_has_food_wff or merch_has_food_wff
+                if farm_has_food_wff:
+                    est_wff_p = p_food
+                elif merchant_ask_cents:
+                    est_wff_p = max(p_food, min(merchant_ask_cents.values()))
+                else:
+                    est_wff_p = p_food
+
+                # Build employer pool (living well-fed households with spare pantry staple OR surplus checking cash)
+                wff_employers: List[List[Any]] = []
+                for h_e in live_hids:
+                    ec = self.citizens[h_e]
+                    if (not ec.alive) or ec.nutrition < 0.90 or h_e not in step7_ctx:
+                        continue
+                    emp_fam_eq = 1.0 + 0.45 * len(ec.dependents_qtrs)
+                    emp_sub = 0.78 * emp_fam_eq
+                    emp_min_prec = step7_ctx[h_e][2]
+                    emp_cash_floor = max(int(round(2.2 * natural_wage_cents)), emp_min_prec)
+                    spare_staple_e = max(0.0, ec.pantry_staple - 0.75 * emp_sub)
+                    spare_cash_e = max(0, self.ledger.get(h_e, "deposit") - emp_cash_floor)
+                    if spare_staple_e > 0.05 or (has_mkt_food_wff and spare_cash_e >= max(5_00, int(round(0.25 * est_wff_p)))):
+                        # [citizen, slots_used, emp_sub, emp_cash_floor]
+                        wff_employers.append([ec, 0, emp_sub, emp_cash_floor])
+
+                if wff_employers:
+                    emp_idx = 0
+                    n_emp_wff = len(wff_employers)
+                    for hc in wff_helpers:
+                        if hc.nutrition >= 0.82:
+                            continue
+                        fam_eq_h = 1.0 + 0.45 * len(hc.dependents_qtrs)
+                        full_n_h = 0.94 * fam_eq_h
+                        short_u_h = max(0.0, 0.85 * full_n_h - hc.nutrition * full_n_h)
+                        if short_u_h <= 0.01:
+                            continue
+                        # Helper chore output scales modestly with health
+                        want_u_h = min(short_u_h, (0.50 + 0.50 * hc.health) * full_n_h)
+                        matched_emp = False
+                        tries_w = 0
+                        while tries_w < n_emp_wff:
+                            row_e = wff_employers[emp_idx % n_emp_wff]
+                            emp_idx += 1
+                            tries_w += 1
+                            ec_w, slots_used, emp_sub_w, emp_cfloor_w = row_e
+                            if slots_used >= 2 or ec_w.hid == hc.hid or (not ec_w.alive):
+                                continue
+                            # Diminishing marginal utility for 2nd chore helper
+                            dimin_u = 1.0 if slots_used == 0 else 0.55
+                            spare_st_now = max(0.0, ec_w.pantry_staple - 0.75 * emp_sub_w)
+                            spare_c_now = max(0, self.ledger.get(ec_w.hid, "deposit") - emp_cfloor_w)
+                            if slots_used == 1:
+                                if spare_st_now < 0.25 * emp_sub_w and spare_c_now < int(round(0.60 * natural_wage_cents)):
+                                    continue
+
+                            st_part_frac = 0.40 if (food_price_spike or farm_shortage_mkt) else 0.55
+                            slot_st_cap = min(0.85 * emp_sub_w * dimin_u, spare_st_now * st_part_frac)
+                            got_total_h = 0.0
+
+                            # 1) Direct physical pantry-staple barter first
+                            if slot_st_cap > 0.02:
+                                give_st = min(want_u_h, slot_st_cap, ec_w.pantry_staple)
+                                if give_st > 0.01:
+                                    ec_w.pantry_staple = max(0.0, ec_w.pantry_staple - give_st)
+                                    new_eat_h = hc.nutrition * full_n_h + give_st
+                                    if new_eat_h > 0.85 * full_n_h:
+                                        hc.pantry_perish += (new_eat_h - 0.85 * full_n_h)
+                                        hc.nutrition = 0.85
+                                    else:
+                                        hc.nutrition = min(0.85, new_eat_h / full_n_h)
+                                    got_total_h += give_st
+                                    self.last_wff_food_u += give_st
+
+                            # 2) Modest cash-for-chores -> helper immediately buys food if still short
+                            rem_u_h = max(0.0, want_u_h - got_total_h)
+                            if rem_u_h > 0.02 and has_mkt_food_wff and spare_c_now >= max(5_00, int(round(0.20 * est_wff_p))):
+                                cash_part_frac = 0.22 if slots_used == 0 else 0.14
+                                slot_c_cap = min(
+                                    int(spare_c_now * cash_part_frac),
+                                    int(round(0.45 * natural_wage_cents * dimin_u)),
+                                )
+                                pay_wff_c = min(slot_c_cap, int(round(rem_u_h * est_wff_p * 1.05)))
+                                if pay_wff_c >= 1_00 and self._transfer(ec_w.hid, ec_w.bank, hc.hid, hc.bank, pay_wff_c):
+                                    self.last_wff_cash_cents += pay_wff_c
+                                    got_cf = buy_food(
+                                        hc,
+                                        rem_u_h,
+                                        pay_wff_c,
+                                        mode="general",
+                                        allow_merchants=True,
+                                        include_tail=True,
+                                    )
+                                    if got_cf > 0.0:
+                                        new_eat_h = hc.nutrition * full_n_h + got_cf
+                                        if new_eat_h > 0.85 * full_n_h:
+                                            hc.pantry_perish += (new_eat_h - 0.85 * full_n_h)
+                                            hc.nutrition = 0.85
+                                        else:
+                                            hc.nutrition = min(0.85, new_eat_h / full_n_h)
+                                        got_total_h += got_cf
+                                        self.last_wff_food_u += got_cf
+                                    matched_emp = True
+
+                            if got_total_h > 0.0 or matched_emp:
+                                if got_total_h > 0.0:
+                                    ec_w.last_luxury_service_u += 0.25 * got_total_h
+                                    total_lux_serv_u += 0.25 * got_total_h
+                                row_e[1] = slots_used + 1
+                                self.last_wff_helpers_cnt += 1
+                                break
+
+            # (C) Pre-Mortality Edible Survival Food Pilfering (hungry low-wealth adults steal calories from farms or grain warehouses)
+            food_pilf_targets = [
+                f_t for f_t in self.firms.values()
+                if (f_t.sector == "FOOD" and f_t.inventory > 0.10)
+                or (f_t.sector == "FINANCE_BIZ" and f_t.grain_stock > 0.10)
+            ]
+            if food_pilf_targets:
+                police_eff_p = sum(
+                    c_p.health * c_p.work_hours_frac
+                    for c_p in self.citizens.values()
+                    if c_p.alive and c_p.employed_at == "GOV_POLICE"
+                )
+                police_per_100_p = (100.0 * police_eff_p) / max(50, len(live_hids))
+                police_det_p = math.exp(-0.41 * police_per_100_p)
+                low_sch_pen_p = (
+                    0.25 * (0.65 - school_quality_now) / 0.30
+                    if (self.enable_smooth_fiscal_school and school_quality_now < 0.65)
+                    else 0.0
+                )
+                for hid_p in live_hids:
+                    c_p = self.citizens[hid_p]
+                    if (
+                        (not c_p.alive)
+                        or c_p.retired
+                        or c_p.health < 0.25
+                        or c_p.nutrition >= 0.82
+                        or str(c_p.employed_at).startswith("GOV")
+                    ):
+                        continue
+                    off_dep_p = self.ledger.get(hid_p, "deposit")
+                    off_fin_p = off_dep_p + self.ledger.get(hid_p, "tbills") + self.ledger.get(hid_p, "corp_bonds")
+                    if off_fin_p >= int(natural_wage_cents):
+                        continue
+                    depriv_p = (
+                        (0.45 if c_p.employed_at is None else 0.06)
+                        + 0.85 * max(0.0, 0.88 - c_p.nutrition)
+                        + (0.35 if off_dep_p < int(0.35 * natural_wage_cents) else 0.0)
+                        + low_sch_pen_p
+                    )
+                    p_pilf = min(0.42, 0.130 * depriv_p * police_det_p)
+                    if self.rng.random() >= p_pilf:
+                        continue
+                    tf = self.rng.choice(food_pilf_targets)
+                    fam_eq_p = 1.0 + 0.45 * len(c_p.dependents_qtrs)
+                    full_n_p = 0.94 * fam_eq_p
+                    pilf_frac = self.rng.uniform(0.010, 0.035)
+                    max_take_p = 1.5 * fam_eq_p
+                    taken_p = 0.0
+                    unit_val_p = p_food
+                    if tf.sector == "FINANCE_BIZ" and tf.grain_stock > 0.05:
+                        unit_gb_p = tf.grain_avg_cost_cents if tf.grain_avg_cost_cents > 0.0 else float(p_food)
+                        taken_p = min(tf.grain_stock * pilf_frac, max_take_p, tf.grain_stock)
+                        tf.grain_stock = max(0.0, tf.grain_stock - taken_p)
+                        if tf.grain_stock <= 1e-6:
+                            tf.grain_stock = 0.0
+                            tf.grain_avg_cost_cents = 0.0
+                        firm_riot_grain_loss[tf.fid] = firm_riot_grain_loss.get(tf.fid, 0) + int(round(taken_p * unit_gb_p))
+                        unit_val_p = p_food
+                    elif tf.sector == "FOOD" and tf.inventory > 0.05:
+                        taken_p = min(tf.inventory * pilf_frac, max_take_p, tf.inventory)
+                        tf.deduct_food(taken_p, mode="general")
+                        unit_val_p = tf.price_cents
+                    if taken_p > 1e-4:
+                        edible_p = taken_p * 0.85
+                        spoiled_p = taken_p - edible_p
+                        new_eat_p = c_p.nutrition * full_n_p + edible_p
+                        c_p.nutrition = min(1.0, new_eat_p / full_n_p)
+                        if new_eat_p > full_n_p:
+                            c_p.pantry_perish += (new_eat_p - full_n_p)
+                        pilfered_hids_7a.add(hid_p)
+                        pre_crime_incidents += 1
+                        pre_crime_stolen_cents += int(round(edible_p * unit_val_p))
+                        pre_crime_destroyed_cents += int(round(spoiled_p * unit_val_p))
+                        self.last_crime_food_stolen_u += edible_p
+
+        # v6.2 Endogenous Food Riots & Granary Storming (with Non-Omniscient Observation & Speculator Intervention Hook)
+        # Strictly inactive with ZERO RNG / ZERO state changes when enable_food_riots=False!
+        if self.enable_food_riots:
+            alive_all_r = [c_r for c_r in self.citizens.values() if c_r.alive]
+            alive_nonret_r = [c_r for c_r in alive_all_r if not c_r.retired]
+            riot_cash_thr = int(round(0.75 * natural_wage_cents))
+            hungry_rioters = [
+                c_r for c_r in alive_nonret_r
+                if c_r.health >= 0.30
+                and c_r.nutrition < 0.80
+                and self.ledger.get(c_r.hid, "deposit") < riot_cash_thr
+            ]
+            hungry_share_r = len(hungry_rioters) / float(max(1, len(alive_nonret_r)))
+            police_eff_r = sum(
+                c_p.health * c_p.work_hours_frac
+                for c_p in alive_all_r
+                if c_p.employed_at == "GOV_POLICE"
+            )
+            police_per_100_r = (100.0 * police_eff_r) / float(max(50, len(alive_all_r)))
+            merch_grain_now = sum(
+                mf.grain_stock for mf in self.firms.values()
+                if mf.sector == "FINANCE_BIZ" and mf.grain_stock > 0.0
+            )
+            farm_food_now = sum(
+                ff.inventory for ff in self.firms.values()
+                if ff.sector == "FOOD" and ff.inventory > 0.0
+            )
+            hoard_ratio_r = (merch_grain_now + farm_food_now) / max(1.0, town_sub_food_u)
+            suppress_thr_r = 0.055 + 0.032 * police_per_100_r
+            excess_hunger_r = max(0.0, hungry_share_r - suppress_thr_r)
+            riot_pressure_r = excess_hunger_r * (1.0 + 0.65 * min(2.5, hoard_ratio_r)) + 0.25 * self.riot_unrest_momentum
+            if len(hungry_rioters) >= 12 and hungry_share_r >= 0.05 and riot_pressure_r > 0.0:
+                riot_prob_r = 1.0 - math.exp(-7.5 * (riot_pressure_r ** 1.35))
+            else:
+                riot_prob_r = 0.0
+            self.last_riot_risk_prob = riot_prob_r
+
+            # Build strictly non-omniscient observable snapshot for Speculator / JEB riot-prevention policy hook
+            vis_hungry_proxy = max(0.0, min(1.0, hungry_share_r + self.rng.uniform(-0.015, 0.015)))
+            est_excess_r = max(0.0, vis_hungry_proxy - suppress_thr_r)
+            est_press_r = est_excess_r * (1.0 + 0.65 * min(2.5, hoard_ratio_r)) + 0.25 * self.riot_unrest_momentum
+            est_riot_prob_r = (
+                (1.0 - math.exp(-7.5 * (est_press_r ** 1.35)))
+                if (vis_hungry_proxy >= 0.05 and est_press_r > 0.0)
+                else 0.0
+            )
+            self.last_riot_obs = {
+                "quarter": int(self.quarter),
+                "visible_hungry_proxy": round(vis_hungry_proxy, 4),
+                "merch_grain_total_u": round(merch_grain_now, 2),
+                "food_price_to_wage": round(p_food / max(1.0, float(natural_wage_cents)), 4),
+                "police_per_100": round(police_per_100_r, 3),
+                "recent_crime_incidents": int(self.last_crime_incidents_prev),
+                "riot_unrest_momentum": round(self.riot_unrest_momentum, 4),
+                "estimated_riot_prob": round(est_riot_prob_r, 4),
+            }
+
+            # Optional Speculator / JEB pre-riot intervention hook (zero cost when None)
+            if self.speculator_riot_policy_fn is not None:
+                spec_act = self.speculator_riot_policy_fn(self, self.last_riot_obs)
+                if isinstance(spec_act, dict):
+                    dole_req_u = max(0.0, float(spec_act.get("release_grain_u", 0.0)))
+                    if dole_req_u > 0.0 and hungry_rioters:
+                        deliv_dole_u, dole_costs_m = self._apply_voluntary_grain_dole(dole_req_u, hungry_rioters, p_food)
+                        for fid_dm, c_dm in dole_costs_m.items():
+                            firm_riot_grain_loss[fid_dm] = firm_riot_grain_loss.get(fid_dm, 0) + c_dm
+                        if deliv_dole_u > 0.0:
+                            # Recompute hunger, hoard ratio, and riot probability after voluntary release!
+                            hungry_rioters = [
+                                c_r for c_r in alive_nonret_r
+                                if c_r.health >= 0.30
+                                and c_r.nutrition < 0.80
+                                and self.ledger.get(c_r.hid, "deposit") < riot_cash_thr
+                            ]
+                            hungry_share_r = len(hungry_rioters) / float(max(1, len(alive_nonret_r)))
+                            merch_grain_now = sum(
+                                mf.grain_stock for mf in self.firms.values()
+                                if mf.sector == "FINANCE_BIZ" and mf.grain_stock > 0.0
+                            )
+                            hoard_ratio_r = (merch_grain_now + farm_food_now) / max(1.0, town_sub_food_u)
+                            excess_hunger_r = max(0.0, hungry_share_r - suppress_thr_r)
+                            riot_pressure_r = (
+                                excess_hunger_r * (1.0 + 0.65 * min(2.5, hoard_ratio_r))
+                                + 0.25 * self.riot_unrest_momentum
+                            )
+                            if len(hungry_rioters) >= 12 and hungry_share_r >= 0.05 and riot_pressure_r > 0.0:
+                                riot_prob_r = 1.0 - math.exp(-7.5 * (riot_pressure_r ** 1.35))
+                            else:
+                                riot_prob_r = 0.0
+                            self.last_riot_risk_prob = riot_prob_r
+
+            if riot_prob_r > 0.0 and self.rng.random() < riot_prob_r:
+                # Food Riot Triggered: Mob Mobilization -> Granary Storming -> Collateral Damage & Clashes -> 3q Chill
+                self.last_riot_triggered = True
+                mob_frac = min(0.85, 0.35 + 1.8 * excess_hunger_r)
+                mob_cnt = max(1, min(len(hungry_rioters), int(round(len(hungry_rioters) * mob_frac))))
+                self.last_riot_mob_cnt = mob_cnt
+                mob_members = sorted(hungry_rioters, key=lambda x: (x.nutrition, x.hid))[:mob_cnt]
+                overwhelm = min(1.0, max(0.15, mob_cnt / max(1.0, 12.0 * police_eff_r + 5.0)))
+
+                mob_fam_eqs = [1.0 + 0.45 * len(rm.dependents_qtrs) for rm in mob_members]
+                need_mob_u = sum(
+                    max(0.0, 0.95 * (0.94 * fe) - rm.nutrition * (0.94 * fe)) + 0.15 * fe
+                    for rm, fe in zip(mob_members, mob_fam_eqs)
+                )
+
+                def _feed_riot_mob(edible_u: float) -> None:
+                    if edible_u <= 1e-5 or not mob_members:
+                        return
+                    rem_e = edible_u
+                    gaps = [
+                        max(0.0, 0.95 * (0.94 * fe) - rm.nutrition * (0.94 * fe))
+                        for rm, fe in zip(mob_members, mob_fam_eqs)
+                    ]
+                    tot_gap_m = sum(gaps)
+                    if tot_gap_m > 1e-5:
+                        eat_pool = min(rem_e, tot_gap_m)
+                        for rm, fe, gp in zip(mob_members, mob_fam_eqs, gaps):
+                            if gp <= 1e-5:
+                                continue
+                            full_n_rm = 0.94 * fe
+                            add_u = eat_pool * (gp / tot_gap_m)
+                            rm.nutrition = min(0.95, (rm.nutrition * full_n_rm + add_u) / full_n_rm)
+                        rem_e = max(0.0, rem_e - eat_pool)
+                    if rem_e > 1e-5:
+                        tot_fe_m = max(1e-5, sum(mob_fam_eqs))
+                        for rm, fe in zip(mob_members, mob_fam_eqs):
+                            rm.pantry_staple += rem_e * (fe / tot_fe_m)
+
+                riot_dmg_c = 0
+                rem_mob_need = need_mob_u
+
+                # 1) Storm FINANCE_BIZ grain merchant warehouses FIRST (largest visible hoards first)
+                merch_targets_r = sorted(
+                    [mf for mf in self.firms.values() if mf.sector == "FINANCE_BIZ" and mf.grain_stock > 0.05],
+                    key=lambda x: x.grain_stock,
+                    reverse=True,
+                )
+                merch_seized_tot = 0.0
+                merch_loss_c_tot = 0
+                for mf_r in merch_targets_r:
+                    if rem_mob_need <= 1e-3:
+                        break
+                    seize_cap_m = mf_r.grain_stock * (0.20 + 0.40 * overwhelm)
+                    seized_m = min(rem_mob_need / 0.85, seize_cap_m, mf_r.grain_stock)
+                    if seized_m <= 1e-4:
+                        continue
+                    basis_m = max(float(p_food), mf_r.grain_avg_cost_cents if mf_r.grain_avg_cost_cents > 0.0 else float(p_food))
+                    mf_r.grain_stock = max(0.0, mf_r.grain_stock - seized_m)
+                    if mf_r.grain_stock <= 1e-6:
+                        mf_r.grain_stock = 0.0
+                        mf_r.grain_avg_cost_cents = 0.0
+                    loss_m_c = int(round(seized_m * basis_m))
+                    merch_seized_tot += seized_m
+                    merch_loss_c_tot += loss_m_c
+                    firm_riot_grain_loss[mf_r.fid] = firm_riot_grain_loss.get(mf_r.fid, 0) + loss_m_c
+                    edible_m = seized_m * 0.85
+                    spilled_m = seized_m - edible_m
+                    riot_dmg_c += int(round(spilled_m * basis_m))
+                    _feed_riot_mob(edible_m)
+                    rem_mob_need = max(0.0, rem_mob_need - edible_m)
+                self.last_riot_merch_seized_u = merch_seized_tot
+                self.last_riot_merch_loss_cents = merch_loss_c_tot
+
+                # 2) Spill over onto surplus FOOD farms if mob still hungry
+                farm_seized_tot = 0.0
+                if rem_mob_need > 1e-3:
+                    farm_targets_r = sorted(
+                        [ff for ff in self.firms.values() if ff.sector == "FOOD" and ff.inventory > 0.10],
+                        key=lambda x: x.inventory,
+                        reverse=True,
+                    )
+                    for ff_r in farm_targets_r:
+                        if rem_mob_need <= 1e-3:
+                            break
+                        seize_cap_f = ff_r.inventory * (0.15 + 0.30 * overwhelm)
+                        seized_f = min(rem_mob_need / 0.85, seize_cap_f, ff_r.inventory)
+                        if seized_f <= 1e-4:
+                            continue
+                        ff_r.deduct_food(seized_f, mode="general")
+                        farm_seized_tot += seized_f
+                        edible_f = seized_f * 0.85
+                        spilled_f = seized_f - edible_f
+                        riot_dmg_c += int(round(spilled_f * ff_r.price_cents))
+                        _feed_riot_mob(edible_f)
+                        rem_mob_need = max(0.0, rem_mob_need - edible_f)
+                self.last_riot_farm_seized_u = farm_seized_tot
+
+                # 3) Collateral Physical Property Damage (public infra, random firms, affluent households; exact $0.00 SFC!)
+                p_mach_r = _sec_mkt_price("MACHINERY")
+                p_struct_r = max(1, int(round(p_con / 6.5)))
+                infra_hit_frac = self.rng.uniform(0.008, 0.030) * overwhelm
+                infra_lost = self.public_infra * infra_hit_frac
+                self.public_infra = max(50.0 * self.town_scale, self.public_infra - infra_lost)
+                riot_dmg_c += int(round((infra_lost / 7.5) * p_con))
+
+                all_firms_r = list(self.firms.values())
+                if all_firms_r:
+                    n_f_hits = min(len(all_firms_r), max(1, int(round(len(all_firms_r) * (0.08 + 0.22 * overwhelm)))))
+                    for hf_r in self.rng.sample(all_firms_r, n_f_hits):
+                        f_hit_frac = self.rng.uniform(0.005, 0.020) * overwhelm
+                        if hf_r.structures > 1.0:
+                            st_l = hf_r.structures * f_hit_frac
+                            hf_r.structures = max(0.5, hf_r.structures - st_l)
+                            riot_dmg_c += int(round(st_l * p_struct_r))
+                        if hf_r.machinery > 1.0:
+                            mc_l = hf_r.machinery * f_hit_frac
+                            hf_r.machinery = max(0.5, hf_r.machinery - mc_l)
+                            riot_dmg_c += int(round(mc_l * p_mach_r))
+
+                affluent_r = [
+                    c_a for c_a in alive_all_r
+                    if c_a.luxury_goods_stock > 0.50 or c_a.housing_stock > 1.0
+                ]
+                n_aff_hits = min(len(affluent_r), max(0, int(round(0.06 * mob_cnt * overwhelm))))
+                if n_aff_hits > 0:
+                    for ac_r in self.rng.sample(affluent_r, n_aff_hits):
+                        a_frac = self.rng.uniform(0.010, 0.035) * overwhelm
+                        if ac_r.luxury_goods_stock > 0.20:
+                            dl_r = ac_r.luxury_goods_stock * a_frac
+                            ac_r.luxury_goods_stock = max(0.0, ac_r.luxury_goods_stock - dl_r)
+                            riot_dmg_c += int(round(dl_r * p_lux))
+                        if ac_r.housing_stock > 0.50:
+                            dh_r = min(0.04, ac_r.housing_stock * 0.40 * a_frac)
+                            ac_r.housing_stock = max(0.20, ac_r.housing_stock - dh_r)
+                            riot_dmg_c += int(round(dh_r * self.house_price_cents))
+
+                # 4) Clashes & Casualties (participating rioters + GOV_POLICE)
+                riot_cas_cnt = 0
+                p_clash_rioter = min(0.35, 0.06 + 0.08 * police_per_100_r)
+                for rm in mob_members:
+                    if self.rng.random() < p_clash_rioter:
+                        dmg_hr = self.rng.uniform(0.04, 0.12)
+                        rm.health = max(0.05, rm.health - dmg_hr)
+                        rm.illness_severity += 0.50 * dmg_hr
+                        riot_cas_cnt += 1
+                police_cits_r = [c_p for c_p in alive_all_r if c_p.employed_at == "GOV_POLICE"]
+                p_clash_police = min(0.45, 0.10 + 0.25 * overwhelm)
+                for pc_r in police_cits_r:
+                    if self.rng.random() < p_clash_police:
+                        dmg_hp = self.rng.uniform(0.03, 0.09)
+                        pc_r.health = max(0.05, pc_r.health - dmg_hp)
+                        pc_r.illness_severity += 0.45 * dmg_hp
+                        riot_cas_cnt += 1
+
+                self.last_riot_casualties = riot_cas_cnt
+                self.last_riot_damage_cents = riot_dmg_c
+                self.riot_chill_qtrs = max(self.riot_chill_qtrs, 3)
+                self.riot_unrest_momentum = min(1.0, self.riot_unrest_momentum * 0.55 + 0.35)
+            else:
+                self.riot_unrest_momentum *= 0.65
+                if self.riot_unrest_momentum < 1e-4:
+                    self.riot_unrest_momentum = 0.0
+
+        if self.enable_gig_clearing or self.enable_active_survival or self.enable_food_riots:
             for hid in live_hids:
                 c = self.citizens[hid]
                 if not c.alive or hid not in step7_ctx:
                     continue
                 fam_eq, effective_shelter = step7_ctx[hid][0], step7_ctx[hid][1]
                 _run_mortality_grad_fertility(hid, c, fam_eq, effective_shelter, new_dur_lux_map_7c.get(hid, 0.0))
-        else:
-            self.last_hh_service_providers = len(hh_service_providers_used)
-            self.last_hh_serv_clear_price_cents = int(round(avg_hh_serv_price))
 
         self.last_med_coverage = round(med_cov_sum / med_sick_cnt, 4) if med_sick_cnt > 0 else 1.0
         self.last_mean_vice_ill_q = round(vice_ill_total_sum / vice_ill_n, 5) if vice_ill_n > 0 else 0.0
@@ -7131,9 +7718,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             if self.ledger.get(c.hid, "deposit") > int(1.25 * natural_wage_cents) or c.luxury_goods_stock > 0.65
         ]
         firm_list_crime = list(self.firms.values())
-        crime_incidents = vice_crime_inc + gig_crime_inc
-        crime_stolen_cents = gig_crime_stolen_c
-        crime_destroyed_cents = 0
+        crime_incidents = vice_crime_inc + gig_crime_inc + pre_crime_incidents
+        crime_stolen_cents = gig_crime_stolen_c + pre_crime_stolen_cents
+        crime_destroyed_cents = pre_crime_destroyed_cents
         low_school_crime_pen = (
             0.25 * (0.65 - school_quality_now) / 0.30
             if (self.enable_smooth_fiscal_school and school_quality_now < 0.65)
@@ -7141,7 +7728,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         )
 
         for offender in surviving_citizens:
-            if offender.retired or str(offender.employed_at).startswith("GOV"):
+            if offender.retired or str(offender.employed_at).startswith("GOV") or offender.hid in pilfered_hids_7a:
                 continue
             off_dep = self.ledger.get(offender.hid, "deposit")
             off_fin = off_dep + self.ledger.get(offender.hid, "tbills") + self.ledger.get(offender.hid, "corp_bonds")
@@ -7192,7 +7779,34 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 if till_steal > 0 and self._transfer(vf.fid, vf.bank, offender.hid, offender.bank, till_steal):
                     firm_rev[vf.fid] = max(0, firm_rev[vf.fid] - till_steal)
                     crime_stolen_cents += till_steal
-                if vf.sector != "ENERGY" and vf.inventory > 0.10:
+                if self.enable_active_survival and vf.sector == "FOOD" and vf.inventory > 0.10:
+                    fam_eq_cr = 1.0 + 0.45 * len(offender.dependents_qtrs)
+                    inv_take_cr = min(vf.inventory * 0.035, 1.5 * fam_eq_cr, vf.inventory)
+                    if inv_take_cr > 1e-4:
+                        vf.deduct_food(inv_take_cr, mode="general")
+                        edible_cr = inv_take_cr * 0.85
+                        spoiled_cr = inv_take_cr - edible_cr
+                        offender.pantry_perish += edible_cr
+                        self.last_crime_food_stolen_u += edible_cr
+                        crime_stolen_cents += int(round(edible_cr * vf.price_cents))
+                        crime_destroyed_cents += int(round(spoiled_cr * vf.price_cents))
+                elif self.enable_active_survival and vf.sector == "FINANCE_BIZ" and vf.grain_stock > 0.10:
+                    fam_eq_cr = 1.0 + 0.45 * len(offender.dependents_qtrs)
+                    g_take_cr = min(vf.grain_stock * 0.025, 1.5 * fam_eq_cr, vf.grain_stock)
+                    if g_take_cr > 1e-4:
+                        unit_gb_cr = vf.grain_avg_cost_cents if vf.grain_avg_cost_cents > 0.0 else float(p_food)
+                        vf.grain_stock = max(0.0, vf.grain_stock - g_take_cr)
+                        if vf.grain_stock <= 1e-6:
+                            vf.grain_stock = 0.0
+                            vf.grain_avg_cost_cents = 0.0
+                        edible_gcr = g_take_cr * 0.85
+                        spoiled_gcr = g_take_cr - edible_gcr
+                        offender.pantry_perish += edible_gcr
+                        self.last_crime_food_stolen_u += edible_gcr
+                        crime_stolen_cents += int(round(edible_gcr * p_food))
+                        crime_destroyed_cents += int(round(spoiled_gcr * p_food))
+                        firm_riot_grain_loss[vf.fid] = firm_riot_grain_loss.get(vf.fid, 0) + int(round(g_take_cr * unit_gb_cr))
+                elif vf.sector != "ENERGY" and vf.inventory > 0.10:
                     inv_dmg = vf.inventory * 0.035
                     if vf.sector == "FOOD":
                         vf.food_perish_inv *= (1.0 - 0.035)
@@ -7205,6 +7819,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     st_dmg = vf.structures * 0.010
                     vf.structures -= st_dmg
                     crime_destroyed_cents += int(round(st_dmg * 350_00))
+        self.last_crime_incidents_prev = crime_incidents
 
         # 7B. Leveraged Buy-To-Let (BTL) Acquisitions, Vacancy-Driven Rent, Order-Book Price Discovery & Portfolio Allocation
         rental_owners = [c for c in self.citizens.values() if c.alive and c.rental_housing_stock > 0.05]
@@ -7678,13 +8293,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 1_00,
                 int(round(f.structures * p_struct_u + f.machinery * p_mach + f.land_owned * self.land_price_cents)),
             )
-            r_loan_8a = self._loan_rate(f.bank)
+            riot_chill_on = self.enable_food_riots and self.riot_chill_qtrs > 0
+            r_loan_8a = self._loan_rate(f.bank) + (0.015 if riot_chill_on else 0.0)
             r_fin_best = min(r_loan_8a, self.corp_bond_yield)
             fwd_r_fin = r_fin_best + 0.45 * fwd_rate_delta
             front_run_capex_bonus = 0.020 if (fwd_rate_delta > 0.015 and r_fin_best < 0.075) else 0.0
             hurdle = max(
                 0.02,
-                fwd_r_fin + 0.020 + 0.35 * policy_vol + 0.03 * max(0.0, fwd_tax_delta) - front_run_capex_bonus,
+                fwd_r_fin + 0.020 + (0.010 if riot_chill_on else 0.0) + 0.35 * policy_vol + 0.03 * max(0.0, fwd_tax_delta) - front_run_capex_bonus,
             )
 
             # Full unit cost including physical capital depreciation + financing cost
@@ -7739,8 +8355,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 ratio_s_m = (0.40 / 0.60) * (p_mach / max(1, p_struct_u))
                 target_m = desired_k_eq * (ratio_s_m ** -0.40)
                 target_s = desired_k_eq * (ratio_s_m ** 0.60)
-                need_m = max(0.0, target_m - f.machinery) * util_scale_capex
-                need_s = max(0.0, target_s - f.structures) * util_scale_capex
+                chill_capex_mult = 0.78 if riot_chill_on else 1.0
+                need_m = max(0.0, target_m - f.machinery) * util_scale_capex * chill_capex_mult
+                need_s = max(0.0, target_s - f.structures) * util_scale_capex * chill_capex_mult
                 want_m_cents = int(round(need_m * p_mach))
                 want_s_cents = int(round(need_s * p_struct_u))
                 want_inv = want_m_cents + want_s_cents
@@ -8324,7 +8941,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             wage_bill = firm_wages_paid.get(f.fid, 0)
             b2b_cost = firm_b2b_cost.get(f.fid, 0)
             grain_cogs_f = firm_grain_cogs.get(f.fid, 0)
-            grain_spoil_f = firm_grain_spoil_loss.get(f.fid, 0)
+            grain_spoil_f = firm_grain_spoil_loss.get(f.fid, 0) + firm_riot_grain_loss.get(f.fid, 0)
             int_due = firm_int_due.get(f.fid, 0)
             depr_cents = int(round(f.structures * self.depr_struct * p_struct_u + f.machinery * self.depr_mach * p_mach))
             profit = firm_rev.get(f.fid, 0) - wage_bill - b2b_cost - grain_cogs_f - grain_spoil_f - int_due - depr_cents
@@ -8984,6 +9601,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 sum(firm_grain_rev.values())
                 - sum(firm_grain_cogs.values())
                 - sum(firm_grain_spoil_loss.values())
+                - sum(firm_riot_grain_loss.values())
             )
             / 100_000.0,
             2,
@@ -9302,6 +9920,24 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "gov_stats_payroll_k": round(self.last_gov_stats_payroll_cents / 100_000.0, 2),
             "wage_signal_err_pct": round(self.last_wage_signal_err_pct, 3),
             "roi_signal_err_pp": round(self.last_roi_signal_err_pp, 3),
+            # v6.2 Active Survival Economy & Endogenous Food Riots Telemetry
+            "enable_active_survival": bool(self.enable_active_survival),
+            "enable_food_riots": bool(self.enable_food_riots),
+            "gig_food_bought_u": round(self.last_gig_food_bought_u, 2),
+            "wff_food_u": round(self.last_wff_food_u, 2),
+            "wff_helpers_cnt": int(self.last_wff_helpers_cnt),
+            "wff_cash_k": round(self.last_wff_cash_cents / 100_000.0, 2),
+            "crime_food_stolen_u": round(self.last_crime_food_stolen_u, 2),
+            "riot_triggered": bool(self.last_riot_triggered),
+            "riot_risk_prob": round(self.last_riot_risk_prob, 4),
+            "riot_mob_cnt": int(self.last_riot_mob_cnt),
+            "riot_merch_seized_u": round(self.last_riot_merch_seized_u, 2),
+            "riot_farm_seized_u": round(self.last_riot_farm_seized_u, 2),
+            "riot_merch_loss_k": round(self.last_riot_merch_loss_cents / 100_000.0, 2),
+            "riot_damage_k": round(self.last_riot_damage_cents / 100_000.0, 2),
+            "riot_casualties": int(self.last_riot_casualties),
+            "riot_unrest_momentum": round(self.riot_unrest_momentum, 4),
+            "riot_chill_qtrs": int(self.riot_chill_qtrs),
         }
         self.history.append(state)
         return state, diag

@@ -193,6 +193,8 @@ def _format_policy_desc(
     enable_realistic_visibility: Optional[bool] = None,
     enable_bank_audits: Optional[bool] = None,
     enable_mkt_stats_bureau: Optional[bool] = None,
+    enable_active_survival: Optional[bool] = None,
+    enable_food_riots: Optional[bool] = None,
 ) -> str:
     parts: List[str] = []
     reg_eff = monetary_regime or "fixed_rate"
@@ -304,6 +306,10 @@ def _format_policy_desc(
         parts.append("BankAudits(On)")
     if enable_mkt_stats_bureau is True:
         parts.append("StatsBureau(On)")
+    if enable_active_survival is False:
+        parts.append("ActiveSurv(Off)")
+    if enable_food_riots is False:
+        parts.append("FoodRiots(Off)")
     if schedule_spec:
         parts.append(f"Sched({schedule_spec})")
     pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
@@ -365,6 +371,8 @@ def collect_simulation_telemetry(
     enable_realistic_visibility: Optional[bool] = None,
     enable_bank_audits: Optional[bool] = None,
     enable_mkt_stats_bureau: Optional[bool] = None,
+    enable_active_survival: Optional[bool] = None,
+    enable_food_riots: Optional[bool] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -474,6 +482,10 @@ def collect_simulation_telemetry(
                 sim.enable_bank_audits = bool(enable_bank_audits)
             if enable_mkt_stats_bureau is not None:
                 sim.enable_mkt_stats_bureau = bool(enable_mkt_stats_bureau)
+            if enable_active_survival is not None:
+                sim.enable_active_survival = bool(enable_active_survival)
+            if enable_food_riots is not None:
+                sim.enable_food_riots = bool(enable_food_riots)
             if any(
                 v is not None
                 for v in (
@@ -502,6 +514,7 @@ def collect_simulation_telemetry(
                 enable_dynamic_banking, enable_smooth_fiscal_school, enable_gig_clearing, enable_organic_dynamics,
                 enable_v60_livestock, enable_v60_heirloom, enable_v60_cold_chain, enable_v60_social_forage, enable_targeted_food_relief, enable_rent_tax_evasion,
                 enable_realistic_visibility, enable_bank_audits, enable_mkt_stats_bureau,
+                enable_active_survival, enable_food_riots,
             )
         ):
             sim.set_manual_policy(
@@ -546,6 +559,8 @@ def collect_simulation_telemetry(
                 enable_realistic_visibility=enable_realistic_visibility,
                 enable_bank_audits=enable_bank_audits,
                 enable_mkt_stats_bureau=enable_mkt_stats_bureau,
+                enable_active_survival=enable_active_survival,
+                enable_food_riots=enable_food_riots,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -596,6 +611,8 @@ def collect_simulation_telemetry(
             enable_realistic_visibility=bool(enable_realistic_visibility) if enable_realistic_visibility is not None else True,
             enable_bank_audits=bool(enable_bank_audits) if enable_bank_audits is not None else False,
             enable_mkt_stats_bureau=bool(enable_mkt_stats_bureau) if enable_mkt_stats_bureau is not None else False,
+            enable_active_survival=bool(enable_active_survival) if enable_active_survival is not None else True,
+            enable_food_riots=bool(enable_food_riots) if enable_food_riots is not None else True,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -1031,6 +1048,23 @@ def collect_simulation_telemetry(
                 "enable_realistic_visibility": bool(diag.get("enable_realistic_visibility", getattr(sim, "enable_realistic_visibility", True))),
                 "enable_bank_audits": bool(diag.get("enable_bank_audits", getattr(sim, "enable_bank_audits", False))),
                 "enable_mkt_stats_bureau": bool(diag.get("enable_mkt_stats_bureau", getattr(sim, "enable_mkt_stats_bureau", False))),
+                "enable_active_survival": bool(diag.get("enable_active_survival", getattr(sim, "enable_active_survival", True))),
+                "enable_food_riots": bool(diag.get("enable_food_riots", getattr(sim, "enable_food_riots", True))),
+                "gig_food_bought_u": diag.get("gig_food_bought_u", 0.0),
+                "wff_food_u": diag.get("wff_food_u", 0.0),
+                "wff_helpers_cnt": int(diag.get("wff_helpers_cnt", 0)),
+                "wff_cash_k": diag.get("wff_cash_k", 0.0),
+                "crime_food_stolen_u": diag.get("crime_food_stolen_u", 0.0),
+                "riot_triggered": bool(diag.get("riot_triggered", False)),
+                "riot_risk_prob": diag.get("riot_risk_prob", 0.0),
+                "riot_mob_cnt": int(diag.get("riot_mob_cnt", 0)),
+                "riot_merch_seized_u": diag.get("riot_merch_seized_u", 0.0),
+                "riot_farm_seized_u": diag.get("riot_farm_seized_u", 0.0),
+                "riot_merch_loss_k": diag.get("riot_merch_loss_k", 0.0),
+                "riot_damage_k": diag.get("riot_damage_k", 0.0),
+                "riot_casualties": int(diag.get("riot_casualties", 0)),
+                "riot_unrest_momentum": diag.get("riot_unrest_momentum", 0.0),
+                "riot_chill_qtrs": int(diag.get("riot_chill_qtrs", 0)),
                 "gov_auditors_cnt": int(diag.get("gov_auditors_cnt", 0)),
                 "gov_audit_payroll_k": diag.get("gov_audit_payroll_k", 0.0),
                 "bank_car_report_rmse_pp": diag.get("bank_car_report_rmse_pp", 0.0),
@@ -1131,6 +1165,8 @@ def collect_simulation_telemetry(
         enable_realistic_visibility=bool(getattr(sim, "enable_realistic_visibility", True)),
         enable_bank_audits=bool(getattr(sim, "enable_bank_audits", False)),
         enable_mkt_stats_bureau=bool(getattr(sim, "enable_mkt_stats_bureau", False)),
+        enable_active_survival=bool(getattr(sim, "enable_active_survival", True)),
+        enable_food_riots=bool(getattr(sim, "enable_food_riots", True)),
     )
     branch_meta = {
         "name": branch_name,
@@ -1175,6 +1211,8 @@ def collect_simulation_telemetry(
         "enable_realistic_visibility": bool(getattr(sim, "enable_realistic_visibility", True)),
         "enable_bank_audits": bool(getattr(sim, "enable_bank_audits", False)),
         "enable_mkt_stats_bureau": bool(getattr(sim, "enable_mkt_stats_bureau", False)),
+        "enable_active_survival": bool(getattr(sim, "enable_active_survival", True)),
+        "enable_food_riots": bool(getattr(sim, "enable_food_riots", True)),
     }
     summary = {
         "branch": branch_name,
@@ -1355,7 +1393,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           </label>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[var(--secondary)]/80 text-[var(--muted-foreground)]" title="Joseph-in-Egypt Deep Multi-Quarter (1–4q) Uncapped Grain Futures & 3q leveraged warehouses are now a permanent built-in v6.0 feature (overrideable via CLI for legacy scripts)">Deep Grain Futures: Built-In (3q, 1–4q Fwd)</span>
           <div class="inline-flex items-center gap-1 ml-auto">
-            <button type="button" id="realismV60Btn" class="px-2 py-0.5 rounded-md border border-transparent bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-medium cursor-pointer">v6.1 Default</button>
+            <button type="button" id="realismV60Btn" class="px-2 py-0.5 rounded-md border border-transparent bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-medium cursor-pointer">v6.2 Default</button>
+            <button type="button" id="realismV61Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v6.1</button>
             <button type="button" id="realismV59Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v5.9</button>
             <button type="button" id="realismV58Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v5.8</button>
             <button type="button" id="realismLegacyBtn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] text-[11px] font-medium cursor-pointer">v5.7 Legacy</button>
@@ -1392,6 +1431,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="High-correlation (ρ=0.82) farm weather shocks, extended-family kin food/cash sharing, wild foraging commons, seasonal food-for-work, and 0.85q initial merchant grain stock.">
             <input id="v60SocialForageToggle" type="checkbox" checked class="accent-[var(--primary)]" />
             <span>Kin / Forage / FFW / 0.85q Stock</span>
+          </label>
+        </div>
+        <!-- v6.2 Organic Survival & Civil Unrest (Default ON — first-principles human survival & collective food riots, NOT Modern State) -->
+        <div class="flex flex-wrap items-center gap-2 text-xs pt-1.5 border-t border-[var(--border)]/60" id="v62SurvivalUnrestBar">
+          <span class="font-semibold text-[var(--muted-foreground)] shrink-0">v6.2 Survival &amp; Civil Unrest:</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="v6.2 Active Survival Economy (default ON): same-quarter gig-to-food emergency spend, wider desperate gig participation down to health >= 0.30, direct household work-for-food domestic barter, and edible pre-mortality food pilfering (85% calories / 15% spoilage).">
+            <input id="activeSurvivalToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Active Survival</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="v6.2 Endogenous Food Riots &amp; Granary Storming (default ON): collective hunger tipping point gated by policing &amp; visible hoards, storming FINANCE_BIZ warehouses then FOOD farms, collateral damage, clashes, and 3q CapEx/loan chill (+150 bp).">
+            <input id="foodRiotsToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Food Riots &amp; Granary Storming</span>
           </label>
         </div>
         <!-- Modern State Features (All Default OFF — policies requiring standing state bureaucracies or individual-need reporting/surveillance) -->
@@ -1837,6 +1888,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const baseAud = Boolean((dBase.diag && dBase.diag.enable_bank_audits !== undefined) ? dBase.diag.enable_bank_audits : (baseB.branch_meta && baseB.branch_meta.enable_bank_audits));
         const actSts = Boolean((dAct.diag && dAct.diag.enable_mkt_stats_bureau !== undefined) ? dAct.diag.enable_mkt_stats_bureau : (actB.branch_meta && actB.branch_meta.enable_mkt_stats_bureau));
         const baseSts = Boolean((dBase.diag && dBase.diag.enable_mkt_stats_bureau !== undefined) ? dBase.diag.enable_mkt_stats_bureau : (baseB.branch_meta && baseB.branch_meta.enable_mkt_stats_bureau));
+        const actSurv = (dAct.diag && dAct.diag.enable_active_survival !== undefined) ? Boolean(dAct.diag.enable_active_survival) : ((actB.branch_meta && actB.branch_meta.enable_active_survival !== undefined) ? Boolean(actB.branch_meta.enable_active_survival) : true);
+        const baseSurv = (dBase.diag && dBase.diag.enable_active_survival !== undefined) ? Boolean(dBase.diag.enable_active_survival) : ((baseB.branch_meta && baseB.branch_meta.enable_active_survival !== undefined) ? Boolean(baseB.branch_meta.enable_active_survival) : true);
+        const actRiot = (dAct.diag && dAct.diag.enable_food_riots !== undefined) ? Boolean(dAct.diag.enable_food_riots) : ((actB.branch_meta && actB.branch_meta.enable_food_riots !== undefined) ? Boolean(actB.branch_meta.enable_food_riots) : true);
+        const baseRiot = (dBase.diag && dBase.diag.enable_food_riots !== undefined) ? Boolean(dBase.diag.enable_food_riots) : ((baseB.branch_meta && baseB.branch_meta.enable_food_riots !== undefined) ? Boolean(baseB.branch_meta.enable_food_riots) : true);
         const rDiffParts = [];
         if (actRdLeg !== baseRdLeg) rDiffParts.push(`R&D ${actRdLeg ? 'Legacy/K' : 'Non-Rival'}`);
         if (Math.abs(actRdSpd - baseRdSpd) > 1e-6) rDiffParts.push(`R&D Speed ${fmtNum(actRdSpd, 2)}× vs ${fmtNum(baseRdSpd, 2)}×`);
@@ -1857,6 +1912,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (actVis !== baseVis) rDiffParts.push(`Visibility ${actVis ? 'Realistic' : 'Omniscient'}`);
         if (actAud !== baseAud) rDiffParts.push(`BankAudits ${actAud ? 'ON' : 'OFF'}`);
         if (actSts !== baseSts) rDiffParts.push(`StatsBureau ${actSts ? 'ON' : 'OFF'}`);
+        if (actSurv !== baseSurv) rDiffParts.push(`ActiveSurv ${actSurv ? 'ON' : 'OFF'}`);
+        if (actRiot !== baseRiot) rDiffParts.push(`FoodRiots ${actRiot ? 'ON' : 'OFF'}`);
         if (actAd0 !== baseAd0) rDiffParts.push(`InitAdults ${actAd0} vs ${baseAd0}`);
         const realismDiffBit = rDiffParts.length ? `<span>Realism: ${rDiffParts.join(' • ')}</span>` : '';
         const actQ5Q1 = (dAct.diag && dAct.diag.tax_q5_minus_q1_pp !== undefined) ? dAct.diag.tax_q5_minus_q1_pp : ((dAct.debt && dAct.debt.tax_q5_minus_q1_pp) || 0);
@@ -2627,6 +2684,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const visDisp = (d.diag && d.diag.enable_realistic_visibility !== undefined) ? Boolean(d.diag.enable_realistic_visibility) : ((activeB.branch_meta && activeB.branch_meta.enable_realistic_visibility !== undefined) ? Boolean(activeB.branch_meta.enable_realistic_visibility) : true);
       const audDisp = Boolean((d.diag && d.diag.enable_bank_audits !== undefined) ? d.diag.enable_bank_audits : (activeB.branch_meta && activeB.branch_meta.enable_bank_audits));
       const stsDisp = Boolean((d.diag && d.diag.enable_mkt_stats_bureau !== undefined) ? d.diag.enable_mkt_stats_bureau : (activeB.branch_meta && activeB.branch_meta.enable_mkt_stats_bureau));
+      const survDisp = (d.diag && d.diag.enable_active_survival !== undefined) ? Boolean(d.diag.enable_active_survival) : ((activeB.branch_meta && activeB.branch_meta.enable_active_survival !== undefined) ? Boolean(activeB.branch_meta.enable_active_survival) : true);
+      const riotDisp = (d.diag && d.diag.enable_food_riots !== undefined) ? Boolean(d.diag.enable_food_riots) : ((activeB.branch_meta && activeB.branch_meta.enable_food_riots !== undefined) ? Boolean(activeB.branch_meta.enable_food_riots) : true);
       const ad0Disp = (d.diag && d.diag.init_adults) || (activeB.branch_meta && activeB.branch_meta.init_adults) || 1000;
       const actBanksNow = (d.diag && d.diag.active_banks_cnt) || Object.keys(d.banks || {}).length || 2;
       const legTags = [];
@@ -2644,16 +2703,21 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (!heirDisp) v60OffTags.push('NoHeir');
       if (!coldDisp) v60OffTags.push('NoCold');
       if (!socDisp) v60OffTags.push('NoSoc');
+      const v62OffTags = [];
+      if (!survDisp) v62OffTags.push('NoSurv');
+      if (!riotDisp) v62OffTags.push('NoRiots');
       const rdSpdTag = (!rdLegDisp && Math.abs(rdSpdDisp - 1.0) > 1e-6) ? ` • R&D ${fmtNum(rdSpdDisp, 2)}×` : '';
       const relTag = relDisp ? ' • FoodRelief' : '';
       const rentEvTag = rentEvDisp ? ` • RentCheat(${fmtNum((d.diag && d.diag.rent_evaded_share_pct) || 0, 0)}%)` : '';
       const visTag = !visDisp ? ' • Omniscient' : '';
       const audTag = audDisp ? ' • BankAudits' : '';
       const stsTag = stsDisp ? ' • StatsBureau' : '';
-      const v60BadgeStr = (legTags.length === 0 && v60OffTags.length === 0
-        ? ` • ${visDisp ? 'v6.1' : 'v6.0'} (${actBanksNow} Banks${ad0Disp !== 1000 ? `, ${ad0Disp}ad` : ''})`
-        : (legTags.length === 0 && v60OffTags.length > 0
-          ? ` • v6.1(${v60OffTags.join(',')})`
+      const verTag = (survDisp && riotDisp) ? (visDisp ? 'v6.2' : 'v6.2-Omni') : (visDisp ? 'v6.1' : 'v6.0');
+      const offAll = v60OffTags.concat((survDisp || riotDisp) ? v62OffTags : []);
+      const v60BadgeStr = (legTags.length === 0 && offAll.length === 0
+        ? ` • ${verTag} (${actBanksNow} Banks${ad0Disp !== 1000 ? `, ${ad0Disp}ad` : ''})`
+        : (legTags.length === 0 && offAll.length > 0
+          ? ` • ${verTag}(${offAll.join(',')})`
           : ((!dynBDisp && !schDisp && !gigDisp && !orgDisp && !rdLegDisp && beaDisp && futDisp && maDisp)
             ? ' • v5.8 Realism'
             : ` • Legacy(${legTags.concat(v60OffTags).join(',')})`))) + rdSpdTag + visTag + relTag + audTag + stsTag + rentEvTag;
@@ -2801,6 +2865,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const enableRealVis = document.getElementById('realisticVisToggle').checked;
       const enableBankAud = document.getElementById('bankAuditsToggle').checked;
       const enableStatsBur = document.getElementById('statsBureauToggle').checked;
+      const enableActSurv = document.getElementById('activeSurvivalToggle').checked;
+      const enableFoodRiots = document.getElementById('foodRiotsToggle').checked;
       const initGrainQtrs = enableV60Soc ? 0.85 : 0.0;
       const defTgt = reg === 'taylor_rule' ? 2.0 : (reg === 'gold_standard' ? 1.5 : 4.0);
       return {
@@ -2843,6 +2909,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         enable_realistic_visibility: enableRealVis,
         enable_bank_audits: enableBankAud,
         enable_mkt_stats_bureau: enableStatsBur,
+        enable_active_survival: enableActSurv,
+        enable_food_riots: enableFoodRiots,
       };
     }
 
@@ -3014,8 +3082,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const visFlag = !p.enable_realistic_visibility ? ' --no-enable-realistic-visibility' : '';
       const audFlag = p.enable_bank_audits ? ' --enable-bank-audits' : '';
       const stsFlag = p.enable_mkt_stats_bureau ? ' --enable-mkt-stats-bureau' : '';
+      const survFlag = !p.enable_active_survival ? ' --no-enable-active-survival' : '';
+      const riotFlag = !p.enable_food_riots ? ' --no-enable-food-riots' : '';
       document.getElementById('forkHint').textContent =
-        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top}${tpFlag} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}${rdFlag}${beaFlag}${maFlag}${dynBFlag}${schFlag}${gigFlag}${orgFlag}${adFlag}${livFlag}${heirFlag}${coldFlag}${socFlag}${visFlag}${relFlag}${audFlag}${stsFlag}${rentEvFlag}`;
+        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top}${tpFlag} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}${rdFlag}${beaFlag}${maFlag}${dynBFlag}${schFlag}${gigFlag}${orgFlag}${adFlag}${livFlag}${heirFlag}${coldFlag}${socFlag}${visFlag}${survFlag}${riotFlag}${relFlag}${audFlag}${stsFlag}${rentEvFlag}`;
     }
 
     async function callLiveApi(endpoint, body) {
@@ -3061,7 +3131,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       syncMenuControlsUI();
     });
     document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
-    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'rentEvasionToggle', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'rdSpeedSlider', 'beaDeprToggle', 'goingConcernMaToggle', 'realisticVisToggle', 'dynBanksToggle', 'initBanksInput', 'smoothFiscSchoolToggle', 'gigClearingToggle', 'organicDynToggle', 'initAdultsSelect', 'v60LivestockToggle', 'v60HeirloomToggle', 'v60ColdChainToggle', 'v60SocialForageToggle', 'v60FoodReliefToggle', 'bankAuditsToggle', 'statsBureauToggle'].forEach(id => {
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'rentEvasionToggle', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'rdSpeedSlider', 'beaDeprToggle', 'goingConcernMaToggle', 'realisticVisToggle', 'dynBanksToggle', 'initBanksInput', 'smoothFiscSchoolToggle', 'gigClearingToggle', 'organicDynToggle', 'initAdultsSelect', 'v60LivestockToggle', 'v60HeirloomToggle', 'v60ColdChainToggle', 'v60SocialForageToggle', 'activeSurvivalToggle', 'foodRiotsToggle', 'v60FoodReliefToggle', 'bankAuditsToggle', 'statsBureauToggle'].forEach(id => {
       document.getElementById(id).addEventListener('change', syncMenuControlsUI);
       document.getElementById(id).addEventListener('input', syncMenuControlsUI);
     });
@@ -3086,6 +3156,29 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('v60ColdChainToggle').checked = true;
       document.getElementById('v60SocialForageToggle').checked = true;
       document.getElementById('realisticVisToggle').checked = true;
+      document.getElementById('activeSurvivalToggle').checked = true;
+      document.getElementById('foodRiotsToggle').checked = true;
+      document.getElementById('v60FoodReliefToggle').checked = false;
+      document.getElementById('bankAuditsToggle').checked = false;
+      document.getElementById('statsBureauToggle').checked = false;
+      syncMenuControlsUI();
+    });
+    document.getElementById('realismV61Btn').addEventListener('click', () => {
+      document.getElementById('rdFixedToggle').checked = true;
+      document.getElementById('rdSpeedSlider').value = '1.00';
+      document.getElementById('beaDeprToggle').checked = true;
+      document.getElementById('goingConcernMaToggle').checked = true;
+      document.getElementById('dynBanksToggle').checked = true;
+      document.getElementById('smoothFiscSchoolToggle').checked = true;
+      document.getElementById('gigClearingToggle').checked = true;
+      document.getElementById('organicDynToggle').checked = true;
+      document.getElementById('v60LivestockToggle').checked = true;
+      document.getElementById('v60HeirloomToggle').checked = true;
+      document.getElementById('v60ColdChainToggle').checked = true;
+      document.getElementById('v60SocialForageToggle').checked = true;
+      document.getElementById('realisticVisToggle').checked = true;
+      document.getElementById('activeSurvivalToggle').checked = false;
+      document.getElementById('foodRiotsToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
       document.getElementById('bankAuditsToggle').checked = false;
       document.getElementById('statsBureauToggle').checked = false;
@@ -3105,6 +3198,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('v60ColdChainToggle').checked = false;
       document.getElementById('v60SocialForageToggle').checked = false;
       document.getElementById('realisticVisToggle').checked = false;
+      document.getElementById('activeSurvivalToggle').checked = false;
+      document.getElementById('foodRiotsToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
       document.getElementById('bankAuditsToggle').checked = false;
       document.getElementById('statsBureauToggle').checked = false;
@@ -3124,6 +3219,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('v60ColdChainToggle').checked = false;
       document.getElementById('v60SocialForageToggle').checked = false;
       document.getElementById('realisticVisToggle').checked = false;
+      document.getElementById('activeSurvivalToggle').checked = false;
+      document.getElementById('foodRiotsToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
       document.getElementById('bankAuditsToggle').checked = false;
       document.getElementById('statsBureauToggle').checked = false;
@@ -3143,6 +3240,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('v60ColdChainToggle').checked = false;
       document.getElementById('v60SocialForageToggle').checked = false;
       document.getElementById('realisticVisToggle').checked = false;
+      document.getElementById('activeSurvivalToggle').checked = false;
+      document.getElementById('foodRiotsToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
       document.getElementById('bankAuditsToggle').checked = false;
       document.getElementById('statsBureauToggle').checked = false;
@@ -3251,6 +3350,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         (initB && initB.branch_meta && initB.branch_meta.enable_mkt_stats_bureau)
         || lastDInit.enable_mkt_stats_bureau
       );
+      const initSurv = (initB && initB.branch_meta && initB.branch_meta.enable_active_survival !== undefined)
+        ? Boolean(initB.branch_meta.enable_active_survival)
+        : (lastDInit.enable_active_survival !== undefined ? Boolean(lastDInit.enable_active_survival) : true);
+      const initRiot = (initB && initB.branch_meta && initB.branch_meta.enable_food_riots !== undefined)
+        ? Boolean(initB.branch_meta.enable_food_riots)
+        : (lastDInit.enable_food_riots !== undefined ? Boolean(lastDInit.enable_food_riots) : true);
       document.getElementById('v60LivestockToggle').checked = initLiv;
       document.getElementById('v60HeirloomToggle').checked = initHeir;
       document.getElementById('v60ColdChainToggle').checked = initCold;
@@ -3260,6 +3365,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('realisticVisToggle').checked = initVis;
       document.getElementById('bankAuditsToggle').checked = initAud;
       document.getElementById('statsBureauToggle').checked = initSts;
+      document.getElementById('activeSurvivalToggle').checked = initSurv;
+      document.getElementById('foodRiotsToggle').checked = initRiot;
       const initDynB = (initB && initB.branch_meta && initB.branch_meta.enable_dynamic_banking !== undefined)
         ? Boolean(initB.branch_meta.enable_dynamic_banking)
         : (lastDInit.enable_dynamic_banking !== undefined ? Boolean(lastDInit.enable_dynamic_banking) : true);
@@ -3615,6 +3722,18 @@ def main() -> None:
         help="Modern State Feature (default: False): hire standing GOV_STATS civil-service bureau for town-wide wage/vacancy/ROI surveys",
     )
     parser.add_argument(
+        "--enable-active-survival",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable v6.2 Active Survival Economy (same-quarter gig-to-food spend, health>=0.30 desperate gigs, work-for-food barter, edible food pilfering; default: True on fresh runs; inherited on fork)",
+    )
+    parser.add_argument(
+        "--enable-food-riots",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable v6.2 Endogenous Food Riots & Granary Storming (collective hunger tipping point, warehouse seizure, collateral damage, 3q chill; default: True on fresh runs; inherited on fork)",
+    )
+    parser.add_argument(
         "--enable-going-concern-ma",
         action=argparse.BooleanOptionalAction,
         default=None,
@@ -3785,6 +3904,8 @@ def main() -> None:
         enable_realistic_visibility=args.enable_realistic_visibility,
         enable_bank_audits=args.enable_bank_audits,
         enable_mkt_stats_bureau=args.enable_mkt_stats_bureau,
+        enable_active_survival=args.enable_active_survival,
+        enable_food_riots=args.enable_food_riots,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)
@@ -3920,6 +4041,8 @@ def main() -> None:
                             enable_realistic_visibility=req.get("enable_realistic_visibility"),
                             enable_bank_audits=req.get("enable_bank_audits"),
                             enable_mkt_stats_bureau=req.get("enable_mkt_stats_bureau"),
+                            enable_active_survival=req.get("enable_active_survival"),
+                            enable_food_riots=req.get("enable_food_riots"),
                         )
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
                         self._send_json(_bundle_response(b_name))
@@ -4014,6 +4137,8 @@ def main() -> None:
                                 enable_realistic_visibility=req.get("enable_realistic_visibility"),
                                 enable_bank_audits=req.get("enable_bank_audits"),
                                 enable_mkt_stats_bureau=req.get("enable_mkt_stats_bureau"),
+                                enable_active_survival=req.get("enable_active_survival"),
+                                enable_food_riots=req.get("enable_food_riots"),
                             )
                         else:
                             fork_yr = max(1, raw_fork_yr)
@@ -4068,6 +4193,8 @@ def main() -> None:
                                 enable_realistic_visibility=req.get("enable_realistic_visibility"),
                                 enable_bank_audits=req.get("enable_bank_audits"),
                                 enable_mkt_stats_bureau=req.get("enable_mkt_stats_bureau"),
+                                enable_active_survival=req.get("enable_active_survival"),
+                                enable_food_riots=req.get("enable_food_riots"),
                             )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
@@ -4129,6 +4256,8 @@ def main() -> None:
                             enable_realistic_visibility=bool(req.get("enable_realistic_visibility", True)),
                             enable_bank_audits=bool(req.get("enable_bank_audits", False)),
                             enable_mkt_stats_bureau=bool(req.get("enable_mkt_stats_bureau", False)),
+                            enable_active_survival=bool(req.get("enable_active_survival", True)),
+                            enable_food_riots=bool(req.get("enable_food_riots", True)),
                         )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")

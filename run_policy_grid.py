@@ -105,6 +105,8 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         enable_realistic_visibility: bool = True,
         enable_bank_audits: bool = False,
         enable_mkt_stats_bureau: bool = False,
+        enable_active_survival: bool = True,
+        enable_food_riots: bool = True,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -157,6 +159,8 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             enable_realistic_visibility=enable_realistic_visibility,
             enable_bank_audits=enable_bank_audits,
             enable_mkt_stats_bureau=enable_mkt_stats_bureau,
+            enable_active_survival=enable_active_survival,
+            enable_food_riots=enable_food_riots,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -341,6 +345,8 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     enable_realistic_visibility = bool(spec.get("enable_realistic_visibility", True))
     enable_bank_audits = bool(spec.get("enable_bank_audits", False))
     enable_mkt_stats_bureau = bool(spec.get("enable_mkt_stats_bureau", False))
+    enable_active_survival = bool(spec.get("enable_active_survival", True))
+    enable_food_riots = bool(spec.get("enable_food_riots", True))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
     quarters = int(spec.get("quarters", HORIZON_QUARTERS))
@@ -380,6 +386,8 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             enable_realistic_visibility=enable_realistic_visibility,
             enable_bank_audits=enable_bank_audits,
             enable_mkt_stats_bureau=enable_mkt_stats_bureau,
+            enable_active_survival=enable_active_survival,
+            enable_food_riots=enable_food_riots,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
@@ -412,6 +420,8 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             enable_realistic_visibility=enable_realistic_visibility,
             enable_bank_audits=enable_bank_audits,
             enable_mkt_stats_bureau=enable_mkt_stats_bureau,
+            enable_active_survival=enable_active_survival,
+            enable_food_riots=enable_food_riots,
         )
 
         # Initial population baseline before Q1

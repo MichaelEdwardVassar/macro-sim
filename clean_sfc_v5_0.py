@@ -5,7 +5,7 @@ Exposes modular underwriting, FDIC-check, and self-tooling hooks for v5.1/v5.2/v
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 import math
 import random
 
@@ -529,6 +529,8 @@ class ClosedMacroEconomyV50:
         enable_realistic_visibility: bool = True,
         enable_bank_audits: bool = False,
         enable_mkt_stats_bureau: bool = False,
+        enable_active_survival: bool = True,
+        enable_food_riots: bool = True,
     ) -> None:
         if monetary_regime not in VALID_MONETARY_REGIMES:
             raise ValueError(
@@ -606,6 +608,8 @@ class ClosedMacroEconomyV50:
         self.enable_realistic_visibility: bool = bool(enable_realistic_visibility)
         self.enable_bank_audits: bool = bool(enable_bank_audits)
         self.enable_mkt_stats_bureau: bool = bool(enable_mkt_stats_bureau)
+        self.enable_active_survival: bool = bool(enable_active_survival)
+        self.enable_food_riots: bool = bool(enable_food_riots)
         self.spoil_food_perish_eff: float = SPOIL_FOOD_PERISH
         self._sync_depreciation_rates()
         self.gold_mint_price_cents: int = 20_67
@@ -843,6 +847,26 @@ class ClosedMacroEconomyV50:
         self.last_kin_food_transfers_cnt: int = 0
         self.last_private_charity_cents: int = 0
         self.last_targeted_food_relief_cents: int = 0
+
+        # v6.2 Active Survival Economy & Endogenous Food Riots / Speculator Observation Hook
+        self.last_gig_food_bought_u: float = 0.0
+        self.last_wff_food_u: float = 0.0
+        self.last_wff_helpers_cnt: int = 0
+        self.last_wff_cash_cents: int = 0
+        self.last_crime_food_stolen_u: float = 0.0
+        self.last_crime_incidents_prev: int = 0
+        self.riot_unrest_momentum: float = 0.0
+        self.riot_chill_qtrs: int = 0
+        self.last_riot_triggered: bool = False
+        self.last_riot_risk_prob: float = 0.0
+        self.last_riot_mob_cnt: int = 0
+        self.last_riot_merch_seized_u: float = 0.0
+        self.last_riot_farm_seized_u: float = 0.0
+        self.last_riot_merch_loss_cents: int = 0
+        self.last_riot_damage_cents: int = 0
+        self.last_riot_casualties: int = 0
+        self.last_riot_obs: Dict[str, Any] = {}
+        self.speculator_riot_policy_fn: Optional[Callable[[Any, Dict[str, Any]], Any]] = None
 
         self.citizens: Dict[str, CitizenV5] = {}
         self.next_hid_seq = 0
