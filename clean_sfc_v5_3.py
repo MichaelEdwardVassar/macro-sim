@@ -48,6 +48,9 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
             self._failed_banks_this_q.add(bank)
             self.bank_failures_total[bank] = self.bank_failures_total.get(bank, 0) + 1
             self.last_bank_failures += 1
+            if self.enable_speculator_banks and bank in self.speculator_banks:
+                self.last_spec_bank_failures += 1
+                self.cum_spec_bank_failures += 1
         self.bank_last_fail_q[bank] = self.quarter
         if self.enable_dynamic_banking and (
             pre_car < 0.015 or already_in_rec or self.bank_failures_total.get(bank, 0) >= 2
@@ -62,23 +65,26 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
         min_target_eq = int(round(25_000_00 * self._bank_floor_scale()))
         if self.enable_dynamic_banking:
             min_target_eq = min(min_target_eq, max(4_000_00, int(0.12 * risk_assets)))
-        target_eq = max(min_target_eq, int(0.085 * risk_assets))
+        target_eq = max(min_target_eq, int(self._era_bank_recap_target_car() * risk_assets))
         need_recap = max(0, target_eq - bank_eq)
         if need_recap <= 0:
             return 0
 
-        # Tier 1: Shareholder Wipeout & Holding-Company Insider Clawback (covers up to 20% of recapitalization gap)
-        tier1_rem = int(need_recap * 0.20)
+        # Tier 1: Shareholder Wipeout & Holding-Company Insider Clawback (38% double liability in Era 1, 20% modern)
+        tier1_rem = int(need_recap * self._era_bank_tier1_clawback_frac())
         eq_holders = [c for c in self.citizens.values() if c.alive and c.equity_shares > 0.0]
         ordered_eq = sorted(
             eq_holders,
             key=lambda c: (c.bank != bank, -c.equity_shares, -self.ledger.get(c.hid, "deposit")),
         )
+        era1_double_liab = self.enable_historical_eras and self.current_era == 1
+        sh_dep_floor = 3_000_00 if era1_double_liab else 5_000_00
+        sh_levy_frac = 0.28 if era1_double_liab else 0.15
         for sh_c in ordered_eq:
             if tier1_rem <= 0 or need_recap <= 0:
                 break
             sh_dep = self.ledger.get(sh_c.hid, "deposit")
-            levy_cap = int(max(0, sh_dep - 5_000_00) * 0.15)
+            levy_cap = int(max(0, sh_dep - sh_dep_floor) * sh_levy_frac)
             levy = min(need_recap, tier1_rem, levy_cap)
             if levy > 0:
                 if sh_c.bank == bank:
@@ -219,6 +225,69 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
                     self._bank_recap_in_q[bank] = self._bank_recap_in_q.get(bank, 0) + peer_aid
                     need_recap -= peer_aid
 
+        # Tier 4d (v6.3): Extreme Gold/Sovereign-Default Solvency Floor (eliminates low-CAR zombie lag cleanly, $0.00 SFC)
+        if (self.enable_historical_eras or self.enable_speculator_banks) and need_recap > 0:
+            cur_eq_4d = -self.ledger.get(bank, "bank_equity")
+            if cur_eq_4d < min_solvency_eq:
+                solv_gap = max(0, min_solvency_eq + max(100_00, int(0.015 * risk_assets)) - cur_eq_4d)
+                # 1) Bail-in uninsured clearinghouse IOUs (ib_liab) pro-rata across solvent peer creditors
+                ib_owe_4d = -self.ledger.get(bank, "ib_liab")
+                if solv_gap > 0 and ib_owe_4d > 0:
+                    ib_creds_4d = []
+                    for pb in self.banks:
+                        if pb == bank:
+                            continue
+                        pb_a = self.ledger.get(pb, "ib_asset")
+                        pb_rwa = max(1_00, self.ledger.get(pb, "loans") + int(0.50 * self.ledger.get(pb, "mortgages")))
+                        pb_ex_eq = max(0, (-self.ledger.get(pb, "bank_equity")) - int(0.045 * pb_rwa))
+                        cap_pb = min(pb_a, pb_ex_eq)
+                        if cap_pb > 0:
+                            ib_creds_4d.append((pb, cap_pb))
+                    take_ib_4d = min(solv_gap, ib_owe_4d, sum(a for _, a in ib_creds_4d))
+                    if take_ib_4d > 0 and ib_creds_4d:
+                        sh_ib4 = self._pro_rata_shares(
+                            take_ib_4d, [(pb, float(a)) for pb, a in ib_creds_4d], caps=dict(ib_creds_4d)
+                        )
+                        legs_4d: List[Tuple[str, str, int]] = [
+                            (bank, "ib_liab", +take_ib_4d),
+                            (bank, "bank_equity", -take_ib_4d),
+                        ]
+                        for pb, a_ib4 in sh_ib4:
+                            legs_4d.extend([(pb, "ib_asset", -a_ib4), (pb, "bank_equity", +a_ib4)])
+                            self.bank_q_losses_cents[pb] = self.bank_q_losses_cents.get(pb, 0) + a_ib4
+                        self.ledger.post(legs_4d)
+                        self._bank_recap_in_q[bank] = self._bank_recap_in_q.get(bank, 0) + take_ib_4d
+                        solv_gap -= take_ib_4d
+                # 2) Deep emergency depositor bail-in down to $5 floor if still insolvent
+                if solv_gap > 0:
+                    dep_4d: List[Tuple[str, int]] = []
+                    for c_4d in self.citizens.values():
+                        if c_4d.alive and c_4d.bank == bank:
+                            av_c4 = max(0, self.ledger.get(c_4d.hid, "deposit") - 5_00)
+                            if av_c4 > 0:
+                                dep_4d.append((c_4d.hid, av_c4))
+                    for f_4d in self.firms.values():
+                        if f_4d.bank == bank:
+                            av_f4 = max(0, self.ledger.get(f_4d.fid, "deposit") - 5_00)
+                            if av_f4 > 0:
+                                dep_4d.append((f_4d.fid, av_f4))
+                    take_d4 = min(solv_gap, sum(a for _, a in dep_4d))
+                    if take_d4 > 0 and dep_4d:
+                        sh_d4 = self._pro_rata_shares(
+                            take_d4, [(eid, float(a)) for eid, a in dep_4d], caps=dict(dep_4d)
+                        )
+                        for eid, hc4 in sh_d4:
+                            if hc4 > 0:
+                                self.ledger.post([
+                                    (eid, "deposit", -hc4),
+                                    (bank, "deposit_liab", +hc4),
+                                    (bank, "bank_equity", -hc4),
+                                    ("Shareholders", "bank_equity_asset", +hc4),
+                                ])
+                                self.last_bail_in_cents += hc4
+                                self._bank_recap_in_q[bank] = self._bank_recap_in_q.get(bank, 0) + hc4
+                                solv_gap -= hc4
+
         return fdic_and_bridge
 
     def _execute_bank_pa_merger(self, dead_b: str, acq_b: str) -> bool:
@@ -268,11 +337,15 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
         for c in self.citizens.values():
             if c.bank == dead_b:
                 c.bank = acq_b
+            if getattr(c, "spec_loan_bank", None) == dead_b:
+                c.spec_loan_bank = acq_b
         for f in self.firms.values():
             if f.bank == dead_b:
                 f.bank = acq_b
 
         self.banks.remove(dead_b)
+        self.speculator_banks.discard(dead_b)
+        self.spec_bank_loss_ema.pop(dead_b, None)
         for d_map in (
             self.bank_bond_yield,
             self.bank_mort_yield,
@@ -432,6 +505,355 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
 
         return new_bank
 
+    def _spawn_speculator_bank(self, p_struct_u: int, p_mach: int, p_food: int) -> Optional[str]:
+        """
+        Endogenous Speculator-Chartered Permissive Bank funded strictly by wealthy speculators /
+        equity shareholders & liquid savers (exact $0.00 SFC deposit -> reserves/equity transfer).
+        Migrates up to 3 debt-free FINANCE_BIZ merchant firms into their allied speculator bank.
+        """
+        if (not self.enable_speculator_banks) or len(self.speculator_banks) >= 3 or len(self.banks) >= 12:
+            return None
+        inc_eqs = [max(0, -self.ledger.get(b, "bank_equity")) for b in self.banks]
+        mean_inc_eq = sum(inc_eqs) / max(1, len(inc_eqs))
+        target_cap = max(int(round(6_000_00 * self.town_scale)), int(round(0.12 * mean_inc_eq)))
+
+        inv_floor = max(1_200_00, int(round(2.2 * self._last_natural_wage_est)))
+        max_synd = max(16, int(round(32 * self.town_scale)))
+        synd_pool = sorted(
+            [
+                c for c in self.citizens.values()
+                if c.alive and (self.ledger.get(c.hid, "deposit") + self.ledger.get(c.hid, "tbills")) > inv_floor + 500_00
+            ],
+            key=lambda x: (
+                x.equity_shares > 0.0,
+                self.ledger.get(x.hid, "deposit") + self.ledger.get(x.hid, "tbills"),
+            ),
+            reverse=True,
+        )[:max_synd]
+        if not synd_pool:
+            return None
+
+        planned: List[Tuple[CitizenV5, int]] = []
+        plan_sum = 0
+        for inv in synd_pool:
+            if plan_sum >= target_cap:
+                break
+            tot_liq = self.ledger.get(inv.hid, "deposit") + self.ledger.get(inv.hid, "tbills")
+            avail_c = max(0, tot_liq - inv_floor) // 4
+            take = min(target_cap - plan_sum, avail_c)
+            if take >= 150_00:
+                planned.append((inv, take))
+                plan_sum += take
+
+        if plan_sum < int(round(0.80 * target_cap)):
+            return None
+
+        new_bank = f"Bank{self._next_bank_seq}"
+        self._next_bank_seq += 1
+
+        actual_contribs: List[Tuple[CitizenV5, int]] = []
+        raised_actual = 0
+        for inv, want_c in planned:
+            if raised_actual >= target_cap:
+                break
+            cur_dep = self.ledger.get(inv.hid, "deposit")
+            if cur_dep < inv_floor + want_c:
+                inv_tb = self.ledger.get(inv.hid, "tbills")
+                if inv_tb > 0:
+                    self._redeem_citizen_tbills(inv.hid, min(inv_tb, (inv_floor + want_c) - cur_dep))
+                    cur_dep = self.ledger.get(inv.hid, "deposit")
+            act = min(want_c, target_cap - raised_actual, max(0, cur_dep - inv_floor))
+            if act < 100_00:
+                continue
+            inv_b = inv.bank
+            self._settle_reserves(inv_b, act)
+            if self.monetary_regime == "gold_standard":
+                act = min(act, max(0, self.ledger.get(inv_b, "reserves")))
+                if act < 100_00:
+                    continue
+            self.ledger.post([
+                (inv.hid, "deposit", -act),
+                (inv_b, "deposit_liab", +act),
+                *self._post_interbank_reserve_legs(inv_b, new_bank, act),
+                (new_bank, "bank_equity", -act),
+                ("Shareholders", "bank_equity_asset", +act),
+            ])
+            actual_contribs.append((inv, act))
+            raised_actual += act
+
+        if raised_actual <= 0:
+            return None
+
+        self.banks.append(new_bank)
+        self.speculator_banks.add(new_bank)
+        self.spec_bank_loss_ema[new_bank] = 0.05
+        cur_tb_y = self._spot_tbill_yield()
+        self.bank_bond_yield[new_bank] = cur_tb_y
+        self.bank_mort_yield[new_bank] = self.policy_rate + 0.025
+        self.bank_loss_ema[new_bank] = 0.0040
+        self.bank_q_losses_cents[new_bank] = 0
+        self.bank_failures_total[new_bank] = 0
+        self.bank_receivership_qtrs[new_bank] = 0
+        self.bank_age_qtrs[new_bank] = 0
+        self._bank_gold_shortfall_q[new_bank] = 0
+        self.bank_reported_car[new_bank] = self._bank_car(new_bank)
+        self.bank_last_report_q[new_bank] = self.quarter
+        self.bank_last_fail_q[new_bank] = -99
+        self._bank_pca_active[new_bank] = False
+        self._bank_pca_qtrs[new_bank] = 0
+
+        tot_shares = max(1.0, sum(c.equity_shares for c in self.citizens.values() if c.alive))
+        tot_book_eq = self._total_book_equity_cents(p_struct_u, p_mach, p_food=p_food)
+        for inv, act in actual_contribs:
+            inv.equity_shares += round(tot_shares * (act / float(tot_book_eq)), 4)
+
+        # Migrate up to 3 debt-free FINANCE_BIZ merchant firms into their allied speculator bank
+        migrated_merch = 0
+        fin_firms = sorted(
+            [
+                f for f in self.firms.values()
+                if f.sector == "FINANCE_BIZ"
+                and f.bank != new_bank
+                and f.bank not in self.speculator_banks
+                and self.ledger.get(f.fid, "loan_liab") == 0
+                and self.ledger.get(f.fid, "mortgage_liab") == 0
+            ],
+            key=lambda x: (x.grain_stock, self.ledger.get(x.fid, "deposit")),
+            reverse=True,
+        )
+        for mf in fin_firms:
+            if migrated_merch >= 3:
+                break
+            new_fb = self._switch_entity_bank(mf.fid, mf.bank, new_bank)
+            if new_fb == new_bank:
+                mf.bank = new_bank
+                migrated_merch += 1
+
+        return new_bank
+
+    def _issue_spec_loan(self, sb: str, c: CitizenV5, cents: int) -> int:
+        """
+        Originates a permissive speculator survival loan from `sb` to citizen `c` with exact $0.00 SFC.
+        Maintains the single-loan-bank invariant: all of `c`'s `loan_liab` lives at `c.spec_loan_bank`.
+        """
+        if cents <= 0 or sb not in self.banks:
+            return 0
+        if self.monetary_regime == "gold_standard" and self.quarter > 0:
+            cents = self._gold_credit_cap(sb, cents)
+            if cents <= 0:
+                return 0
+        b_eq = max(0, -self.ledger.get(sb, "bank_equity"))
+        cur_b_debt = -self.ledger.get(c.hid, "loan_liab")
+        conc_cap = max(2_500_00, int(0.35 * b_eq))
+        cents = min(cents, max(0, conc_cap - cur_b_debt))
+        if cents <= 0:
+            return 0
+
+        # If citizen is completely debt-free, switch their deposit account cleanly to `sb`
+        if c.bank != sb and cur_b_debt == 0 and self.ledger.get(c.hid, "mortgage_liab") == 0:
+            new_cb = self._switch_entity_bank(c.hid, c.bank, sb)
+            c.bank = new_cb
+
+        if c.bank == sb:
+            self.ledger.post([
+                (c.hid, "deposit", +cents),
+                (sb, "deposit_liab", -cents),
+                (sb, "loans", +cents),
+                (c.hid, "loan_liab", -cents),
+            ])
+            c.spec_loan_bank = sb
+            return cents
+
+        # Citizen has a mortgage at `c.bank != sb`: ensure no conflicting conservative `loan_liab` at `c.bank`
+        if cur_b_debt > 0 and c.spec_loan_bank != sb:
+            return 0
+        self._settle_reserves(sb, cents)
+        if self.monetary_regime == "gold_standard":
+            res_avail_sb = max(0, self.ledger.get(sb, "reserves") - int(round(8_000_00 * self._bank_floor_scale())))
+            cents = min(cents, res_avail_sb)
+            if cents <= 0:
+                return 0
+        self.ledger.post([
+            (c.hid, "deposit", +cents),
+            (c.bank, "deposit_liab", -cents),
+            *self._post_interbank_reserve_legs(sb, c.bank, cents),
+            (sb, "loans", +cents),
+            (c.hid, "loan_liab", -cents),
+        ])
+        c.spec_loan_bank = sb
+        return cents
+
+    def _post_spec_loan_payment(self, c: CitizenV5, sb: str, pay_int: int, pay_prin: int) -> int:
+        """Posts exact $0.00 SFC interest + principal servicing payment from `c` (at `c.bank`) to `sb`."""
+        pay_tot = max(0, pay_int) + max(0, pay_prin)
+        if pay_tot <= 0:
+            return 0
+        dep_c = self.ledger.get(c.hid, "deposit")
+        if dep_c < pay_tot:
+            pay_int = min(dep_c, max(0, pay_int))
+            pay_prin = min(max(0, dep_c - pay_int), max(0, pay_prin))
+            pay_tot = pay_int + pay_prin
+            if pay_tot <= 0:
+                return 0
+        legs: List[Tuple[str, str, int]] = [
+            (c.hid, "deposit", -pay_tot),
+            (c.bank, "deposit_liab", +pay_tot),
+        ]
+        if c.bank != sb:
+            self._settle_reserves(c.bank, pay_tot)
+            legs.extend(self._post_interbank_reserve_legs(c.bank, sb, pay_tot))
+        if pay_prin > 0:
+            legs.extend([
+                (sb, "loans", -pay_prin),
+                (c.hid, "loan_liab", +pay_prin),
+            ])
+        if pay_int > 0:
+            legs.extend([
+                (sb, "bank_equity", -pay_int),
+                ("Shareholders", "bank_equity_asset", +pay_int),
+            ])
+        self.ledger.post(legs)
+        return pay_tot
+
+    def _assign_repayment_track_if_needed(
+        self,
+        c: CitizenV5,
+        natural_wage_cents: int,
+        avg_unskilled_w: float,
+    ) -> None:
+        """
+        One-time, strictly IRREVERSIBLE dual repayment-track commitment when a citizen takes/holds
+        garnishable permissive survival debt (`repayment_intended` vs `repayment_unintended`).
+        Once set, `c.repayment_track` NEVER reverses!
+        """
+        if (not self.enable_speculator_banks) or c.repayment_track is not None:
+            return
+        tot_sp = c.spec_unsec_debt_cents + c.spec_pawn_debt_cents
+        if tot_sp <= 0:
+            return
+        if c.employed_at is not None and c.formal_wage_paid_q > 0:
+            exp_w = max(float(avg_unskilled_w), float(c.formal_wage_paid_q))
+        else:
+            exp_w = max(float(natural_wage_cents), float(avg_unskilled_w)) * (1.25 if c.guild != "UNSKILLED" else 0.95)
+        est_formal_ann = 4.0 * max(1_00.0, exp_w)
+        r_sp = (
+            c.spec_unsec_debt_cents * c.spec_unsec_rate + c.spec_pawn_debt_cents * c.spec_pawn_rate
+        ) / float(max(1, tot_sp))
+        annual_debt_serv = tot_sp * (r_sp + 0.30)
+        burden = annual_debt_serv / est_formal_ann
+        ce = self._crim_eff(c)
+        home_anchor = (
+            0.90
+            if (c.spec_pawn_debt_cents > 0 and c.spec_unsec_debt_cents == 0 and c.housing_stock >= 0.50)
+            else 0.0
+        )
+        z = (
+            6.0 * (burden - 0.48)
+            + 3.0 * max(0.0, r_sp - 0.20) * min(1.5, burden / 0.25)
+            + (0.35 if c.employed_at is None else -0.75)
+            + 1.40 * c.vice_habit
+            + 1.80 * ce
+            - home_anchor
+        )
+        p_unint = 1.0 / (1.0 + math.exp(-max(-12.0, min(12.0, z))))
+        c.repayment_track = "repayment_unintended" if (self.rng.random() < p_unint) else "repayment_intended"
+
+    def _transition_historical_era(self, to_era: int, triggers: List[str], snap_metrics: Dict[str, Any]) -> None:
+        """Cleanly transitions the economy into Era 2 (Bretton Woods) or Era 3 (Modern Fiat) with exact $0.00 SFC."""
+        old_era = self.current_era
+        if to_era == old_era:
+            return
+        if old_era == 1 and to_era == 2:
+            # Smoothly settle all household physical gold coins back into bank deposits at par (exact $0.00 SFC!)
+            settled_c = 0
+            for c_g in self.citizens.values():
+                if c_g.alive and c_g.gold_coin_oz > 0.0:
+                    coin_c = int(round(c_g.gold_coin_oz * self.gold_mint_price_cents))
+                    if coin_c > 0:
+                        self.ledger.post([
+                            (c_g.hid, "deposit", +coin_c),
+                            (c_g.bank, "deposit_liab", -coin_c),
+                            (c_g.bank, "reserves", +coin_c),
+                            ("Fed", "reserve_liab", -coin_c),
+                        ])
+                        settled_c += coin_c
+                    self.fed_gold_oz += c_g.gold_coin_oz
+                    c_g.gold_coin_oz = 0.0
+            self._era_gold_coin_settled_q = settled_c
+
+            # Transition off Gold Standard -> Era 2 Taylor 2.5% (no IOR, market-clearing Treasury)
+            self.set_monetary_regime(monetary_regime="taylor_rule", monetary_target_pct=2.5, sterilize_ior=False)
+            self.fed_backstop = False
+            self.market_clearing_treasury = True
+            self.pay_ior = False
+            self.sterilize_ior = False
+
+            # Settle any outstanding Gold-era clearinghouse IOUs cleanly now that the gold wall is lifted
+            for b_ib in list(self.banks):
+                ib_self = min(max(0, self.ledger.get(b_ib, "ib_asset")), max(0, -self.ledger.get(b_ib, "ib_liab")))
+                if ib_self > 0:
+                    self.ledger.post([(b_ib, "ib_asset", -ib_self), (b_ib, "ib_liab", +ib_self)])
+            for b_ib in list(self.banks):
+                ib_owe = -self.ledger.get(b_ib, "ib_liab")
+                if ib_owe > 0:
+                    ib_creds = [
+                        (cb, self.ledger.get(cb, "ib_asset"))
+                        for cb in self.banks
+                        if cb != b_ib and self.ledger.get(cb, "ib_asset") > 0
+                    ]
+                    rep_ib = min(ib_owe, sum(a for _, a in ib_creds))
+                    if rep_ib > 0 and ib_creds:
+                        self._settle_reserves(b_ib, rep_ib)
+                        sh_ib = self._pro_rata_shares(
+                            rep_ib, [(cb, float(a)) for cb, a in ib_creds], caps=dict(ib_creds)
+                        )
+                        legs_ib: List[Tuple[str, str, int]] = [(b_ib, "reserves", -rep_ib), (b_ib, "ib_liab", +rep_ib)]
+                        for cb, a_ib in sh_ib:
+                            legs_ib.extend([(cb, "reserves", +a_ib), (cb, "ib_asset", -a_ib)])
+                        self.ledger.post(legs_ib)
+
+            self.current_era = 2
+            self.era_tenure_qtrs = 0
+            self.tax_progressivity = 1.75
+            self.spending_coupling = 1.05
+            self.coupled_spending = True
+            self._era_base_spending_coupling = 1.05
+            self.gov_spend_mult = 0.96
+            self.tax_mult = 1.04
+            self._era_pol_noise_ar1 = 0.0
+            self._pending_policy = None
+            self._regime_next_rate = min(0.075, max(0.02, self.policy_rate * 0.55))
+            self.tbill_yield = min(self.tbill_yield, max(0.03, self._regime_next_rate * 1.15))
+        elif old_era == 2 and to_era == 3:
+            # Transition Era 2 -> Era 3 Modern Pure Fiat (Taylor 2.0% + IOR + Sterilize IOR)
+            self.set_monetary_regime(monetary_regime="taylor_rule", monetary_target_pct=2.0, sterilize_ior=True)
+            self.fed_backstop = False
+            self.market_clearing_treasury = True
+            self.pay_ior = True
+            self.sterilize_ior = True
+
+            self.current_era = 3
+            self.era_tenure_qtrs = 0
+            self.tax_progressivity = 0.85
+            self.spending_coupling = 1.10
+            self.coupled_spending = True
+            self._era_base_spending_coupling = 1.10
+            self.gov_spend_mult = 1.02
+            self.tax_mult = 0.94
+            self._era_pol_noise_ar1 = 0.0
+            self._pending_policy = None
+            self._regime_next_rate = max(0.01, self.policy_rate)
+
+        self.last_era_transition = f"{old_era}->{to_era}"
+        self.era_transition_history.append({
+            "quarter": int(self.quarter),
+            "from_era": int(old_era),
+            "to_era": int(to_era),
+            "triggers": list(triggers),
+            "metrics": dict(snap_metrics),
+        })
+        self.validate_sfc()
+
     def _on_bank_loss_check(self, bank: str) -> int:
         return self._resolve_bank_if_failed(bank)
 
@@ -578,6 +1000,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         enable_mkt_stats_bureau: bool = False,
         enable_active_survival: bool = True,
         enable_food_riots: bool = True,
+        enable_historical_eras: bool = True,
+        historical_era_mode: str = "endogenous",
+        enable_speculator_banks: bool = True,
+        usury_cap_pct: float = 36.0,
+        enable_criminal_record: bool = True,
     ) -> None:
         self.rent_price_cents: int = 50_00
         self._evaded_rent_carry_by_hid: Dict[str, int] = {}
@@ -635,6 +1062,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             enable_mkt_stats_bureau=enable_mkt_stats_bureau,
             enable_active_survival=enable_active_survival,
             enable_food_riots=enable_food_riots,
+            enable_historical_eras=enable_historical_eras,
+            historical_era_mode=historical_era_mode,
+            enable_speculator_banks=enable_speculator_banks,
+            usury_cap_pct=usury_cap_pct,
+            enable_criminal_record=enable_criminal_record,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -1049,6 +1481,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             self.ledger.post(legs)
             for b_hit in banks_hit:
                 fdic_cost += self._resolve_bank_if_failed(b_hit)
+            if self.enable_historical_eras or self.enable_speculator_banks:
+                for b_chk_s in list(self.banks):
+                    if b_chk_s not in banks_hit:
+                        fdic_cost += self._resolve_bank_if_failed(b_chk_s)
 
         tot_def_event = actual_wo + max(0, unpaid_coupons_cents)
         if tot_def_event > 0:
@@ -2039,6 +2475,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     self.last_vice_seizures_cnt += 1
                     self.last_vice_enforcement_incidents += 1
                     crime_inc += 1
+                    if self.enable_criminal_record:
+                        cs.criminal_record += 0.16
 
         return p_clear, sent_c, cleared_u, prov_cnt, tax_and_fines, crime_inc
 
@@ -2133,6 +2571,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         * taste_prov_mult
                         * emp_mult
                     )
+                    if not self.vice_legal:
+                        if self.enable_speculator_banks and c.repayment_track == "repayment_unintended":
+                            pers_mult *= 0.62
+                        if self.enable_criminal_record and c.criminal_record > 0.0:
+                            pers_mult *= max(0.55, 1.0 - 0.35 * self._crim_eff(c))
                     res_p_g = max(1_00, int(round(unit_base_goods * pers_mult * cost_wedge * self.rng.uniform(0.97, 1.03))))
                     res_p_s = max(1_00, int(round(unit_base_serv * 1.12 * pers_mult * cost_wedge * self.rng.uniform(0.97, 1.03))))
                     if food_spike_divert:
@@ -2229,9 +2672,13 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_vice_consumers_cnt = len(vice_consumers_set)
 
         # 3. Update vice_habit persistence (intoxicants build habit; unaided abstinence decays slowly *= 0.94)
+        # & accumulate gradual criminal_record (+0.045/qtr) for illegal vice providers (v6.3)
         for c in self.citizens.values():
             if not c.alive:
                 continue
+            if self.enable_criminal_record and (not self.vice_legal):
+                if c.last_vice_goods_prov_u > 0.0 or c.last_vice_serv_prov_u > 0.0:
+                    c.criminal_record += 0.045
             if c.last_vice_goods_u > 0.05:
                 c.vice_habit = min(1.0, c.vice_habit + 0.10 * min(2.0, c.last_vice_goods_u))
             elif c.vice_habit > 0.0:
@@ -2486,6 +2933,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             runway = fin_liq / max(100.0, float(natural_wage_cents))
             if p_c.employed_at is None:
                 stress_mult = 0.22 + 0.68 * min(1.0, runway / 3.0)
+                if self.enable_speculator_banks and p_c.repayment_track == "repayment_unintended":
+                    stress_mult *= 0.72
             else:
                 stress_mult = 0.85 + 0.55 * min(1.5, runway / 4.0)
             edu_res_mult = 0.85 + 0.25 * edu_score
@@ -2882,6 +3331,29 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_riot_damage_cents = 0
         self.last_riot_casualties = 0
         self.last_riot_obs = {}
+        self.last_era_transition = None
+        self._era_gold_coin_settled_q = 0
+        self.last_spec_bank_entries = 0
+        self.last_spec_bank_failures = 0
+        self.last_spec_unsec_issued_cents = 0
+        self.last_spec_unsec_borrowers = 0
+        self.last_spec_pawn_issued_cents = 0
+        self.last_spec_pawn_borrowers = 0
+        self.last_spec_food_bought_u = 0.0
+        self.last_spec_garnished_cents = 0
+        self.last_spec_unsec_defaults_cnt = 0
+        self.last_spec_unsec_wo_cents = 0
+        self.last_spec_pawn_foreclosures_cnt = 0
+        self.last_spec_pawn_housing_seized_u = 0.0
+        self.last_spec_pawn_wo_cents = 0
+        self.last_spec_usury_cap_binding = False
+        self.last_spec_usury_rejected_cnt = 0
+        self.last_spec_voluntary_dole_u = 0.0
+        self.last_spec_voluntary_dole_qtrs_flag = False
+        self.last_spec_unsec_avg_rate_pct = 0.0
+        self.last_spec_pawn_avg_rate_pct = 0.0
+        for c_rst in self.citizens.values():
+            c_rst.formal_wage_paid_q = 0
         if self.enable_food_riots:
             if self.riot_chill_qtrs > 0:
                 self.riot_chill_qtrs -= 1
@@ -3365,8 +3837,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             loss_buf_ratio = min(0.035, 2.5 * self.bank_loss_ema.get(b, 0.0025))
             min_div_eq = int(round(6_000_00 * b_fl_scale_1))
             dep_liab_b = max(0, -self.ledger.get(b, "deposit_liab"))
-            lev_floor_b = int(0.035 * dep_liab_b) if self.enable_dynamic_banking else 0
-            target_cap_eq = max(min_div_eq, int((0.095 + loss_buf_ratio) * risk_assets_b), lev_floor_b)
+            lev_floor_b = int(self._era_bank_leverage_floor(b) * dep_liab_b) if self.enable_dynamic_banking else 0
+            target_cap_eq = max(
+                min_div_eq,
+                int((self._era_bank_div_target_car(b) + loss_buf_ratio) * risk_assets_b),
+                lev_floor_b,
+            )
             if cur_eq_b > target_cap_eq and eq_holders_now:
                 div_pool = int((cur_eq_b - target_cap_eq) * 0.45)
                 if div_pool >= 100_00:
@@ -3791,7 +4267,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 if not (
                     w.alive and not w.retired and w.health >= 0.45
                     and w.employed_at == f.fid and w.apprentice_in is None
-                ):
+                ) or (self.enable_speculator_banks and w.repayment_track == "repayment_unintended"):
                     w.employed_at, w.job_tenure_qtrs = None, 0
                     continue
                 cur_w = max(100, self._worker_current_wage(w))
@@ -3814,6 +4290,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         for idx_g, c in enumerate([x for x in alive_adults if x.employed_at == "GOV"]):
             c.employed_at = "GOV_POLICE" if (idx_g % 2 == 0) else "GOV_EDU"
 
+        if self.enable_speculator_banks:
+            for c_qu in alive_adults:
+                if c_qu.repayment_track == "repayment_unintended" and c_qu.employed_at is not None:
+                    c_qu.employed_at, c_qu.job_tenure_qtrs = None, 0
+
         police_incumbents = [
             c for c in alive_adults
             if c.employed_at == "GOV_POLICE" and c.apprentice_in is None and c.health >= 0.45
@@ -3832,7 +4313,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         ]
         unemp_pool = [
             c for c in alive_adults
-            if c.employed_at is None and c.apprentice_in is None and c.health >= 0.45
+            if c.employed_at is None
+            and c.apprentice_in is None
+            and c.health >= 0.45
+            and not (self.enable_speculator_banks and c.repayment_track == "repayment_unintended")
         ]
         self.rng.shuffle(unemp_pool)
 
@@ -3862,20 +4346,36 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             laid_off_s.employed_at, laid_off_s.job_tenure_qtrs = None, 0
             unemp_pool.append(laid_off_s)
 
+        def _pop_gov_eligible() -> Optional[CitizenV5]:
+            if not self.enable_criminal_record:
+                return unemp_pool.pop() if unemp_pool else None
+            for idx_ge in range(len(unemp_pool) - 1, -1, -1):
+                if self._crim_eff(unemp_pool[idx_ge]) < 0.30:
+                    return unemp_pool.pop(idx_ge)
+            return None
+
         while len(police_incumbents) < target_police and unemp_pool:
-            hire = unemp_pool.pop()
+            hire = _pop_gov_eligible()
+            if hire is None:
+                break
             hire.employed_at, hire.job_tenure_qtrs = "GOV_POLICE", 0
             police_incumbents.append(hire)
         while len(edu_incumbents) < target_edu and unemp_pool:
-            hire = unemp_pool.pop()
+            hire = _pop_gov_eligible()
+            if hire is None:
+                break
             hire.employed_at, hire.job_tenure_qtrs = "GOV_EDU", 0
             edu_incumbents.append(hire)
         while len(audit_incumbents) < target_audit and unemp_pool:
-            hire = unemp_pool.pop()
+            hire = _pop_gov_eligible()
+            if hire is None:
+                break
             hire.employed_at, hire.job_tenure_qtrs = "GOV_AUDIT", 0
             audit_incumbents.append(hire)
         while len(stats_incumbents) < target_stats and unemp_pool:
-            hire = unemp_pool.pop()
+            hire = _pop_gov_eligible()
+            if hire is None:
+                break
             hire.employed_at, hire.job_tenure_qtrs = "GOV_STATS", 0
             stats_incumbents.append(hire)
 
@@ -3899,6 +4399,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             w_eff = max(0, int(math.floor(w_plan * pay_scale_gov))) if pay_scale_gov < 1.0 else w_plan
             paid_gw = self._gov_pay(c.hid, c.bank, w_eff)
             c.last_gross_cents += paid_gw
+            c.formal_wage_paid_q += paid_gw
             gov_outlays_cents += paid_gw
             gov_wages_q_cents += paid_gw
             if g_role == "AUDIT":
@@ -4421,26 +4922,45 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             unfilled = 0
             cands = pool_by_guild[tier_guild]
             v_prob = fill_prob_by_guild[tier_guild]
+            rejected_main: List[CitizenV5] = []
+            rejected_alt: Dict[str, List[CitizenV5]] = {}
             for _ in range(n_open):
                 if self.ledger.get(firm.fid, "deposit") < (len(firm.workers) + 1) * w_offer:
                     unfilled += 1
                     continue
                 hired: CitizenV5 | None = None
                 if cands and self.rng.random() < v_prob:
-                    hired = cands.pop()
+                    cand_h = cands.pop()
+                    if self.enable_criminal_record and cand_h.criminal_record > 0.0:
+                        rej_p = min(0.88, 0.78 * self._crim_eff(cand_h))
+                        if self.rng.random() < rej_p:
+                            rejected_main.append(cand_h)
+                        else:
+                            hired = cand_h
+                    else:
+                        hired = cand_h
                 elif tier_guild == "UNSKILLED":
                     # Long-unemployed guild workers (>=2q out of guild) accept unskilled fallback jobs over UI
                     for alt_g in ("TRADES", "WHITE_COLLAR", "ENG", "MEDICAL"):
                         alt_pool = pool_by_guild[alt_g]
                         idx_alt = next((i for i, x in enumerate(alt_pool) if x.qtrs_out_of_guild >= 2), None)
                         if idx_alt is not None and self.rng.random() < 0.55:
-                            hired = alt_pool.pop(idx_alt)
+                            cand_a = alt_pool.pop(idx_alt)
+                            if self.enable_criminal_record and cand_a.criminal_record > 0.0:
+                                rej_pa = min(0.88, 0.78 * self._crim_eff(cand_a))
+                                if self.rng.random() < rej_pa:
+                                    rejected_alt.setdefault(alt_g, []).append(cand_a)
+                                    break
+                            hired = cand_a
                             break
                 if hired is None and employed_by_guild[tier_guild]:
                     sample_n = min(5, len(employed_by_guild[tier_guild]))
                     for cand in self.rng.sample(employed_by_guild[tier_guild], sample_n):
                         if cand.employed_at is None or cand.employed_at == firm.fid:
                             continue
+                        if self.enable_criminal_record and cand.criminal_record > 0.0:
+                            if self.rng.random() < min(0.88, 0.78 * self._crim_eff(cand)):
+                                continue
                         cur_w = max(100, self._worker_current_wage(cand))
                         eff_w_off = (
                             max(1, int(round(w_offer * cand.guild_proficiency)))
@@ -4476,6 +4996,10 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                 self.general_pool_contrib[firm.sector] = CROSS_SECTOR_CAP * self.intra_frontier[firm.sector]
                 else:
                     unfilled += 1
+            if rejected_main:
+                cands.extend(rejected_main)
+            for alt_g_r, rej_l in rejected_alt.items():
+                pool_by_guild[alt_g_r].extend(rej_l)
             return unfilled
 
         p_mach_est = min((f.price_cents for f in self.firms.values() if f.sector == "MACHINERY"), default=175_00)
@@ -4553,6 +5077,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 w_pay = max(1, int(round(base_w_pay * w.work_hours_frac)))
                 if self._transfer(f.fid, f.bank, wid, w.bank, w_pay):
                     w.last_gross_cents += w_pay
+                    w.formal_wage_paid_q += w_pay
                     firm_wages_paid[f.fid] += w_pay
                     surviving.append(wid)
                 else:
@@ -5112,6 +5637,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
 
         # 6. Pensions, Child/Family Allowance, UI, Progressive Income Taxes (with Step 7-8 carry-over), Mortgages & Zero-Debt UBI
         tax_rev_cents, foreclosures, btl_foreclosures = 0, 0, 0
+        spec_bank_q_wo: Dict[str, int] = {}
         pensions_ui_cents = 0
         transfer_scale = (
             fisc_scale_eff
@@ -5303,30 +5829,217 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             # Under Deep Futures, cleanly service & amortize household subsistence bank loans (zero effect when disabled!)
             if deep_fut_on:
                 hh_loan_debt = -self.ledger.get(c.hid, "loan_liab")
-                if hh_loan_debt > 0:
-                    r_hl_q = self._loan_rate(c.bank) / 4.0
-                    hl_int = int(round(hh_loan_debt * r_hl_q))
-                    hl_prin = min(hh_loan_debt, max(25_00, hh_loan_debt // 12))
+                if self.enable_speculator_banks:
+                    # Reconcile speculator sub-ledger invariant strictly <= total loan_liab
+                    if c.spec_unsec_debt_cents + c.spec_pawn_debt_cents > hh_loan_debt:
+                        ex_sp = (c.spec_unsec_debt_cents + c.spec_pawn_debt_cents) - hh_loan_debt
+                        cut_u = min(c.spec_unsec_debt_cents, ex_sp)
+                        c.spec_unsec_debt_cents -= cut_u
+                        ex_sp -= cut_u
+                        if ex_sp > 0:
+                            c.spec_pawn_debt_cents = max(0, c.spec_pawn_debt_cents - ex_sp)
+                    reg_hl_debt = max(0, hh_loan_debt - (c.spec_unsec_debt_cents + c.spec_pawn_debt_cents))
+                else:
+                    reg_hl_debt = hh_loan_debt
+                if reg_hl_debt > 0:
+                    reg_b_hl = (
+                        c.spec_loan_bank
+                        if (self.enable_speculator_banks and c.spec_loan_bank in self.banks)
+                        else c.bank
+                    )
+                    r_hl_q = self._loan_rate(reg_b_hl) / 4.0
+                    hl_int = int(round(reg_hl_debt * r_hl_q))
+                    hl_prin = min(reg_hl_debt, max(25_00, reg_hl_debt // 12))
                     hl_dep = self.ledger.get(c.hid, "deposit")
                     hl_avail = max(0, hl_dep - int(0.50 * natural_wage_est))
                     pay_hl_int = min(hl_avail, hl_int)
                     pay_hl_prin = min(max(0, hl_avail - pay_hl_int), hl_prin)
                     if pay_hl_int > 0 or pay_hl_prin > 0:
-                        hl_legs: List[Tuple[str, str, int]] = [
-                            (c.hid, "deposit", -(pay_hl_int + pay_hl_prin)),
-                            (c.bank, "deposit_liab", +(pay_hl_int + pay_hl_prin)),
-                        ]
-                        if pay_hl_prin > 0:
-                            hl_legs.extend([
-                                (c.bank, "loans", -pay_hl_prin),
-                                (c.hid, "loan_liab", +pay_hl_prin),
-                            ])
-                        if pay_hl_int > 0:
-                            hl_legs.extend([
-                                (c.bank, "bank_equity", -pay_hl_int),
-                                ("Shareholders", "bank_equity_asset", +pay_hl_int),
-                            ])
-                        self.ledger.post(hl_legs)
+                        if reg_b_hl == c.bank:
+                            hl_legs: List[Tuple[str, str, int]] = [
+                                (c.hid, "deposit", -(pay_hl_int + pay_hl_prin)),
+                                (c.bank, "deposit_liab", +(pay_hl_int + pay_hl_prin)),
+                            ]
+                            if pay_hl_prin > 0:
+                                hl_legs.extend([
+                                    (c.bank, "loans", -pay_hl_prin),
+                                    (c.hid, "loan_liab", +pay_hl_prin),
+                                ])
+                            if pay_hl_int > 0:
+                                hl_legs.extend([
+                                    (c.bank, "bank_equity", -pay_hl_int),
+                                    ("Shareholders", "bank_equity_asset", +pay_hl_int),
+                                ])
+                            self.ledger.post(hl_legs)
+                        else:
+                            self._post_spec_loan_payment(c, reg_b_hl, pay_hl_int, pay_hl_prin)
+
+            # v6.3 Speculator Permissive Survival Loan Servicing: Formal-Wage Garnishment & Pawn Foreclosure
+            if self.enable_speculator_banks and (c.spec_unsec_debt_cents > 0 or c.spec_pawn_debt_cents > 0):
+                tot_ll_sp = -self.ledger.get(c.hid, "loan_liab")
+                if c.spec_unsec_debt_cents + c.spec_pawn_debt_cents > tot_ll_sp:
+                    ex_sp2 = (c.spec_unsec_debt_cents + c.spec_pawn_debt_cents) - tot_ll_sp
+                    cut_u2 = min(c.spec_unsec_debt_cents, ex_sp2)
+                    c.spec_unsec_debt_cents -= cut_u2
+                    ex_sp2 -= cut_u2
+                    if ex_sp2 > 0:
+                        c.spec_pawn_debt_cents = max(0, c.spec_pawn_debt_cents - ex_sp2)
+                if c.spec_unsec_debt_cents > 0 or c.spec_pawn_debt_cents > 0:
+                    self._assign_repayment_track_if_needed(c, natural_wage_est, avg_unskilled_w)
+                    sb_serv = c.spec_loan_bank if (c.spec_loan_bank in self.banks) else c.bank
+                    is_unintended = (c.repayment_track == "repayment_unintended")
+                    sub_floor_sp = int(0.45 * natural_wage_est)
+                    above_sub_formal = max(0, c.formal_wage_paid_q - sub_floor_sp)
+                    formal_garnish_rem = int(round(0.30 * above_sub_formal))
+
+                    # (A) Unsecured Wage-Garnished Survival Loan Servicing (Garnishes ONLY on-the-books formal wages!)
+                    if c.spec_unsec_debt_cents > 0:
+                        u_int = max(1, int(round(c.spec_unsec_debt_cents * (c.spec_unsec_rate / 4.0))))
+                        u_prin = min(c.spec_unsec_debt_cents, max(10_00, int(round(c.spec_unsec_debt_cents * 0.15))))
+                        dep_sp = self.ledger.get(c.hid, "deposit")
+                        avail_dep_sp = max(0, dep_sp - int(0.35 * natural_wage_est))
+                        # Formal wage garnishment (STRICTLY formal_wage_paid_q; NEVER off-the-books gig/vice/crime!)
+                        max_pay_u = min(avail_dep_sp, formal_garnish_rem)
+                        # Intended repayers with comfortable liquid savings may also make voluntary payments
+                        if (not is_unintended) and dep_sp > int(1.50 * natural_wage_est):
+                            vol_u = max(0, dep_sp - int(1.20 * natural_wage_est))
+                            max_pay_u = max(max_pay_u, min(vol_u, u_int + u_prin))
+                        pay_u_int = min(max_pay_u, u_int)
+                        pay_u_prin = min(max(0, max_pay_u - pay_u_int), u_prin, c.spec_unsec_debt_cents)
+                        paid_u_tot = self._post_spec_loan_payment(c, sb_serv, pay_u_int, pay_u_prin)
+                        if paid_u_tot > 0:
+                            c.spec_unsec_debt_cents = max(0, c.spec_unsec_debt_cents - pay_u_prin)
+                            self.last_spec_garnished_cents += paid_u_tot
+                            formal_garnish_rem = max(0, formal_garnish_rem - paid_u_tot)
+                        if c.spec_unsec_debt_cents <= 0:
+                            c.spec_unsec_debt_cents = 0
+                            c.spec_unsec_rate = 0.0
+                            c.spec_unsec_missed_q = 0
+                        elif pay_u_int < int(0.50 * u_int):
+                            c.spec_unsec_missed_q += 1
+                        else:
+                            c.spec_unsec_missed_q = max(0, c.spec_unsec_missed_q - 1)
+                        if c.spec_unsec_missed_q >= 4 and c.spec_unsec_debt_cents > 0:
+                            wo_u = min(c.spec_unsec_debt_cents, -self.ledger.get(c.hid, "loan_liab"))
+                            if wo_u > 0:
+                                fdic_bailout_cents += self._write_off_bank_claim(
+                                    sb_serv, c.hid, "loans", "loan_liab", wo_u
+                                )
+                                spec_bank_q_wo[sb_serv] = spec_bank_q_wo.get(sb_serv, 0) + wo_u
+                                self.last_spec_unsec_defaults_cnt += 1
+                                self.last_spec_unsec_wo_cents += wo_u
+                            c.spec_unsec_debt_cents = 0
+                            c.spec_unsec_rate = 0.0
+                            c.spec_unsec_missed_q = 0
+
+                    # (B) Collateralized Home/Land Pawn Survival Loan Servicing & Foreclosure
+                    if c.spec_pawn_debt_cents > 0:
+                        p_int = max(1, int(round(c.spec_pawn_debt_cents * (c.spec_pawn_rate / 4.0))))
+                        p_prin = min(c.spec_pawn_debt_cents, max(10_00, int(round(c.spec_pawn_debt_cents * 0.10))))
+                        dep_sp2 = self.ledger.get(c.hid, "deposit")
+                        if is_unintended:
+                            # Unintended track makes zero voluntary payments (only remaining formal-wage garnishment)
+                            avail_p = min(max(0, dep_sp2 - int(0.35 * natural_wage_est)), formal_garnish_rem)
+                        else:
+                            avail_p = max(0, dep_sp2 - sub_floor_sp)
+                        pay_p_int = min(avail_p, p_int)
+                        pay_p_prin = min(max(0, avail_p - pay_p_int), p_prin, c.spec_pawn_debt_cents)
+                        paid_p_tot = self._post_spec_loan_payment(c, sb_serv, pay_p_int, pay_p_prin)
+                        if paid_p_tot > 0:
+                            c.spec_pawn_debt_cents = max(0, c.spec_pawn_debt_cents - pay_p_prin)
+                            self.last_spec_garnished_cents += paid_p_tot
+                        if c.spec_pawn_debt_cents <= 0:
+                            c.spec_pawn_debt_cents = 0
+                            c.spec_pawn_rate = 0.0
+                            c.spec_pawn_missed_q = 0
+                        elif pay_p_int < int(0.50 * p_int):
+                            c.spec_pawn_missed_q += 1
+                        else:
+                            c.spec_pawn_missed_q = max(0, c.spec_pawn_missed_q - 1)
+                        if c.spec_pawn_missed_q >= 3 and c.spec_pawn_debt_cents > 0:
+                            wo_p = min(c.spec_pawn_debt_cents, -self.ledger.get(c.hid, "loan_liab"))
+                            seized_u = min(
+                                c.housing_stock,
+                                (wo_p * 1.10) / float(max(1_00, self.house_price_cents)),
+                            )
+                            reo_recov = 0
+                            if seized_u > 0.02:
+                                c.housing_stock = max(0.0, c.housing_stock - seized_u)
+                                if c.housing_stock < 0.15 and self.ledger.get(c.hid, "mortgage_liab") == 0:
+                                    seized_u += c.housing_stock
+                                    c.housing_stock = 0.0
+                                c.listed_dom_qtrs = 0
+                                c.listed_ask_unit_cents = 0
+                                spec_buyers = [
+                                    x for x in self.citizens.values()
+                                    if x.alive and x.hid != c.hid and self.ledger.get(x.hid, "deposit") > 500_00
+                                ]
+                                if spec_buyers:
+                                    sp_buyer = max(
+                                        spec_buyers,
+                                        key=lambda x: (x.equity_shares > 0.0, x.equity_shares, self.ledger.get(x.hid, "deposit")),
+                                    )
+                                    reo_recov = min(
+                                        int(round(seized_u * self.house_price_cents * 0.82)),
+                                        self.ledger.get(sp_buyer.hid, "deposit") // 3,
+                                    )
+                                    if reo_recov > 0:
+                                        if sp_buyer.bank == sb_serv:
+                                            self.ledger.post([
+                                                (sp_buyer.hid, "deposit", -reo_recov),
+                                                (sb_serv, "deposit_liab", +reo_recov),
+                                                (sb_serv, "bank_equity", -reo_recov),
+                                                ("Shareholders", "bank_equity_asset", +reo_recov),
+                                            ])
+                                        else:
+                                            self._settle_reserves(sp_buyer.bank, reo_recov)
+                                            self.ledger.post([
+                                                (sp_buyer.hid, "deposit", -reo_recov),
+                                                (sp_buyer.bank, "deposit_liab", +reo_recov),
+                                                *self._post_interbank_reserve_legs(sp_buyer.bank, sb_serv, reo_recov),
+                                                (sb_serv, "bank_equity", -reo_recov),
+                                                ("Shareholders", "bank_equity_asset", +reo_recov),
+                                            ])
+                                        cleared_housing_trades.append((seized_u, max(1, int(round(reo_recov / seized_u)))))
+                                    sp_buyer.rental_housing_stock += seized_u
+                                    sp_buyer.is_landlord = True
+                                self.last_spec_pawn_housing_seized_u += seized_u
+                            if wo_p > 0:
+                                fdic_bailout_cents += self._write_off_bank_claim(
+                                    sb_serv, c.hid, "loans", "loan_liab", wo_p
+                                )
+                                net_loss_p = max(0, wo_p - reo_recov)
+                                spec_bank_q_wo[sb_serv] = spec_bank_q_wo.get(sb_serv, 0) + net_loss_p
+                                self.last_spec_pawn_wo_cents += wo_p
+                            self.last_spec_pawn_foreclosures_cnt += 1
+                            foreclosures += 1
+                            c.spec_pawn_debt_cents = 0
+                            c.spec_pawn_rate = 0.0
+                            c.spec_pawn_missed_q = 0
+
+            if self.enable_speculator_banks and self.ledger.get(c.hid, "loan_liab") == 0:
+                c.spec_unsec_debt_cents = 0
+                c.spec_pawn_debt_cents = 0
+                c.spec_loan_bank = None
+
+        if self.enable_speculator_banks and self.speculator_banks:
+            spec_port_by_b: Dict[str, int] = {sb: 0 for sb in self.speculator_banks}
+            for c_sp_e in self.citizens.values():
+                if not c_sp_e.alive:
+                    continue
+                sp_d_e = c_sp_e.spec_unsec_debt_cents + c_sp_e.spec_pawn_debt_cents
+                if sp_d_e > 0:
+                    b_e = c_sp_e.spec_loan_bank if (c_sp_e.spec_loan_bank in self.speculator_banks) else c_sp_e.bank
+                    if b_e in spec_port_by_b:
+                        spec_port_by_b[b_e] += sp_d_e
+            for sb_e in list(self.speculator_banks):
+                wo_e = spec_bank_q_wo.get(sb_e, 0)
+                port_e = spec_port_by_b.get(sb_e, 0)
+                if port_e > 0 or wo_e > 0:
+                    q_loss_sp = min(0.15, wo_e / float(max(100_00, port_e + wo_e)))
+                    self.spec_bank_loss_ema[sb_e] = (
+                        0.80 * self.spec_bank_loss_ema.get(sb_e, 0.05) + 0.20 * (4.0 * q_loss_sp)
+                    )
 
         # Record quarterly outlay estimates, retire surplus T-bills (BOTH Treasury modes!), and pay Zero-Debt UBI!
         ts_s6 = self.town_scale
@@ -6195,7 +6908,11 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     if dep_em < need_em_c and self.ledger.get(hid, "corp_bonds") > 0:
                         self._liquidate_citizen_corp_bonds(hid, min(self.ledger.get(hid, "corp_bonds"), need_em_c - dep_em))
                         dep_em = self.ledger.get(hid, "deposit")
-                    if dep_em < need_em_c:
+                    if dep_em < need_em_c and not (
+                        self.enable_speculator_banks
+                        and c.spec_loan_bank is not None
+                        and c.spec_loan_bank != c.bank
+                    ):
                         cur_hl = -self.ledger.get(hid, "loan_liab")
                         min_car_hl = self._bank_lending_car_floor(c.bank, 0.082, 0.092)
                         if nw_c > max(100_00, cur_hl) and self._bank_car(c.bank) > min_car_hl:
@@ -6899,7 +7616,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 c.last_luxury_service_u = s_hosp + s_conc + s_hh
                 total_lux_serv_u += c.last_luxury_service_u
 
-            if self.enable_gig_clearing or self.enable_active_survival or self.enable_food_riots:
+            if self.enable_gig_clearing or self.enable_active_survival or self.enable_food_riots or self.enable_speculator_banks:
                 new_dur_lux_map_7c[hid] = new_dur_lux_u
             else:
                 _run_mortality_grad_fertility(hid, c, fam_eq, effective_shelter, new_dur_lux_u)
@@ -7151,6 +7868,233 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         pre_crime_destroyed_cents += int(round(spoiled_p * unit_val_p))
                         self.last_crime_food_stolen_u += edible_p
 
+        # v6.3 Speculator-Chartered Permissive Survival Lending (Type B Home/Land Pawn & Type A Unsecured Garnished + Usury Cap)
+        # Strictly inactive with ZERO RNG / ZERO ledger calls when enable_speculator_banks=False!
+        if self.enable_speculator_banks:
+            farm_food_sp = any(f.inventory > 1e-4 for f in sec_pool["FOOD"])
+            merch_food_sp = any(
+                mf.sector == "FINANCE_BIZ" and mf.grain_stock > 1e-4 for mf in self.firms.values()
+            )
+            has_mkt_food_sp = farm_food_sp or merch_food_sp
+            if farm_food_sp:
+                est_sp_p = p_food
+            elif merchant_ask_cents:
+                est_sp_p = max(p_food, min(merchant_ask_cents.values()))
+            else:
+                est_sp_p = p_food
+
+            usury_cap = self.usury_cap_pct / 100.0
+            active_sb = [
+                sb for sb in self.banks
+                if sb in self.speculator_banks
+                and self.bank_receivership_qtrs.get(sb, 0) == 0
+                and self._bank_car(sb) > 0.060
+            ]
+            active_sb.sort(key=lambda b: self._bank_car(b), reverse=True)
+            sb_cap_rem: Dict[str, int] = {}
+            for sb in active_sb:
+                eq_sb = max(0, -self.ledger.get(sb, "bank_equity"))
+                rwa_sb = self.ledger.get(sb, "loans") + int(0.50 * self.ledger.get(sb, "mortgages"))
+                sb_cap_rem[sb] = max(0, int(eq_sb / 0.060) - rwa_sb)
+
+            sp_cands = [
+                self.citizens[h_sp] for h_sp in live_hids
+                if self.citizens[h_sp].alive
+                and (
+                    self.citizens[h_sp].nutrition < 0.85
+                    or (
+                        self.citizens[h_sp].employed_at is None
+                        and not self.citizens[h_sp].retired
+                        and self.citizens[h_sp].housing_stock >= 0.25
+                        and (
+                            self.ledger.get(h_sp, "deposit")
+                            + self.ledger.get(h_sp, "tbills")
+                            + self.ledger.get(h_sp, "corp_bonds")
+                        ) < int(0.35 * natural_wage_cents)
+                    )
+                )
+            ]
+            sp_cands.sort(key=lambda x: (x.nutrition, self.ledger.get(x.hid, "deposit"), x.hid))
+            unmet_surv_cnt = 0
+            unsec_rate_num, unsec_rate_den = 0.0, 0
+            pawn_rate_num, pawn_rate_den = 0.0, 0
+
+            for c_sp in sp_cands:
+                fam_eq_sp = 1.0 + 0.45 * len(c_sp.dependents_qtrs)
+                full_n_sp = 0.94 * fam_eq_sp
+                short_u_sp = max(0.0, 0.90 * full_n_sp - c_sp.nutrition * full_n_sp)
+                dep_sp_now = self.ledger.get(c_sp.hid, "deposit")
+                is_hungry_sp = short_u_sp > 0.01
+                if is_hungry_sp:
+                    if not has_mkt_food_sp:
+                        continue
+                    need_sp_c = max(0, int(round(short_u_sp * est_sp_p * 1.12)) - dep_sp_now)
+                else:
+                    need_sp_c = max(0, int(round(0.65 * natural_wage_cents)) - dep_sp_now)
+                if need_sp_c < 5_00:
+                    continue
+
+                if not active_sb:
+                    if is_hungry_sp:
+                        unmet_surv_cnt += 1
+                    continue
+
+                # Select single speculator bank compatible with single-loan-bank invariant
+                cur_ll_sp = -self.ledger.get(c_sp.hid, "loan_liab")
+                chosen_sb: Optional[str] = None
+                if c_sp.spec_loan_bank in active_sb and sb_cap_rem.get(c_sp.spec_loan_bank, 0) >= 5_00:
+                    chosen_sb = c_sp.spec_loan_bank
+                elif c_sp.bank in active_sb and sb_cap_rem.get(c_sp.bank, 0) >= 5_00 and (
+                    c_sp.spec_loan_bank is None or c_sp.spec_loan_bank == c_sp.bank
+                ):
+                    chosen_sb = c_sp.bank
+                elif cur_ll_sp == 0:
+                    for sb_cand in active_sb:
+                        if sb_cap_rem.get(sb_cand, 0) >= 5_00:
+                            chosen_sb = sb_cand
+                            break
+                elif self.ledger.get(c_sp.hid, "mortgage_liab") == 0 and cur_ll_sp <= int(1.5 * natural_wage_cents):
+                    # Clean exact-SFC buyout/refinance of small non-mortgaged legacy loan into speculator bank
+                    old_loan_b = c_sp.spec_loan_bank if (c_sp.spec_loan_bank in self.banks) else c_sp.bank
+                    old_dep_b = c_sp.bank
+                    for sb_cand in active_sb:
+                        if sb_cand != old_loan_b and sb_cap_rem.get(sb_cand, 0) >= cur_ll_sp + 5_00:
+                            old_d_r = self.ledger.get(c_sp.hid, "deposit") if old_dep_b == old_loan_b else 0
+                            net_res_out = cur_ll_sp - old_d_r
+                            can_refi = True
+                            if net_res_out > 0:
+                                self._settle_reserves(sb_cand, net_res_out)
+                                if self.monetary_regime == "gold_standard":
+                                    if self.ledger.get(sb_cand, "reserves") < net_res_out + int(round(8_000_00 * self._bank_floor_scale())):
+                                        can_refi = False
+                            elif net_res_out < 0:
+                                self._settle_reserves(old_loan_b, -net_res_out)
+                                if self.monetary_regime == "gold_standard":
+                                    if self.ledger.get(old_loan_b, "reserves") < (-net_res_out) + int(round(8_000_00 * self._bank_floor_scale())):
+                                        can_refi = False
+                            if can_refi:
+                                refi_legs: List[Tuple[str, str, int]] = [
+                                    (old_loan_b, "loans", -cur_ll_sp),
+                                    (sb_cand, "loans", +cur_ll_sp),
+                                ]
+                                if old_d_r > 0:
+                                    refi_legs.extend([
+                                        (old_loan_b, "deposit_liab", +old_d_r),
+                                        (sb_cand, "deposit_liab", -old_d_r),
+                                    ])
+                                if net_res_out > 0:
+                                    refi_legs.extend(self._post_interbank_reserve_legs(sb_cand, old_loan_b, net_res_out))
+                                elif net_res_out < 0:
+                                    refi_legs.extend(self._post_interbank_reserve_legs(old_loan_b, sb_cand, -net_res_out))
+                                self.ledger.post(refi_legs)
+                                if old_dep_b == old_loan_b:
+                                    c_sp.bank = sb_cand
+                                c_sp.spec_loan_bank = sb_cand
+                                sb_cap_rem[sb_cand] = max(0, sb_cap_rem[sb_cand] - cur_ll_sp)
+                                chosen_sb = sb_cand
+                                break
+
+                if chosen_sb is None:
+                    if is_hungry_sp:
+                        unmet_surv_cnt += 1
+                    continue
+
+                r_loan_sb = self._loan_rate(chosen_sb)
+                sb_loss_ema = self.spec_bank_loss_ema.get(chosen_sb, 0.05)
+                borrowed_any = False
+
+                # Type B: Collateralized Home/Land Pawn Survival Loan (up to 85% combined LTV, even while unemployed!)
+                if c_sp.housing_stock >= 0.25 and c_sp.spec_pawn_missed_q < 2 and sb_cap_rem.get(chosen_sb, 0) >= 5_00:
+                    home_val_sp = int(round(c_sp.housing_stock * self.house_price_cents))
+                    cur_mort_sp = -self.ledger.get(c_sp.hid, "mortgage_liab")
+                    max_pawn_tot = max(0, int(round(0.85 * home_val_sp)) - cur_mort_sp)
+                    pawn_room = max(0, max_pawn_tot - c_sp.spec_pawn_debt_cents)
+                    if pawn_room >= 5_00:
+                        desired_pawn = max(self.policy_rate + 0.08, r_loan_sb + 0.05) + 0.9 * sb_loss_ema
+                        if desired_pawn > usury_cap:
+                            self.last_spec_usury_cap_binding = True
+                        r_pawn = min(usury_cap, desired_pawn)
+                        hurdle_pawn = self.policy_rate + 0.04 + 0.7 * sb_loss_ema
+                        if r_pawn >= hurdle_pawn:
+                            want_p = min(need_sp_c, pawn_room, sb_cap_rem[chosen_sb])
+                            got_p = self._issue_spec_loan(chosen_sb, c_sp, want_p)
+                            if got_p > 0:
+                                old_pd = c_sp.spec_pawn_debt_cents
+                                c_sp.spec_pawn_debt_cents = old_pd + got_p
+                                c_sp.spec_pawn_rate = (
+                                    (old_pd * c_sp.spec_pawn_rate + got_p * r_pawn) / float(c_sp.spec_pawn_debt_cents)
+                                )
+                                sb_cap_rem[chosen_sb] = max(0, sb_cap_rem[chosen_sb] - got_p)
+                                self.last_spec_pawn_issued_cents += got_p
+                                self.last_spec_pawn_borrowers += 1
+                                pawn_rate_num += r_pawn * got_p
+                                pawn_rate_den += got_p
+                                need_sp_c = max(0, need_sp_c - got_p)
+                                borrowed_any = True
+                                self._assign_repayment_track_if_needed(c_sp, natural_wage_cents, avg_unskilled_w)
+                                if is_hungry_sp and has_mkt_food_sp:
+                                    got_pf = buy_food(
+                                        c_sp, short_u_sp, got_p, mode="general", allow_merchants=True, include_tail=True
+                                    )
+                                    if got_pf > 0.0:
+                                        c_sp.nutrition = min(1.0, (c_sp.nutrition * full_n_sp + got_pf) / full_n_sp)
+                                        self.last_spec_food_bought_u += got_pf
+                                        short_u_sp = max(0.0, 0.90 * full_n_sp - c_sp.nutrition * full_n_sp)
+                        else:
+                            self.last_spec_usury_rejected_cnt += 1
+
+                # Type A: Unsecured High-Rate Wage-Garnished Survival Loan (hungry, low-cash adults up to 2.5x natural wage)
+                if (
+                    c_sp.nutrition < 0.85
+                    and has_mkt_food_sp
+                    and short_u_sp > 0.01
+                    and c_sp.spec_unsec_missed_q < 2
+                    and sb_cap_rem.get(chosen_sb, 0) >= 5_00
+                ):
+                    dep_sp_a = self.ledger.get(c_sp.hid, "deposit")
+                    rem_need_u = max(0, int(round(short_u_sp * est_sp_p * 1.12)) - dep_sp_a)
+                    unsec_cap_c = int(round(2.5 * natural_wage_cents))
+                    unsec_room = max(0, unsec_cap_c - c_sp.spec_unsec_debt_cents)
+                    if rem_need_u >= 5_00 and unsec_room >= 5_00:
+                        desired_unsec = max(self.policy_rate + 0.14, r_loan_sb + 0.10) + 1.4 * sb_loss_ema
+                        if desired_unsec > usury_cap:
+                            self.last_spec_usury_cap_binding = True
+                        r_unsec = min(usury_cap, desired_unsec)
+                        hurdle_unsec = self.policy_rate + 0.07 + 1.1 * sb_loss_ema
+                        if r_unsec >= hurdle_unsec:
+                            want_u = min(rem_need_u, unsec_room, sb_cap_rem[chosen_sb])
+                            got_u = self._issue_spec_loan(chosen_sb, c_sp, want_u)
+                            if got_u > 0:
+                                old_ud = c_sp.spec_unsec_debt_cents
+                                c_sp.spec_unsec_debt_cents = old_ud + got_u
+                                c_sp.spec_unsec_rate = (
+                                    (old_ud * c_sp.spec_unsec_rate + got_u * r_unsec) / float(c_sp.spec_unsec_debt_cents)
+                                )
+                                sb_cap_rem[chosen_sb] = max(0, sb_cap_rem[chosen_sb] - got_u)
+                                self.last_spec_unsec_issued_cents += got_u
+                                self.last_spec_unsec_borrowers += 1
+                                unsec_rate_num += r_unsec * got_u
+                                unsec_rate_den += got_u
+                                borrowed_any = True
+                                self._assign_repayment_track_if_needed(c_sp, natural_wage_cents, avg_unskilled_w)
+                                got_uf = buy_food(
+                                    c_sp, short_u_sp, got_u, mode="general", allow_merchants=True, include_tail=True
+                                )
+                                if got_uf > 0.0:
+                                    c_sp.nutrition = min(1.0, (c_sp.nutrition * full_n_sp + got_uf) / full_n_sp)
+                                    self.last_spec_food_bought_u += got_uf
+                        else:
+                            self.last_spec_usury_rejected_cnt += 1
+
+                if is_hungry_sp and c_sp.nutrition < 0.85 and not borrowed_any:
+                    unmet_surv_cnt += 1
+
+            self._unmet_survival_borrowers_prev = unmet_surv_cnt
+            if unsec_rate_den > 0:
+                self.last_spec_unsec_avg_rate_pct = 100.0 * (unsec_rate_num / float(unsec_rate_den))
+            if pawn_rate_den > 0:
+                self.last_spec_pawn_avg_rate_pct = 100.0 * (pawn_rate_num / float(pawn_rate_den))
+
         # v6.2 Endogenous Food Riots & Granary Storming (with Non-Omniscient Observation & Speculator Intervention Hook)
         # Strictly inactive with ZERO RNG / ZERO state changes when enable_food_riots=False!
         if self.enable_food_riots:
@@ -7208,39 +8152,58 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 "estimated_riot_prob": round(est_riot_prob_r, 4),
             }
 
-            # Optional Speculator / JEB pre-riot intervention hook (zero cost when None)
+            # Optional Speculator / JEB pre-riot intervention hook (external override takes precedence)
+            dole_req_u = 0.0
             if self.speculator_riot_policy_fn is not None:
                 spec_act = self.speculator_riot_policy_fn(self, self.last_riot_obs)
                 if isinstance(spec_act, dict):
                     dole_req_u = max(0.0, float(spec_act.get("release_grain_u", 0.0)))
-                    if dole_req_u > 0.0 and hungry_rioters:
-                        deliv_dole_u, dole_costs_m = self._apply_voluntary_grain_dole(dole_req_u, hungry_rioters, p_food)
-                        for fid_dm, c_dm in dole_costs_m.items():
-                            firm_riot_grain_loss[fid_dm] = firm_riot_grain_loss.get(fid_dm, 0) + c_dm
-                        if deliv_dole_u > 0.0:
-                            # Recompute hunger, hoard ratio, and riot probability after voluntary release!
-                            hungry_rioters = [
-                                c_r for c_r in alive_nonret_r
-                                if c_r.health >= 0.30
-                                and c_r.nutrition < 0.80
-                                and self.ledger.get(c_r.hid, "deposit") < riot_cash_thr
-                            ]
-                            hungry_share_r = len(hungry_rioters) / float(max(1, len(alive_nonret_r)))
-                            merch_grain_now = sum(
-                                mf.grain_stock for mf in self.firms.values()
-                                if mf.sector == "FINANCE_BIZ" and mf.grain_stock > 0.0
-                            )
-                            hoard_ratio_r = (merch_grain_now + farm_food_now) / max(1.0, town_sub_food_u)
-                            excess_hunger_r = max(0.0, hungry_share_r - suppress_thr_r)
-                            riot_pressure_r = (
-                                excess_hunger_r * (1.0 + 0.65 * min(2.5, hoard_ratio_r))
-                                + 0.25 * self.riot_unrest_momentum
-                            )
-                            if len(hungry_rioters) >= 12 and hungry_share_r >= 0.05 and riot_pressure_r > 0.0:
-                                riot_prob_r = 1.0 - math.exp(-7.5 * (riot_pressure_r ** 1.35))
-                            else:
-                                riot_prob_r = 0.0
-                            self.last_riot_risk_prob = riot_prob_r
+            elif self.enable_speculator_banks and est_riot_prob_r >= 0.25 and merch_grain_now > 0.50 and hungry_rioters:
+                # Built-in Speculator Bread-Dole Fallback: when usury cap chokes lending or riot risk stays >= 25%,
+                # compare expected granary seizure loss vs. bread-dole cost and voluntarily release grain if cheaper!
+                merch_val_sum = 0.0
+                for mf_d in self.firms.values():
+                    if mf_d.sector == "FINANCE_BIZ" and mf_d.grain_stock > 0.05:
+                        basis_d = mf_d.grain_avg_cost_cents if mf_d.grain_avg_cost_cents > 0.0 else float(p_food)
+                        merch_val_sum += mf_d.grain_stock * max(float(p_food), basis_d)
+                avg_basis_d = merch_val_sum / max(1e-4, merch_grain_now)
+                exp_seiz_loss = est_riot_prob_r * 0.35 * merch_val_sum
+                excess_cnt_d = max(1, int(math.ceil((hungry_share_r - suppress_thr_r + 0.01) * len(alive_nonret_r))))
+                cand_dole_u = min(merch_grain_now * 0.40, excess_cnt_d * 0.55)
+                if cand_dole_u > 0.20 and (cand_dole_u * avg_basis_d) < exp_seiz_loss:
+                    dole_req_u = cand_dole_u
+
+            if dole_req_u > 0.0 and hungry_rioters:
+                deliv_dole_u, dole_costs_m = self._apply_voluntary_grain_dole(dole_req_u, hungry_rioters, p_food)
+                for fid_dm, c_dm in dole_costs_m.items():
+                    firm_riot_grain_loss[fid_dm] = firm_riot_grain_loss.get(fid_dm, 0) + c_dm
+                if deliv_dole_u > 0.0:
+                    if self.enable_speculator_banks and self.speculator_riot_policy_fn is None:
+                        self.last_spec_voluntary_dole_u = deliv_dole_u
+                        self.last_spec_voluntary_dole_qtrs_flag = True
+                    # Recompute hunger, hoard ratio, and riot probability after voluntary release!
+                    hungry_rioters = [
+                        c_r for c_r in alive_nonret_r
+                        if c_r.health >= 0.30
+                        and c_r.nutrition < 0.80
+                        and self.ledger.get(c_r.hid, "deposit") < riot_cash_thr
+                    ]
+                    hungry_share_r = len(hungry_rioters) / float(max(1, len(alive_nonret_r)))
+                    merch_grain_now = sum(
+                        mf.grain_stock for mf in self.firms.values()
+                        if mf.sector == "FINANCE_BIZ" and mf.grain_stock > 0.0
+                    )
+                    hoard_ratio_r = (merch_grain_now + farm_food_now) / max(1.0, town_sub_food_u)
+                    excess_hunger_r = max(0.0, hungry_share_r - suppress_thr_r)
+                    riot_pressure_r = (
+                        excess_hunger_r * (1.0 + 0.65 * min(2.5, hoard_ratio_r))
+                        + 0.25 * self.riot_unrest_momentum
+                    )
+                    if len(hungry_rioters) >= 12 and hungry_share_r >= 0.05 and riot_pressure_r > 0.0:
+                        riot_prob_r = 1.0 - math.exp(-7.5 * (riot_pressure_r ** 1.35))
+                    else:
+                        riot_prob_r = 0.0
+                    self.last_riot_risk_prob = riot_prob_r
 
             if riot_prob_r > 0.0 and self.rng.random() < riot_prob_r:
                 # Food Riot Triggered: Mob Mobilization -> Granary Storming -> Collateral Damage & Clashes -> 3q Chill
@@ -7405,7 +8368,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 if self.riot_unrest_momentum < 1e-4:
                     self.riot_unrest_momentum = 0.0
 
-        if self.enable_gig_clearing or self.enable_active_survival or self.enable_food_riots:
+        if self.enable_gig_clearing or self.enable_active_survival or self.enable_food_riots or self.enable_speculator_banks:
             for hid in live_hids:
                 c = self.citizens[hid]
                 if not c.alive or hid not in step7_ctx:
@@ -7754,28 +8717,44 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 continue
 
             crime_incidents += 1
+            ce_cr = self._crim_eff(offender) if self.enable_criminal_record else 0.0
+            dmg_scale_cr = (1.0 - 0.62 * ce_cr) if self.enable_criminal_record else 1.0
             if affluent_victims and self.rng.random() < 0.55:
                 vic = self.rng.choice(affluent_victims)
                 if vic.alive and vic.hid != offender.hid:
                     vic_dep = self.ledger.get(vic.hid, "deposit")
-                    steal_c = min(int(vic_dep * 0.055), int(0.42 * natural_wage_cents))
+                    if self.enable_criminal_record and ce_cr > 0.0:
+                        steal_c = min(
+                            int(vic_dep * (0.055 + 0.040 * ce_cr)),
+                            int((0.42 + 0.23 * ce_cr) * natural_wage_cents),
+                        )
+                    else:
+                        steal_c = min(int(vic_dep * 0.055), int(0.42 * natural_wage_cents))
                     if steal_c > 0 and self._transfer(vic.hid, vic.bank, offender.hid, offender.bank, steal_c):
                         crime_stolen_cents += steal_c
                     if vic.luxury_goods_stock > 0.20:
                         lux_hit = vic.luxury_goods_stock * 0.11
-                        lux_fenced = lux_hit * 0.60
+                        fence_frac_cr = (0.58 + 0.32 * ce_cr) if self.enable_criminal_record else 0.60
+                        lux_fenced = lux_hit * fence_frac_cr
                         lux_destroyed = lux_hit - lux_fenced
                         vic.luxury_goods_stock = max(0.0, vic.luxury_goods_stock - lux_hit)
                         offender.luxury_goods_stock += lux_fenced
                         crime_stolen_cents += int(round(lux_fenced * p_lux_used))
                         crime_destroyed_cents += int(round(lux_destroyed * p_lux))
                     if vic.housing_stock > 0.50:
-                        h_dmg = min(0.030, vic.housing_stock * 0.012)
+                        h_dmg = min(0.030, vic.housing_stock * 0.012) * dmg_scale_cr
                         vic.housing_stock -= h_dmg
                         crime_destroyed_cents += int(round(h_dmg * self.house_price_cents))
             elif firm_list_crime:
                 vf = self.rng.choice(firm_list_crime)
-                till_steal = min(self.ledger.get(vf.fid, "deposit") // 28, int(0.38 * natural_wage_cents))
+                if self.enable_criminal_record and ce_cr > 0.0:
+                    till_frac_cr = (1.0 / 28.0) + ((1.0 / 15.0) - (1.0 / 28.0)) * ce_cr
+                    till_steal = min(
+                        int(self.ledger.get(vf.fid, "deposit") * till_frac_cr),
+                        int((0.38 + 0.24 * ce_cr) * natural_wage_cents),
+                    )
+                else:
+                    till_steal = min(self.ledger.get(vf.fid, "deposit") // 28, int(0.38 * natural_wage_cents))
                 if till_steal > 0 and self._transfer(vf.fid, vf.bank, offender.hid, offender.bank, till_steal):
                     firm_rev[vf.fid] = max(0, firm_rev[vf.fid] - till_steal)
                     crime_stolen_cents += till_steal
@@ -7784,7 +8763,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     inv_take_cr = min(vf.inventory * 0.035, 1.5 * fam_eq_cr, vf.inventory)
                     if inv_take_cr > 1e-4:
                         vf.deduct_food(inv_take_cr, mode="general")
-                        edible_cr = inv_take_cr * 0.85
+                        edible_frac_cr = (1.0 - 0.15 * dmg_scale_cr) if self.enable_criminal_record else 0.85
+                        edible_cr = inv_take_cr * edible_frac_cr
                         spoiled_cr = inv_take_cr - edible_cr
                         offender.pantry_perish += edible_cr
                         self.last_crime_food_stolen_u += edible_cr
@@ -7799,7 +8779,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         if vf.grain_stock <= 1e-6:
                             vf.grain_stock = 0.0
                             vf.grain_avg_cost_cents = 0.0
-                        edible_gcr = g_take_cr * 0.85
+                        edible_frac_gcr = (1.0 - 0.15 * dmg_scale_cr) if self.enable_criminal_record else 0.85
+                        edible_gcr = g_take_cr * edible_frac_gcr
                         spoiled_gcr = g_take_cr - edible_gcr
                         offender.pantry_perish += edible_gcr
                         self.last_crime_food_stolen_u += edible_gcr
@@ -7807,18 +8788,21 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         crime_destroyed_cents += int(round(spoiled_gcr * p_food))
                         firm_riot_grain_loss[vf.fid] = firm_riot_grain_loss.get(vf.fid, 0) + int(round(g_take_cr * unit_gb_cr))
                 elif vf.sector != "ENERGY" and vf.inventory > 0.10:
-                    inv_dmg = vf.inventory * 0.035
+                    inv_dmg_f = 0.035 * dmg_scale_cr
+                    inv_dmg = vf.inventory * inv_dmg_f
                     if vf.sector == "FOOD":
-                        vf.food_perish_inv *= (1.0 - 0.035)
-                        vf.food_staple_inv *= (1.0 - 0.035)
+                        vf.food_perish_inv *= (1.0 - inv_dmg_f)
+                        vf.food_staple_inv *= (1.0 - inv_dmg_f)
                         vf.sync_food_inv()
                     else:
                         vf.inventory -= inv_dmg
                     crime_destroyed_cents += int(round(inv_dmg * vf.price_cents))
                 if vf.structures > 1.0:
-                    st_dmg = vf.structures * 0.010
+                    st_dmg = vf.structures * 0.010 * dmg_scale_cr
                     vf.structures -= st_dmg
                     crime_destroyed_cents += int(round(st_dmg * 350_00))
+            if self.enable_criminal_record:
+                offender.criminal_record += 0.07
         self.last_crime_incidents_prev = crime_incidents
 
         # 7B. Leveraged Buy-To-Let (BTL) Acquisitions, Vacancy-Driven Rent, Order-Book Price Discovery & Portfolio Allocation
@@ -9119,6 +10103,36 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             for b in self.banks:
                 self.bank_age_qtrs[b] = self.bank_age_qtrs.get(b, 12) + 1
 
+        # v6.3 Endogenous Speculator-Chartered Permissive Bank Entry (profitability gated by usury_cap_pct!)
+        if self.enable_speculator_banks:
+            self._spec_bank_charter_cooldown_q = max(0, self._spec_bank_charter_cooldown_q - 1)
+            if (
+                len(self.speculator_banks) < 3
+                and len(self.banks) < 12
+                and self._spec_bank_charter_cooldown_q == 0
+            ):
+                want_spec_charter = (
+                    self.last_riot_obs.get("estimated_riot_prob", 0.0) >= 0.08
+                    or self._unmet_survival_borrowers_prev >= 8
+                    or (len(self.speculator_banks) == 0 and self.quarter >= 8)
+                )
+                if want_spec_charter:
+                    usury_cap_ch = self.usury_cap_pct / 100.0
+                    exp_spec_loss = (
+                        sum(self.spec_bank_loss_ema.get(sb, 0.05) for sb in self.speculator_banks)
+                        / float(len(self.speculator_banks))
+                        if self.speculator_banks
+                        else 0.05
+                    )
+                    if usury_cap_ch >= self.policy_rate + 0.08 + exp_spec_loss:
+                        new_sb_id = self._spawn_speculator_bank(p_struct_u, p_mach, p_food)
+                        if new_sb_id is not None:
+                            self.last_spec_bank_entries += 1
+                            self.cum_spec_bank_entries += 1
+                            self.last_bank_entries += 1
+                            self.cum_bank_entries += 1
+                            self._spec_bank_charter_cooldown_q = 6
+
         post_sec_rois: Dict[str, float] = {}
         post_sec_so: Dict[str, float] = {}
         post_sec_util: Dict[str, float] = {}
@@ -9181,6 +10195,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             break
 
         self._diffuse_rd_absorptive(prev_intra)
+        if self.enable_historical_eras or self.enable_speculator_banks:
+            for b_eoc in list(self.banks):
+                fdic_bailout_cents += self._resolve_bank_if_failed(b_eoc)
 
         if self.enable_organic_dynamics:
             # Specialists carry their firm's sector know-how into future employers when hired or poached
@@ -9620,6 +10637,117 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             mean_nutr_tel = 0.0
         entitlement_famine_flag_tel = bool((mean_nutr_tel < 0.85) and (not supply_famine_flag_71))
 
+        # v6.3 Endogenous Historical Era Rolling Tracking & Condition-Driven Regime Transitions
+        if self.enable_historical_eras and self.current_era in (1, 2, 3):
+            self.era_tenure_qtrs += 1
+            lf_era = sum(
+                1 for c in alive_all
+                if (not c.retired) and c.apprentice_in is None
+                and (c.employed_at is not None or c.health >= 0.45)
+            )
+            u_rate_era = unemp / max(1.0, float(lf_era))
+            def_gdp_era = (gov_outlays_cents - tax_rev_cents) / float(max(1, va_gdp_q_cents_exact))
+            gold_stress_now = 1 if (
+                self.monetary_regime == "gold_standard"
+                and (
+                    self._gold_cover_actual_ratio() < 0.42
+                    or self.last_gold_hoard_net_cents > int(round(15_000_00 * self.town_scale))
+                    or self.last_gold_run_unmet_cents >= 100_00
+                    or self.policy_rate >= 0.14
+                )
+            ) else 0
+            famine_now_era = 1 if (supply_famine_flag_71 or entitlement_famine_flag_tel) else 0
+            riot_now_era = 1 if self.last_riot_triggered else 0
+            aust_now_era = 1 if self.last_treasury_austerity_mult < 0.99 else 0
+
+            for lst_e, val_e in (
+                (self._era_roll_unemp, u_rate_era),
+                (self._era_roll_cpi_yoy, cpi_yoy),
+                (self._era_roll_bank_fails, int(self.last_bank_failures)),
+                (self._era_roll_riots, riot_now_era),
+                (self._era_roll_famines, famine_now_era),
+                (self._era_roll_real_gdp_g, real_gdp_yoy),
+                (self._era_roll_austerity, aust_now_era),
+                (self._era_roll_gold_stress, gold_stress_now),
+                (self._era_roll_policy_rate, self.policy_rate),
+                (self._era_roll_tbill_yield, self.tbill_yield),
+                (self._era_roll_deficit_gdp, def_gdp_era),
+            ):
+                lst_e.append(val_e)
+                if len(lst_e) > 8:
+                    del lst_e[:-8]
+
+            if self.historical_era_mode == "endogenous" and len(self._era_roll_unemp) >= 8:
+                avg_8q_unemp = sum(self._era_roll_unemp) / 8.0
+                avg_8q_cpi = sum(self._era_roll_cpi_yoy) / 8.0
+                sum_8q_bf = sum(self._era_roll_bank_fails)
+                sum_8q_riots = sum(self._era_roll_riots)
+                sum_8q_famines = sum(self._era_roll_famines)
+                avg_8q_rgdp = sum(self._era_roll_real_gdp_g) / 8.0
+                sum_8q_aust = sum(self._era_roll_austerity)
+                sum_8q_gs = sum(self._era_roll_gold_stress)
+                avg_8q_pr = sum(self._era_roll_policy_rate) / 8.0
+                avg_8q_tby = sum(self._era_roll_tbill_yield) / 8.0
+                pub_debt_gdp_now = total_tbills_cents / float(max(1, ann_gdp_cents_exact))
+
+                if self.current_era == 1 and self.era_tenure_qtrs >= 16:
+                    triggers_12: List[str] = []
+                    if avg_8q_unemp >= 0.20 or avg_8q_cpi <= -0.015:
+                        triggers_12.append("depression_or_deflation")
+                    if sum_8q_bf >= 4 or sum_8q_gs >= 3 or avg_8q_pr >= 0.12:
+                        triggers_12.append("gold_or_banking_strain")
+                    if sum_8q_riots >= 2 or sum_8q_famines >= 3:
+                        triggers_12.append("social_crisis")
+                    if len(triggers_12) >= 2:
+                        self._transition_historical_era(
+                            2,
+                            triggers_12,
+                            {
+                                "avg_8q_unemp_pct": round(avg_8q_unemp * 100.0, 2),
+                                "avg_8q_cpi_pct": round(avg_8q_cpi * 100.0, 2),
+                                "sum_8q_bank_fails": int(sum_8q_bf),
+                                "sum_8q_gold_stress": int(sum_8q_gs),
+                                "avg_8q_policy_rate_pct": round(avg_8q_pr * 100.0, 2),
+                                "sum_8q_riots": int(sum_8q_riots),
+                                "sum_8q_famines": int(sum_8q_famines),
+                            },
+                        )
+                elif self.current_era == 2 and self.era_tenure_qtrs >= 40:
+                    triggers_23: List[str] = []
+                    if (avg_8q_cpi >= 0.055 and avg_8q_unemp >= 0.12) or avg_8q_cpi >= 0.085:
+                        triggers_23.append("stagflation_or_high_inflation")
+                    if pub_debt_gdp_now >= 0.85 or sum_8q_aust >= 3 or (avg_8q_tby >= 0.095 and pub_debt_gdp_now >= 0.45):
+                        triggers_23.append("fiscal_or_rate_squeeze")
+                    if avg_8q_rgdp <= -0.015 or sum_8q_riots >= 2 or avg_8q_unemp >= 0.22:
+                        triggers_23.append("growth_stagnation_or_unrest")
+                    if len(triggers_23) >= 2:
+                        self._transition_historical_era(
+                            3,
+                            triggers_23,
+                            {
+                                "avg_8q_cpi_pct": round(avg_8q_cpi * 100.0, 2),
+                                "avg_8q_unemp_pct": round(avg_8q_unemp * 100.0, 2),
+                                "pub_debt_gdp_pct": round(pub_debt_gdp_now * 100.0, 2),
+                                "sum_8q_austerity": int(sum_8q_aust),
+                                "avg_8q_tbill_yield_pct": round(avg_8q_tby * 100.0, 2),
+                                "avg_8q_real_gdp_g_pct": round(avg_8q_rgdp * 100.0, 2),
+                                "sum_8q_riots": int(sum_8q_riots),
+                            },
+                        )
+
+        repay_intended_cnt_tel = sum(1 for c in alive_all if c.repayment_track == "repayment_intended")
+        repay_unintended_cnt_tel = sum(1 for c in alive_all if c.repayment_track == "repayment_unintended")
+        avg_criminal_record_tel = (
+            sum(c.criminal_record for c in alive_all) / float(max(1, len(alive_all)))
+            if alive_all else 0.0
+        )
+        high_crim_record_cnt_tel = sum(1 for c in alive_all if c.criminal_record >= 0.35)
+        crime_rev_to_dmg_ratio_tel = (
+            round(crime_stolen_cents / float(crime_destroyed_cents), 4)
+            if crime_destroyed_cents >= 1_00
+            else 0.0
+        )
+
         diag = {
             "homeownership_pct": homeownership_pct,
             "active_tenants": active_tenants,
@@ -9938,6 +11066,43 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "riot_casualties": int(self.last_riot_casualties),
             "riot_unrest_momentum": round(self.riot_unrest_momentum, 4),
             "riot_chill_qtrs": int(self.riot_chill_qtrs),
+            # v6.3 Three-Era Historical Regimes, Speculator Permissive Banks, Dual Repayment Tracks & Criminal Record Telemetry
+            "enable_historical_eras": bool(self.enable_historical_eras),
+            "historical_era_mode": str(self.historical_era_mode),
+            "current_era": int(self.current_era),
+            "era_tenure_qtrs": int(self.era_tenure_qtrs),
+            "era_transition_event": self.last_era_transition,
+            "era_transitions_cum": int(len(self.era_transition_history)),
+            "era_gold_coin_settled_k": round(self._era_gold_coin_settled_q / 100_000.0, 2),
+            "enable_speculator_banks": bool(self.enable_speculator_banks),
+            "usury_cap_pct": round(self.usury_cap_pct, 2),
+            "speculator_banks_cnt": int(len(self.speculator_banks)),
+            "spec_bank_entries_q": int(self.last_spec_bank_entries),
+            "spec_bank_entries_cum": int(self.cum_spec_bank_entries),
+            "spec_bank_failures_q": int(self.last_spec_bank_failures),
+            "spec_bank_failures_cum": int(self.cum_spec_bank_failures),
+            "spec_unsec_issued_k": round(self.last_spec_unsec_issued_cents / 100_000.0, 2),
+            "spec_unsec_borrowers": int(self.last_spec_unsec_borrowers),
+            "spec_pawn_issued_k": round(self.last_spec_pawn_issued_cents / 100_000.0, 2),
+            "spec_pawn_borrowers": int(self.last_spec_pawn_borrowers),
+            "spec_food_bought_u": round(self.last_spec_food_bought_u, 2),
+            "spec_garnished_k": round(self.last_spec_garnished_cents / 100_000.0, 2),
+            "spec_unsec_defaults_cnt": int(self.last_spec_unsec_defaults_cnt),
+            "spec_unsec_wo_k": round(self.last_spec_unsec_wo_cents / 100_000.0, 2),
+            "spec_pawn_foreclosures_cnt": int(self.last_spec_pawn_foreclosures_cnt),
+            "spec_pawn_housing_seized_u": round(self.last_spec_pawn_housing_seized_u, 3),
+            "spec_pawn_wo_k": round(self.last_spec_pawn_wo_cents / 100_000.0, 2),
+            "spec_usury_cap_binding": bool(self.last_spec_usury_cap_binding),
+            "spec_usury_rejected_cnt": int(self.last_spec_usury_rejected_cnt),
+            "spec_voluntary_dole_u": round(self.last_spec_voluntary_dole_u, 2),
+            "spec_unsec_avg_rate_pct": round(self.last_spec_unsec_avg_rate_pct, 2),
+            "spec_pawn_avg_rate_pct": round(self.last_spec_pawn_avg_rate_pct, 2),
+            "enable_criminal_record": bool(self.enable_criminal_record),
+            "repay_intended_cnt": int(repay_intended_cnt_tel),
+            "repay_unintended_cnt": int(repay_unintended_cnt_tel),
+            "avg_criminal_record": round(avg_criminal_record_tel, 4),
+            "high_crim_record_cnt": int(high_crim_record_cnt_tel),
+            "crime_rev_to_dmg_ratio": float(crime_rev_to_dmg_ratio_tel),
         }
         self.history.append(state)
         return state, diag
@@ -9954,7 +11119,21 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 assert getattr(c, "pantry_staple", 0.0) == 0.0, f"Dead citizen {c.hid} holds staple pantry!"
                 assert getattr(c, "vice_habit", 0.0) == 0.0, f"Dead citizen {c.hid} holds vice_habit={c.vice_habit}!"
                 assert getattr(c, "gold_coin_oz", 0.0) == 0.0, f"Dead citizen {c.hid} holds gold_coin_oz={c.gold_coin_oz}!"
+                assert getattr(c, "spec_unsec_debt_cents", 0) == 0 and getattr(c, "spec_pawn_debt_cents", 0) == 0, (
+                    f"Dead citizen {c.hid} holds speculator sub-ledger debt!"
+                )
+                assert getattr(c, "criminal_record", 0.0) == 0.0, f"Dead citizen {c.hid} holds criminal_record!"
             else:
+                if self.enable_speculator_banks:
+                    sp_tot_v = c.spec_unsec_debt_cents + c.spec_pawn_debt_cents
+                    ll_tot_v = -self.ledger.get(c.hid, "loan_liab")
+                    assert sp_tot_v <= ll_tot_v, (
+                        f"Citizen {c.hid} spec sub-ledger {sp_tot_v} > loan_liab {ll_tot_v}!"
+                    )
+                    if sp_tot_v > 0 and c.spec_loan_bank is not None:
+                        assert c.spec_loan_bank in self.banks, (
+                            f"Citizen {c.hid} spec_loan_bank {c.spec_loan_bank} exited!"
+                        )
                 assert 0.0 <= getattr(c, "vice_habit", 0.0) <= 1.0 + 1e-9, f"Invalid vice_habit on {c.hid}: {c.vice_habit}!"
                 assert getattr(c, "gold_coin_oz", 0.0) >= -1e-9, f"Negative gold_coin_oz on {c.hid}!"
                 assert getattr(c, "pantry_perish", 0.0) >= -1e-9, f"Negative pantry_perish on {c.hid}!"
@@ -9991,4 +11170,25 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             for b in self.banks:
                 assert self.ledger.get(b, "reserves") >= 0, (
                     f"Gold Standard negative reserves on {b}: {self.ledger.get(b, 'reserves')}!"
+                )
+        if self.enable_speculator_banks:
+            for sb_v in self.speculator_banks:
+                assert sb_v in self.banks, f"Speculator bank {sb_v} missing from self.banks!"
+            exp_loans_b: Dict[str, int] = {b_lv: 0 for b_lv in self.banks}
+            for c_lv in self.citizens.values():
+                if not c_lv.alive:
+                    continue
+                ll_lv = -self.ledger.get(c_lv.hid, "loan_liab")
+                if ll_lv > 0:
+                    bk_lv = c_lv.spec_loan_bank if (c_lv.spec_loan_bank in self.banks) else c_lv.bank
+                    exp_loans_b[bk_lv] = exp_loans_b.get(bk_lv, 0) + ll_lv
+            for f_lv in self.firms.values():
+                ll_fv = -self.ledger.get(f_lv.fid, "loan_liab")
+                if ll_fv > 0:
+                    exp_loans_b[f_lv.bank] = exp_loans_b.get(f_lv.bank, 0) + ll_fv
+            for b_lv in self.banks:
+                act_lv = self.ledger.get(b_lv, "loans")
+                assert act_lv >= 0, f"Negative loans on bank {b_lv}: {act_lv}!"
+                assert act_lv == exp_loans_b.get(b_lv, 0), (
+                    f"Per-bank loan attribution mismatch on {b_lv}: ledger={act_lv} != attributed={exp_loans_b.get(b_lv, 0)}!"
                 )

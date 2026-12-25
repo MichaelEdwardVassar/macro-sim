@@ -23,6 +23,12 @@ VALID_MONETARY_REGIMES = (
 )
 VALID_GOLD_MINING_MODES = ("elastic", "fixed")
 VALID_GOLD_SHOCK_MODES = ("none", "drain_1929", "discovery_boom")
+VALID_HISTORICAL_ERA_MODES = (
+    "endogenous",
+    "era1_gold",
+    "era2_bretton_woods",
+    "era3_modern_fiat",
+)
 GUILDS = ("UNSKILLED", "MEDICAL", "ENG", "TRADES", "WHITE_COLLAR")
 
 SECTOR_GUILD = {
@@ -334,6 +340,17 @@ class CitizenV5:
     carried_know_sec: Optional[str] = None
     carried_know_val: float = 0.0
     last_heirloom_u: float = 0.0
+    # v6.3 Speculator Permissive Survival Loan Sub-Ledger (zero-sum bilateral loans/loan_liab)
+    spec_unsec_debt_cents: int = 0
+    spec_unsec_rate: float = 0.0
+    spec_unsec_missed_q: int = 0
+    spec_pawn_debt_cents: int = 0
+    spec_pawn_rate: float = 0.0
+    spec_pawn_missed_q: int = 0
+    spec_loan_bank: Optional[str] = None
+    repayment_track: Optional[str] = None
+    criminal_record: float = 0.0
+    formal_wage_paid_q: int = 0
 
     @property
     def retired(self) -> bool:
@@ -531,6 +548,11 @@ class ClosedMacroEconomyV50:
         enable_mkt_stats_bureau: bool = False,
         enable_active_survival: bool = True,
         enable_food_riots: bool = True,
+        enable_historical_eras: bool = True,
+        historical_era_mode: str = "endogenous",
+        enable_speculator_banks: bool = True,
+        usury_cap_pct: float = 36.0,
+        enable_criminal_record: bool = True,
     ) -> None:
         if monetary_regime not in VALID_MONETARY_REGIMES:
             raise ValueError(
@@ -543,6 +565,10 @@ class ClosedMacroEconomyV50:
         if gold_shock_mode not in VALID_GOLD_SHOCK_MODES:
             raise ValueError(
                 f"Unknown gold_shock_mode={gold_shock_mode!r}; expected one of {VALID_GOLD_SHOCK_MODES}"
+            )
+        if historical_era_mode not in VALID_HISTORICAL_ERA_MODES:
+            raise ValueError(
+                f"Unknown historical_era_mode={historical_era_mode!r}; expected one of {VALID_HISTORICAL_ERA_MODES}"
             )
         self.rng = random.Random(world_seed)
         self.nat_rng = random.Random(nat_seed)
@@ -610,6 +636,11 @@ class ClosedMacroEconomyV50:
         self.enable_mkt_stats_bureau: bool = bool(enable_mkt_stats_bureau)
         self.enable_active_survival: bool = bool(enable_active_survival)
         self.enable_food_riots: bool = bool(enable_food_riots)
+        self.enable_historical_eras: bool = bool(enable_historical_eras)
+        self.historical_era_mode: str = str(historical_era_mode)
+        self.enable_speculator_banks: bool = bool(enable_speculator_banks)
+        self.usury_cap_pct: float = max(1.0, float(usury_cap_pct))
+        self.enable_criminal_record: bool = bool(enable_criminal_record)
         self.spoil_food_perish_eff: float = SPOIL_FOOD_PERISH
         self._sync_depreciation_rates()
         self.gold_mint_price_cents: int = 20_67
@@ -868,6 +899,53 @@ class ClosedMacroEconomyV50:
         self.last_riot_obs: Dict[str, Any] = {}
         self.speculator_riot_policy_fn: Optional[Callable[[Any, Dict[str, Any]], Any]] = None
 
+        # v6.3 Three-Era Historical U.S. Fiscal-Monetary Regime State (100% passive when enable_historical_eras=False)
+        self.current_era: int = 0
+        self.era_tenure_qtrs: int = 0
+        self.era_transition_history: List[Dict[str, Any]] = []
+        self.last_era_transition: Optional[str] = None
+        self._era_pol_noise_ar1: float = 0.0
+        self._era_base_spending_coupling: float = self.spending_coupling
+        self._era_roll_unemp: List[float] = []
+        self._era_roll_cpi_yoy: List[float] = []
+        self._era_roll_bank_fails: List[int] = []
+        self._era_roll_riots: List[int] = []
+        self._era_roll_famines: List[int] = []
+        self._era_roll_real_gdp_g: List[float] = []
+        self._era_roll_austerity: List[int] = []
+        self._era_roll_gold_stress: List[int] = []
+        self._era_roll_policy_rate: List[float] = []
+        self._era_roll_tbill_yield: List[float] = []
+        self._era_roll_deficit_gdp: List[float] = []
+        self._era_gold_coin_settled_q: int = 0
+
+        # v6.3 Speculator-Chartered Permissive Banks & Usury Cap State (100% passive when enable_speculator_banks=False)
+        self.speculator_banks: set[str] = set()
+        self.spec_bank_loss_ema: Dict[str, float] = {}
+        self._unmet_survival_borrowers_prev: int = 0
+        self._spec_bank_charter_cooldown_q: int = 0
+        self.cum_spec_bank_entries: int = 0
+        self.cum_spec_bank_failures: int = 0
+        self.last_spec_bank_entries: int = 0
+        self.last_spec_bank_failures: int = 0
+        self.last_spec_unsec_issued_cents: int = 0
+        self.last_spec_unsec_borrowers: int = 0
+        self.last_spec_pawn_issued_cents: int = 0
+        self.last_spec_pawn_borrowers: int = 0
+        self.last_spec_food_bought_u: float = 0.0
+        self.last_spec_garnished_cents: int = 0
+        self.last_spec_unsec_defaults_cnt: int = 0
+        self.last_spec_unsec_wo_cents: int = 0
+        self.last_spec_pawn_foreclosures_cnt: int = 0
+        self.last_spec_pawn_housing_seized_u: float = 0.0
+        self.last_spec_pawn_wo_cents: int = 0
+        self.last_spec_usury_cap_binding: bool = False
+        self.last_spec_usury_rejected_cnt: int = 0
+        self.last_spec_voluntary_dole_u: float = 0.0
+        self.last_spec_voluntary_dole_qtrs_flag: bool = False
+        self.last_spec_unsec_avg_rate_pct: float = 0.0
+        self.last_spec_pawn_avg_rate_pct: float = 0.0
+
         self.citizens: Dict[str, CitizenV5] = {}
         self.next_hid_seq = 0
         self.firms: Dict[str, FirmV5] = {}
@@ -876,9 +954,115 @@ class ClosedMacroEconomyV50:
         self._pending_policy: Dict[str, float] | None = None
         self._forward_guidance_policy: Dict[str, float] | None = None
 
+        if self.enable_historical_eras:
+            self._init_historical_era_state()
+
         self._bootstrap()
         for b in self.banks:
             self.bank_reported_car[b] = self._bank_car(b)
+
+    def _init_historical_era_state(self) -> None:
+        """Initializes monetary, fiscal & banking parameters cleanly for the starting historical era."""
+        mode = self.historical_era_mode
+        if mode in ("endogenous", "era1_gold"):
+            self.current_era = 1
+            self.monetary_regime = "gold_standard"
+            self.gold_cover_pct = 40.0
+            self.monetary_target_pct = 4.0
+            self.fed_backstop = False
+            self.market_clearing_treasury = True
+            self.pay_ior = False
+            self.sterilize_ior = False
+            self.spending_coupling = 0.50
+            self.coupled_spending = True
+            self.gov_spend_mult = 0.62
+            self.tax_progressivity = 0.45
+            self.tax_mult = 0.58
+        elif mode == "era2_bretton_woods":
+            self.current_era = 2
+            self.monetary_regime = "taylor_rule"
+            self.monetary_target_pct = 2.5
+            self.fed_backstop = False
+            self.market_clearing_treasury = True
+            self.pay_ior = False
+            self.sterilize_ior = False
+            self.spending_coupling = 1.05
+            self.coupled_spending = True
+            self.gov_spend_mult = 0.96
+            self.tax_progressivity = 1.75
+            self.tax_mult = 1.04
+        else:  # "era3_modern_fiat"
+            self.current_era = 3
+            self.monetary_regime = "taylor_rule"
+            self.monetary_target_pct = 2.0
+            self.fed_backstop = False
+            self.market_clearing_treasury = True
+            self.pay_ior = True
+            self.sterilize_ior = True
+            self.spending_coupling = 1.10
+            self.coupled_spending = True
+            self.gov_spend_mult = 1.02
+            self.tax_progressivity = 0.85
+            self.tax_mult = 0.94
+        self._era_base_spending_coupling = self.spending_coupling
+        self._regime_i_star = max(0.02, self.monetary_target_pct / 100.0)
+        self.tax_mult_history = [self.tax_mult]
+        init_tb_e = max(0.01, self.policy_rate * 0.90)
+        self.tbill_yield = init_tb_e
+        for b in self.banks:
+            self.bank_bond_yield[b] = init_tb_e
+            self.bank_mort_yield[b] = self.policy_rate + 0.020
+
+    def _era_bank_div_target_car(self, bank: Optional[str] = None) -> float:
+        if not self.enable_historical_eras:
+            return 0.095
+        if bank is not None and bank in self.speculator_banks:
+            return 0.140 if self.current_era == 1 else 0.090
+        if self.current_era == 1:
+            return 0.200
+        if self.current_era == 2:
+            return 0.120
+        return 0.095
+
+    def _era_bank_leverage_floor(self, bank: Optional[str] = None) -> float:
+        if not self.enable_historical_eras:
+            return 0.035
+        if bank is not None and bank in self.speculator_banks:
+            return 0.080 if self.current_era == 1 else 0.035
+        if self.current_era == 1:
+            return 0.120
+        if self.current_era == 2:
+            return 0.050
+        return 0.035
+
+    def _era_bank_recap_target_car(self) -> float:
+        if not self.enable_historical_eras:
+            return 0.085
+        if self.current_era == 1:
+            return 0.180
+        if self.current_era == 2:
+            return 0.105
+        return 0.085
+
+    def _era_bank_tier1_clawback_frac(self) -> float:
+        if self.enable_historical_eras and self.current_era == 1:
+            return 0.38
+        return 0.20
+
+    def _era_deposit_passthrough(self) -> float:
+        if not self.enable_historical_eras:
+            return 0.58
+        if self.current_era == 1:
+            return 0.22
+        if self.current_era == 2:
+            return 0.45
+        return 0.58
+
+    def _crim_eff(self, c: CitizenV5) -> float:
+        """Smooth criminal proficiency / formal-labor scarring index in [0, 1)."""
+        if (not self.enable_criminal_record) or c.criminal_record <= 0.0:
+            return 0.0
+        return 1.0 - math.exp(-1.15 * c.criminal_record)
 
     def _bank_floor_scale(self) -> float:
         if (not self.enable_dynamic_banking) and self.init_adults == 1000:
@@ -901,6 +1085,9 @@ class ClosedMacroEconomyV50:
         else:
             per_bank_res_base = int(round((1_400_000_00 * self.town_scale) / n_init_b))
             per_bank_eq = int(round((2 * eq_buf * self.town_scale) / n_init_b))
+        if self.enable_historical_eras and self.current_era == 1:
+            # 19th-century Classical Gold banks start with thicker initial capital (~22% CAR equivalent)
+            per_bank_eq = int(round(per_bank_eq * 1.80))
         for b in self.banks:
             # Zero initial government debt (tbill_liab = 0, tbills = 0, tsa_fed = 0, tsa_liab = 0) across all modes:
             # commercial bank reserves and shareholder equity balance cleanly against Fed reserve_liab & Shareholders.
@@ -1447,7 +1634,8 @@ class ClosedMacroEconomyV50:
         return max(0.001, self._loan_rate(bank) - 0.004)
 
     def _deposit_rate(self, bank: str | None = None) -> float:
-        base = max(0.0, 0.58 * self.policy_rate - 0.005)
+        pass_through = self._era_deposit_passthrough()
+        base = max(0.0, pass_through * self.policy_rate - 0.005)
         if self.enable_dynamic_banking:
             if bank is not None:
                 dep_l = max(1_00, -self.ledger.get(bank, "deposit_liab"))
@@ -3083,6 +3271,87 @@ class ClosedMacroEconomyV50:
         else:
             next_fed = max(0.0, self._regime_next_rate) if self._regime_next_rate is not None else max(0.0, self.policy_rate)
 
+        if self.enable_historical_eras and self.current_era in (1, 2, 3):
+            u_now = self._era_roll_unemp[-1] if self._era_roll_unemp else 0.06
+            g_now = self._era_roll_real_gdp_g[-1] if self._era_roll_real_gdp_g else 0.02
+            debt_gdp = self._last_pub_debt_gdp
+            avg_def_gdp = (
+                sum(self._era_roll_deficit_gdp[-4:]) / float(len(self._era_roll_deficit_gdp[-4:]))
+                if self._era_roll_deficit_gdp
+                else 0.0
+            )
+            if self.current_era == 1:
+                # Era 1 — Pre-1933 Classical Balanced-Budget / Lean State
+                self._era_pol_noise_ar1 = max(
+                    -0.07,
+                    min(0.07, 0.80 * self._era_pol_noise_ar1 + self.nat_rng.gauss(0.0, 0.025)),
+                )
+                if self.quarter >= 4 and (debt_gdp > 0.35 or avg_def_gdp > 0.015):
+                    stress_b = max(0.0, debt_gdp - 0.35) * 0.45 + max(0.0, avg_def_gdp - 0.015) * 2.2
+                    tgt_tax_m = min(0.86, 0.58 + min(0.24, stress_b)) + self._era_pol_noise_ar1
+                    tgt_spend_m = max(0.45, 0.62 - min(0.16, 0.70 * stress_b))
+                else:
+                    tgt_tax_m = 0.58 + self._era_pol_noise_ar1
+                    tgt_spend_m = 0.62
+                next_mult = max(0.46, min(0.88, 0.75 * self.tax_mult + 0.25 * tgt_tax_m))
+                self.gov_spend_mult = round(
+                    max(0.45, min(0.75, 0.75 * self.gov_spend_mult + 0.25 * tgt_spend_m)), 4
+                )
+                self.spending_coupling = 0.50
+            elif self.current_era == 2:
+                # Era 2 — 1933-1970 New Deal / Bretton Woods Symmetric Countercyclical Stabilization
+                self._era_pol_noise_ar1 = max(
+                    -0.09,
+                    min(0.09, 0.82 * self._era_pol_noise_ar1 + self.nat_rng.gauss(0.0, 0.030)),
+                )
+                if self.quarter >= 4 and (u_now > 0.07 or g_now < 0.0):
+                    slump_s = min(1.0, max(0.0, (u_now - 0.07) / 0.12) + max(0.0, -g_now / 0.06))
+                    tgt_tax_m = max(0.88, 1.04 - 0.12 * slump_s) + self._era_pol_noise_ar1
+                    tgt_sc = min(1.25, 1.05 + 0.20 * slump_s)
+                    tgt_spend_m = min(1.14, 0.96 + 0.16 * slump_s)
+                elif self.quarter >= 4 and u_now < 0.06 and debt_gdp > 0.40:
+                    paydown_s = min(1.0, (debt_gdp - 0.40) / 0.55)
+                    tgt_tax_m = min(1.24, 1.04 + 0.16 * paydown_s) + self._era_pol_noise_ar1
+                    tgt_sc = 1.05
+                    tgt_spend_m = max(0.84, 0.96 - 0.12 * paydown_s)
+                else:
+                    tgt_tax_m = 1.04 + self._era_pol_noise_ar1
+                    tgt_sc = 1.05
+                    tgt_spend_m = 0.96
+                next_mult = max(0.84, min(1.26, 0.75 * self.tax_mult + 0.25 * tgt_tax_m))
+                self.spending_coupling = round(0.75 * self.spending_coupling + 0.25 * tgt_sc, 4)
+                self.gov_spend_mult = round(0.75 * self.gov_spend_mult + 0.25 * tgt_spend_m, 4)
+            else:
+                # Era 3 — 1971+ Modern Pure Fiat & Asymmetric Political Deficit Ratchet
+                self._era_pol_noise_ar1 = max(
+                    -0.15,
+                    min(0.15, 0.88 * self._era_pol_noise_ar1 + self.nat_rng.gauss(-0.002, 0.042)),
+                )
+                if self.quarter >= 4 and (u_now > 0.06 or g_now < 0.0):
+                    slump_s = min(1.0, max(0.0, (u_now - 0.06) / 0.10) + max(0.0, -g_now / 0.05))
+                    tgt_tax_m = max(0.78, 0.94 - 0.12 * slump_s) + self._era_pol_noise_ar1
+                    tgt_sc = min(1.35, 1.10 + 0.25 * slump_s)
+                    tgt_spend_m = min(1.22, 1.02 + 0.18 * slump_s)
+                    w_r = 0.35
+                else:
+                    cons_s = min(1.0, max(0.0, (debt_gdp - 1.10) / 0.90))
+                    tgt_tax_m = 0.94 + 0.08 * cons_s + self._era_pol_noise_ar1
+                    tgt_sc = 1.10
+                    tgt_spend_m = max(0.95, 1.02 - 0.07 * cons_s)
+                    w_r = 0.10
+                next_mult = max(0.72, min(1.16, 0.78 * self.tax_mult + 0.22 * tgt_tax_m))
+                self.spending_coupling = round((1.0 - w_r) * self.spending_coupling + w_r * tgt_sc, 4)
+                self.gov_spend_mult = round((1.0 - w_r) * self.gov_spend_mult + w_r * tgt_spend_m, 4)
+            top_b4_pct = round(
+                self.tax_bracket_rates(next_mult, self.tax_progressivity)[3] * 100.0, 2
+            )
+            self._pending_policy = {
+                "announced_fed_rate_pct": round(next_fed * 100.0, 2) if self.monetary_regime == "fixed_rate" else round(next_fed * 100.0, 4),
+                "announced_tax_mult": round(next_mult, 3),
+                "top_bracket_4_pct": top_b4_pct,
+            }
+            return self._pending_policy
+
         next_mult = self.tax_mult
         if self.nat_rng.random() < 0.10:
             next_mult = max(0.65, min(1.45, next_mult + self.nat_rng.choice([-0.22, +0.22])))
@@ -3116,23 +3385,36 @@ class ClosedMacroEconomyV50:
                 self._liquidate_citizen_corp_bonds(dec.hid, min(dec_cb, tot_debt - cash))
                 cash = self.ledger.get(dec.hid, "deposit")
 
+        spec_lb = getattr(dec, "spec_loan_bank", None)
+        cross_loan_bank = (
+            spec_lb if (spec_lb is not None and spec_lb in self.banks and spec_lb != dec.bank) else None
+        )
         for acct_asset, acct_liab in (("loans", "loan_liab"), ("mortgages", "mortgage_liab")):
             debt = -self.ledger.get(dec.hid, acct_liab)
+            cred_bank = cross_loan_bank if (acct_liab == "loan_liab" and cross_loan_bank is not None) else dec.bank
             repay = min(cash, debt)
             if repay > 0:
-                self.ledger.post([
-                    (dec.hid, "deposit", -repay), (dec.bank, "deposit_liab", +repay),
-                    (dec.bank, acct_asset, -repay), (dec.hid, acct_liab, +repay),
-                ])
+                if cred_bank == dec.bank:
+                    self.ledger.post([
+                        (dec.hid, "deposit", -repay), (dec.bank, "deposit_liab", +repay),
+                        (dec.bank, acct_asset, -repay), (dec.hid, acct_liab, +repay),
+                    ])
+                else:
+                    self._settle_reserves(dec.bank, repay)
+                    self.ledger.post([
+                        (dec.hid, "deposit", -repay), (dec.bank, "deposit_liab", +repay),
+                        *self._post_interbank_reserve_legs(dec.bank, cred_bank, repay),
+                        (cred_bank, acct_asset, -repay), (dec.hid, acct_liab, +repay),
+                    ])
                 cash -= repay
                 debt -= repay
             if debt > 0:
                 if hasattr(self, "_write_off_bank_claim"):
-                    self._write_off_bank_claim(dec.bank, dec.hid, acct_asset, acct_liab, debt)
+                    self._write_off_bank_claim(cred_bank, dec.hid, acct_asset, acct_liab, debt)
                 else:
                     self.ledger.post([
-                        (dec.bank, acct_asset, -debt), (dec.hid, acct_liab, +debt),
-                        (dec.bank, "bank_equity", +debt), ("Shareholders", "bank_equity_asset", -debt),
+                        (cred_bank, acct_asset, -debt), (dec.hid, acct_liab, +debt),
+                        (cred_bank, "bank_equity", +debt), ("Shareholders", "bank_equity_asset", -debt),
                     ])
 
         # Determine heirs: ALL living adult children, or if childless, 2 younger living citizens chosen uniformly at random
@@ -3265,6 +3547,16 @@ class ClosedMacroEconomyV50:
         dec.last_vice_goods_prov_u = 0.0
         dec.last_vice_serv_prov_u = 0.0
         dec.last_heirloom_u = 0.0
+        dec.spec_unsec_debt_cents = 0
+        dec.spec_unsec_rate = 0.0
+        dec.spec_unsec_missed_q = 0
+        dec.spec_pawn_debt_cents = 0
+        dec.spec_pawn_rate = 0.0
+        dec.spec_pawn_missed_q = 0
+        dec.spec_loan_bank = None
+        dec.repayment_track = None
+        dec.criminal_record = 0.0
+        dec.formal_wage_paid_q = 0
         dec.dependents_qtrs.clear()
 
     def _graduate_child(self, parent: CitizenV5, school_quality: float) -> CitizenV5:

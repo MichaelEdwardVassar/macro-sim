@@ -81,6 +81,11 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_mkt_stats_bureau: bool = False,
         enable_active_survival: bool = True,
         enable_food_riots: bool = True,
+        enable_historical_eras: bool = True,
+        historical_era_mode: str = "endogenous",
+        enable_speculator_banks: bool = True,
+        usury_cap_pct: float = 36.0,
+        enable_criminal_record: bool = True,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -133,12 +138,18 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             enable_mkt_stats_bureau=enable_mkt_stats_bureau,
             enable_active_survival=enable_active_survival,
             enable_food_riots=enable_food_riots,
+            enable_historical_eras=enable_historical_eras,
+            historical_era_mode=historical_era_mode,
+            enable_speculator_banks=enable_speculator_banks,
+            usury_cap_pct=usury_cap_pct,
+            enable_criminal_record=enable_criminal_record,
         )
-        self.gov_spend_mult = (
-            max(0.05, min(4.00, float(init_gov_spend_mult)))
-            if self.enable_smooth_fiscal_school
-            else max(0.35, min(2.00, float(init_gov_spend_mult)))
-        )
+        if (not self.enable_historical_eras) or abs(float(init_gov_spend_mult) - 1.0) > 1e-6:
+            self.gov_spend_mult = (
+                max(0.05, min(4.00, float(init_gov_spend_mult)))
+                if self.enable_smooth_fiscal_school
+                else max(0.35, min(2.00, float(init_gov_spend_mult)))
+            )
 
     def set_manual_policy(
         self,
@@ -186,6 +197,11 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_mkt_stats_bureau: Optional[bool] = None,
         enable_active_survival: Optional[bool] = None,
         enable_food_riots: Optional[bool] = None,
+        enable_historical_eras: Optional[bool] = None,
+        historical_era_mode: Optional[str] = None,
+        enable_speculator_banks: Optional[bool] = None,
+        usury_cap_pct: Optional[float] = None,
+        enable_criminal_record: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -276,6 +292,16 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.enable_active_survival = bool(enable_active_survival)
         if enable_food_riots is not None:
             self.enable_food_riots = bool(enable_food_riots)
+        if enable_historical_eras is not None:
+            self.enable_historical_eras = bool(enable_historical_eras)
+        if historical_era_mode is not None:
+            self.historical_era_mode = str(historical_era_mode)
+        if enable_speculator_banks is not None:
+            self.enable_speculator_banks = bool(enable_speculator_banks)
+        if usury_cap_pct is not None:
+            self.usury_cap_pct = max(1.0, float(usury_cap_pct))
+        if enable_criminal_record is not None:
+            self.enable_criminal_record = bool(enable_criminal_record)
         if any(
             v is not None
             for v in (
@@ -844,6 +870,37 @@ def main() -> None:
         help="Enable v6.2 Endogenous Food Riots & Granary Storming (collective hunger tipping point, warehouse seizure, collateral damage, 3q investment/lending chill; default: True)",
     )
     parser.add_argument(
+        "--enable-historical-eras",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable v6.3 Three-Era Endogenous Historical U.S. Fiscal-Monetary Regimes (Era 1 Gold -> Era 2 Bretton Woods -> Era 3 Modern Fiat; default: True)",
+    )
+    parser.add_argument(
+        "--historical-era-mode",
+        type=str,
+        default="endogenous",
+        choices=("endogenous", "era1_gold", "era2_bretton_woods", "era3_modern_fiat"),
+        help="v6.3 historical era mode: endogenous (condition-driven transitions) or locked to era1_gold / era2_bretton_woods / era3_modern_fiat (default: endogenous)",
+    )
+    parser.add_argument(
+        "--enable-speculator-banks",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable v6.3 Speculator-Chartered Permissive Banks (unsecured formal-wage-garnished & home-pawn survival loans, irreversible repayment tracks, bread-dole fallback; default: True)",
+    )
+    parser.add_argument(
+        "--usury-cap-pct",
+        type=float,
+        default=36.0,
+        help="External statutory APR cap (%) on speculator permissive survival loans (default: 36.0)",
+    )
+    parser.add_argument(
+        "--enable-criminal-record",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable v6.3 gradual criminal record accumulation from illegal vice & property crime (formal-hiring scarring & higher crime revenue-to-damage ratio; default: True)",
+    )
+    parser.add_argument(
         "--enable-going-concern-ma",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -950,6 +1007,11 @@ def main() -> None:
         enable_mkt_stats_bureau=bool(args.enable_mkt_stats_bureau),
         enable_active_survival=bool(args.enable_active_survival),
         enable_food_riots=bool(args.enable_food_riots),
+        enable_historical_eras=bool(args.enable_historical_eras),
+        historical_era_mode=str(args.historical_era_mode),
+        enable_speculator_banks=bool(args.enable_speculator_banks),
+        usury_cap_pct=float(args.usury_cap_pct),
+        enable_criminal_record=bool(args.enable_criminal_record),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:

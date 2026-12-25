@@ -107,6 +107,11 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         enable_mkt_stats_bureau: bool = False,
         enable_active_survival: bool = True,
         enable_food_riots: bool = True,
+        enable_historical_eras: bool = True,
+        historical_era_mode: str = "endogenous",
+        enable_speculator_banks: bool = True,
+        usury_cap_pct: float = 36.0,
+        enable_criminal_record: bool = True,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -161,6 +166,11 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             enable_mkt_stats_bureau=enable_mkt_stats_bureau,
             enable_active_survival=enable_active_survival,
             enable_food_riots=enable_food_riots,
+            enable_historical_eras=enable_historical_eras,
+            historical_era_mode=historical_era_mode,
+            enable_speculator_banks=enable_speculator_banks,
+            usury_cap_pct=usury_cap_pct,
+            enable_criminal_record=enable_criminal_record,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -347,6 +357,11 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     enable_mkt_stats_bureau = bool(spec.get("enable_mkt_stats_bureau", False))
     enable_active_survival = bool(spec.get("enable_active_survival", True))
     enable_food_riots = bool(spec.get("enable_food_riots", True))
+    enable_historical_eras = bool(spec.get("enable_historical_eras", False))
+    historical_era_mode = str(spec.get("historical_era_mode", "endogenous"))
+    enable_speculator_banks = bool(spec.get("enable_speculator_banks", True))
+    usury_cap_pct = float(spec.get("usury_cap_pct", 36.0))
+    enable_criminal_record = bool(spec.get("enable_criminal_record", True))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
     quarters = int(spec.get("quarters", HORIZON_QUARTERS))
@@ -388,6 +403,11 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             enable_mkt_stats_bureau=enable_mkt_stats_bureau,
             enable_active_survival=enable_active_survival,
             enable_food_riots=enable_food_riots,
+            enable_historical_eras=enable_historical_eras,
+            historical_era_mode=historical_era_mode,
+            enable_speculator_banks=enable_speculator_banks,
+            usury_cap_pct=usury_cap_pct,
+            enable_criminal_record=enable_criminal_record,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
@@ -422,6 +442,11 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             enable_mkt_stats_bureau=enable_mkt_stats_bureau,
             enable_active_survival=enable_active_survival,
             enable_food_riots=enable_food_riots,
+            enable_historical_eras=enable_historical_eras,
+            historical_era_mode=historical_era_mode,
+            enable_speculator_banks=enable_speculator_banks,
+            usury_cap_pct=usury_cap_pct,
+            enable_criminal_record=enable_criminal_record,
         )
 
         # Initial population baseline before Q1

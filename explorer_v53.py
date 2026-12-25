@@ -195,6 +195,11 @@ def _format_policy_desc(
     enable_mkt_stats_bureau: Optional[bool] = None,
     enable_active_survival: Optional[bool] = None,
     enable_food_riots: Optional[bool] = None,
+    enable_historical_eras: Optional[bool] = None,
+    historical_era_mode: Optional[str] = None,
+    enable_speculator_banks: Optional[bool] = None,
+    usury_cap_pct: Optional[float] = None,
+    enable_criminal_record: Optional[bool] = None,
 ) -> str:
     parts: List[str] = []
     reg_eff = monetary_regime or "fixed_rate"
@@ -310,6 +315,16 @@ def _format_policy_desc(
         parts.append("ActiveSurv(Off)")
     if enable_food_riots is False:
         parts.append("FoodRiots(Off)")
+    if enable_historical_eras is False:
+        parts.append("HistEras(Off)")
+    elif enable_historical_eras is True:
+        parts.append(f"HistEras({historical_era_mode or 'endogenous'})")
+    if enable_speculator_banks is False:
+        parts.append("SpecBanks(Off)")
+    elif usury_cap_pct is not None and abs(float(usury_cap_pct) - 36.0) > 1e-6:
+        parts.append(f"Usury={float(usury_cap_pct):.0f}%")
+    if enable_criminal_record is False:
+        parts.append("CrimRec(Off)")
     if schedule_spec:
         parts.append(f"Sched({schedule_spec})")
     pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
@@ -373,6 +388,11 @@ def collect_simulation_telemetry(
     enable_mkt_stats_bureau: Optional[bool] = None,
     enable_active_survival: Optional[bool] = None,
     enable_food_riots: Optional[bool] = None,
+    enable_historical_eras: Optional[bool] = None,
+    historical_era_mode: Optional[str] = None,
+    enable_speculator_banks: Optional[bool] = None,
+    usury_cap_pct: Optional[float] = None,
+    enable_criminal_record: Optional[bool] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -486,6 +506,16 @@ def collect_simulation_telemetry(
                 sim.enable_active_survival = bool(enable_active_survival)
             if enable_food_riots is not None:
                 sim.enable_food_riots = bool(enable_food_riots)
+            if enable_historical_eras is not None:
+                sim.enable_historical_eras = bool(enable_historical_eras)
+            if historical_era_mode is not None:
+                sim.historical_era_mode = str(historical_era_mode)
+            if enable_speculator_banks is not None:
+                sim.enable_speculator_banks = bool(enable_speculator_banks)
+            if usury_cap_pct is not None:
+                sim.usury_cap_pct = max(1.0, float(usury_cap_pct))
+            if enable_criminal_record is not None:
+                sim.enable_criminal_record = bool(enable_criminal_record)
             if any(
                 v is not None
                 for v in (
@@ -515,6 +545,7 @@ def collect_simulation_telemetry(
                 enable_v60_livestock, enable_v60_heirloom, enable_v60_cold_chain, enable_v60_social_forage, enable_targeted_food_relief, enable_rent_tax_evasion,
                 enable_realistic_visibility, enable_bank_audits, enable_mkt_stats_bureau,
                 enable_active_survival, enable_food_riots,
+                enable_historical_eras, historical_era_mode, enable_speculator_banks, usury_cap_pct, enable_criminal_record,
             )
         ):
             sim.set_manual_policy(
@@ -561,6 +592,11 @@ def collect_simulation_telemetry(
                 enable_mkt_stats_bureau=enable_mkt_stats_bureau,
                 enable_active_survival=enable_active_survival,
                 enable_food_riots=enable_food_riots,
+                enable_historical_eras=enable_historical_eras,
+                historical_era_mode=historical_era_mode,
+                enable_speculator_banks=enable_speculator_banks,
+                usury_cap_pct=usury_cap_pct,
+                enable_criminal_record=enable_criminal_record,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -613,6 +649,11 @@ def collect_simulation_telemetry(
             enable_mkt_stats_bureau=bool(enable_mkt_stats_bureau) if enable_mkt_stats_bureau is not None else False,
             enable_active_survival=bool(enable_active_survival) if enable_active_survival is not None else True,
             enable_food_riots=bool(enable_food_riots) if enable_food_riots is not None else True,
+            enable_historical_eras=bool(enable_historical_eras) if enable_historical_eras is not None else True,
+            historical_era_mode=str(historical_era_mode) if historical_era_mode is not None else "endogenous",
+            enable_speculator_banks=bool(enable_speculator_banks) if enable_speculator_banks is not None else True,
+            usury_cap_pct=float(usury_cap_pct) if usury_cap_pct is not None else 36.0,
+            enable_criminal_record=bool(enable_criminal_record) if enable_criminal_record is not None else True,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -1050,6 +1091,31 @@ def collect_simulation_telemetry(
                 "enable_mkt_stats_bureau": bool(diag.get("enable_mkt_stats_bureau", getattr(sim, "enable_mkt_stats_bureau", False))),
                 "enable_active_survival": bool(diag.get("enable_active_survival", getattr(sim, "enable_active_survival", True))),
                 "enable_food_riots": bool(diag.get("enable_food_riots", getattr(sim, "enable_food_riots", True))),
+                "enable_historical_eras": bool(diag.get("enable_historical_eras", getattr(sim, "enable_historical_eras", True))),
+                "historical_era_mode": str(diag.get("historical_era_mode", getattr(sim, "historical_era_mode", "endogenous"))),
+                "current_era": int(diag.get("current_era", getattr(sim, "current_era", 0))),
+                "era_tenure_qtrs": int(diag.get("era_tenure_qtrs", getattr(sim, "era_tenure_qtrs", 0))),
+                "era_transition_event": diag.get("era_transition_event", None),
+                "era_transitions_cum": int(diag.get("era_transitions_cum", 0)),
+                "enable_speculator_banks": bool(diag.get("enable_speculator_banks", getattr(sim, "enable_speculator_banks", True))),
+                "usury_cap_pct": round(float(diag.get("usury_cap_pct", getattr(sim, "usury_cap_pct", 36.0))), 2),
+                "speculator_banks_cnt": int(diag.get("speculator_banks_cnt", 0)),
+                "spec_bank_entries_cum": int(diag.get("spec_bank_entries_cum", 0)),
+                "spec_bank_failures_cum": int(diag.get("spec_bank_failures_cum", 0)),
+                "spec_unsec_issued_k": diag.get("spec_unsec_issued_k", 0.0),
+                "spec_pawn_issued_k": diag.get("spec_pawn_issued_k", 0.0),
+                "spec_food_bought_u": diag.get("spec_food_bought_u", 0.0),
+                "spec_garnished_k": diag.get("spec_garnished_k", 0.0),
+                "spec_unsec_defaults_cnt": int(diag.get("spec_unsec_defaults_cnt", 0)),
+                "spec_pawn_foreclosures_cnt": int(diag.get("spec_pawn_foreclosures_cnt", 0)),
+                "spec_usury_cap_binding": bool(diag.get("spec_usury_cap_binding", False)),
+                "spec_voluntary_dole_u": diag.get("spec_voluntary_dole_u", 0.0),
+                "enable_criminal_record": bool(diag.get("enable_criminal_record", getattr(sim, "enable_criminal_record", True))),
+                "repay_intended_cnt": int(diag.get("repay_intended_cnt", 0)),
+                "repay_unintended_cnt": int(diag.get("repay_unintended_cnt", 0)),
+                "avg_criminal_record": diag.get("avg_criminal_record", 0.0),
+                "high_crim_record_cnt": int(diag.get("high_crim_record_cnt", 0)),
+                "crime_rev_to_dmg_ratio": diag.get("crime_rev_to_dmg_ratio", 0.0),
                 "gig_food_bought_u": diag.get("gig_food_bought_u", 0.0),
                 "wff_food_u": diag.get("wff_food_u", 0.0),
                 "wff_helpers_cnt": int(diag.get("wff_helpers_cnt", 0)),
@@ -1167,6 +1233,11 @@ def collect_simulation_telemetry(
         enable_mkt_stats_bureau=bool(getattr(sim, "enable_mkt_stats_bureau", False)),
         enable_active_survival=bool(getattr(sim, "enable_active_survival", True)),
         enable_food_riots=bool(getattr(sim, "enable_food_riots", True)),
+        enable_historical_eras=bool(getattr(sim, "enable_historical_eras", True)),
+        historical_era_mode=str(getattr(sim, "historical_era_mode", "endogenous")),
+        enable_speculator_banks=bool(getattr(sim, "enable_speculator_banks", True)),
+        usury_cap_pct=round(float(getattr(sim, "usury_cap_pct", 36.0)), 2),
+        enable_criminal_record=bool(getattr(sim, "enable_criminal_record", True)),
     )
     branch_meta = {
         "name": branch_name,
@@ -1213,6 +1284,11 @@ def collect_simulation_telemetry(
         "enable_mkt_stats_bureau": bool(getattr(sim, "enable_mkt_stats_bureau", False)),
         "enable_active_survival": bool(getattr(sim, "enable_active_survival", True)),
         "enable_food_riots": bool(getattr(sim, "enable_food_riots", True)),
+        "enable_historical_eras": bool(getattr(sim, "enable_historical_eras", True)),
+        "historical_era_mode": str(getattr(sim, "historical_era_mode", "endogenous")),
+        "enable_speculator_banks": bool(getattr(sim, "enable_speculator_banks", True)),
+        "usury_cap_pct": round(float(getattr(sim, "usury_cap_pct", 36.0)), 2),
+        "enable_criminal_record": bool(getattr(sim, "enable_criminal_record", True)),
     }
     summary = {
         "branch": branch_name,
@@ -1393,7 +1469,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           </label>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[var(--secondary)]/80 text-[var(--muted-foreground)]" title="Joseph-in-Egypt Deep Multi-Quarter (1–4q) Uncapped Grain Futures & 3q leveraged warehouses are now a permanent built-in v6.0 feature (overrideable via CLI for legacy scripts)">Deep Grain Futures: Built-In (3q, 1–4q Fwd)</span>
           <div class="inline-flex items-center gap-1 ml-auto">
-            <button type="button" id="realismV60Btn" class="px-2 py-0.5 rounded-md border border-transparent bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-medium cursor-pointer">v6.2 Default</button>
+            <button type="button" id="realismV63Btn" class="px-2 py-0.5 rounded-md border border-transparent bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-medium cursor-pointer">v6.3 Default</button>
+            <button type="button" id="realismV60Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v6.2</button>
             <button type="button" id="realismV61Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v6.1</button>
             <button type="button" id="realismV59Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v5.9</button>
             <button type="button" id="realismV58Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v5.8</button>
@@ -1443,6 +1520,39 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="v6.2 Endogenous Food Riots &amp; Granary Storming (default ON): collective hunger tipping point gated by policing &amp; visible hoards, storming FINANCE_BIZ warehouses then FOOD farms, collateral damage, clashes, and 3q CapEx/loan chill (+150 bp).">
             <input id="foodRiotsToggle" type="checkbox" checked class="accent-[var(--primary)]" />
             <span>Food Riots &amp; Granary Storming</span>
+          </label>
+        </div>
+        <!-- v6.3 Historical U.S. Eras, Speculator Permissive Banks, Usury Cap & Criminal Record Scarring (Default ON) -->
+        <div class="flex flex-wrap items-center gap-2 text-xs pt-1.5 border-t border-[var(--border)]/60" id="v63ErasSpecBar">
+          <span class="font-semibold text-[var(--muted-foreground)] shrink-0">v6.3 Eras &amp; Credit:</span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="v6.3 Three-Era Endogenous Historical U.S. Fiscal-Monetary Regimes (default ON): Era 1 Classical Gold -> Era 2 Bretton Woods -> Era 3 Modern Fiat via rolling 8q structural crisis triggers (no hardcoded dates).">
+            <input id="historicalErasToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Historical Eras</span>
+          </label>
+          <select id="historicalEraModeSelect" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] text-xs font-mono" title="Endogenous condition-driven transitions or lock to a specific historical era">
+            <option value="endogenous" selected>Endogenous (1→2→3)</option>
+            <option value="era1_gold">Era 1: Classical Gold</option>
+            <option value="era2_bretton_woods">Era 2: Bretton Woods</option>
+            <option value="era3_modern_fiat">Era 3: Modern Fiat</option>
+          </select>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="v6.3 Speculator-Chartered Permissive Banks (default ON): unsecured formal-wage-garnished &amp; home-pawn survival loans, irreversible borrower repayment tracks, and voluntary bread-dole fallback.">
+            <input id="speculatorBanksToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Speculator Banks</span>
+          </label>
+          <label class="inline-flex items-center gap-1" title="External statutory APR ceiling on permissive survival loans (default 36%)">
+            <span class="text-[var(--muted-foreground)]">Usury Cap</span>
+            <input id="usuryCapSlider" type="range" min="10" max="100" step="1" value="36" class="w-20 accent-[var(--primary)] cursor-pointer" />
+            <span id="usuryCapVal" class="font-mono font-semibold tabular-nums px-1.5 py-0.5 rounded bg-[var(--secondary)] border border-[var(--border)]">36%</span>
+          </label>
+          <div class="inline-flex items-center gap-1">
+            <button type="button" data-uc="15" class="uc-preset px-1.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">15%</button>
+            <button type="button" data-uc="24" class="uc-preset px-1.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">24%</button>
+            <button type="button" data-uc="36" class="uc-preset px-1.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">36%</button>
+            <button type="button" data-uc="100" class="uc-preset px-1.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">100%</button>
+          </div>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="v6.3 Criminal Record Scarring &amp; Crime Proficiency (default ON): illegal vice &amp; property crime accumulate criminal_record, cutting formal-hiring odds while raising crime revenue-to-damage ratio.">
+            <input id="criminalRecordToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Criminal Record</span>
           </label>
         </div>
         <!-- Modern State Features (All Default OFF — policies requiring standing state bureaucracies or individual-need reporting/surveillance) -->
@@ -1892,6 +2002,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const baseSurv = (dBase.diag && dBase.diag.enable_active_survival !== undefined) ? Boolean(dBase.diag.enable_active_survival) : ((baseB.branch_meta && baseB.branch_meta.enable_active_survival !== undefined) ? Boolean(baseB.branch_meta.enable_active_survival) : true);
         const actRiot = (dAct.diag && dAct.diag.enable_food_riots !== undefined) ? Boolean(dAct.diag.enable_food_riots) : ((actB.branch_meta && actB.branch_meta.enable_food_riots !== undefined) ? Boolean(actB.branch_meta.enable_food_riots) : true);
         const baseRiot = (dBase.diag && dBase.diag.enable_food_riots !== undefined) ? Boolean(dBase.diag.enable_food_riots) : ((baseB.branch_meta && baseB.branch_meta.enable_food_riots !== undefined) ? Boolean(baseB.branch_meta.enable_food_riots) : true);
+        const actEras = (dAct.diag && dAct.diag.enable_historical_eras !== undefined) ? Boolean(dAct.diag.enable_historical_eras) : ((actB.branch_meta && actB.branch_meta.enable_historical_eras !== undefined) ? Boolean(actB.branch_meta.enable_historical_eras) : true);
+        const baseEras = (dBase.diag && dBase.diag.enable_historical_eras !== undefined) ? Boolean(dBase.diag.enable_historical_eras) : ((baseB.branch_meta && baseB.branch_meta.enable_historical_eras !== undefined) ? Boolean(baseB.branch_meta.enable_historical_eras) : true);
+        const actSpecB = (dAct.diag && dAct.diag.enable_speculator_banks !== undefined) ? Boolean(dAct.diag.enable_speculator_banks) : ((actB.branch_meta && actB.branch_meta.enable_speculator_banks !== undefined) ? Boolean(actB.branch_meta.enable_speculator_banks) : true);
+        const baseSpecB = (dBase.diag && dBase.diag.enable_speculator_banks !== undefined) ? Boolean(dBase.diag.enable_speculator_banks) : ((baseB.branch_meta && baseB.branch_meta.enable_speculator_banks !== undefined) ? Boolean(baseB.branch_meta.enable_speculator_banks) : true);
+        const actUsury = (dAct.diag && dAct.diag.usury_cap_pct !== undefined) ? Number(dAct.diag.usury_cap_pct) : ((actB.branch_meta && actB.branch_meta.usury_cap_pct !== undefined) ? Number(actB.branch_meta.usury_cap_pct) : 36.0);
+        const baseUsury = (dBase.diag && dBase.diag.usury_cap_pct !== undefined) ? Number(dBase.diag.usury_cap_pct) : ((baseB.branch_meta && baseB.branch_meta.usury_cap_pct !== undefined) ? Number(baseB.branch_meta.usury_cap_pct) : 36.0);
+        const actCrim = (dAct.diag && dAct.diag.enable_criminal_record !== undefined) ? Boolean(dAct.diag.enable_criminal_record) : ((actB.branch_meta && actB.branch_meta.enable_criminal_record !== undefined) ? Boolean(actB.branch_meta.enable_criminal_record) : true);
+        const baseCrim = (dBase.diag && dBase.diag.enable_criminal_record !== undefined) ? Boolean(dBase.diag.enable_criminal_record) : ((baseB.branch_meta && baseB.branch_meta.enable_criminal_record !== undefined) ? Boolean(baseB.branch_meta.enable_criminal_record) : true);
         const rDiffParts = [];
         if (actRdLeg !== baseRdLeg) rDiffParts.push(`R&D ${actRdLeg ? 'Legacy/K' : 'Non-Rival'}`);
         if (Math.abs(actRdSpd - baseRdSpd) > 1e-6) rDiffParts.push(`R&D Speed ${fmtNum(actRdSpd, 2)}× vs ${fmtNum(baseRdSpd, 2)}×`);
@@ -1914,6 +2032,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (actSts !== baseSts) rDiffParts.push(`StatsBureau ${actSts ? 'ON' : 'OFF'}`);
         if (actSurv !== baseSurv) rDiffParts.push(`ActiveSurv ${actSurv ? 'ON' : 'OFF'}`);
         if (actRiot !== baseRiot) rDiffParts.push(`FoodRiots ${actRiot ? 'ON' : 'OFF'}`);
+        if (actEras !== baseEras) rDiffParts.push(`HistEras ${actEras ? 'ON' : 'OFF'}`);
+        if (actSpecB !== baseSpecB) rDiffParts.push(`SpecBanks ${actSpecB ? 'ON' : 'OFF'}`);
+        if (Math.abs(actUsury - baseUsury) > 1e-6) rDiffParts.push(`UsuryCap ${fmtNum(actUsury, 0)}% vs ${fmtNum(baseUsury, 0)}%`);
+        if (actCrim !== baseCrim) rDiffParts.push(`CrimRec ${actCrim ? 'ON' : 'OFF'}`);
         if (actAd0 !== baseAd0) rDiffParts.push(`InitAdults ${actAd0} vs ${baseAd0}`);
         const realismDiffBit = rDiffParts.length ? `<span>Realism: ${rDiffParts.join(' • ')}</span>` : '';
         const actQ5Q1 = (dAct.diag && dAct.diag.tax_q5_minus_q1_pp !== undefined) ? dAct.diag.tax_q5_minus_q1_pp : ((dAct.debt && dAct.debt.tax_q5_minus_q1_pp) || 0);
@@ -2686,6 +2808,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const stsDisp = Boolean((d.diag && d.diag.enable_mkt_stats_bureau !== undefined) ? d.diag.enable_mkt_stats_bureau : (activeB.branch_meta && activeB.branch_meta.enable_mkt_stats_bureau));
       const survDisp = (d.diag && d.diag.enable_active_survival !== undefined) ? Boolean(d.diag.enable_active_survival) : ((activeB.branch_meta && activeB.branch_meta.enable_active_survival !== undefined) ? Boolean(activeB.branch_meta.enable_active_survival) : true);
       const riotDisp = (d.diag && d.diag.enable_food_riots !== undefined) ? Boolean(d.diag.enable_food_riots) : ((activeB.branch_meta && activeB.branch_meta.enable_food_riots !== undefined) ? Boolean(activeB.branch_meta.enable_food_riots) : true);
+      const erasDisp = (d.diag && d.diag.enable_historical_eras !== undefined) ? Boolean(d.diag.enable_historical_eras) : ((activeB.branch_meta && activeB.branch_meta.enable_historical_eras !== undefined) ? Boolean(activeB.branch_meta.enable_historical_eras) : true);
+      const curEraDisp = (d.diag && d.diag.current_era) ? Number(d.diag.current_era) : 0;
+      const specBDisp = (d.diag && d.diag.enable_speculator_banks !== undefined) ? Boolean(d.diag.enable_speculator_banks) : ((activeB.branch_meta && activeB.branch_meta.enable_speculator_banks !== undefined) ? Boolean(activeB.branch_meta.enable_speculator_banks) : true);
+      const usuryDisp = (d.diag && d.diag.usury_cap_pct !== undefined) ? Number(d.diag.usury_cap_pct) : ((activeB.branch_meta && activeB.branch_meta.usury_cap_pct !== undefined) ? Number(activeB.branch_meta.usury_cap_pct) : 36.0);
+      const crimDisp = (d.diag && d.diag.enable_criminal_record !== undefined) ? Boolean(d.diag.enable_criminal_record) : ((activeB.branch_meta && activeB.branch_meta.enable_criminal_record !== undefined) ? Boolean(activeB.branch_meta.enable_criminal_record) : true);
       const ad0Disp = (d.diag && d.diag.init_adults) || (activeB.branch_meta && activeB.branch_meta.init_adults) || 1000;
       const actBanksNow = (d.diag && d.diag.active_banks_cnt) || Object.keys(d.banks || {}).length || 2;
       const legTags = [];
@@ -2712,7 +2839,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const visTag = !visDisp ? ' • Omniscient' : '';
       const audTag = audDisp ? ' • BankAudits' : '';
       const stsTag = stsDisp ? ' • StatsBureau' : '';
-      const verTag = (survDisp && riotDisp) ? (visDisp ? 'v6.2' : 'v6.2-Omni') : (visDisp ? 'v6.1' : 'v6.0');
+      const eraTag = erasDisp ? ` • Era ${curEraDisp || 1}` : '';
+      const specTag = specBDisp ? ` • SpecBanks(${fmtNum(usuryDisp, 0)}% cap)` : '';
+      const crimTag = !crimDisp ? ' • NoCrimRec' : '';
+      const verTag = (erasDisp || specBDisp || crimDisp)
+        ? (visDisp ? 'v6.3' : 'v6.3-Omni')
+        : ((survDisp && riotDisp) ? (visDisp ? 'v6.2' : 'v6.2-Omni') : (visDisp ? 'v6.1' : 'v6.0'));
       const offAll = v60OffTags.concat((survDisp || riotDisp) ? v62OffTags : []);
       const v60BadgeStr = (legTags.length === 0 && offAll.length === 0
         ? ` • ${verTag} (${actBanksNow} Banks${ad0Disp !== 1000 ? `, ${ad0Disp}ad` : ''})`
@@ -2720,7 +2852,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
           ? ` • ${verTag}(${offAll.join(',')})`
           : ((!dynBDisp && !schDisp && !gigDisp && !orgDisp && !rdLegDisp && beaDisp && futDisp && maDisp)
             ? ' • v5.8 Realism'
-            : ` • Legacy(${legTags.concat(v60OffTags).join(',')})`))) + rdSpdTag + visTag + relTag + audTag + stsTag + rentEvTag;
+            : ` • Legacy(${legTags.concat(v60OffTags).join(',')})`))) + eraTag + specTag + crimTag + rdSpdTag + visTag + relTag + audTag + stsTag + rentEvTag;
       document.getElementById('regimeLiveBadge').textContent =
         `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}×${tpBadgeStr} • Pantry ${fmtNum(spDisp, 1)}×${feDisp ? ' • FoodExtrap(1q)' : ''}${realDemoDisp ? ' • RealPop(t=0)' : ''}${v60BadgeStr}`;
       updateForkHint(actName, selYear, activeB.summary.years);
@@ -2867,6 +2999,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const enableStatsBur = document.getElementById('statsBureauToggle').checked;
       const enableActSurv = document.getElementById('activeSurvivalToggle').checked;
       const enableFoodRiots = document.getElementById('foodRiotsToggle').checked;
+      const enableHistEras = document.getElementById('historicalErasToggle').checked;
+      const histEraMode = document.getElementById('historicalEraModeSelect').value || 'endogenous';
+      const enableSpecBanks = document.getElementById('speculatorBanksToggle').checked;
+      const usuryRaw = parseFloat(document.getElementById('usuryCapSlider').value);
+      const usuryCapVal = Number.isFinite(usuryRaw) ? Math.max(1.0, usuryRaw) : 36.0;
+      const enableCrimRec = document.getElementById('criminalRecordToggle').checked;
       const initGrainQtrs = enableV60Soc ? 0.85 : 0.0;
       const defTgt = reg === 'taylor_rule' ? 2.0 : (reg === 'gold_standard' ? 1.5 : 4.0);
       return {
@@ -2911,6 +3049,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         enable_mkt_stats_bureau: enableStatsBur,
         enable_active_survival: enableActSurv,
         enable_food_riots: enableFoodRiots,
+        enable_historical_eras: enableHistEras,
+        historical_era_mode: histEraMode,
+        enable_speculator_banks: enableSpecBanks,
+        usury_cap_pct: usuryCapVal,
+        enable_criminal_record: enableCrimRec,
       };
     }
 
@@ -3040,6 +3183,19 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       updateTaxProgUI();
       updateStaplePantryUI();
       updateRdSpeedUI();
+      const ucVal = parseFloat(document.getElementById('usuryCapSlider').value) || 36.0;
+      document.getElementById('usuryCapVal').textContent = `${Math.round(ucVal)}%`;
+      document.getElementById('historicalEraModeSelect').disabled = !document.getElementById('historicalErasToggle').checked;
+      document.getElementById('usuryCapSlider').disabled = !document.getElementById('speculatorBanksToggle').checked;
+      document.querySelectorAll('.uc-preset').forEach(btn => {
+        const pv = parseFloat(btn.dataset.uc);
+        const isOn = Math.abs(pv - ucVal) < 1e-6;
+        btn.className = 'uc-preset px-1.5 py-0.5 rounded-md border text-[11px] font-medium cursor-pointer ' + (
+          isOn
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
+            : 'border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)]'
+        );
+      });
       const activeB = BRANCHES[activeBranchIdx];
       const actName = bName(activeB, activeBranchIdx);
       updateForkHint(actName, Math.max(1, Math.floor(curQ / 4)), activeB.summary.years);
@@ -3084,8 +3240,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const stsFlag = p.enable_mkt_stats_bureau ? ' --enable-mkt-stats-bureau' : '';
       const survFlag = !p.enable_active_survival ? ' --no-enable-active-survival' : '';
       const riotFlag = !p.enable_food_riots ? ' --no-enable-food-riots' : '';
+      const erasFlag = !p.enable_historical_eras ? ' --no-enable-historical-eras' : (p.historical_era_mode !== 'endogenous' ? ` --historical-era-mode ${p.historical_era_mode}` : '');
+      const specFlag = !p.enable_speculator_banks ? ' --no-enable-speculator-banks' : (Math.abs(p.usury_cap_pct - 36.0) > 1e-6 ? ` --usury-cap-pct ${p.usury_cap_pct}` : '');
+      const crimFlag = !p.enable_criminal_record ? ' --no-enable-criminal-record' : '';
       document.getElementById('forkHint').textContent =
-        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top}${tpFlag} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}${rdFlag}${beaFlag}${maFlag}${dynBFlag}${schFlag}${gigFlag}${orgFlag}${adFlag}${livFlag}${heirFlag}${coldFlag}${socFlag}${visFlag}${survFlag}${riotFlag}${relFlag}${audFlag}${stsFlag}${rentEvFlag}`;
+        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top}${tpFlag} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}${rdFlag}${beaFlag}${maFlag}${dynBFlag}${schFlag}${gigFlag}${orgFlag}${adFlag}${livFlag}${heirFlag}${coldFlag}${socFlag}${visFlag}${survFlag}${riotFlag}${erasFlag}${specFlag}${crimFlag}${relFlag}${audFlag}${stsFlag}${rentEvFlag}`;
     }
 
     async function callLiveApi(endpoint, body) {
@@ -3131,7 +3290,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       syncMenuControlsUI();
     });
     document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
-    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'rentEvasionToggle', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'rdSpeedSlider', 'beaDeprToggle', 'goingConcernMaToggle', 'realisticVisToggle', 'dynBanksToggle', 'initBanksInput', 'smoothFiscSchoolToggle', 'gigClearingToggle', 'organicDynToggle', 'initAdultsSelect', 'v60LivestockToggle', 'v60HeirloomToggle', 'v60ColdChainToggle', 'v60SocialForageToggle', 'activeSurvivalToggle', 'foodRiotsToggle', 'v60FoodReliefToggle', 'bankAuditsToggle', 'statsBureauToggle'].forEach(id => {
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'rentEvasionToggle', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'rdSpeedSlider', 'beaDeprToggle', 'goingConcernMaToggle', 'realisticVisToggle', 'dynBanksToggle', 'initBanksInput', 'smoothFiscSchoolToggle', 'gigClearingToggle', 'organicDynToggle', 'initAdultsSelect', 'v60LivestockToggle', 'v60HeirloomToggle', 'v60ColdChainToggle', 'v60SocialForageToggle', 'activeSurvivalToggle', 'foodRiotsToggle', 'historicalErasToggle', 'historicalEraModeSelect', 'speculatorBanksToggle', 'usuryCapSlider', 'criminalRecordToggle', 'v60FoodReliefToggle', 'bankAuditsToggle', 'statsBureauToggle'].forEach(id => {
       document.getElementById(id).addEventListener('change', syncMenuControlsUI);
       document.getElementById(id).addEventListener('input', syncMenuControlsUI);
     });
@@ -3140,6 +3299,32 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (document.getElementById('dynBanksToggle').checked) {
         document.getElementById('initBanksInput').value = ad >= 2500 ? '6' : (ad >= 1800 ? '5' : '4');
       }
+      syncMenuControlsUI();
+    });
+    document.getElementById('realismV63Btn').addEventListener('click', () => {
+      document.getElementById('rdFixedToggle').checked = true;
+      document.getElementById('rdSpeedSlider').value = '1.00';
+      document.getElementById('beaDeprToggle').checked = true;
+      document.getElementById('goingConcernMaToggle').checked = true;
+      document.getElementById('dynBanksToggle').checked = true;
+      document.getElementById('smoothFiscSchoolToggle').checked = true;
+      document.getElementById('gigClearingToggle').checked = true;
+      document.getElementById('organicDynToggle').checked = true;
+      document.getElementById('v60LivestockToggle').checked = true;
+      document.getElementById('v60HeirloomToggle').checked = true;
+      document.getElementById('v60ColdChainToggle').checked = true;
+      document.getElementById('v60SocialForageToggle').checked = true;
+      document.getElementById('realisticVisToggle').checked = true;
+      document.getElementById('activeSurvivalToggle').checked = true;
+      document.getElementById('foodRiotsToggle').checked = true;
+      document.getElementById('historicalErasToggle').checked = true;
+      document.getElementById('historicalEraModeSelect').value = 'endogenous';
+      document.getElementById('speculatorBanksToggle').checked = true;
+      document.getElementById('usuryCapSlider').value = '36';
+      document.getElementById('criminalRecordToggle').checked = true;
+      document.getElementById('v60FoodReliefToggle').checked = false;
+      document.getElementById('bankAuditsToggle').checked = false;
+      document.getElementById('statsBureauToggle').checked = false;
       syncMenuControlsUI();
     });
     document.getElementById('realismV60Btn').addEventListener('click', () => {
@@ -3158,6 +3343,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('realisticVisToggle').checked = true;
       document.getElementById('activeSurvivalToggle').checked = true;
       document.getElementById('foodRiotsToggle').checked = true;
+      document.getElementById('historicalErasToggle').checked = false;
+      document.getElementById('speculatorBanksToggle').checked = false;
+      document.getElementById('criminalRecordToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
       document.getElementById('bankAuditsToggle').checked = false;
       document.getElementById('statsBureauToggle').checked = false;
@@ -3179,6 +3367,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('realisticVisToggle').checked = true;
       document.getElementById('activeSurvivalToggle').checked = false;
       document.getElementById('foodRiotsToggle').checked = false;
+      document.getElementById('historicalErasToggle').checked = false;
+      document.getElementById('speculatorBanksToggle').checked = false;
+      document.getElementById('criminalRecordToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
       document.getElementById('bankAuditsToggle').checked = false;
       document.getElementById('statsBureauToggle').checked = false;
@@ -3200,6 +3391,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('realisticVisToggle').checked = false;
       document.getElementById('activeSurvivalToggle').checked = false;
       document.getElementById('foodRiotsToggle').checked = false;
+      document.getElementById('historicalErasToggle').checked = false;
+      document.getElementById('speculatorBanksToggle').checked = false;
+      document.getElementById('criminalRecordToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
       document.getElementById('bankAuditsToggle').checked = false;
       document.getElementById('statsBureauToggle').checked = false;
@@ -3221,6 +3415,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('realisticVisToggle').checked = false;
       document.getElementById('activeSurvivalToggle').checked = false;
       document.getElementById('foodRiotsToggle').checked = false;
+      document.getElementById('historicalErasToggle').checked = false;
+      document.getElementById('speculatorBanksToggle').checked = false;
+      document.getElementById('criminalRecordToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
       document.getElementById('bankAuditsToggle').checked = false;
       document.getElementById('statsBureauToggle').checked = false;
@@ -3242,6 +3439,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('realisticVisToggle').checked = false;
       document.getElementById('activeSurvivalToggle').checked = false;
       document.getElementById('foodRiotsToggle').checked = false;
+      document.getElementById('historicalErasToggle').checked = false;
+      document.getElementById('speculatorBanksToggle').checked = false;
+      document.getElementById('criminalRecordToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
       document.getElementById('bankAuditsToggle').checked = false;
       document.getElementById('statsBureauToggle').checked = false;
@@ -3250,6 +3450,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     document.querySelectorAll('.tp-preset').forEach(btn => {
       btn.addEventListener('click', () => {
         document.getElementById('taxProgSlider').value = btn.dataset.tp;
+        syncMenuControlsUI();
+      });
+    });
+    document.querySelectorAll('.uc-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('usuryCapSlider').value = btn.dataset.uc;
         syncMenuControlsUI();
       });
     });
@@ -3356,6 +3562,20 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const initRiot = (initB && initB.branch_meta && initB.branch_meta.enable_food_riots !== undefined)
         ? Boolean(initB.branch_meta.enable_food_riots)
         : (lastDInit.enable_food_riots !== undefined ? Boolean(lastDInit.enable_food_riots) : true);
+      const initEras = (initB && initB.branch_meta && initB.branch_meta.enable_historical_eras !== undefined)
+        ? Boolean(initB.branch_meta.enable_historical_eras)
+        : (lastDInit.enable_historical_eras !== undefined ? Boolean(lastDInit.enable_historical_eras) : true);
+      const initEraMode = (initB && initB.branch_meta && initB.branch_meta.historical_era_mode)
+        || lastDInit.historical_era_mode || 'endogenous';
+      const initSpecB = (initB && initB.branch_meta && initB.branch_meta.enable_speculator_banks !== undefined)
+        ? Boolean(initB.branch_meta.enable_speculator_banks)
+        : (lastDInit.enable_speculator_banks !== undefined ? Boolean(lastDInit.enable_speculator_banks) : true);
+      const initUsury = (initB && initB.branch_meta && initB.branch_meta.usury_cap_pct !== undefined)
+        ? initB.branch_meta.usury_cap_pct
+        : (lastDInit.usury_cap_pct !== undefined ? lastDInit.usury_cap_pct : 36.0);
+      const initCrim = (initB && initB.branch_meta && initB.branch_meta.enable_criminal_record !== undefined)
+        ? Boolean(initB.branch_meta.enable_criminal_record)
+        : (lastDInit.enable_criminal_record !== undefined ? Boolean(lastDInit.enable_criminal_record) : true);
       document.getElementById('v60LivestockToggle').checked = initLiv;
       document.getElementById('v60HeirloomToggle').checked = initHeir;
       document.getElementById('v60ColdChainToggle').checked = initCold;
@@ -3367,6 +3587,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('statsBureauToggle').checked = initSts;
       document.getElementById('activeSurvivalToggle').checked = initSurv;
       document.getElementById('foodRiotsToggle').checked = initRiot;
+      document.getElementById('historicalErasToggle').checked = initEras;
+      document.getElementById('historicalEraModeSelect').value = String(initEraMode);
+      document.getElementById('speculatorBanksToggle').checked = initSpecB;
+      document.getElementById('usuryCapSlider').value = String(initUsury);
+      document.getElementById('criminalRecordToggle').checked = initCrim;
       const initDynB = (initB && initB.branch_meta && initB.branch_meta.enable_dynamic_banking !== undefined)
         ? Boolean(initB.branch_meta.enable_dynamic_banking)
         : (lastDInit.enable_dynamic_banking !== undefined ? Boolean(lastDInit.enable_dynamic_banking) : true);
@@ -3734,6 +3959,37 @@ def main() -> None:
         help="Enable v6.2 Endogenous Food Riots & Granary Storming (collective hunger tipping point, warehouse seizure, collateral damage, 3q chill; default: True on fresh runs; inherited on fork)",
     )
     parser.add_argument(
+        "--enable-historical-eras",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable v6.3 Three-Era Endogenous Historical U.S. Fiscal-Monetary Regimes (default: True on fresh runs; inherited on fork)",
+    )
+    parser.add_argument(
+        "--historical-era-mode",
+        type=str,
+        default=None,
+        choices=("endogenous", "era1_gold", "era2_bretton_woods", "era3_modern_fiat"),
+        help="v6.3 historical era mode: endogenous or locked to era1_gold / era2_bretton_woods / era3_modern_fiat",
+    )
+    parser.add_argument(
+        "--enable-speculator-banks",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable v6.3 Speculator-Chartered Permissive Banks (unsecured garnished & home-pawn survival loans, irreversible repayment tracks; default: True)",
+    )
+    parser.add_argument(
+        "--usury-cap-pct",
+        type=float,
+        default=None,
+        help="External statutory APR ceiling (%) on permissive survival loans (default: 36.0)",
+    )
+    parser.add_argument(
+        "--enable-criminal-record",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable v6.3 criminal record accumulation from illegal vice & property crime (default: True)",
+    )
+    parser.add_argument(
         "--enable-going-concern-ma",
         action=argparse.BooleanOptionalAction,
         default=None,
@@ -3906,6 +4162,11 @@ def main() -> None:
         enable_mkt_stats_bureau=args.enable_mkt_stats_bureau,
         enable_active_survival=args.enable_active_survival,
         enable_food_riots=args.enable_food_riots,
+        enable_historical_eras=args.enable_historical_eras,
+        historical_era_mode=args.historical_era_mode,
+        enable_speculator_banks=args.enable_speculator_banks,
+        usury_cap_pct=args.usury_cap_pct,
+        enable_criminal_record=args.enable_criminal_record,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)
@@ -4043,6 +4304,11 @@ def main() -> None:
                             enable_mkt_stats_bureau=req.get("enable_mkt_stats_bureau"),
                             enable_active_survival=req.get("enable_active_survival"),
                             enable_food_riots=req.get("enable_food_riots"),
+                            enable_historical_eras=req.get("enable_historical_eras"),
+                            historical_era_mode=req.get("historical_era_mode"),
+                            enable_speculator_banks=req.get("enable_speculator_banks"),
+                            usury_cap_pct=req.get("usury_cap_pct"),
+                            enable_criminal_record=req.get("enable_criminal_record"),
                         )
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
                         self._send_json(_bundle_response(b_name))
@@ -4139,6 +4405,11 @@ def main() -> None:
                                 enable_mkt_stats_bureau=req.get("enable_mkt_stats_bureau"),
                                 enable_active_survival=req.get("enable_active_survival"),
                                 enable_food_riots=req.get("enable_food_riots"),
+                                enable_historical_eras=req.get("enable_historical_eras"),
+                                historical_era_mode=req.get("historical_era_mode"),
+                                enable_speculator_banks=req.get("enable_speculator_banks"),
+                                usury_cap_pct=req.get("usury_cap_pct"),
+                                enable_criminal_record=req.get("enable_criminal_record"),
                             )
                         else:
                             fork_yr = max(1, raw_fork_yr)
@@ -4195,6 +4466,11 @@ def main() -> None:
                                 enable_mkt_stats_bureau=req.get("enable_mkt_stats_bureau"),
                                 enable_active_survival=req.get("enable_active_survival"),
                                 enable_food_riots=req.get("enable_food_riots"),
+                                enable_historical_eras=req.get("enable_historical_eras"),
+                                historical_era_mode=req.get("historical_era_mode"),
+                                enable_speculator_banks=req.get("enable_speculator_banks"),
+                                usury_cap_pct=req.get("usury_cap_pct"),
+                                enable_criminal_record=req.get("enable_criminal_record"),
                             )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
@@ -4258,6 +4534,11 @@ def main() -> None:
                             enable_mkt_stats_bureau=bool(req.get("enable_mkt_stats_bureau", False)),
                             enable_active_survival=bool(req.get("enable_active_survival", True)),
                             enable_food_riots=bool(req.get("enable_food_riots", True)),
+                            enable_historical_eras=bool(req.get("enable_historical_eras", True)),
+                            historical_era_mode=str(req.get("historical_era_mode", "endogenous")),
+                            enable_speculator_banks=bool(req.get("enable_speculator_banks", True)),
+                            usury_cap_pct=float(req.get("usury_cap_pct", 36.0)) if req.get("usury_cap_pct") is not None else 36.0,
+                            enable_criminal_record=bool(req.get("enable_criminal_record", True)),
                         )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
