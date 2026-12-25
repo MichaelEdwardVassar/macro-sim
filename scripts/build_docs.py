@@ -69,6 +69,34 @@ class ReportMeta:
 # Chronological reverse (newest flagship experiments first) for the Atlas
 REPORTS: List[ReportMeta] = [
     ReportMeta(
+        filename="exp14_active_survival_riots.html",
+        short_label="Exp 14: Active Survival & Food Riots",
+        title="Experiment 14 — Active Survival Economy & Endogenous Food Riots (v6.2: Fiat NGDPLT vs. Gold 40%)",
+        category="Active Survival & Riots (v6.2)",
+        accent="red",
+        scale="18 paired century worlds (7,200q) · 228.2M zero-sum tx · 0 crashes · 0 ghost zombies · $0.00 drift",
+        commit="46c6b89",
+        runner="scripts/run_exp14_active_survival_riots.py",
+        chapter_id="ch10-ngdp-gold-hub",
+        rules_anchor="sec-citizens-consumption",
+        finding=(
+            "6-cell paired century study on clean v6.1 baseline (Tax 35%, RRR 10%, 4 Dynamic Banks, Realistic Visibility ON, "
+            "Modern State Bureaus & Food Relief OFF, $0.00k private charity) across Fiat NGDP Level 4% (S0–S2) and Gold "
+            "Standard 40% Cover + Hoarding Runs (G0–G2), verifying 100% bit-exact v6.1 parity when v6.2 toggles are OFF: "
+            "(1) Fiat NGDPLT 4% (S0→S1→S2): Active Survival (S1) significantly slashes total famines −58% (8.0→3.3q, p=0.0339**) "
+            "via 887u same-quarter gig food (p=0.0378**) and relieves kin transfers −2,799 (p=0.0190**); Full v6.2 (S2) slashes "
+            "total famines −96% (8.0→0.3q [0/1/0], p=0.0491**), eliminates supply famines (5.3→0.0q), cuts uninsured bail-ins "
+            "−60% (−$1,774k, p=0.051*), and stays calm with only 0.7q riots [0/2/0] ($9.0k merchant loss, $14.7k damage). "
+            "(2) Gold 40% Stress Test (G0→G1→G2): Active Survival alone (G1) cuts Entitlement Famines −65% (27.3→9.7q, reaching "
+            "0.0q in 2/3 worlds [29/0/0]), cuts bank failures −34% (173.7→114.7), and lifts LE +14.7y (72.5→87.2y), Real Y/Ad "
+            "+55% ($384→$594), TFP 2.36→3.33×, and Souls +979 (2,916→3,895). Adding Food Riots (G2) erupts in 3/3 Gold worlds "
+            "(22.7q [26/5/37]), pushing Entitlement Famines down −81% (27.3→5.3q) and keeping LE at 84.2y (+11.7y vs G0), "
+            "but exposes leveraged FINANCE_BIZ grain hoarders to $559.7k direct seizure losses ([$453k/$106k/$1,120k] — 62× Fiat!, "
+            "directly sizing the upcoming Finance Speculator / JEB riot-prediction & corruption agent budget) plus $534.4k "
+            "collateral damage, 2,136 casualties, 30.3q of +150bp CapEx chills, and 189.7 bank failures—erasing G1's output & TFP gains."
+        ),
+    ),
+    ReportMeta(
         filename="exp13_visibility_modern_state.html",
         short_label="Exp 13: Visibility & Modern State",
         title="Experiment 13 — Epistemic Visibility & Modern State Bureaucracies (v6.1: Bank Audits & Stats Bureau)",
@@ -651,8 +679,8 @@ CHAPTERS: List[ChapterDef] = [
     ChapterDef(
         chapter_id="ch10-ngdp-gold-hub",
         number=10,
-        title="Experiments 4–13: NGDP, Gold, Longevity, Tax, Realism, v6.0 Food, Evasion & v6.1 Epistemic Visibility",
-        short_title="10. Exp 4–13: NGDP, v6.0 & v6.1",
+        title="Experiments 4–14: NGDP, Gold, Longevity, Tax, Realism, v6.0 Food, Evasion, v6.1 Visibility & v6.2 Riots",
+        short_title="10. Exp 4–14: NGDP, v6.0–v6.2",
         start_step=1187,
         end_step=999999,
         summary=(
@@ -672,11 +700,12 @@ CHAPTERS: List[ChapterDef] = [
             "endogenous tenant-landlord Rent Tax Evasion (enable_rent_tax_evasion), v6.1 Epistemic Visibility "
             "(4q lagged/noisy bank solvency disclosures + live stress signals + HTM dealer solvency + zero-lag local "
             "K=4 sampling) & optional paid Modern State Bank Audits (GOV_AUDIT + Early PCA) and Stats Bureau "
-            "(GOV_STATS), and the interactive 68-term glossary; running Exp 4–13 (298 century worlds); and publishing "
-            "this 19-report GitHub Pages Hub."
+            "(GOV_STATS), v6.2 Active Survival Economy & Endogenous Food Riots + speculator_riot_policy_fn hook, "
+            "and the interactive 70-term glossary; running Exp 4–14 (316 century worlds); and publishing "
+            "this 20-report GitHub Pages Hub."
         ),
-        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9", "ece0b50", "45d2176", "b7d1522", "58038a5", "a58d336", "170b411"],
-        reports=["exp13_visibility_modern_state.html", "exp12_rent_evasion_flat_tax.html", "exp11_v60_famine_resilience.html", "exp10_rd_futures_century.html", "exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
+        commits=["9e8b03b", "d5cc5e0", "a1cfa12", "482c4ed", "992fd1a", "164f2a6", "f2d458f", "4f01c44", "01568c9", "ece0b50", "45d2176", "b7d1522", "58038a5", "a58d336", "170b411", "46c6b89"],
+        reports=["exp14_active_survival_riots.html", "exp13_visibility_modern_state.html", "exp12_rent_evasion_flat_tax.html", "exp11_v60_famine_resilience.html", "exp10_rd_futures_century.html", "exp9_structural_realism_s2.html", "exp8_structural_realism_s1.html", "exp7_tax_progressivity.html", "ngdp_vs_le_trajectories.html", "exp6_longevity_century.html", "exp5_gold_standard.html", "exp4_ngdp_century.html"],
         rules_anchors=[("Unified Monetary Regimes & Gold Standard", "sec-monetary-regimes"), ("Dynamic Multi-Banking, Visibility & Bank Audits", "sec-banks-ior-fdic"), ("Firms, v6.0 Agro-Ecosystem & Deep Futures", "sec-firms-production"), ("Illness Aging & Bio Fertility", "sec-citizens-demographics"), ("Labor, Local Sampling & Stats Bureau", "sec-citizens-labor"), ("Tax Progressivity & Rent Evasion", "sec-citizens-consumption")],
     ),
 ]
@@ -726,6 +755,8 @@ def get_tracked_files() -> set[str]:
             "build_exp12_html.py",
             "run_visibility_audits_experiment.py",
             "build_exp13_html.py",
+            "scripts/run_exp14_active_survival_riots.py",
+            "build_exp14_html.py",
             "build_dataset_v51.py",
             "eval_v51_benchmarks.py",
             "eval_v51_rollout_80q.py",
@@ -752,6 +783,8 @@ def get_tracked_files() -> set[str]:
             "results/exp12_rent_evasion_flat_tax.html",
             "results/exp13_visibility_modern_state.json",
             "results/exp13_visibility_modern_state.html",
+            "results/exp14_active_survival_riots.json",
+            "results/exp14_active_survival_riots.html",
         }
 
 
@@ -783,12 +816,16 @@ def _read_head_or_disk(relpath: str) -> Optional[str]:
 
 def find_line(relpath: str, pattern: str) -> Optional[int]:
     txt = _read_head_or_disk(relpath)
-    if not txt:
-        return None
     rx = re.compile(pattern)
-    for idx, line in enumerate(txt.splitlines(), 1):
-        if rx.search(line):
-            return idx
+    if txt:
+        for idx, line in enumerate(txt.splitlines(), 1):
+            if rx.search(line):
+                return idx
+    p = REPO_ROOT / relpath
+    if p.exists():
+        for idx, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if rx.search(line):
+                return idx
     return None
 
 
@@ -1207,7 +1244,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     items_html.append(
         '<button type="button" class="nav-link nav-gloss" '
         'onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" '
-        'title="Open interactive 68-term economics glossary">Glossary</button>'
+        'title="Open interactive 70-term economics glossary">Glossary</button>'
     )
     items_html.append(
         f'<a class="nav-link nav-gh" href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>'
@@ -1217,7 +1254,7 @@ def build_topnav(active: str, prefix: str = "") -> str:
     <a class="brand" href="{prefix}index.html">
       <span class="brand-dot"></span>
       <span class="brand-name">Macro-Sim</span>
-      <span class="brand-tag">AB-SFC v6.1</span>
+      <span class="brand-tag">AB-SFC v6.2</span>
     </a>
     <nav class="site-nav" aria-label="Main navigation">
       {''.join(items_html)}
@@ -1269,7 +1306,7 @@ def build_report_injected_nav(current_filename: str) -> str:
     <a href="../guide.html">Guide</a>
     <a href="../rules.html">Decision Rules</a>
     <a href="../conversation.html">Conversation</a>
-    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 68-term economics glossary">Glossary</button>
+    <button type="button" class="ms-gloss-btn" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" title="Open interactive 70-term economics glossary">Glossary</button>
     <a href="{GITHUB_REPO}" target="_blank" rel="noopener noreferrer">GitHub Repo ↗</a>
   </div>
   <div class="ms-right">
@@ -1311,7 +1348,7 @@ def page_shell(
 {body_html}
 <footer class="site-footer">
   <div class="footer-inner">
-    <div><strong>Macro-Sim (AB-SFC v6.1)</strong> · Integer-cent zero-sum Stock-Flow Consistent closed macroeconomy</div>
+    <div><strong>Macro-Sim (AB-SFC v6.2)</strong> · Integer-cent zero-sum Stock-Flow Consistent closed macroeconomy</div>
     <div class="footer-links">
       <a href="index.html">Hub</a>
       <a href="guide.html">Guide</a>
@@ -2077,7 +2114,7 @@ GLOSSARY_CSS = """/* Macro-Sim Interactive Multi-Tab Abbreviation Glossary (Scop
 
 
 def build_glossary_terms() -> List[Dict[str, Any]]:
-    """Builds the curated 68-term glossary with dynamically resolved HEAD GitHub source line anchors."""
+    """Builds the curated 70-term glossary with dynamically resolved HEAD GitHub source line anchors."""
     report_labels = {r.filename: r.short_label for r in REPORTS}
     chapter_labels = {c.chapter_id: f"Ch. {c.number}: {c.short_title}" for c in CHAPTERS}
 
@@ -3927,6 +3964,61 @@ def build_glossary_terms() -> List[Dict[str, Any]]:
             "chapters": [ch("ch10-ngdp-gold-hub")],
             "related": ["Perceived CAR", "Bank Audits", "Targeted Food Relief", "TFP", "SFC", "TSA"],
         },
+        {
+            "id": "Active Survival",
+            "abbr": "Active Survival",
+            "matches": ["Active Survival", "enable_active_survival", "Work-for-Food", "gig_food_bought_u", "wff_food_u", "wff_helpers_cnt", "wff_cash_k", "crime_food_stolen_u"],
+            "ci": False,
+            "full": "Active Survival Economy — Same-Quarter Gig Food, Work-for-Food Barter & Edible Pilfering (v6.2)",
+            "category": "Food & Famine",
+            "short": "Default-ON organic survival behavior (enable_active_survival=True): lets hungry adults spend same-quarter gig earnings immediately on food before mortality, widens desperate gig participation down to health >= 0.30, enables direct household work-for-food domestic barter, and makes survival food theft edible (85% calories / 15% spoilage).",
+            "plain": "Grouped under Organic Survival & Civil Unrest (Default: On — NOT a Modern State program). Real unemployed people do not wait passively to starve while holding cash earned from odd jobs that same quarter, nor do they destroy 100% of the food they steal. Active Survival adds three first-principles survival channels before mortality runs: (1) immediate same-quarter spending of gig earnings on calories with wider desperate participation (health >= 0.30), (2) informal household work-for-food domestic chores settled via spare staple pantry barter or modest cash-for-food transfers, and (3) edible survival food pilfering from farms and grain warehouses (85% eaten, 15% lost to spoilage).",
+            "intuition": "Before mobs ever storm granaries, desperate families exhaust every non-violent margin: hustling odd jobs, converting fresh gig cash straight into bread, trading domestic chores for spare pantry staples, and quietly pilfering calories from fields or granaries.",
+            "model_rule": "Active when enable_active_survival=True (default True; 100% bit-exact v6.1 parity when False). In Step 7: (A) desperate/unemployed adults down to health >= 0.30 enter hh_service_providers, and right after _clear_gig_market() hungry citizens (< 0.85 nutrition) with liquid deposits immediately call buy_food() before mortality; (B) non-retired adults (< 0.82 nutrition, deposit < 1.0x wage, health >= 0.30) match with well-fed households (>= 0.90 nutrition) holding spare staple pantry (> 0.75x sub) or surplus cash (> max(2.2x wage, min_prec_floor)), capped at 2 helpers/employer with diminishing marginal utility (+0.25x units domestic service credit, exact $0.00 SFC); (C) still-hungry low-wealth adults may pilfer 1.0%-3.5% (capped at 1.5x fam_eq) from FOOD farms or FINANCE_BIZ grain stocks (85% eaten/pantry, 15% spoiled).",
+            "formula": "formal jobs → cash gigs → same-qtr gig food → foraging & kin → work-for-food → edible pilfering → food riots → mortality",
+            "identifiers": ["enable_active_survival", "--enable-active-survival", "gig_food_bought_u", "wff_food_u", "wff_helpers_cnt", "wff_cash_k", "crime_food_stolen_u", "activeSurvivalToggle"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "Active Survival Economy & Informal Food Buffers",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"if self\.enable_active_survival:", "Step 7: Active Survival Economy (Gig-Food, Work-for-Food & Edible Pilfering)"),
+                src("explorer_v53.py", r"activeSurvivalToggle", "Explorer Active Survival Toggle"),
+            ],
+            "findings": [
+                "All three channels settle strictly off-the-books with exact $0.00 SFC drift and exact physical food conservation across farms, merchant granaries, and household pantries.",
+                "Experiment 14 (18 paired century worlds, v6.2): Under Fiat NGDPLT 4% (S1 vs S0), Active Survival alone significantly cuts total famines −58% (8.0→3.3q, p=0.0339**) via 887u same-quarter gig food (p=0.0378**) while relieving kin transfers −2,799 (p=0.0190**). Under Gold 40% (G1 vs G0), Active Survival alone cuts Entitlement Famines −65% (27.3→9.7q, hitting 0.0q in 2/3 worlds), lifts Year-100 LE +14.7y (72.5→87.2y), Real Output/Ad +55% ($384→$594), and Souls +979.",
+            ],
+            "reports": [rep("exp14_active_survival_riots.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Food Riots", "Gig Clearing", "Wild Foraging", "Entitlement Famine", "Targeted Food Relief", "SFC"],
+        },
+        {
+            "id": "Food Riots",
+            "abbr": "Food Riots",
+            "matches": ["Food Riots", "Granary Storming", "enable_food_riots", "riot_triggered", "riot_risk_prob", "riot_mob_cnt", "riot_merch_seized_u", "riot_farm_seized_u", "riot_merch_loss_k", "riot_damage_k", "riot_casualties", "riot_chill_qtrs", "last_riot_obs"],
+            "ci": False,
+            "full": "Endogenous Food Riots, Granary Storming & Non-Omniscient Riot-Risk Observation (v6.2)",
+            "category": "Food & Famine",
+            "short": "Default-ON collective civil unrest mechanism (enable_food_riots=True): when hungry non-retired adult share crosses the policing suppression threshold—amplified by visible merchant/farm food hoards and unrest momentum—mobs storm FINANCE_BIZ grain warehouses then FOOD farms (85% eaten, 15% spilled), inflict collateral physical damage & police/mob clashes, and trigger a 3-quarter CapEx/loan chill (+150 bp).",
+            "plain": "Grouped under Organic Survival & Civil Unrest (Default: On). When an entitlement depression leaves a large share of working-age adults hungry while commercial grain warehouses sit visibly full, policing can no longer keep order. A collective tipping-point hazard fires endogenous food riots BEFORE mortality runs: mobs seize stored merchant grain first (exposing leveraged grain speculators to real insolvency risk!) and surplus farm food second, cause collateral damage to infrastructure, firms, and affluent homes, clash with police, and chill corporate investment and lending for 3 quarters.",
+            "intuition": "Hoarding grain while the town starves carries genuine tail risk—not through arbitrary government confiscation, but through angry crowds breaking open the warehouse doors.",
+            "model_rule": "Active when enable_food_riots=True (default True; 100% bit-exact v6.1 parity when False). Before mortality, computes hungry_share among non-retired adults (health >= 0.30, nutrition < 0.80, deposit < 0.75x wage), police_per_100, and hoard_ratio = (merch_grain + farm_food) / town_sub_food_u. Above suppress_thr = 0.055 + 0.032*police_per_100, riot_pressure = excess_hunger*(1 + 0.65*min(2.5, hoard_ratio)) + 0.25*momentum yields riot_prob = 1 - exp(-7.5 * riot_pressure^1.35). Records strictly non-omniscient last_riot_obs and invokes optional speculator_riot_policy_fn prior to dice roll. On trigger: mob storms FINANCE_BIZ warehouses then FOOD farms (85% calories up to 0.95 nutrition / excess staple, 15% spilled), damages public_infra/firms/affluent stocks, injures rioters & police, sets riot_chill_qtrs = 3 (+150 bp corporate loan spread & 0.78x CapEx dampening), and increments momentum (decays x0.65 in calm quarters). Exact $0.00 SFC.",
+            "formula": "suppress_thr = 0.055 + 0.032·police/100   |   P(riot) = 1 − exp(−7.5·pressure^1.35)   |   Chill = 3q (+150 bp)",
+            "identifiers": ["enable_food_riots", "--enable-food-riots", "riot_triggered", "riot_risk_prob", "riot_mob_cnt", "riot_merch_seized_u", "riot_merch_loss_k", "riot_damage_k", "riot_casualties", "riot_chill_qtrs", "speculator_riot_policy_fn", "foodRiotsToggle"],
+            "rules_anchor": "sec-citizens-consumption",
+            "rules_label": "Endogenous Food Riots & Granary Storming",
+            "sources": [
+                src("clean_sfc_v5_3.py", r"if self\.enable_food_riots:", "Step 7: Endogenous Food Riots & Granary Storming"),
+                src("clean_sfc_v5_3.py", r"def _apply_voluntary_grain_dole", "Speculator Pre-Riot Voluntary Grain Dole Hook"),
+                src("explorer_v53.py", r"foodRiotsToggle", "Explorer Food Riots Toggle"),
+            ],
+            "findings": [
+                "Exposes leveraged FINANCE_BIZ grain hoarders to real warehouse seizure risk while keeping all existing loans/futures liabilities on the balance sheet ($0.00 SFC).",
+                "Experiment 14 (18 paired century worlds, v6.2): Under Fiat NGDPLT 4% (S2), riots stay rare (0.7q [0/2/0], $9.0k merchant loss) while total famines plunge −96% (8.0→0.3q, p=0.0491**). Under Gold 40% (G2), riots erupt in 3/3 worlds (22.7q [26/5/37]), driving Entitlement Famines down −81% (27.3→5.3q) but inflicting $559.7k direct speculator seizure losses ([$453k/$106k/$1,120k] — 62× Fiat, sizing the JEB agent budget), $534.4k collateral damage, 2,136 casualties, 30.3q of +150bp chills, and 189.7 bank failures.",
+            ],
+            "reports": [rep("exp14_active_survival_riots.html"), rep("macro_explorer_v53.html")],
+            "chapters": [ch("ch10-ngdp-gold-hub")],
+            "related": ["Active Survival", "Entitlement Famine", "Deep Grain Futures", "Golden Fetters", "SFC"],
+        },
     ]
 
 
@@ -4907,9 +4999,12 @@ def build_rules_page() -> None:
                 ("clean_sfc_v5_3.py", r"def _buy_whole_resale_listing", "_buy_whole_resale_listing()"),
                 ("clean_sfc_v5_0.py", r"def _household_default_aversion", "_household_default_aversion()"),
                 ("clean_sfc_v5_0.py", r"def _household_portfolio_shares", "_household_portfolio_shares()"),
+                ("clean_sfc_v5_3.py", r"if self\.enable_active_survival:", "Active Survival Economy (v6.2)"),
+                ("clean_sfc_v5_3.py", r"if self\.enable_food_riots:", "Endogenous Food Riots (v6.2)"),
+                ("clean_sfc_v5_3.py", r"def _apply_voluntary_grain_dole", "Speculator Riot Hook (v6.2)"),
             ],
-            [("Ch. 2: Whole-Home & Luxury", "ch02-repo-upgrades"), ("Ch. 7: Default Aversion & HH Services", "ch07-fiscal-ubi-optionc"), ("Ch. 10: Exp 7 & Exp 12 Tax/Evasion", "ch10-ngdp-gold-hub")],
-            ["exp12_rent_evasion_flat_tax.html", "exp7_tax_progressivity.html", "macro_explorer_v53.html", "fiscal_v55_explorer.html"],
+            [("Ch. 2: Whole-Home & Luxury", "ch02-repo-upgrades"), ("Ch. 7: Default Aversion & HH Services", "ch07-fiscal-ubi-optionc"), ("Ch. 10: Exp 7, 12 & 14 Tax, Evasion & Riots", "ch10-ngdp-gold-hub")],
+            ["exp14_active_survival_riots.html", "exp12_rent_evasion_flat_tax.html", "exp7_tax_progressivity.html", "macro_explorer_v53.html", "fiscal_v55_explorer.html"],
         ),
         (
             "### C. Illness-Driven Exponential Aging Mortality",
@@ -5097,6 +5192,8 @@ def build_rules_page() -> None:
         ("Revenue-Pivoted Tax Progressivity", "Rotates 4 tax brackets around r_pivot=0.250 (-0.5 Regr → 0.0 Flat → 1.0 Bit-Exact Std → 2.5 Ultra) with Q1/Q5 effective rate & specialist work-hours telemetry", "clean_sfc_v5_0.py", r"def progressive_tax"),
         ("Endogenous Rent Tax Evasion", "Optional enable_rent_tax_evasion (default OFF): landlords compare exact marginal bracket rate against 2.5× random audits + 6% collusion cost, splitting savings via cash-under-the-table rent discounts ($0.00 SFC)", "clean_sfc_v5_3.py", r"if self\.enable_rent_tax_evasion:"),
         ("Step 7 · Housing, CES & Pantries", "Order-book whole-home resales, rent-vs.-buy, Stone–Geary CES, 50/50 pantries & grain merchants", "clean_sfc_v5_3.py", r"# 7\. Order-Book Housing"),
+        ("Active Survival Economy (v6.2)", "Default-ON off-the-books pre-mortality survival margins: health>=0.30 desperate gigs + same-quarter gig-to-food spend, household work-for-food barter, and 85% edible survival pilfering ($0.00 SFC)", "clean_sfc_v5_3.py", r"if self\.enable_active_survival:"),
+        ("Endogenous Food Riots & Speculator Hook (v6.2)", "Default-ON collective hunger tipping-point hazard vs. policing + visible hoards: storms FINANCE_BIZ granaries then farms, collateral damage, casualties, 3q +150bp CapEx chill, non-omniscient last_riot_obs & speculator_riot_policy_fn", "clean_sfc_v5_3.py", r"if self\.enable_food_riots:"),
         ("Step 7.5 · Vice Markets", "Adult-only Walrasian intoxicants & hazardous services (2× legal vs. 5× illegal), vice_habit", "clean_sfc_v5_3.py", r"def _clear_vice_markets"),
         ("Step 8 · Portfolio & Bond Auctions", "Net-worth default aversion, primary sovereign T-bill auctions, secondary corporate bond market", "clean_sfc_v5_3.py", r"# Smooth Household Financial Portfolio"),
         ("Step 8.5 · Monetary Policy OMOs", "Zero-sum SFC Open-Market Purchases/Sales (ZLB QE & Friedman Base Growth rule)", "clean_sfc_v5_3.py", r"# Automatic Monetary Policy Open-Market"),
@@ -5232,21 +5329,23 @@ def build_guide_page() -> None:
     <div style="font-size:12px;color:var(--muted);line-height:1.5;">
       Looking for the economic equations?<br/>
       <a href="rules.html">→ Hyperlinked Decision Rules</a><br/>
-      <a href="index.html#experiments">→ 19 Interactive Reports</a>
+      <a href="index.html#experiments">→ 20 Interactive Reports</a>
     </div>
   </aside>
 
   <main class="doc-main">
     <div class="doc-section">
       <h1>Macro-Sim Hyperlinked Instruction System</h1>
-      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v6.1)</strong> locally, explore
+      <p>Everything you need to install <strong>Macro-Sim (AB-SFC v6.2)</strong> locally, explore
       counterfactual policy worlds interactively in your browser, configure all 6 Monetary Policy
       Regimes (including the first-principles Gold Standard), calibrated Non-Rival R&amp;D Speed
       (<code>rd_speed_mult</code> = <code>1.0×</code> default), permanent Built-In Deep Grain Futures,
       the complete <strong>v6.0 Natural Food-Resilience Agro-Ecosystem</strong> (0.85q Initial Warehouses,
       Livestock Buffer, Heirloom Gardens, Cold-Chain Spoilage, ρ=0.82 Shocks, Seasonal Food-for-Work, Wild
       Foraging &amp; Extended-Family Kin Sharing), <strong>v6.1 Epistemic Visibility</strong> (4q lagged/noisy
-      bank disclosures + live stress signals + zero-lag local <code>K=4</code> sampling) and optional
+      bank disclosures + live stress signals + zero-lag local <code>K=4</code> sampling), <strong>v6.2 Organic
+      Survival &amp; Civil Unrest</strong> (<strong>Active Survival</strong> &amp; endogenous <strong>Food
+      Riots</strong> + <code>speculator_riot_policy_fn</code>), optional
       <strong>Modern State Features (Default: Off)</strong> (Targeted Food Relief, Bank Audits
       <code>GOV_AUDIT</code> &amp; Stats Bureau <code>GOV_STATS</code>), endogenous <strong>Rent Tax
       Evasion</strong>, v5.8/v5.9 Structural Realism toggles, and Fiscal/Vice dials, audit exact double-entry
@@ -5255,7 +5354,8 @@ def build_guide_page() -> None:
         <a class="pill src" href="{src_explorer[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_explorer[0]}</a>
         <a class="pill src" href="{src_manual[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_manual[0]}</a>
         <a class="pill src" href="{src_stress[1]}" target="_blank" rel="noopener noreferrer">⌥ {src_stress[0]}</a>
-        <a class="pill exp" href="reports/exp13_visibility_modern_state.html">📊 New: Exp 13 Visibility &amp; Modern State</a>
+        <a class="pill exp" href="reports/exp14_active_survival_riots.html">📊 New: Exp 14 Active Survival &amp; Food Riots</a>
+        <a class="pill exp" href="reports/exp13_visibility_modern_state.html">📊 Exp 13 Visibility &amp; Modern State</a>
         <a class="pill exp" href="reports/exp12_rent_evasion_flat_tax.html">📊 Exp 12 Rent Tax Evasion</a>
         <a class="pill exp" href="reports/exp11_v60_famine_resilience.html">📊 Exp 11 v6.0 Food Resilience</a>
         <a class="pill exp" href="reports/exp10_rd_futures_century.html">📊 Exp 10 R&amp;D &amp; Deep Futures</a>
@@ -5349,7 +5449,7 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
       <ul>
         <li><strong>Step Quarters Forward (<code>POST /api/step</code>):</strong> Extend the active branch by any number of quarters while optionally updating policy parameters mid-run.</li>
         <li><strong>Branch Counterfactual Worlds from Any Year (<code>POST /api/branch</code>):</strong> Pick any saved parent branch and fork year (e.g., Year 10), change taxes, <strong>continuous Tax Progressivity (<code>-0.50–2.50</code> slider + 7 presets + live <code>B1/B2/B3/B4</code> preview)</strong>, RRR, <strong>continuous Spending Coupling (<code>0.00–3.00</code> slider + 6 quick presets)</strong>, sovereign mode, vice legality, IOR sterilization, or Monetary Policy Regime, and overlay both worlds on every chart from the exact same pre-fork micro-state.</li>
-        <li><strong>Interactive 65-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Rent Tax Evasion</code>, <code>Livestock Buffer</code>, <code>Heirloom Gardens</code>, <code>Cold-Chain Spoilage</code>, <code>Wild Foraging</code>, <code>Targeted Food Relief</code>, <code>Deep Grain Futures</code>, <code>Dynamic Banking</code>, <code>Gig Clearing</code>, <code>Skill Scarring</code>, <code>Biological Fertility</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
+        <li><strong>Interactive 70-Term Abbreviation Glossary:</strong> Hover any underlined economic abbreviation (such as <code>SFC</code>, <code>NGDPLT</code>, <code>IOR</code>, <code>RRR</code>, <code>CAR</code>, <code>MedTFP</code>, <code>Active Survival</code>, <code>Food Riots</code>, <code>Perceived CAR</code>, <code>Bank Audits</code>, <code>Stats Bureau</code>, <code>Rent Tax Evasion</code>, <code>Livestock Buffer</code>, <code>Heirloom Gardens</code>, <code>Cold-Chain Spoilage</code>, <code>Wild Foraging</code>, <code>Targeted Food Relief</code>, <code>Deep Grain Futures</code>, <code>Dynamic Banking</code>, <code>Gig Clearing</code>, <code>Skill Scarring</code>, <code>Biological Fertility</code>, <code>BEA Depreciation</code>, <code>Going-Concern M&amp;A</code>, <code>Option C</code>, <code>Spending Coupling</code>, <code>Tax Progressivity</code>, <code>Essentials Index</code>, or <code>Staple Pantry</code>) for an instant tooltip, or click it (or the top-bar <strong>Glossary</strong> button) to open the 4-tab drawer with plain-English intuition, exact simulator formulas &amp; source links, empirical findings, and a searchable A–Z directory.</li>
         <li><strong>Reset &amp; Seed New Worlds (<code>POST /api/reset</code>):</strong> Clear branches and bootstrap a brand-new world seed with your chosen initial policy menu (including the optional <strong>Realistic Age Pyramid (t=0)</strong> toggle, default OFF).</li>
         <li><strong>Inspect Deep Macro &amp; Micro Panels:</strong>
           <ul>
@@ -5556,6 +5656,18 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
               <td><a href="rules.html#sec-citizens-labor">Rules</a> · <a href="reports/exp13_visibility_modern_state.html">Exp 13 (E3 &amp; E4)</a></td>
             </tr>
             <tr>
+              <td><strong>v6.2 Active Survival Economy</strong></td>
+              <td><code>--enable-active-survival</code><br/><em>(default: True / On under Organic Survival &amp; Civil Unrest; <code>--no-enable-active-survival</code> = exact v6.1 parity)</em></td>
+              <td>Adds three off-the-books pre-mortality survival margins at exact <code>$0.00</code> SFC: (1) desperate gig entry down to <code>health &gt;= 0.30</code> + immediate same-quarter gig-to-food buying, (2) household work-for-food domestic barter (spare staple pantry or cash-for-chores, max 2 helpers/employer), and (3) <code>85%</code> edible survival food pilfering from farms/granaries. Significantly cuts Fiat famines <strong><code>−58%</code> (<code>p=0.0339**</code>)</strong> and Gold-40% Entitlement Famines <code>−65%</code> (<code>0.0q</code> in 2/3 worlds, <code>+14.7y</code> LE).</td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="reports/exp14_active_survival_riots.html">Exp 14 (S1 &amp; G1)</a></td>
+            </tr>
+            <tr>
+              <td><strong>v6.2 Endogenous Food Riots &amp; Speculator Hook</strong></td>
+              <td><code>--enable-food-riots</code><br/><em>(default: True / On under Organic Survival &amp; Civil Unrest; <code>--no-enable-food-riots</code> = exact v6.1 parity)</em></td>
+              <td>Collective hunger tipping-point hazard vs. policing (<code>0.055 + 0.032·police/100</code>) amplified by visible hoards &amp; momentum; exposes non-omniscient <code>last_riot_obs</code> and <code>speculator_riot_policy_fn</code> prior to dice roll. Mobs storm leveraged <code>FINANCE_BIZ</code> granaries then farms (<code>85%</code> eaten / <code>15%</code> spilled), cause collateral damage &amp; casualties, and trigger a 3q <code>+150 bp</code> CapEx/lending chill. Rare in Fiat (<code>0.7q</code>, <code>$9k</code> loss), severe in Gold 40% (<code>22.7q</code>, <code>$559.7k</code> speculator loss, <code>$534.4k</code> damage).</td>
+              <td><a href="rules.html#sec-citizens-consumption">Rules</a> · <a href="reports/exp14_active_survival_riots.html">Exp 14 (S2 &amp; G2)</a></td>
+            </tr>
+            <tr>
               <td><strong>Manual Policy &amp; Schedules</strong></td>
               <td><code>--tax-top 35 --reserve-req 10 --gov-spend 1.0</code><br/><code>--schedule "21:fed=14.0,tax_top=24,rrr=20,gov=0.55"</code></td>
               <td>Pin top tax bracket (~10%/23%/35% Tax/GDP at 15/35/55), statutory RRR (<code>0%–100%</code> narrow banking), government scale, or schedule mid-run regime shifts. Use <code>--interactive</code> in <code>manual_policy_sim_v53.py</code> for a live quarter-by-quarter REPL.</td>
@@ -5568,13 +5680,16 @@ python explorer_v53.py --delete-branch volcker_y10</code></pre>
 
     <section class="doc-section" id="batch-experiments">
       <h2>5. Running &amp; Extending Batch Experiments</h2>
-      <p>Every experiment in our <a href="index.html#experiments">19-Report Atlas</a> has a standalone
-      multiprocessing Python runner in the repo root. Pass <code>--smoke</code> on Experiments 1–7 for a
+      <p>Every experiment in our <a href="index.html#experiments">20-Report Atlas</a> has a standalone
+      multiprocessing Python runner. Pass <code>--smoke</code> on Experiments 1–7 for a
       fast sanity test before launching a full multi-core run:</p>
 
       <div class="code-box">
         <button class="copy-btn">Copy</button>
-<pre><code># Experiment 13: 21-world 100-year v6.1 Epistemic Visibility &amp; Modern State Bureaucracies (Bank Audits &amp; Stats Bureau)
+<pre><code># Experiment 14: 18-world 100-year v6.2 Active Survival Economy &amp; Endogenous Food Riots (Fiat NGDPLT 4% vs. Gold 40%)
+python scripts/run_exp14_active_survival_riots.py --workers 6 --out-json results/exp14_active_survival_riots.json
+
+# Experiment 13: 21-world 100-year v6.1 Epistemic Visibility &amp; Modern State Bureaucracies (Bank Audits &amp; Stats Bureau)
 python run_visibility_audits_experiment.py --workers 12 --out-json results/exp13_visibility_modern_state.json
 
 # Experiment 12: 27-world 100-year Landlord Rent Tax Evasion vs. Source-Withheld Flat Tax (Clean v6.0)
@@ -5714,11 +5829,11 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <span class="badge ok">Exact $0.00 SFC Drift</span>
       <span class="badge cyan">10 Exact Bilateral Pairs</span>
       <span class="badge purple">Unified 6-Regime Monetary Menu</span>
-      <span class="badge amber">19 Interactive Browser Reports</span>
-      <span class="badge cyan">68-Term Interactive Glossary</span>
-      <span class="badge">Zero Crashes · &gt;4.9B Verified Tx</span>
+      <span class="badge amber">20 Interactive Browser Reports</span>
+      <span class="badge cyan">70-Term Interactive Glossary</span>
+      <span class="badge">Zero Crashes · &gt;5.1B Verified Tx</span>
     </div>
-    <h1>Macro-Sim (AB-SFC v6.1)</h1>
+    <h1>Macro-Sim (AB-SFC v6.2)</h1>
     <p class="lead">
       A penny-exact, bottom-up <strong>Agent-Based Stock-Flow Consistent (AB-SFC)</strong> closed
       macroeconomy—scalable 1,000–3,000+ overlapping-generations citizens, 9 physical-capacity production
@@ -5731,7 +5846,10 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <code>ρ=0.82</code> correlated shocks, seasonal Food-for-Work, <strong>Wild Foraging</strong>, and
       extended-family <code>parent_id</code> kin sharing—with omniscient private charity removed),
       <strong>v6.1 Epistemic Visibility</strong> (4q lagged/noisy <strong>Perceived CAR</strong> + live stress
-      signals + zero-lag local <code>K=4</code> sampling) and optional paid <strong>Modern State Features
+      signals + zero-lag local <code>K=4</code> sampling), <strong>v6.2 Organic Survival &amp; Civil Unrest</strong>
+      (<strong>Active Survival</strong> — same-quarter gig food, household Work-for-Food barter, edible pilfering —
+      and endogenous <strong>Food Riots</strong> &amp; granary storming with non-omniscient
+      <code>speculator_riot_policy_fn</code> hook), optional paid <strong>Modern State Features
       (Default: Off)</strong> (<strong>Targeted Food Relief</strong>, <strong>Bank Audits</strong>
       <code>GOV_AUDIT</code> + Early PCA, and <strong>Stats Bureau</strong> <code>GOV_STATS</code>), going-concern
       distressed M&amp;A + multi-buyer auctions, Dynamic Banking (<code>Bank1..BankN</code>), Smooth Schooling
@@ -5743,7 +5861,8 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       an instant tooltip &amp; 4-tab deep dive.
     </p>
     <div class="cta-row">
-      <a class="btn primary" href="reports/exp13_visibility_modern_state.html">New: Exp 13 Visibility &amp; Modern State →</a>
+      <a class="btn primary" href="reports/exp14_active_survival_riots.html">New: Exp 14 Active Survival &amp; Food Riots →</a>
+      <a class="btn" href="reports/exp13_visibility_modern_state.html">Exp 13 Visibility &amp; Modern State</a>
       <a class="btn" href="reports/exp12_rent_evasion_flat_tax.html">Exp 12 Rent Tax Evasion</a>
       <a class="btn" href="reports/exp11_v60_famine_resilience.html">Exp 11 v6.0 Food Resilience</a>
       <a class="btn" href="reports/exp10_rd_futures_century.html">Exp 10 R&amp;D &amp; Deep Futures</a>
@@ -5752,7 +5871,7 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
       <a class="btn" href="reports/exp7_tax_progressivity.html">Exp 7 Tax Progressivity</a>
       <a class="btn" href="reports/ngdp_vs_le_trajectories.html">NGDP vs. LE Trajectories (35 Models)</a>
       <a class="btn" href="guide.html">Instruction Guide</a>
-      <a class="btn" href="#experiments">Browse 19 Reports ↓</a>
+      <a class="btn" href="#experiments">Browse 20 Reports ↓</a>
       <a class="btn" href="rules.html">Decision Rules</a>
       <a class="btn" href="conversation.html">Conversation ({chapter_count} Ch.)</a>
     </div>
@@ -5776,9 +5895,9 @@ def build_index_page(turn_count: int, chapter_count: int) -> None:
     </div>
     <div class="card">
       <span class="badge ok" style="align-self:flex-start;">Empirical Atlas</span>
-      <h3>19 Interactive Explorers</h3>
+      <h3>20 Interactive Explorers</h3>
       <p>Explore 40-to-100-year controlled macro experiments directly in your browser—including
-      Epistemic Visibility &amp; Modern State Bureaucracies (Exp 13), Rent Tax Evasion vs. Source-Withheld Flat Tax (Exp 12), v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (Exp 11), R&amp;D Power &amp; Deep Uncapped Grain Futures (Exp 10), Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
+      Active Survival Economy &amp; Endogenous Food Riots (Exp 14), Epistemic Visibility &amp; Modern State Bureaucracies (Exp 13), Rent Tax Evasion vs. Source-Withheld Flat Tax (Exp 12), v6.0 Food Resilience Ecosystem &amp; Calibrated R&amp;D (Exp 11), R&amp;D Power &amp; Deep Uncapped Grain Futures (Exp 10), Stage 2 Structural Realism &amp; 3,000-Adult Scale (Exp 9), Stage 1 Structural Realism (Exp 8), Tax Progressivity &amp; Pareto Frontier (Exp 7), NGDP vs. Life Expectancy Trajectories (35 Models), Longevity &amp; Population (Exp 6), Gold Standard vs. History (Exp 5), NGDP Level Targeting, Volcker vs. Neo-Fisherian IOR, Sovereign Default, UBI, and Vice Markets.</p>
       <a class="card-link" href="#experiments">Jump to Experiment Atlas ↓</a>
     </div>
     <div class="card">
@@ -5806,7 +5925,7 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </div>
 
   <div class="section-head" id="experiments" style="scroll-margin-top:80px;">
-    <h2>Interactive Experiment Atlas (19 Live Browser Dashboards)</h2>
+    <h2>Interactive Experiment Atlas (20 Live Browser Dashboards)</h2>
     <span class="sub">Zero installation required · Every report includes interactive charts, tables, exact stats &amp; clickable glossary chips</span>
   </div>
   <section class="grid-3">
@@ -5814,28 +5933,28 @@ python explorer_v53.py --reset-branches --branch baseline --years 30 --market-cl
   </section>
 
   <div class="callout green" style="margin-top:24px;">
-    <strong>New — Experiment 13: v6.1 Epistemic Visibility &amp; Modern State Bureaucracies (Report #19) &amp; 68-Term Interactive Glossary Are Live:</strong>
-    Explore the 4-tab <a href="reports/exp13_visibility_modern_state.html"><strong>Experiment 13 Epistemic Visibility &amp; Modern State Dashboard</strong></a>
-    across 21 paired century worlds (248.7M zero-sum tx, 0 crashes, 0 zombie banks, $0.00 drift, $0.00k private
-    charity) comparing omniscient <code>v6.0</code> (<code>E0</code>), new <code>v6.1</code> realistic visibility
-    (<code>E1</code>: 4q lagged/noisy <strong>Perceived CAR</strong> + live stress signals + zero-lag local
-    <code>K=4</code> sampling), and paid standing civil-service bureaucracies (all default OFF under
-    <em>Modern State Features</em>): zero-lag local sampling preserves famine resilience 100% (<code>8.0q</code>
-    vs <code>9.7q</code>, <code>p=0.87</code>; <code>Y1–20 = 0.0q</code>), while bank opacity raises Fiat bank
-    failures <code>+59%</code> (<code>52.3→83.3</code>). Paying <strong>Bank Audits</strong> (<code>GOV_AUDIT</code>,
-    <code>0.767%</code> GDP, <code>1,822</code> Early PCA bank-qtrs) slashes CAR RMSE <code>−90%</code>
-    (<code>3.88→0.40pp</code>, <code>p=0.0127**</code>), cuts Fiat failures <code>−49%</code>, FDIC bailouts
-    <code>−74%</code>, and famines <code>−83%</code> (<code>1.3q</code>), and lifts TFP, Essentials GDP, LE
-    (<code>98.5y</code>), and Souls—while under a 40% Gold Standard (<code>E6 vs E5</code>), <strong>Bank Audits</strong>
-    significantly slash peak household gold-coin hoarding runs <strong><code>−42.8%</code> (<code>22,564→12,911 oz</code>,
-    <code>p=0.0057***</code>)</strong> and lift Year-100 LE <code>+12.2 years</code> (<code>72.5→84.7y</code>).
-    Paying the <strong>Stats Bureau</strong> (<code>GOV_STATS</code>, <code>0.422%</code> GDP) cuts Wage/ROI errors
-    <code>−92%</code> (<code>p&lt;=0.0044***</code>) and significantly slashes Fiat bank failures
-    <strong><code>−56%</code> (<code>83.3→36.3</code>, <code>p=0.0091***</code>)</strong> and bail-ins
-    <code>−75%</code> (<code>p=0.052*</code>)—alongside
-    <a href="reports/exp12_rent_evasion_flat_tax.html"><strong>Exp 12 Rent Tax Evasion</strong></a> and
-    <a href="reports/exp11_v60_famine_resilience.html"><strong>Exp 11 v6.0 Food Resilience</strong></a>, with 68 clickable
-    glossary terms across the entire Hub &amp; all 19 reports.
+    <strong>New — Experiment 14: v6.2 Active Survival Economy &amp; Endogenous Food Riots (Report #20) &amp; 70-Term Interactive Glossary Are Live:</strong>
+    Explore the 4-tab Plotly <a href="reports/exp14_active_survival_riots.html"><strong>Experiment 14 Active Survival &amp; Food Riots Dashboard</strong></a>
+    across 18 paired century worlds (228.2M zero-sum tx, 0 crashes, 0 NaN/Inf, 0 ghost zombies, $0.00 drift, $0.00k private
+    charity) comparing <code>v6.1</code> baselines (<code>S0/G0</code>), <strong>Active Survival</strong> only
+    (<code>S1/G1</code>: same-quarter gig food, household Work-for-Food barter, edible pilfering), and full
+    <code>v6.2</code> with endogenous <strong>Food Riots</strong> (<code>S2/G2</code>): under Fiat <code>NGDPLT 4%</code>,
+    <strong>Active Survival</strong> cuts total famines <code>−58%</code> (<code>8.0→3.3q</code>, <code>p=0.0339**</code>)
+    and full <code>v6.2</code> slashes famines <strong><code>−96%</code> (<code>8.0→0.3q</code> [0/1/0],
+    <code>p=0.0491**</code>)</strong> and bail-ins <code>−60%</code> (<code>p=0.051*</code>) with almost zero unrest
+    (<code>0.7q</code> riots [0/2/0], <code>$9.0k</code> merchant loss). Under a 40% <strong>Gold Standard</strong>,
+    <strong>Active Survival</strong> alone (<code>G1</code>) cuts Entitlement Famines <code>−65%</code>
+    (<code>27.3→9.7q</code>, reaching <code>0.0q</code> in 2/3 worlds) and lifts Year-100 LE <code>+14.7y</code>
+    (<code>72.5→87.2y</code>), Real Output <code>+55%</code>, and Souls <code>+979</code>—while enabling
+    <strong>Food Riots</strong> (<code>G2</code>) erupts in all 3 Gold worlds (<strong><code>22.7q</code></strong>
+    [26/5/37]), driving Entitlement Famines down <code>−81%</code> (<code>5.3q</code>) but inflicting
+    <strong><code>$559.7k</code> direct speculator granary seizure losses</strong> (<code>[$453k / $106k / $1,120k]</code> —
+    <strong>62× Fiat</strong>, directly sizing the economic budget for the upcoming Finance Speculator / JEB agent!)
+    plus <code>$534.4k</code> collateral damage, <code>2,136</code> casualties, and <code>30.3q</code> of
+    <code>+150 bp</code> investment chills—alongside
+    <a href="reports/exp13_visibility_modern_state.html"><strong>Exp 13 Visibility &amp; Modern State</strong></a> and
+    <a href="reports/exp12_rent_evasion_flat_tax.html"><strong>Exp 12 Rent Tax Evasion</strong></a>, with 70 clickable
+    glossary terms across the entire Hub &amp; all 20 reports.
   </div>
 </div>"""
 
@@ -5872,13 +5991,13 @@ def main() -> None:
     # 1. Disable Jekyll processing on GitHub Pages
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 2. Shared stylesheet + interactive 68-term abbreviation glossary assets
+    # 2. Shared stylesheet + interactive 70-term abbreviation glossary assets
     (ASSETS_OUT_DIR / "style.css").write_text(SHARED_CSS, encoding="utf-8")
     glossary_count = build_glossary_assets()
 
     tracked = get_tracked_files()
 
-    # 3. Copy & enhance all 19 interactive reports (navbar + glossary)
+    # 3. Copy & enhance all 20 interactive reports (navbar + glossary)
     processed_reports = process_reports(args.reports_dir, tracked)
 
     # 4. Extract / load & build conversation archive
