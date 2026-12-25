@@ -74,6 +74,10 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         monetary_regime: str = "fixed_rate",
         monetary_target_pct: float = 4.0,
         sterilize_ior: bool = False,
+        gold_cover_pct: float = 40.0,
+        gold_mining_mode: str = "elastic",
+        gold_hoarding_runs: bool = True,
+        gold_shock_mode: str = "none",
         realistic_init_demographics: bool = False,
         staple_pantry_mult: float = 2.0,
         food_price_extrapolation: bool = False,
@@ -98,6 +102,9 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
         enable_v60_social_forage: bool = True,
         enable_targeted_food_relief: bool = False,
         enable_rent_tax_evasion: bool = False,
+        enable_realistic_visibility: bool = True,
+        enable_bank_audits: bool = False,
+        enable_mkt_stats_bureau: bool = False,
     ) -> None:
         self._q_phase: int = 0
         self._q_resolved_early: bool = False
@@ -119,6 +126,10 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             monetary_regime=monetary_regime,
             monetary_target_pct=monetary_target_pct,
             sterilize_ior=sterilize_ior,
+            gold_cover_pct=gold_cover_pct,
+            gold_mining_mode=gold_mining_mode,
+            gold_hoarding_runs=gold_hoarding_runs,
+            gold_shock_mode=gold_shock_mode,
             realistic_init_demographics=realistic_init_demographics,
             staple_pantry_mult=staple_pantry_mult,
             food_price_extrapolation=food_price_extrapolation,
@@ -143,6 +154,9 @@ class InstrumentedPolicyEconomyV53(ControllableMacroEconomyV53):
             enable_v60_social_forage=enable_v60_social_forage,
             enable_targeted_food_relief=enable_targeted_food_relief,
             enable_rent_tax_evasion=enable_rent_tax_evasion,
+            enable_realistic_visibility=enable_realistic_visibility,
+            enable_bank_audits=enable_bank_audits,
+            enable_mkt_stats_bureau=enable_mkt_stats_bureau,
         )
 
     def _reset_q_metrics(self) -> None:
@@ -324,6 +338,9 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
     enable_v60_social_forage = bool(spec.get("enable_v60_social_forage", True))
     enable_targeted_food_relief = bool(spec.get("enable_targeted_food_relief", False))
     enable_rent_tax_evasion = bool(spec.get("enable_rent_tax_evasion", False))
+    enable_realistic_visibility = bool(spec.get("enable_realistic_visibility", True))
+    enable_bank_audits = bool(spec.get("enable_bank_audits", False))
+    enable_mkt_stats_bureau = bool(spec.get("enable_mkt_stats_bureau", False))
     world_seed = int(spec["world_seed"])
     nat_seed = int(spec.get("nat_seed", 90_000 + world_seed))
     quarters = int(spec.get("quarters", HORIZON_QUARTERS))
@@ -360,6 +377,9 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             enable_v60_social_forage=enable_v60_social_forage,
             enable_targeted_food_relief=enable_targeted_food_relief,
             enable_rent_tax_evasion=enable_rent_tax_evasion,
+            enable_realistic_visibility=enable_realistic_visibility,
+            enable_bank_audits=enable_bank_audits,
+            enable_mkt_stats_bureau=enable_mkt_stats_bureau,
         )
         sim.set_manual_policy(
             fed_rate_pct=fed_rate_pct,
@@ -389,6 +409,9 @@ def run_single_world(spec: Dict[str, Any]) -> Dict[str, Any]:
             enable_v60_social_forage=enable_v60_social_forage,
             enable_targeted_food_relief=enable_targeted_food_relief,
             enable_rent_tax_evasion=enable_rent_tax_evasion,
+            enable_realistic_visibility=enable_realistic_visibility,
+            enable_bank_audits=enable_bank_audits,
+            enable_mkt_stats_bureau=enable_mkt_stats_bureau,
         )
 
         # Initial population baseline before Q1

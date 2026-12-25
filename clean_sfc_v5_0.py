@@ -526,6 +526,9 @@ class ClosedMacroEconomyV50:
         enable_v60_social_forage: bool = True,
         enable_targeted_food_relief: bool = False,
         enable_rent_tax_evasion: bool = False,
+        enable_realistic_visibility: bool = True,
+        enable_bank_audits: bool = False,
+        enable_mkt_stats_bureau: bool = False,
     ) -> None:
         if monetary_regime not in VALID_MONETARY_REGIMES:
             raise ValueError(
@@ -600,6 +603,9 @@ class ClosedMacroEconomyV50:
         self.enable_v60_social_forage: bool = bool(enable_v60_social_forage)
         self.enable_targeted_food_relief: bool = bool(enable_targeted_food_relief)
         self.enable_rent_tax_evasion: bool = bool(enable_rent_tax_evasion)
+        self.enable_realistic_visibility: bool = bool(enable_realistic_visibility)
+        self.enable_bank_audits: bool = bool(enable_bank_audits)
+        self.enable_mkt_stats_bureau: bool = bool(enable_mkt_stats_bureau)
         self.spoil_food_perish_eff: float = SPOIL_FOOD_PERISH
         self._sync_depreciation_rates()
         self.gold_mint_price_cents: int = 20_67
@@ -702,6 +708,18 @@ class ClosedMacroEconomyV50:
         self.last_shareholder_levy_cents: int = 0
         self.last_bank_failures: int = 0
         self._failed_banks_this_q: set[str] = set()
+        # v6.1 Epistemic Visibility & Modern State Bureaucracies State
+        self.bank_reported_car: Dict[str, float] = {}
+        self.bank_last_report_q: Dict[str, int] = {b: -(idx % 4) for idx, b in enumerate(self.banks)}
+        self.bank_last_fail_q: Dict[str, int] = {b: -99 for b in self.banks}
+        self._bank_pca_active: Dict[str, bool] = {b: False for b in self.banks}
+        self._bank_pca_qtrs: Dict[str, int] = {b: 0 for b in self.banks}
+        self.last_bank_pca_interventions: int = 0
+        self.last_bank_car_report_rmse_pp: float = 0.0
+        self.last_gov_audit_payroll_cents: int = 0
+        self.last_gov_stats_payroll_cents: int = 0
+        self.last_wage_signal_err_pct: float = 0.0
+        self.last_roi_signal_err_pp: float = 0.0
 
         # Sovereign Bond Market & Fiscal Discipline Telemetry State
         self.last_tbill_auction_need_cents: int = 0
@@ -835,6 +853,8 @@ class ClosedMacroEconomyV50:
         self._forward_guidance_policy: Dict[str, float] | None = None
 
         self._bootstrap()
+        for b in self.banks:
+            self.bank_reported_car[b] = self._bank_car(b)
 
     def _bank_floor_scale(self) -> float:
         if (not self.enable_dynamic_banking) and self.init_adults == 1000:
@@ -1332,8 +1352,52 @@ class ClosedMacroEconomyV50:
             return eq / denom
         return eq / risk_assets
 
+    def _bank_leverage_ratio(self, bank: str) -> float:
+        eq = -self.ledger.get(bank, "bank_equity")
+        assets = max(
+            1_00,
+            self.ledger.get(bank, "reserves")
+            + self.ledger.get(bank, "loans")
+            + self.ledger.get(bank, "mortgages")
+            + self.ledger.get(bank, "tbills"),
+        )
+        return eq / float(assets)
+
+    def _bank_lending_car_floor(self, bank: str, base_car: float = 0.082, rec_car: float = 0.092) -> float:
+        floor = rec_car if self.bank_receivership_qtrs.get(bank, 0) > 0 else base_car
+        if self._bank_pca_active.get(bank, False):
+            floor += 0.015
+        return floor
+
+    def _perceived_bank_car(self, bank: str) -> float:
+        """
+        Depositor/market perceived bank CAR:
+          - enable_realistic_visibility=False -> exact true _bank_car(bank) (100% v6.0 parity).
+          - enable_realistic_visibility=True  -> lagged/noisy reported CAR (4q without audits,
+            1q with GOV_AUDIT), overridden downward immediately by live public failure/receivership
+            events and live desperation deposit-rate spreads (> 150 bp above system median).
+        """
+        if not self.enable_realistic_visibility:
+            return self._bank_car(bank)
+        rep_car = float(self.bank_reported_car.get(bank, 0.10))
+        # Live Public Failure / Receivership Signal (immediate visibility)
+        if (
+            self.bank_receivership_qtrs.get(bank, 0) > 0
+            or self.bank_last_fail_q.get(bank, -99) >= self.quarter - 4
+        ):
+            rep_car = min(rep_car, max(0.0, self._bank_car(bank)))
+        # Live Desperation Deposit-Rate Signal (> 150 bp above system median)
+        if len(self.banks) >= 2:
+            r_deps = sorted(self._deposit_rate(bk) for bk in self.banks)
+            n_r = len(r_deps)
+            med_r = r_deps[n_r // 2] if (n_r % 2 == 1) else 0.5 * (r_deps[n_r // 2 - 1] + r_deps[n_r // 2])
+            r_b = self._deposit_rate(bank)
+            if (r_b - med_r) > 0.015:
+                rep_car = max(0.0, rep_car - 1.5 * (r_b - med_r - 0.015))
+        return rep_car
+
     def _fdic_assessment_rate_q(self, bank: str) -> float:
-        car = max(0.0, self._bank_car(bank))
+        car = max(0.0, self._perceived_bank_car(bank))
         risk_surcharge = 0.015 * max(0.0, 0.10 - car)
         deficit_surcharge = 0.0012 if self.fdic_deficit_cents > 0 else 0.0
         return 0.00030 + risk_surcharge + deficit_surcharge
@@ -1373,6 +1437,31 @@ class ClosedMacroEconomyV50:
                 )
                 earn_ratio = min(1.0, max(0.0, earn_assets_b / float(dep_l)))
                 eff_base = base * (0.08 + 0.92 * earn_ratio)
+                if self.enable_realistic_visibility:
+                    act_car_d = self._bank_car(bank)
+                    act_lev_d = self._bank_leverage_ratio(bank)
+                    rrr_d = float(getattr(self, "reserve_req_rate", 0.10))
+                    is_bleeding = (
+                        res_r < max(0.12, rrr_d + 0.02)
+                        or self.ledger.get(bank, "fed_borrowing") < 0
+                        or self.ledger.get(bank, "ib_liab") < 0
+                    )
+                    # Solvent-but-stressed banks (not under FDIC receivership rate cap) bid up deposit rates
+                    if (
+                        is_bleeding
+                        and self.bank_receivership_qtrs.get(bank, 0) == 0
+                        and act_car_d > 0.030
+                        and (act_car_d < 0.075 or act_lev_d < 0.045)
+                    ):
+                        distress_s = min(
+                            1.0,
+                            max(
+                                0.0,
+                                (0.075 - act_car_d) / 0.045,
+                                (0.045 - act_lev_d) / 0.025,
+                            ),
+                        )
+                        return eff_base + 0.012 + 0.022 * distress_s
                 if res_r < 0.16 and self._bank_car(bank) > 0.09:
                     return eff_base + 0.0035
                 return eff_base
@@ -1389,6 +1478,30 @@ class ClosedMacroEconomyV50:
         if bank is not None:
             dep_l = max(1_00, -self.ledger.get(bank, "deposit_liab"))
             res_r = self.ledger.get(bank, "reserves") / dep_l
+            if self.enable_realistic_visibility:
+                act_car_d = self._bank_car(bank)
+                act_lev_d = self._bank_leverage_ratio(bank)
+                rrr_d = float(getattr(self, "reserve_req_rate", 0.10))
+                is_bleeding = (
+                    res_r < max(0.12, rrr_d + 0.02)
+                    or self.ledger.get(bank, "fed_borrowing") < 0
+                    or self.ledger.get(bank, "ib_liab") < 0
+                )
+                if (
+                    is_bleeding
+                    and self.bank_receivership_qtrs.get(bank, 0) == 0
+                    and act_car_d > 0.030
+                    and (act_car_d < 0.075 or act_lev_d < 0.045)
+                ):
+                    distress_s = min(
+                        1.0,
+                        max(
+                            0.0,
+                            (0.075 - act_car_d) / 0.045,
+                            (0.045 - act_lev_d) / 0.025,
+                        ),
+                    )
+                    return base + 0.012 + 0.022 * distress_s
             if res_r < 0.16 and self._bank_car(bank) > 0.09:
                 return base + 0.0035
         return base
@@ -1422,8 +1535,8 @@ class ClosedMacroEconomyV50:
             b0, b1 = self.banks[0], self.banks[1]
             r_a = self._mortgage_rate(b0) if use_mortgage else self._loan_rate(b0)
             r_b = self._mortgage_rate(b1) if use_mortgage else self._loan_rate(b1)
-            car_a = self._bank_car(b0)
-            car_b = self._bank_car(b1)
+            car_a = self._perceived_bank_car(b0)
+            car_b = self._perceived_bank_car(b1)
             rec_a = -0.90 if self.bank_receivership_qtrs.get(b0, 0) > 0 else 0.0
             rec_b = -0.90 if self.bank_receivership_qtrs.get(b1, 0) > 0 else 0.0
             u_a = -beta_rate * r_a + 4.0 * car_a + rec_a
@@ -1437,7 +1550,7 @@ class ClosedMacroEconomyV50:
         utils: List[float] = []
         for b in self.banks:
             rb = self._mortgage_rate(b) if use_mortgage else self._loan_rate(b)
-            carb = min(0.25, self._bank_car(b))
+            carb = min(0.25, self._perceived_bank_car(b))
             recb = -0.90 if self.bank_receivership_qtrs.get(b, 0) > 0 else 0.0
             utils.append(-beta_rate * rb + 4.0 * carb + recb)
         m_u = max(utils)
@@ -1836,6 +1949,25 @@ class ClosedMacroEconomyV50:
             max_face_b = int(round(bank_tb * max_bank_frac))
             face_amt = min(max_face_b, bank_tb, int(round(spend / max(0.35, price_ratio))))
             cash_paid = max(0, min(spend, face_amt, int(round(face_amt * price_ratio))))
+            if self.enable_realistic_visibility and price_ratio < 0.999 and face_amt > cash_paid:
+                # Voluntary dealer sales respect Held-to-Maturity (HTM) solvency: banks do not
+                # voluntarily dump underwater T-bills to retail buyers at MTM losses that breach
+                # capital buffers or deepen FDIC receivership / PCA distress (involuntary run
+                # liquidations still occur via _liquidate_bank_tbills_mtm in _settle_reserves).
+                cur_eq_s = -self.ledger.get(b, "bank_equity")
+                rwa_s = max(1_00, self.ledger.get(b, "loans") + int(0.50 * self.ledger.get(b, "mortgages")))
+                min_eq_s = max(int(0.065 * rwa_s), int(round(4_000_00 * self._bank_floor_scale())))
+                if (
+                    self.bank_receivership_qtrs.get(b, 0) > 0
+                    or self._bank_pca_active.get(b, False)
+                    or cur_eq_s <= min_eq_s
+                ):
+                    continue
+                max_mtm_ok = cur_eq_s - min_eq_s
+                if face_amt - cash_paid > max_mtm_ok:
+                    loss_per_face = max(1e-6, 1.0 - price_ratio)
+                    face_amt = min(face_amt, int(max_mtm_ok / loss_per_face))
+                    cash_paid = max(0, min(spend, face_amt, int(round(face_amt * price_ratio))))
             if face_amt >= cash_paid > 0:
                 mtm_loss = face_amt - cash_paid
                 if b == c.bank:

@@ -76,6 +76,9 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_v60_social_forage: bool = True,
         enable_targeted_food_relief: bool = False,
         enable_rent_tax_evasion: bool = False,
+        enable_realistic_visibility: bool = True,
+        enable_bank_audits: bool = False,
+        enable_mkt_stats_bureau: bool = False,
     ) -> None:
         self.reserve_req_rate: float = max(0.0, min(1.00, init_reserve_req_pct / 100.0))
         self._manual_fed_pct: Optional[float] = None
@@ -123,6 +126,9 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             enable_v60_social_forage=enable_v60_social_forage,
             enable_targeted_food_relief=enable_targeted_food_relief,
             enable_rent_tax_evasion=enable_rent_tax_evasion,
+            enable_realistic_visibility=enable_realistic_visibility,
+            enable_bank_audits=enable_bank_audits,
+            enable_mkt_stats_bureau=enable_mkt_stats_bureau,
         )
         self.gov_spend_mult = (
             max(0.05, min(4.00, float(init_gov_spend_mult)))
@@ -171,6 +177,9 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
         enable_v60_social_forage: Optional[bool] = None,
         enable_targeted_food_relief: Optional[bool] = None,
         enable_rent_tax_evasion: Optional[bool] = None,
+        enable_realistic_visibility: Optional[bool] = None,
+        enable_bank_audits: Optional[bool] = None,
+        enable_mkt_stats_bureau: Optional[bool] = None,
     ) -> Dict[str, float]:
         """
         Locks in manual overrides for subsequent quarters. Pass `None` to leave a lever unchanged,
@@ -251,6 +260,12 @@ class ControllableMacroEconomyV53(MacroEconomyV53):
             self.enable_targeted_food_relief = bool(enable_targeted_food_relief)
         if enable_rent_tax_evasion is not None:
             self.enable_rent_tax_evasion = bool(enable_rent_tax_evasion)
+        if enable_realistic_visibility is not None:
+            self.enable_realistic_visibility = bool(enable_realistic_visibility)
+        if enable_bank_audits is not None:
+            self.enable_bank_audits = bool(enable_bank_audits)
+        if enable_mkt_stats_bureau is not None:
+            self.enable_mkt_stats_bureau = bool(enable_mkt_stats_bureau)
         if any(
             v is not None
             for v in (
@@ -789,6 +804,24 @@ def main() -> None:
         help="Enable endogenous tenant-landlord cash-under-the-table rent tax cheating & stochastic audits (default: False)",
     )
     parser.add_argument(
+        "--enable-realistic-visibility",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Enable v6.1 epistemic visibility: 4q lagged/noisy bank CAR + live stress signals & zero-lag local K=4 wage/vacancy/ROI sampling (default: True; --no-enable-realistic-visibility restores v6.0 omniscient parity)",
+    )
+    parser.add_argument(
+        "--enable-bank-audits",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Modern State Feature (default: False): fund standing GOV_AUDIT bank examiners for quarterly audits & early Prompt Corrective Action (PCA)",
+    )
+    parser.add_argument(
+        "--enable-mkt-stats-bureau",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="Modern State Feature (default: False): fund standing GOV_STATS civil-service bureau for current-quarter town-wide wage/vacancy/ROI surveys",
+    )
+    parser.add_argument(
         "--enable-going-concern-ma",
         action=argparse.BooleanOptionalAction,
         default=True,
@@ -890,6 +923,9 @@ def main() -> None:
         enable_v60_social_forage=bool(args.enable_v60_social_forage),
         enable_targeted_food_relief=bool(args.enable_targeted_food_relief),
         enable_rent_tax_evasion=bool(args.enable_rent_tax_evasion),
+        enable_realistic_visibility=bool(args.enable_realistic_visibility),
+        enable_bank_audits=bool(args.enable_bank_audits),
+        enable_mkt_stats_bureau=bool(args.enable_mkt_stats_bureau),
     )
 
     if args.fed is not None or args.tax_top is not None or args.gov_spend != 1.0:

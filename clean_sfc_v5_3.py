@@ -48,6 +48,7 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
             self._failed_banks_this_q.add(bank)
             self.bank_failures_total[bank] = self.bank_failures_total.get(bank, 0) + 1
             self.last_bank_failures += 1
+        self.bank_last_fail_q[bank] = self.quarter
         if self.enable_dynamic_banking and (
             pre_car < 0.015 or already_in_rec or self.bank_failures_total.get(bank, 0) >= 2
         ):
@@ -280,6 +281,11 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
             self.bank_receivership_qtrs,
             self.bank_age_qtrs,
             self._bank_gold_shortfall_q,
+            self.bank_reported_car,
+            self.bank_last_report_q,
+            self.bank_last_fail_q,
+            self._bank_pca_active,
+            self._bank_pca_qtrs,
         ):
             d_map.pop(dead_b, None)
         return True
@@ -413,6 +419,11 @@ class BaseHardenedSFC(ClosedMacroEconomyV50):
         self.bank_receivership_qtrs[new_bank] = 0
         self.bank_age_qtrs[new_bank] = 0
         self._bank_gold_shortfall_q[new_bank] = 0
+        self.bank_reported_car[new_bank] = self._bank_car(new_bank)
+        self.bank_last_report_q[new_bank] = self.quarter
+        self.bank_last_fail_q[new_bank] = -99
+        self._bank_pca_active[new_bank] = False
+        self._bank_pca_qtrs[new_bank] = 0
 
         tot_shares = max(1.0, sum(c.equity_shares for c in self.citizens.values() if c.alive))
         tot_book_eq = self._total_book_equity_cents(p_struct_u, p_mach, p_food=p_food)
@@ -562,6 +573,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         enable_v60_social_forage: bool = True,
         enable_targeted_food_relief: bool = False,
         enable_rent_tax_evasion: bool = False,
+        enable_realistic_visibility: bool = True,
+        enable_bank_audits: bool = False,
+        enable_mkt_stats_bureau: bool = False,
     ) -> None:
         self.rent_price_cents: int = 50_00
         self._evaded_rent_carry_by_hid: Dict[str, int] = {}
@@ -614,6 +628,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             enable_v60_social_forage=enable_v60_social_forage,
             enable_targeted_food_relief=enable_targeted_food_relief,
             enable_rent_tax_evasion=enable_rent_tax_evasion,
+            enable_realistic_visibility=enable_realistic_visibility,
+            enable_bank_audits=enable_bank_audits,
+            enable_mkt_stats_bureau=enable_mkt_stats_bureau,
         )
 
         landlords = [c for c in self.citizens.values() if c.is_landlord]
@@ -669,6 +686,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         for ll in landlords:
             ll.rental_housing_stock = round(target_rental_per_ll, 2)
             ll.is_landlord = (ll.land_parcels > 0.01 or ll.rental_housing_stock > 0.25)
+        for b in self.banks:
+            self.bank_reported_car[b] = self._bank_car(b)
         self.validate_sfc()
 
     def _graduate_child(self, parent: CitizenV5, school_quality: float) -> CitizenV5:
@@ -724,7 +743,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         if needed_mortgage <= 0:
             return True, total_cost, 0
 
-        min_mort_car = 0.092 if self.bank_receivership_qtrs.get(c.bank, 0) > 0 else 0.082
+        min_mort_car = self._bank_lending_car_floor(c.bank, 0.082, 0.092)
         if c.employed_at is None or self._bank_car(c.bank) <= min_mort_car:
             return False, 0, 0
 
@@ -1816,7 +1835,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         ent_uw = max(1, int(sum(x.unskilled_wage_cents for x in sec_peers) / len(sec_peers))) if sec_peers else 190_00
         init_inv = 0.0
 
-        min_seed_car = 0.092 if self.bank_receivership_qtrs.get(new_bank, 0) > 0 else 0.082
+        min_seed_car = self._bank_lending_car_floor(new_bank, 0.082, 0.092)
         seed_loan = min(raised_equity, 3_200_00) if self._bank_car(new_bank) > min_seed_car else 0
         if seed_loan > 0:
             self._create_loan(new_bank, new_fid, seed_loan)
@@ -2284,7 +2303,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             vault_stress = min(0.35, max(0.0, (req_cover - actual_cover) / max(0.05, req_cover)) * 0.90)
             crisis_stress = (0.15 + 0.07 * self._recent_bank_crisis_qtrs) if self._recent_bank_crisis_qtrs > 0 else 0.0
 
-            car_by_bank = {b: self._bank_car(b) for b in self.banks}
+            car_by_bank = {b: self._perceived_bank_car(b) for b in self.banks}
             rec_by_bank = {b: (self.bank_receivership_qtrs.get(b, 0) > 0) for b in self.banks}
             rdep_by_bank = {b: self._deposit_rate(b) for b in self.banks}
 
@@ -2778,6 +2797,12 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         self.last_rent_evasion_catches = 0
         self.last_rent_discount_cents = 0
         self.last_landlord_marg_tax_avg_pct = 0.0
+        self.last_bank_pca_interventions = 0
+        self.last_bank_car_report_rmse_pp = 0.0
+        self.last_gov_audit_payroll_cents = 0
+        self.last_gov_stats_payroll_cents = 0
+        self.last_wage_signal_err_pct = 0.0
+        self.last_roi_signal_err_pp = 0.0
         start_carry_by_hid = {c.hid: c.last_gross_cents for c in self.citizens.values() if c.alive}
         start_carry_gross_cents = sum(start_carry_by_hid.values())
         self._q_priv_auction_exhausted = False
@@ -3178,12 +3203,72 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                 (old_tb * self.bank_bond_yield[b] + buy_b_tb * r_tbill_spot_ann) / max(1, new_tot_tb)
                             )
 
+        # v6.1 Bank Solvency Disclosure, Quarterly Bank Audits & Early Prompt Corrective Action (PCA)
+        if not self.enable_realistic_visibility:
+            for b in self.banks:
+                self.bank_reported_car[b] = self._bank_car(b)
+                self._bank_pca_active[b] = False
+                self._bank_pca_qtrs[b] = 0
+            self.last_bank_car_report_rmse_pp = 0.0
+            self.last_bank_pca_interventions = 0
+        else:
+            alive_adults_s1 = [c for c in self.citizens.values() if c.alive and not c.retired]
+            target_audit_s1 = max(3, int(round(1.5 * len(self.banks)))) if self.enable_bank_audits else 0
+            cur_audit_s1 = (
+                sum(
+                    1 for c in alive_adults_s1
+                    if c.employed_at == "GOV_AUDIT" and c.apprentice_in is None and c.health >= 0.45
+                )
+                if target_audit_s1 > 0
+                else 0
+            )
+            audit_cov_s1 = min(1.0, cur_audit_s1 / max(1.0, float(target_audit_s1))) if target_audit_s1 > 0 else 0.0
+            if self.enable_bank_audits and audit_cov_s1 >= 0.25:
+                sigma_a = 0.004 + 0.011 * (1.0 - audit_cov_s1)
+                for b in self.banks:
+                    act_car_b = max(0.0, self._bank_car(b))
+                    wd_bias = (0.006 * (1.0 - audit_cov_s1)) if act_car_b < 0.09 else 0.0
+                    rep_c = max(0.0, act_car_b + wd_bias + self.rng.gauss(0.0, sigma_a))
+                    self.bank_reported_car[b] = rep_c
+                    self.bank_last_report_q[b] = self.quarter
+                    if audit_cov_s1 >= 0.50:
+                        act_lev_b = max(0.0, self._bank_leverage_ratio(b))
+                        aud_lev_b = max(0.0, act_lev_b + self.rng.gauss(0.0, 0.5 * sigma_a))
+                        if rep_c < 0.065 or aud_lev_b < 0.038:
+                            self._bank_pca_qtrs[b] = max(self._bank_pca_qtrs.get(b, 0), 4)
+                        elif self._bank_pca_qtrs.get(b, 0) > 0:
+                            if rep_c >= 0.095 and aud_lev_b >= 0.048:
+                                self._bank_pca_qtrs[b] = 0
+                            else:
+                                self._bank_pca_qtrs[b] -= 1
+                        in_pca = self._bank_pca_qtrs.get(b, 0) > 0
+                        self._bank_pca_active[b] = in_pca
+                        if in_pca:
+                            self.last_bank_pca_interventions += 1
+                    else:
+                        self._bank_pca_active[b] = False
+                        self._bank_pca_qtrs[b] = 0
+            else:
+                for b in self.banks:
+                    self._bank_pca_active[b] = False
+                    self._bank_pca_qtrs[b] = 0
+                    if (self.quarter - self.bank_last_report_q.get(b, 0)) >= 4:
+                        act_car_b = max(0.0, self._bank_car(b))
+                        wd_bias = 0.006 if act_car_b < 0.09 else 0.0
+                        self.bank_reported_car[b] = max(0.0, act_car_b + wd_bias + self.rng.gauss(0.0, 0.015))
+                        self.bank_last_report_q[b] = self.quarter
+            sq_car_errs = [
+                ((self.bank_reported_car.get(b, max(0.0, self._bank_car(b))) - max(0.0, self._bank_car(b))) * 100.0) ** 2
+                for b in self.banks
+            ]
+            self.last_bank_car_report_rmse_pp = math.sqrt(sum(sq_car_errs) / max(1, len(sq_car_errs)))
+
         # Commercial banks distribute excess equity above target Basel CAR pro-rata by equity_shares
-        # (strictly banned while in FDIC receivership, while system-wide FDIC deficit remains unpaid, or for new entrants <8q old!)
+        # (strictly banned while in FDIC receivership, under PCA, while system-wide FDIC deficit remains unpaid, or for new entrants <8q old!)
         total_bank_div_cents = 0
         eq_holders_now = [c for c in self.citizens.values() if c.alive and c.equity_shares > 0.0]
         for b in list(self.banks):
-            if self.bank_receivership_qtrs.get(b, 0) > 0 or self.fdic_deficit_cents > 0:
+            if self.bank_receivership_qtrs.get(b, 0) > 0 or self.fdic_deficit_cents > 0 or self._bank_pca_active.get(b, False):
                 continue
             if self.enable_dynamic_banking and self.bank_age_qtrs.get(b, 12) < 8:
                 continue
@@ -3227,11 +3312,43 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             self._process_bank_pa_exits()
 
         # 2. Sector Switching (sell excess machinery to peer buyers — ZERO 60% machinery destruction!)
-        sec_rois = {
-            s: sum(f.expected_roi for f in self.firms.values() if f.sector == s)
-            / max(1, sum(1 for f in self.firms.values() if f.sector == s))
-            for s in SECTORS
-        }
+        stats_cov_pre = 0.0
+        if self.enable_realistic_visibility and self.enable_mkt_stats_bureau:
+            alive_ad_pre2 = [c for c in self.citizens.values() if c.alive and not c.retired]
+            pop_scale_pre2 = max(0.75 * self.town_scale, len(alive_ad_pre2) / 830.0)
+            target_stats_pre2 = max(4, int(round(6.0 * pop_scale_pre2)))
+            cur_stats_pre2 = sum(
+                1 for c in alive_ad_pre2
+                if c.employed_at == "GOV_STATS" and c.apprentice_in is None and c.health >= 0.45
+            )
+            stats_cov_pre = min(1.0, cur_stats_pre2 / max(1.0, float(target_stats_pre2)))
+
+        if not self.enable_realistic_visibility:
+            sec_rois = {
+                s: sum(f.expected_roi for f in self.firms.values() if f.sector == s)
+                / max(1, sum(1 for f in self.firms.values() if f.sector == s))
+                for s in SECTORS
+            }
+        else:
+            sec_rois = {}
+            roi_errs_s2: List[float] = []
+            for s in SECTORS:
+                sf_s2 = [f for f in self.firms.values() if f.sector == s]
+                true_r = (sum(f.expected_roi for f in sf_s2) / float(len(sf_s2))) if sf_s2 else 0.0
+                if not sf_s2:
+                    sec_rois[s] = 0.0
+                    continue
+                if self.enable_mkt_stats_bureau and stats_cov_pre > 0.0:
+                    k_eff = min(len(sf_s2), max(4, int(round(4 + (len(sf_s2) - 4) * stats_cov_pre))))
+                    sigma_r = 0.005 + 0.020 * (1.0 - stats_cov_pre)
+                else:
+                    k_eff = min(4, len(sf_s2))
+                    sigma_r = 0.025
+                samp_s2 = sf_s2 if k_eff >= len(sf_s2) else self.rng.sample(sf_s2, k_eff)
+                est_r = (sum(f.expected_roi for f in samp_s2) / float(len(samp_s2))) + self.rng.gauss(0.0, sigma_r)
+                sec_rois[s] = est_r
+                roi_errs_s2.append(abs(est_r - true_r) * 100.0)
+            self.last_roi_signal_err_pp = sum(roi_errs_s2) / max(1, len(roi_errs_s2))
         best_sec = max(SECTORS, key=lambda s: sec_rois[s])
         best_sec_firms = [x.price_cents for x in self.firms.values() if x.sector == best_sec]
         best_sec_avg_p = (
@@ -3398,9 +3515,56 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         guild_prod_share: Dict[str, float] = {g: 1.0 for g in GUILDS}
         edu_quits = 0
 
-        guild_mkt_wage: Dict[str, float] = {"UNSKILLED": avg_unskilled_w}
-        for g in ("MEDICAL", "ENG", "TRADES", "WHITE_COLLAR"):
-            guild_mkt_wage[g] = self._guild_weighted_wage(g)
+        sampled_guild_firms: Dict[str, Tuple[List[FirmV5], int]] = {}
+        if not self.enable_realistic_visibility:
+            guild_mkt_wage: Dict[str, float] = {"UNSKILLED": avg_unskilled_w}
+            for g in ("MEDICAL", "ENG", "TRADES", "WHITE_COLLAR"):
+                guild_mkt_wage[g] = self._guild_weighted_wage(g)
+        else:
+            guild_mkt_wage = {}
+            wage_errs_pct: List[float] = []
+            for g in ("UNSKILLED", "MEDICAL", "ENG", "TRADES", "WHITE_COLLAR"):
+                true_gw = avg_unskilled_w if g == "UNSKILLED" else self._guild_weighted_wage(g)
+                g_secs_w = GUILD_SECTORS[g]
+                g_firms_w = [f for f in self.firms.values() if f.sector in g_secs_w]
+                if not g_firms_w:
+                    guild_mkt_wage[g] = true_gw
+                    sampled_guild_firms[g] = ([], 0)
+                    continue
+                if self.enable_mkt_stats_bureau and stats_cov_pre > 0.0:
+                    k_eff_w = min(len(g_firms_w), max(4, int(round(4 + (len(g_firms_w) - 4) * stats_cov_pre))))
+                    sigma_w = 0.01 + 0.03 * (1.0 - stats_cov_pre)
+                else:
+                    k_eff_w = min(4, len(g_firms_w))
+                    sigma_w = 0.04
+                samp_w = g_firms_w if k_eff_w >= len(g_firms_w) else self.rng.sample(g_firms_w, k_eff_w)
+                sampled_guild_firms[g] = (samp_w, len(g_firms_w))
+                num_w = 0.0
+                den_w = 0.0
+                for fw in samp_w:
+                    if g == "UNSKILLED":
+                        cnt_w = (
+                            sum(1 for wid in fw.workers if self.citizens[wid].guild != "TRADES") + fw.open_vacancies_unskilled
+                            if fw.sector == "CONSTRUCTION"
+                            else len(fw.workers) + fw.open_vacancies
+                        )
+                        w_val = float(fw.unskilled_wage_cents)
+                    else:
+                        cnt_w = (
+                            sum(1 for wid in fw.workers if self.citizens[wid].guild == "TRADES") + fw.open_vacancies
+                            if fw.sector == "CONSTRUCTION"
+                            else len(fw.workers) + fw.open_vacancies
+                        )
+                        w_val = float(fw.guild_wage_cents)
+                    wt_w = 0.5 + float(cnt_w)
+                    num_w += w_val * wt_w
+                    den_w += wt_w
+                base_gw = (num_w / den_w) if den_w > 0.0 else true_gw
+                w_noise_mult = max(0.85, min(1.15, 1.0 + self.rng.gauss(0.0, sigma_w)))
+                est_gw = max(100.0, base_gw * w_noise_mult)
+                guild_mkt_wage[g] = est_gw
+                wage_errs_pct.append(100.0 * abs(est_gw - true_gw) / max(1.0, true_gw))
+            self.last_wage_signal_err_pct = sum(wage_errs_pct) / max(1, len(wage_errs_pct))
 
         for g in ("MEDICAL", "ENG", "TRADES", "WHITE_COLLAR"):
             masters = [c for c in alive_adults if c.guild == g and c.health >= 0.45]
@@ -3416,14 +3580,30 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             # Include expected per-employed-specialist R&D earnings weighted by probability of in-guild employment
             rd_per_emp_g = prev_rd_earnings_by_guild.get(g, 0) / max(1.0, float(len(employed_in_g) or len(masters)))
             exp_guild_inc = in_guild_emp_rate * (avg_gw + rd_per_emp_g)
-            prem = exp_guild_inc / max(1.0, avg_unskilled_w)
+            prem = exp_guild_inc / max(1.0, guild_mkt_wage["UNSKILLED"])
             req_q = 8 if g in ("MEDICAL", "ENG") else 4
-            # Multi-sector unfilled vacancies across ALL sectors hiring guild `g`
-            sec_vac_g = sum(
-                (f.open_vacancies if f.sector != "CONSTRUCTION" or g == "TRADES" else 0)
-                for f in self.firms.values()
-                if f.sector in g_secs
-            )
+            # Multi-sector unfilled vacancies across ALL sectors hiring guild `g` (zero-lag local K-firm sampling when realistic_visibility=True)
+            if not self.enable_realistic_visibility:
+                sec_vac_g = sum(
+                    (f.open_vacancies if f.sector != "CONSTRUCTION" or g == "TRADES" else 0)
+                    for f in self.firms.values()
+                    if f.sector in g_secs
+                )
+            else:
+                samp_vg, n_sec_firms_vg = sampled_guild_firms.get(g, ([], 0))
+                if samp_vg and n_sec_firms_vg > 0:
+                    sample_vac = sum(
+                        (f.open_vacancies if f.sector != "CONSTRUCTION" or g == "TRADES" else 0)
+                        for f in samp_vg
+                    )
+                    sec_vac_g = sample_vac * (n_sec_firms_vg / float(len(samp_vg)))
+                    if self.enable_mkt_stats_bureau and stats_cov_pre > 0.0:
+                        sec_vac_g = max(
+                            0.0,
+                            sec_vac_g * max(0.90, min(1.10, 1.0 + self.rng.gauss(0.0, 0.02 + 0.04 * (1.0 - stats_cov_pre)))),
+                        )
+                else:
+                    sec_vac_g = 0.0
             vac_pull = min(0.16, 0.20 * (sec_vac_g / max(1.0, float(len(employed_in_g) or 1))))
             teach_frac = min(0.32, max(0.03, 0.12 * max(0.0, prem - 1.20) + vac_pull)) if prem > 1.20 else 0.03
             # Only employed in-guild practitioners can supervise new apprentices
@@ -3557,6 +3737,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             c for c in alive_adults
             if c.employed_at == "GOV_EDU" and c.apprentice_in is None and c.health >= 0.45
         ]
+        audit_incumbents = [
+            c for c in alive_adults
+            if c.employed_at == "GOV_AUDIT" and c.apprentice_in is None and c.health >= 0.45
+        ]
+        stats_incumbents = [
+            c for c in alive_adults
+            if c.employed_at == "GOV_STATS" and c.apprentice_in is None and c.health >= 0.45
+        ]
         unemp_pool = [
             c for c in alive_adults
             if c.employed_at is None and c.apprentice_in is None and c.health >= 0.45
@@ -3569,6 +3757,9 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         else:
             target_police = max(8, int(round(30 * pop_scale * fisc_scale_eff)))
             target_edu = max(10, int(round(44 * pop_scale * fisc_scale_eff)))
+        target_audit = max(3, int(round(1.5 * len(self.banks)))) if self.enable_bank_audits else 0
+        target_stats = max(4, int(round(6.0 * pop_scale))) if self.enable_mkt_stats_bureau else 0
+
         while len(police_incumbents) > target_police:
             laid_off_p = police_incumbents.pop()
             laid_off_p.employed_at, laid_off_p.job_tenure_qtrs = None, 0
@@ -3577,6 +3768,14 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             laid_off_e = edu_incumbents.pop()
             laid_off_e.employed_at, laid_off_e.job_tenure_qtrs = None, 0
             unemp_pool.append(laid_off_e)
+        while len(audit_incumbents) > target_audit:
+            laid_off_a = audit_incumbents.pop()
+            laid_off_a.employed_at, laid_off_a.job_tenure_qtrs = None, 0
+            unemp_pool.append(laid_off_a)
+        while len(stats_incumbents) > target_stats:
+            laid_off_s = stats_incumbents.pop()
+            laid_off_s.employed_at, laid_off_s.job_tenure_qtrs = None, 0
+            unemp_pool.append(laid_off_s)
 
         while len(police_incumbents) < target_police and unemp_pool:
             hire = unemp_pool.pop()
@@ -3586,26 +3785,43 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             hire = unemp_pool.pop()
             hire.employed_at, hire.job_tenure_qtrs = "GOV_EDU", 0
             edu_incumbents.append(hire)
+        while len(audit_incumbents) < target_audit and unemp_pool:
+            hire = unemp_pool.pop()
+            hire.employed_at, hire.job_tenure_qtrs = "GOV_AUDIT", 0
+            audit_incumbents.append(hire)
+        while len(stats_incumbents) < target_stats and unemp_pool:
+            hire = unemp_pool.pop()
+            hire.employed_at, hire.job_tenure_qtrs = "GOV_STATS", 0
+            stats_incumbents.append(hire)
 
-        planned_gov_payroll: List[Tuple[CitizenV5, int]] = []
+        planned_gov_payroll: List[Tuple[CitizenV5, int, str]] = []
         for c in police_incumbents:
-            planned_gov_payroll.append((c, max(1, int(round(avg_unskilled_w * 1.20 * c.work_hours_frac)))))
+            planned_gov_payroll.append((c, max(1, int(round(avg_unskilled_w * 1.20 * c.work_hours_frac))), "POLICE"))
         for c in edu_incumbents:
-            planned_gov_payroll.append((c, max(1, int(round(avg_unskilled_w * 1.18 * c.work_hours_frac)))))
-        tot_gov_pay_plan = sum(w for _, w in planned_gov_payroll)
+            planned_gov_payroll.append((c, max(1, int(round(avg_unskilled_w * 1.18 * c.work_hours_frac))), "EDU"))
+        for c in audit_incumbents:
+            planned_gov_payroll.append((c, max(1, int(round(avg_unskilled_w * 1.35 * c.work_hours_frac))), "AUDIT"))
+        for c in stats_incumbents:
+            planned_gov_payroll.append((c, max(1, int(round(avg_unskilled_w * 1.25 * c.work_hours_frac))), "STATS"))
+        tot_gov_pay_plan = sum(w for _, w, _ in planned_gov_payroll)
         pay_scale_gov = 1.0
         if self.market_clearing_treasury and (not self.fed_backstop) and tot_gov_pay_plan > 0:
             self._ensure_treasury_tsa(tot_gov_pay_plan, mandatory=True)
             avail_gov_pay = max(0, self.ledger.get("Treasury", "tsa_fed"))
             if avail_gov_pay < tot_gov_pay_plan:
                 pay_scale_gov = avail_gov_pay / float(tot_gov_pay_plan)
-        for c, w_plan in planned_gov_payroll:
+        for c, w_plan, g_role in planned_gov_payroll:
             w_eff = max(0, int(math.floor(w_plan * pay_scale_gov))) if pay_scale_gov < 1.0 else w_plan
             paid_gw = self._gov_pay(c.hid, c.bank, w_eff)
             c.last_gross_cents += paid_gw
             gov_outlays_cents += paid_gw
             gov_wages_q_cents += paid_gw
+            if g_role == "AUDIT":
+                self.last_gov_audit_payroll_cents += paid_gw
+            elif g_role == "STATS":
+                self.last_gov_stats_payroll_cents += paid_gw
             c.job_tenure_qtrs += 1
+        stats_cov_now = min(1.0, len(stats_incumbents) / max(1.0, float(target_stats))) if target_stats > 0 else 0.0
         if self.enable_smooth_fiscal_school:
             n_kids_now_s4 = sum(len(c.dependents_qtrs) for c in self.citizens.values() if c.alive)
             t_per_kid_now = len(edu_incumbents) / max(20.0, float(n_kids_now_s4))
@@ -3736,7 +3952,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     d_int_buf = int(round(cur_debt_d * (r_loan_d / 4.0) * 2.0))
                     d_ex_cash = max(0, int(round(0.65 * max(0, d_dep - d_buf - d_int_buf))))
                     d_eq = d_fixed + d_grain_v + d_adv_v + d_dep - cur_debt_d
-                    min_car_d = 0.092 if self.bank_receivership_qtrs.get(f_d.bank, 0) > 0 else 0.082
+                    min_car_d = self._bank_lending_car_floor(f_d.bank, 0.082, 0.092)
                     loan_room_d = 0
                     if (
                         d_eq > max(400_00, int(0.25 * (d_grain_v + d_adv_v)))
@@ -3808,7 +4024,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                 continue
                             need_loan_d = max(0, adv_c - c_rem_d)
                             if need_loan_d > 0:
-                                min_car_d = 0.092 if self.bank_receivership_qtrs.get(f_d.bank, 0) > 0 else 0.082
+                                min_car_d = self._bank_lending_car_floor(f_d.bank, 0.082, 0.092)
                                 if self._bank_car(f_d.bank) <= min_car_d:
                                     dealer_loan_rem[f_d.fid] = 0
                                     continue
@@ -4201,7 +4417,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                 else 0.65
             )
             max_wc_debt = int(collat_val * ltv_lim_wc)
-            min_wc_car = 0.092 if self.bank_receivership_qtrs.get(f.bank, 0) > 0 else 0.082
+            min_wc_car = self._bank_lending_car_floor(f.bank, 0.082, 0.092)
             is_zombie_borrower = (f.illiquid_streak >= 1) or (f.age_qtrs >= 6 and f.expected_roi < -0.10)
             need_pay = target_guild_map[f.fid] * f.guild_wage_cents + target_unsk_map[f.fid] * f.unskilled_wage_cents
             cash = self.ledger.get(f.fid, "deposit")
@@ -4697,7 +4913,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     dealer_avail = max(0, self.ledger.get(dealer_f.fid, "deposit"))
                     if deep_fut_on and dealer_avail < due_c and dealer_f.illiquid_streak == 0:
                         # Warehouse-receipt inventory credit: borrow up to 70% LTV against arriving grain + plant + stock!
-                        min_car_5b = 0.092 if self.bank_receivership_qtrs.get(dealer_f.bank, 0) > 0 else 0.082
+                        min_car_5b = self._bank_lending_car_floor(dealer_f.bank, 0.082, 0.092)
                         if self._bank_car(dealer_f.bank) > min_car_5b:
                             d_fix_5b = int(round(dealer_f.structures * p_struct_est + dealer_f.machinery * p_mach_est))
                             d_stk_5b = int(round(dealer_f.grain_stock * p_food_est)) + tot_val_c
@@ -5881,7 +6097,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         dep_em = self.ledger.get(hid, "deposit")
                     if dep_em < need_em_c:
                         cur_hl = -self.ledger.get(hid, "loan_liab")
-                        min_car_hl = 0.092 if self.bank_receivership_qtrs.get(c.bank, 0) > 0 else 0.082
+                        min_car_hl = self._bank_lending_car_floor(c.bank, 0.082, 0.092)
                         if nw_c > max(100_00, cur_hl) and self._bank_car(c.bank) > min_car_hl:
                             max_hl_cap = min(int(0.45 * nw_c), int(3.0 * natural_wage_cents))
                             hl_room = max(0, max_hl_cap - cur_hl)
@@ -6099,7 +6315,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                         lux_unit_ask = int(lux_listing["unit_ask_cents"])
                         lux_cost = int(round(lux_listing["units"] * lux_unit_ask))
                         m_draw_up = 0
-                        if c.employed_at is not None and self._bank_car(c.bank) > 0.082:
+                        if c.employed_at is not None and self._bank_car(c.bank) > self._bank_lending_car_floor(c.bank, 0.082, 0.082):
                             m_draw_up = self._calc_mortgage_draw(hid, lux_listing["units"] - c.housing_stock, lux_unit_ask)
                         avail_up_cash = max(0, self.ledger.get(hid, "deposit") - natural_wage_cents)
                         if avail_up_cash + m_draw_up >= lux_cost:
@@ -6142,7 +6358,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                                 new_mortgages -= 1
 
                 if not traded_up_whole and house_gap > 0.01:
-                    if house_gap >= 0.45 and c.employed_at is not None and self._bank_car(c.bank) > 0.082:
+                    if house_gap >= 0.45 and c.employed_at is not None and self._bank_car(c.bank) > self._bank_lending_car_floor(c.bank, 0.082, 0.082):
                         m_draw = self._calc_mortgage_draw(hid, house_gap, p_con)
                         if m_draw > 0 and self._create_mortgage(c.bank, hid, m_draw) > 0:
                             new_mortgages += 1
@@ -6751,7 +6967,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     cash_bgt_m = min(rem_grain_cap, int(surp_cash_m * buy_frac))
 
                     # Collateralized 70%-LTV warehouse bank loan headroom (drawn on-demand inside farm loop — zero wasted debt!)
-                    min_car_m = 0.092 if self.bank_receivership_qtrs.get(mf_b.bank, 0) > 0 else 0.082
+                    min_car_m = self._bank_lending_car_floor(mf_b.bank, 0.082, 0.092)
                     d_eq_73 = fixed_val_m + cur_grain_val + fwd_adv_m + mf_dep - cur_d_m
                     loan_room_73 = 0
                     if (
@@ -6864,7 +7080,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     and mf_b.expected_roi > 0.0
                     and buy_bgt_m < rem_grain_cap
                 ):
-                    min_car_m = 0.092 if self.bank_receivership_qtrs.get(mf_b.bank, 0) > 0 else 0.082
+                    min_car_m = self._bank_lending_car_floor(mf_b.bank, 0.082, 0.092)
                     cur_d_m = (-self.ledger.get(mf_b.fid, "loan_liab")) + (-self.ledger.get(mf_b.fid, "corp_bond_liab"))
                     max_d_m = int(0.45 * (fixed_val_m + int(cur_grain_val * 0.70)))
                     loan_room = max(0, max_d_m - cur_d_m)
@@ -7041,7 +7257,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                     continue
 
                 btl_rate = self._mortgage_rate(ll.bank) + 0.004
-                min_btl_car = 0.095 if self.bank_receivership_qtrs.get(ll.bank, 0) > 0 else 0.085
+                min_btl_car = self._bank_lending_car_floor(ll.bank, 0.085, 0.095)
                 can_leverage_btl = (
                     self._bank_car(ll.bank) > min_btl_car
                     and expected_btl_return > (btl_rate - 0.40 * fwd_rate_delta) * 0.82
@@ -7541,7 +7757,7 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
                             if (self._bank_car(f.bank) < 0.095 or self.bank_receivership_qtrs.get(f.bank, 0) > 0)
                             else 0.52
                         )
-                        min_car_8a = 0.092 if self.bank_receivership_qtrs.get(f.bank, 0) > 0 else 0.082
+                        min_car_8a = self._bank_lending_car_floor(f.bank, 0.082, 0.092)
                         cur_bank_d = -self.ledger.get(f.fid, "loan_liab")
                         cur_bond_d = -self.ledger.get(f.fid, "corp_bond_liab")
                         max_tot_d = int(fixed_asset_8a * 0.58)
@@ -8290,14 +8506,30 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         post_sec_so: Dict[str, float] = {}
         post_sec_util: Dict[str, float] = {}
         post_sec_inv_ratio: Dict[str, float] = {}
+        roi_errs_s8: List[float] = []
         for s in SECTORS:
             sf_list = [f for f in self.firms.values() if f.sector == s]
-            post_sec_rois[s] = sum(f.expected_roi for f in sf_list) / max(1, len(sf_list)) if sf_list else 0.20
+            true_post_r = sum(f.expected_roi for f in sf_list) / max(1, len(sf_list)) if sf_list else 0.20
+            if not self.enable_realistic_visibility or not sf_list:
+                post_sec_rois[s] = true_post_r
+            else:
+                if self.enable_mkt_stats_bureau and stats_cov_now > 0.0:
+                    k_eff_8 = min(len(sf_list), max(4, int(round(4 + (len(sf_list) - 4) * stats_cov_now))))
+                    sigma_r8 = 0.005 + 0.020 * (1.0 - stats_cov_now)
+                else:
+                    k_eff_8 = min(4, len(sf_list))
+                    sigma_r8 = 0.025
+                samp_8 = sf_list if k_eff_8 >= len(sf_list) else self.rng.sample(sf_list, k_eff_8)
+                est_r8 = (sum(f.expected_roi for f in samp_8) / float(len(samp_8))) + self.rng.gauss(0.0, sigma_r8)
+                post_sec_rois[s] = est_r8
+                roi_errs_s8.append(abs(est_r8 - true_post_r) * 100.0)
             post_sec_so[s] = sum(1 for f in sf_list if f.stocked_out_last_q) / max(1, len(sf_list)) if sf_list else 1.0
             post_sec_util[s] = sum(firm_k_util.get(f.fid, 0.0) for f in sf_list) / max(1, len(sf_list)) if sf_list else 1.0
             tot_dem_s = sum(f.expected_demand for f in sf_list)
             tot_inv_s = sum(ending_inv_map.get(f.fid, f.inventory) for f in sf_list)
             post_sec_inv_ratio[s] = (tot_inv_s / max(0.5, tot_dem_s)) if sf_list else 0.0
+        if roi_errs_s8:
+            self.last_roi_signal_err_pp = 0.5 * self.last_roi_signal_err_pp + 0.5 * (sum(roi_errs_s8) / len(roi_errs_s8))
 
         vc_hurdle = max(0.08, avg_r_loan + 0.05, r_tbill_net_anchor + 0.05, self.corp_bond_yield + 0.03)
         min_sec_firms_vc = max(4, int(round(4 * self.town_scale)))
@@ -8617,6 +8849,8 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
         )
         n_gov_police = sum(1 for c in alive_all if c.employed_at == "GOV_POLICE")
         n_gov_edu = sum(1 for c in alive_all if c.employed_at == "GOV_EDU")
+        n_gov_audit = sum(1 for c in alive_all if c.employed_at == "GOV_AUDIT")
+        n_gov_stats = sum(1 for c in alive_all if c.employed_at == "GOV_STATS")
         total_tbills_cents = -self.ledger.get("Treasury", "tbill_liab")
         total_tbills_k = round(total_tbills_cents / 100_000.0, 2)
         banks_tbills_cents = sum(self.ledger.get(b, "tbills") for b in self.banks)
@@ -9056,6 +9290,18 @@ class MacroEconomyV53(MacroEconomyV52Mixin, BaseHardenedSFC):
             "rent_evasion_catches": int(self.last_rent_evasion_catches),
             "rent_discount_k": round(self.last_rent_discount_cents / 100_000.0, 2),
             "landlord_marg_tax_avg_pct": float(self.last_landlord_marg_tax_avg_pct),
+            # v6.1 Epistemic Visibility & Modern State Bureaucracy Telemetry
+            "enable_realistic_visibility": bool(self.enable_realistic_visibility),
+            "enable_bank_audits": bool(self.enable_bank_audits),
+            "gov_auditors_cnt": int(n_gov_audit),
+            "gov_audit_payroll_k": round(self.last_gov_audit_payroll_cents / 100_000.0, 2),
+            "bank_car_report_rmse_pp": round(self.last_bank_car_report_rmse_pp, 3),
+            "bank_pca_interventions_q": int(self.last_bank_pca_interventions),
+            "enable_mkt_stats_bureau": bool(self.enable_mkt_stats_bureau),
+            "gov_stats_cnt": int(n_gov_stats),
+            "gov_stats_payroll_k": round(self.last_gov_stats_payroll_cents / 100_000.0, 2),
+            "wage_signal_err_pct": round(self.last_wage_signal_err_pct, 3),
+            "roi_signal_err_pp": round(self.last_roi_signal_err_pp, 3),
         }
         self.history.append(state)
         return state, diag

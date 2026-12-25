@@ -190,6 +190,9 @@ def _format_policy_desc(
     enable_v60_social_forage: Optional[bool] = None,
     enable_targeted_food_relief: Optional[bool] = None,
     enable_rent_tax_evasion: Optional[bool] = None,
+    enable_realistic_visibility: Optional[bool] = None,
+    enable_bank_audits: Optional[bool] = None,
+    enable_mkt_stats_bureau: Optional[bool] = None,
 ) -> str:
     parts: List[str] = []
     reg_eff = monetary_regime or "fixed_rate"
@@ -295,6 +298,12 @@ def _format_policy_desc(
         parts.append("FoodRelief(On)")
     if enable_rent_tax_evasion is True:
         parts.append("RentCheat(On)")
+    if enable_realistic_visibility is False:
+        parts.append("Visibility(Omniscient)")
+    if enable_bank_audits is True:
+        parts.append("BankAudits(On)")
+    if enable_mkt_stats_bureau is True:
+        parts.append("StatsBureau(On)")
     if schedule_spec:
         parts.append(f"Sched({schedule_spec})")
     pol_str = ", ".join(parts) if parts else "Stochastic Endogenous Policy"
@@ -353,6 +362,9 @@ def collect_simulation_telemetry(
     enable_v60_social_forage: Optional[bool] = None,
     enable_targeted_food_relief: Optional[bool] = None,
     enable_rent_tax_evasion: Optional[bool] = None,
+    enable_realistic_visibility: Optional[bool] = None,
+    enable_bank_audits: Optional[bool] = None,
+    enable_mkt_stats_bureau: Optional[bool] = None,
 ) -> Dict[str, Any]:
     total_quarters = years * 4
     parent_branch: Optional[str] = None
@@ -456,6 +468,12 @@ def collect_simulation_telemetry(
                 sim.enable_targeted_food_relief = bool(enable_targeted_food_relief)
             if enable_rent_tax_evasion is not None:
                 sim.enable_rent_tax_evasion = bool(enable_rent_tax_evasion)
+            if enable_realistic_visibility is not None:
+                sim.enable_realistic_visibility = bool(enable_realistic_visibility)
+            if enable_bank_audits is not None:
+                sim.enable_bank_audits = bool(enable_bank_audits)
+            if enable_mkt_stats_bureau is not None:
+                sim.enable_mkt_stats_bureau = bool(enable_mkt_stats_bureau)
             if any(
                 v is not None
                 for v in (
@@ -483,6 +501,7 @@ def collect_simulation_telemetry(
                 rd_divide_by_capital, rd_speed_mult, rd_power_mult, use_bea_depreciation, enable_grain_futures, enable_deep_futures, enable_going_concern_ma,
                 enable_dynamic_banking, enable_smooth_fiscal_school, enable_gig_clearing, enable_organic_dynamics,
                 enable_v60_livestock, enable_v60_heirloom, enable_v60_cold_chain, enable_v60_social_forage, enable_targeted_food_relief, enable_rent_tax_evasion,
+                enable_realistic_visibility, enable_bank_audits, enable_mkt_stats_bureau,
             )
         ):
             sim.set_manual_policy(
@@ -524,6 +543,9 @@ def collect_simulation_telemetry(
                 enable_v60_social_forage=enable_v60_social_forage,
                 enable_targeted_food_relief=enable_targeted_food_relief,
                 enable_rent_tax_evasion=enable_rent_tax_evasion,
+                enable_realistic_visibility=enable_realistic_visibility,
+                enable_bank_audits=enable_bank_audits,
+                enable_mkt_stats_bureau=enable_mkt_stats_bureau,
             )
     else:
         init_rrr = 10.0 if reserve_req is None else reserve_req
@@ -571,6 +593,9 @@ def collect_simulation_telemetry(
             enable_v60_social_forage=bool(enable_v60_social_forage) if enable_v60_social_forage is not None else True,
             enable_targeted_food_relief=bool(enable_targeted_food_relief) if enable_targeted_food_relief is not None else False,
             enable_rent_tax_evasion=bool(enable_rent_tax_evasion) if enable_rent_tax_evasion is not None else False,
+            enable_realistic_visibility=bool(enable_realistic_visibility) if enable_realistic_visibility is not None else True,
+            enable_bank_audits=bool(enable_bank_audits) if enable_bank_audits is not None else False,
+            enable_mkt_stats_bureau=bool(enable_mkt_stats_bureau) if enable_mkt_stats_bureau is not None else False,
         )
         if auto_policy:
             sim.clear_manual_policy()
@@ -1003,6 +1028,17 @@ def collect_simulation_telemetry(
                 "enable_v60_social_forage": bool(diag.get("enable_v60_social_forage", getattr(sim, "enable_v60_social_forage", True))),
                 "enable_targeted_food_relief": bool(diag.get("enable_targeted_food_relief", getattr(sim, "enable_targeted_food_relief", False))),
                 "enable_rent_tax_evasion": bool(diag.get("enable_rent_tax_evasion", getattr(sim, "enable_rent_tax_evasion", False))),
+                "enable_realistic_visibility": bool(diag.get("enable_realistic_visibility", getattr(sim, "enable_realistic_visibility", True))),
+                "enable_bank_audits": bool(diag.get("enable_bank_audits", getattr(sim, "enable_bank_audits", False))),
+                "enable_mkt_stats_bureau": bool(diag.get("enable_mkt_stats_bureau", getattr(sim, "enable_mkt_stats_bureau", False))),
+                "gov_auditors_cnt": int(diag.get("gov_auditors_cnt", 0)),
+                "gov_audit_payroll_k": diag.get("gov_audit_payroll_k", 0.0),
+                "bank_car_report_rmse_pp": diag.get("bank_car_report_rmse_pp", 0.0),
+                "bank_pca_interventions_q": int(diag.get("bank_pca_interventions_q", 0)),
+                "gov_stats_cnt": int(diag.get("gov_stats_cnt", 0)),
+                "gov_stats_payroll_k": diag.get("gov_stats_payroll_k", 0.0),
+                "wage_signal_err_pct": diag.get("wage_signal_err_pct", 0.0),
+                "roi_signal_err_pp": diag.get("roi_signal_err_pp", 0.0),
                 "active_banks_cnt": int(diag.get("active_banks_cnt", len(sim.banks))),
                 "bank_entries_q": int(diag.get("bank_entries_q", 0)),
                 "bank_exits_q": int(diag.get("bank_exits_q", 0)),
@@ -1092,6 +1128,9 @@ def collect_simulation_telemetry(
         enable_v60_social_forage=bool(getattr(sim, "enable_v60_social_forage", True)),
         enable_targeted_food_relief=bool(getattr(sim, "enable_targeted_food_relief", False)),
         enable_rent_tax_evasion=bool(getattr(sim, "enable_rent_tax_evasion", False)),
+        enable_realistic_visibility=bool(getattr(sim, "enable_realistic_visibility", True)),
+        enable_bank_audits=bool(getattr(sim, "enable_bank_audits", False)),
+        enable_mkt_stats_bureau=bool(getattr(sim, "enable_mkt_stats_bureau", False)),
     )
     branch_meta = {
         "name": branch_name,
@@ -1133,6 +1172,9 @@ def collect_simulation_telemetry(
         "enable_v60_social_forage": bool(getattr(sim, "enable_v60_social_forage", True)),
         "enable_targeted_food_relief": bool(getattr(sim, "enable_targeted_food_relief", False)),
         "enable_rent_tax_evasion": bool(getattr(sim, "enable_rent_tax_evasion", False)),
+        "enable_realistic_visibility": bool(getattr(sim, "enable_realistic_visibility", True)),
+        "enable_bank_audits": bool(getattr(sim, "enable_bank_audits", False)),
+        "enable_mkt_stats_bureau": bool(getattr(sim, "enable_mkt_stats_bureau", False)),
     }
     summary = {
         "branch": branch_name,
@@ -1159,7 +1201,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AB-SFC v6.0 Multi-Branch Macro & Micro Explorer</title>
+  <title>AB-SFC v6.1 Multi-Branch Macro & Micro Explorer</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   __GLOSSARY_CSS__
 </head>
@@ -1170,9 +1212,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-base sm:text-lg font-semibold tracking-tight">AB-SFC v6.0 Multi-Branch Explorer</h1>
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight">AB-SFC v6.1 Multi-Branch Explorer</h1>
             <span id="sfcBadge" class="text-xs px-2 py-0.5 rounded-full font-mono bg-[var(--secondary)] text-[var(--success)]">SFC $0.00</span>
-            <button id="explorerGlossaryBtn" type="button" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" class="text-xs px-2.5 py-0.5 rounded-full font-medium border border-[var(--border)] bg-[var(--secondary)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition-colors" title="Browse & search interactive economics glossary (64 terms)">Glossary</button>
+            <button id="explorerGlossaryBtn" type="button" onclick="if(window.MacroSimGlossary)window.MacroSimGlossary.open()" class="text-xs px-2.5 py-0.5 rounded-full font-medium border border-[var(--border)] bg-[var(--secondary)] hover:border-[var(--primary)] text-[var(--foreground)] cursor-pointer transition-colors" title="Browse & search interactive economics glossary (68 terms)">Glossary</button>
           </div>
           <p id="subHeader" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
         </div>
@@ -1307,9 +1349,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <input id="goingConcernMaToggle" type="checkbox" checked class="accent-[var(--primary)]" />
             <span>Going-Concern M&amp;A</span>
           </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="v6.1 Epistemic Visibility (Default ON): 4q lagged/noisy bank CAR + live stress signals (desperation deposit rates &amp; public failures) and ZERO-lag local K=4 current-quarter wage/vacancy/ROI sampling. Uncheck to restore v6.0 omniscient parity.">
+            <input id="realisticVisToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+            <span>Realistic Visibility (Lagged CAR / Local Sampling)</span>
+          </label>
           <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[var(--secondary)]/80 text-[var(--muted-foreground)]" title="Joseph-in-Egypt Deep Multi-Quarter (1–4q) Uncapped Grain Futures & 3q leveraged warehouses are now a permanent built-in v6.0 feature (overrideable via CLI for legacy scripts)">Deep Grain Futures: Built-In (3q, 1–4q Fwd)</span>
           <div class="inline-flex items-center gap-1 ml-auto">
-            <button type="button" id="realismV60Btn" class="px-2 py-0.5 rounded-md border border-transparent bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-medium cursor-pointer">v6.0 Default</button>
+            <button type="button" id="realismV60Btn" class="px-2 py-0.5 rounded-md border border-transparent bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-medium cursor-pointer">v6.1 Default</button>
             <button type="button" id="realismV59Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v5.9</button>
             <button type="button" id="realismV58Btn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)] text-[11px] font-medium cursor-pointer">v5.8</button>
             <button type="button" id="realismLegacyBtn" class="px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] text-[11px] font-medium cursor-pointer">v5.7 Legacy</button>
@@ -1357,6 +1403,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Modern State Feature (default OFF): means-tested Treasury emergency food vouchers strictly for households below 0.80 nutrition after markets, foraging, and extended-family kin sharing (requires real-time individual need tracking; hard-budget TSA, $0.00 SFC).">
               <input id="v60FoodReliefToggle" type="checkbox" class="accent-[var(--primary)]" />
               <span>Targeted Emergency Food Relief</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Modern State Feature (default OFF): standing civil-service bank examiners (GOV_AUDIT, 1.35x wage, hard-budget TSA, $0.00 SFC) providing quarterly bank audits (lag 4q->1q, unbiased ~0.4pp error) and early Prompt Corrective Action (PCA: dividend freeze + +1.5pp CAR floor).">
+              <input id="bankAuditsToggle" type="checkbox" class="accent-[var(--primary)]" />
+              <span>Bank Audits (GOV_AUDIT)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--secondary)]/60" title="Modern State Feature (default OFF): standing civil-service Labor &amp; Industry Statistical Bureau (GOV_STATS, 1.25x wage, hard-budget TSA, $0.00 SFC) publishing current-quarter town-wide wage/vacancy/ROI surveys (~1% wage / ~0.5pp ROI residual error).">
+              <input id="statsBureauToggle" type="checkbox" class="accent-[var(--primary)]" />
+              <span>Labor &amp; Industry Stats Bureau (GOV_STATS)</span>
             </label>
           </div>
         </details>
@@ -1777,6 +1831,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const baseRel = Boolean((dBase.diag && dBase.diag.enable_targeted_food_relief !== undefined) ? dBase.diag.enable_targeted_food_relief : (baseB.branch_meta && baseB.branch_meta.enable_targeted_food_relief));
         const actRentEv = Boolean((dAct.diag && dAct.diag.enable_rent_tax_evasion !== undefined) ? dAct.diag.enable_rent_tax_evasion : (actB.branch_meta && actB.branch_meta.enable_rent_tax_evasion));
         const baseRentEv = Boolean((dBase.diag && dBase.diag.enable_rent_tax_evasion !== undefined) ? dBase.diag.enable_rent_tax_evasion : (baseB.branch_meta && baseB.branch_meta.enable_rent_tax_evasion));
+        const actVis = (dAct.diag && dAct.diag.enable_realistic_visibility !== undefined) ? Boolean(dAct.diag.enable_realistic_visibility) : ((actB.branch_meta && actB.branch_meta.enable_realistic_visibility !== undefined) ? Boolean(actB.branch_meta.enable_realistic_visibility) : true);
+        const baseVis = (dBase.diag && dBase.diag.enable_realistic_visibility !== undefined) ? Boolean(dBase.diag.enable_realistic_visibility) : ((baseB.branch_meta && baseB.branch_meta.enable_realistic_visibility !== undefined) ? Boolean(baseB.branch_meta.enable_realistic_visibility) : true);
+        const actAud = Boolean((dAct.diag && dAct.diag.enable_bank_audits !== undefined) ? dAct.diag.enable_bank_audits : (actB.branch_meta && actB.branch_meta.enable_bank_audits));
+        const baseAud = Boolean((dBase.diag && dBase.diag.enable_bank_audits !== undefined) ? dBase.diag.enable_bank_audits : (baseB.branch_meta && baseB.branch_meta.enable_bank_audits));
+        const actSts = Boolean((dAct.diag && dAct.diag.enable_mkt_stats_bureau !== undefined) ? dAct.diag.enable_mkt_stats_bureau : (actB.branch_meta && actB.branch_meta.enable_mkt_stats_bureau));
+        const baseSts = Boolean((dBase.diag && dBase.diag.enable_mkt_stats_bureau !== undefined) ? dBase.diag.enable_mkt_stats_bureau : (baseB.branch_meta && baseB.branch_meta.enable_mkt_stats_bureau));
         const rDiffParts = [];
         if (actRdLeg !== baseRdLeg) rDiffParts.push(`R&D ${actRdLeg ? 'Legacy/K' : 'Non-Rival'}`);
         if (Math.abs(actRdSpd - baseRdSpd) > 1e-6) rDiffParts.push(`R&D Speed ${fmtNum(actRdSpd, 2)}× vs ${fmtNum(baseRdSpd, 2)}×`);
@@ -1794,6 +1854,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (actSoc !== baseSoc) rDiffParts.push(`KinForageFFW ${actSoc ? 'ON' : 'OFF'}`);
         if (actRel !== baseRel) rDiffParts.push(`FoodRelief ${actRel ? 'ON' : 'OFF'}`);
         if (actRentEv !== baseRentEv) rDiffParts.push(`RentCheat ${actRentEv ? 'ON' : 'OFF'}`);
+        if (actVis !== baseVis) rDiffParts.push(`Visibility ${actVis ? 'Realistic' : 'Omniscient'}`);
+        if (actAud !== baseAud) rDiffParts.push(`BankAudits ${actAud ? 'ON' : 'OFF'}`);
+        if (actSts !== baseSts) rDiffParts.push(`StatsBureau ${actSts ? 'ON' : 'OFF'}`);
         if (actAd0 !== baseAd0) rDiffParts.push(`InitAdults ${actAd0} vs ${baseAd0}`);
         const realismDiffBit = rDiffParts.length ? `<span>Realism: ${rDiffParts.join(' • ')}</span>` : '';
         const actQ5Q1 = (dAct.diag && dAct.diag.tax_q5_minus_q1_pp !== undefined) ? dAct.diag.tax_q5_minus_q1_pp : ((dAct.debt && dAct.debt.tax_q5_minus_q1_pp) || 0);
@@ -2345,7 +2408,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 }).join('')}
                 <tr class="text-[var(--muted-foreground)]">
                   <td class="py-1.5 pr-2 font-sans">Public Civil Service</td>
-                  <td class="py-1.5 px-2 text-right" colspan="5">Police: ${d.diag.gov_police} | Teachers: ${d.diag.gov_teachers}</td>
+                  <td class="py-1.5 px-2 text-right" colspan="5">Police: ${d.diag.gov_police} | Teachers: ${d.diag.gov_teachers} | Bank Auditors: ${d.diag.gov_auditors_cnt || 0} ($${fmtNum(d.diag.gov_audit_payroll_k || 0, 2)}k) | Stats Bureau: ${d.diag.gov_stats_cnt || 0} ($${fmtNum(d.diag.gov_stats_payroll_k || 0, 2)}k)</td>
                 </tr>
               </tbody>
             </table>
@@ -2407,7 +2470,41 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
         el.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            ${card(`Commercial Banking System (${bankEntries.length} Active · +${d.diag.bank_entries_cum || 0}/−${d.diag.bank_exits_cum || 0} Entry/Exit) at Q${d.q}`, bankTable, `Global Ledger NetSum = ${d.sfc_net_cents} cents | Bank ROE EMA: ${fmtNum(d.diag.bank_roe_ema_pct || 0, 1)}%`)}
+            ${card(`Commercial Banking System (${bankEntries.length} Active · +${d.diag.bank_entries_cum || 0}/−${d.diag.bank_exits_cum || 0} Entry/Exit) at Q${d.q}`, bankTable, `Global Ledger NetSum = ${d.sfc_net_cents} cents | Bank ROE EMA: ${fmtNum(d.diag.bank_roe_ema_pct || 0, 1)}% | CAR Err: ${fmtNum(d.diag.bank_car_report_rmse_pp || 0, 2)}pp | PCA: ${d.diag.bank_pca_interventions_q || 0}`)}
+            ${card('Epistemic Visibility & Modern State Bureaucracies (v6.1)', `
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs mb-2">
+                <div class="rounded-lg bg-[var(--secondary)]/60 p-2">
+                  <div class="text-[var(--muted-foreground)] text-[11px]">Bank CAR Error (RMSE)</div>
+                  <div class="font-mono font-semibold">${fmtNum(d.diag.bank_car_report_rmse_pp || 0, 2)} pp</div>
+                  <div class="font-mono text-[11px] text-[var(--muted-foreground)]">PCA Active: ${d.diag.bank_pca_interventions_q || 0} banks</div>
+                </div>
+                <div class="rounded-lg bg-[var(--secondary)]/60 p-2">
+                  <div class="text-[var(--muted-foreground)] text-[11px]">GOV_AUDIT Examiners</div>
+                  <div class="font-mono font-semibold">${d.diag.gov_auditors_cnt || 0} staff</div>
+                  <div class="font-mono text-[11px] text-[var(--muted-foreground)]">Payroll: $${fmtNum(d.diag.gov_audit_payroll_k || 0, 2)}k/q</div>
+                </div>
+                <div class="rounded-lg bg-[var(--secondary)]/60 p-2">
+                  <div class="text-[var(--muted-foreground)] text-[11px]">GOV_STATS Bureau</div>
+                  <div class="font-mono font-semibold">${d.diag.gov_stats_cnt || 0} staff</div>
+                  <div class="font-mono text-[11px] text-[var(--muted-foreground)]">Payroll: $${fmtNum(d.diag.gov_stats_payroll_k || 0, 2)}k/q</div>
+                </div>
+                <div class="rounded-lg bg-[var(--secondary)]/60 p-2">
+                  <div class="text-[var(--muted-foreground)] text-[11px]">Wage / ROI Signal Err</div>
+                  <div class="font-mono font-semibold">${fmtNum(d.diag.wage_signal_err_pct || 0, 2)}% / ${fmtNum(d.diag.roi_signal_err_pp || 0, 2)}pp</div>
+                  <div class="font-mono text-[11px] text-[var(--muted-foreground)]">${d.diag.enable_realistic_visibility === false ? 'Omniscient (v6.0)' : 'Zero-Lag Local / Survey'}</div>
+                </div>
+              </div>
+              ${makeSvgChart({
+                series: [
+                  { label: 'Bank CAR Err (pp)', values: Q.map(x => x.diag.bank_car_report_rmse_pp || 0), color: c4 },
+                  { label: 'Wage Signal Err (%)', values: Q.map(x => x.diag.wage_signal_err_pct || 0), color: c3 },
+                  { label: 'ROI Signal Err (pp)', values: Q.map(x => x.diag.roi_signal_err_pp || 0), color: c5 },
+                  { label: 'PCA Interventions', values: Q.map(x => x.diag.bank_pca_interventions_q || 0), color: c2 }
+                ],
+                branchMetricFn: x => x.diag.bank_car_report_rmse_pp || 0,
+                yFmt: v => fmtNum(v, 1)
+              })}
+            `, `Audits: ${d.diag.enable_bank_audits ? 'ON' : 'OFF'} | Stats Bureau: ${d.diag.enable_mkt_stats_bureau ? 'ON' : 'OFF'} | Bureau Payroll: $${fmtNum((d.diag.gov_audit_payroll_k || 0) + (d.diag.gov_stats_payroll_k || 0), 2)}k/q`)}
             ${card('Corporate Bond Market: Stock ($k), Yield (%) & Defaults ($k)', makeSvgChart({
               series: [
                 { label: 'Corp Bonds ($10k)', values: Q.map(x => (x.diag.corp_bonds_k || 0) / 10), color: c1 },
@@ -2527,6 +2624,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const socDisp = (d.diag && d.diag.enable_v60_social_forage !== undefined) ? Boolean(d.diag.enable_v60_social_forage) : ((activeB.branch_meta && activeB.branch_meta.enable_v60_social_forage !== undefined) ? Boolean(activeB.branch_meta.enable_v60_social_forage) : true);
       const relDisp = Boolean((d.diag && d.diag.enable_targeted_food_relief !== undefined) ? d.diag.enable_targeted_food_relief : (activeB.branch_meta && activeB.branch_meta.enable_targeted_food_relief));
       const rentEvDisp = Boolean((d.diag && d.diag.enable_rent_tax_evasion !== undefined) ? d.diag.enable_rent_tax_evasion : (activeB.branch_meta && activeB.branch_meta.enable_rent_tax_evasion));
+      const visDisp = (d.diag && d.diag.enable_realistic_visibility !== undefined) ? Boolean(d.diag.enable_realistic_visibility) : ((activeB.branch_meta && activeB.branch_meta.enable_realistic_visibility !== undefined) ? Boolean(activeB.branch_meta.enable_realistic_visibility) : true);
+      const audDisp = Boolean((d.diag && d.diag.enable_bank_audits !== undefined) ? d.diag.enable_bank_audits : (activeB.branch_meta && activeB.branch_meta.enable_bank_audits));
+      const stsDisp = Boolean((d.diag && d.diag.enable_mkt_stats_bureau !== undefined) ? d.diag.enable_mkt_stats_bureau : (activeB.branch_meta && activeB.branch_meta.enable_mkt_stats_bureau));
       const ad0Disp = (d.diag && d.diag.init_adults) || (activeB.branch_meta && activeB.branch_meta.init_adults) || 1000;
       const actBanksNow = (d.diag && d.diag.active_banks_cnt) || Object.keys(d.banks || {}).length || 2;
       const legTags = [];
@@ -2547,13 +2647,16 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const rdSpdTag = (!rdLegDisp && Math.abs(rdSpdDisp - 1.0) > 1e-6) ? ` • R&D ${fmtNum(rdSpdDisp, 2)}×` : '';
       const relTag = relDisp ? ' • FoodRelief' : '';
       const rentEvTag = rentEvDisp ? ` • RentCheat(${fmtNum((d.diag && d.diag.rent_evaded_share_pct) || 0, 0)}%)` : '';
+      const visTag = !visDisp ? ' • Omniscient' : '';
+      const audTag = audDisp ? ' • BankAudits' : '';
+      const stsTag = stsDisp ? ' • StatsBureau' : '';
       const v60BadgeStr = (legTags.length === 0 && v60OffTags.length === 0
-        ? ` • v6.0 (${actBanksNow} Banks${ad0Disp !== 1000 ? `, ${ad0Disp}ad` : ''})`
+        ? ` • ${visDisp ? 'v6.1' : 'v6.0'} (${actBanksNow} Banks${ad0Disp !== 1000 ? `, ${ad0Disp}ad` : ''})`
         : (legTags.length === 0 && v60OffTags.length > 0
-          ? ` • v6.0(${v60OffTags.join(',')})`
+          ? ` • v6.1(${v60OffTags.join(',')})`
           : ((!dynBDisp && !schDisp && !gigDisp && !orgDisp && !rdLegDisp && beaDisp && futDisp && maDisp)
             ? ' • v5.8 Realism'
-            : ` • Legacy(${legTags.concat(v60OffTags).join(',')})`))) + rdSpdTag + relTag + rentEvTag;
+            : ` • Legacy(${legTags.concat(v60OffTags).join(',')})`))) + rdSpdTag + visTag + relTag + audTag + stsTag + rentEvTag;
       document.getElementById('regimeLiveBadge').textContent =
         `${REGIME_LABELS[regKey] || regKey}${regBadgeExtra} • ${iorFlag ? (siorFlag ? 'IOR Sterilized' : 'IOR On') : 'IOR Off'} • Coupling ${fmtNum(scDisp, 2)}×${tpBadgeStr} • Pantry ${fmtNum(spDisp, 1)}×${feDisp ? ' • FoodExtrap(1q)' : ''}${realDemoDisp ? ' • RealPop(t=0)' : ''}${v60BadgeStr}`;
       updateForkHint(actName, selYear, activeB.summary.years);
@@ -2695,6 +2798,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const enableV60Soc = document.getElementById('v60SocialForageToggle').checked;
       const enableFoodRel = document.getElementById('v60FoodReliefToggle').checked;
       const enableRentEv = document.getElementById('rentEvasionToggle').checked;
+      const enableRealVis = document.getElementById('realisticVisToggle').checked;
+      const enableBankAud = document.getElementById('bankAuditsToggle').checked;
+      const enableStatsBur = document.getElementById('statsBureauToggle').checked;
       const initGrainQtrs = enableV60Soc ? 0.85 : 0.0;
       const defTgt = reg === 'taylor_rule' ? 2.0 : (reg === 'gold_standard' ? 1.5 : 4.0);
       return {
@@ -2734,6 +2840,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         enable_v60_social_forage: enableV60Soc,
         enable_targeted_food_relief: enableFoodRel,
         enable_rent_tax_evasion: enableRentEv,
+        enable_realistic_visibility: enableRealVis,
+        enable_bank_audits: enableBankAud,
+        enable_mkt_stats_bureau: enableStatsBur,
       };
     }
 
@@ -2902,8 +3011,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const socFlag = !p.enable_v60_social_forage ? ' --no-enable-v60-social-forage --init-merchant-grain-qtrs 0.0' : '';
       const relFlag = p.enable_targeted_food_relief ? ' --enable-targeted-food-relief' : '';
       const rentEvFlag = p.enable_rent_tax_evasion ? ' --rent-tax-evasion' : '';
+      const visFlag = !p.enable_realistic_visibility ? ' --no-enable-realistic-visibility' : '';
+      const audFlag = p.enable_bank_audits ? ' --enable-bank-audits' : '';
+      const stsFlag = p.enable_mkt_stats_bureau ? ' --enable-mkt-stats-bureau' : '';
       document.getElementById('forkHint').textContent =
-        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top}${tpFlag} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}${rdFlag}${beaFlag}${maFlag}${dynBFlag}${schFlag}${gigFlag}${orgFlag}${adFlag}${livFlag}${heirFlag}${coldFlag}${socFlag}${relFlag}${rentEvFlag}`;
+        `CLI Fork @ Yr ${selYear}:  .venv/bin/python explorer_v53.py --fork-from ${actName}:${selYear} --branch ${bOut} --years ${years} ${regFlags} --tax-top ${p.tax_top}${tpFlag} --reserve-req ${p.reserve_req}${scFlag}${iorFlags}${demoFlag}${spFlag}${feFlag}${rdFlag}${beaFlag}${maFlag}${dynBFlag}${schFlag}${gigFlag}${orgFlag}${adFlag}${livFlag}${heirFlag}${coldFlag}${socFlag}${visFlag}${relFlag}${audFlag}${stsFlag}${rentEvFlag}`;
     }
 
     async function callLiveApi(endpoint, body) {
@@ -2949,7 +3061,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       syncMenuControlsUI();
     });
     document.getElementById('monTargetInput').addEventListener('input', () => { monTargetUserEdited = true; syncMenuControlsUI(); });
-    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'rentEvasionToggle', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'rdSpeedSlider', 'beaDeprToggle', 'goingConcernMaToggle', 'dynBanksToggle', 'initBanksInput', 'smoothFiscSchoolToggle', 'gigClearingToggle', 'organicDynToggle', 'initAdultsSelect', 'v60LivestockToggle', 'v60HeirloomToggle', 'v60ColdChainToggle', 'v60SocialForageToggle', 'v60FoodReliefToggle'].forEach(id => {
+    ['fedRateInput', 'taxTopInput', 'rrrInput', 'spendingCouplingSlider', 'taxProgSlider', 'rentEvasionToggle', 'payIorToggle', 'sterilizeIorToggle', 'newBranchInput', 'goldCoverSelect', 'goldMiningSelect', 'goldHoardingToggle', 'goldShockSelect', 'realisticDemoToggle', 'staplePantrySlider', 'foodExtrapToggle', 'rdFixedToggle', 'rdSpeedSlider', 'beaDeprToggle', 'goingConcernMaToggle', 'realisticVisToggle', 'dynBanksToggle', 'initBanksInput', 'smoothFiscSchoolToggle', 'gigClearingToggle', 'organicDynToggle', 'initAdultsSelect', 'v60LivestockToggle', 'v60HeirloomToggle', 'v60ColdChainToggle', 'v60SocialForageToggle', 'v60FoodReliefToggle', 'bankAuditsToggle', 'statsBureauToggle'].forEach(id => {
       document.getElementById(id).addEventListener('change', syncMenuControlsUI);
       document.getElementById(id).addEventListener('input', syncMenuControlsUI);
     });
@@ -2973,7 +3085,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('v60HeirloomToggle').checked = true;
       document.getElementById('v60ColdChainToggle').checked = true;
       document.getElementById('v60SocialForageToggle').checked = true;
+      document.getElementById('realisticVisToggle').checked = true;
       document.getElementById('v60FoodReliefToggle').checked = false;
+      document.getElementById('bankAuditsToggle').checked = false;
+      document.getElementById('statsBureauToggle').checked = false;
       syncMenuControlsUI();
     });
     document.getElementById('realismV59Btn').addEventListener('click', () => {
@@ -2989,7 +3104,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('v60HeirloomToggle').checked = false;
       document.getElementById('v60ColdChainToggle').checked = false;
       document.getElementById('v60SocialForageToggle').checked = false;
+      document.getElementById('realisticVisToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
+      document.getElementById('bankAuditsToggle').checked = false;
+      document.getElementById('statsBureauToggle').checked = false;
       syncMenuControlsUI();
     });
     document.getElementById('realismV58Btn').addEventListener('click', () => {
@@ -3005,7 +3123,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('v60HeirloomToggle').checked = false;
       document.getElementById('v60ColdChainToggle').checked = false;
       document.getElementById('v60SocialForageToggle').checked = false;
+      document.getElementById('realisticVisToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
+      document.getElementById('bankAuditsToggle').checked = false;
+      document.getElementById('statsBureauToggle').checked = false;
       syncMenuControlsUI();
     });
     document.getElementById('realismLegacyBtn').addEventListener('click', () => {
@@ -3021,7 +3142,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       document.getElementById('v60HeirloomToggle').checked = false;
       document.getElementById('v60ColdChainToggle').checked = false;
       document.getElementById('v60SocialForageToggle').checked = false;
+      document.getElementById('realisticVisToggle').checked = false;
       document.getElementById('v60FoodReliefToggle').checked = false;
+      document.getElementById('bankAuditsToggle').checked = false;
+      document.getElementById('statsBureauToggle').checked = false;
       syncMenuControlsUI();
     });
     document.querySelectorAll('.tp-preset').forEach(btn => {
@@ -3116,12 +3240,26 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         (initB && initB.branch_meta && initB.branch_meta.enable_rent_tax_evasion)
         || lastDInit.enable_rent_tax_evasion
       );
+      const initVis = (initB && initB.branch_meta && initB.branch_meta.enable_realistic_visibility !== undefined)
+        ? Boolean(initB.branch_meta.enable_realistic_visibility)
+        : (lastDInit.enable_realistic_visibility !== undefined ? Boolean(lastDInit.enable_realistic_visibility) : true);
+      const initAud = Boolean(
+        (initB && initB.branch_meta && initB.branch_meta.enable_bank_audits)
+        || lastDInit.enable_bank_audits
+      );
+      const initSts = Boolean(
+        (initB && initB.branch_meta && initB.branch_meta.enable_mkt_stats_bureau)
+        || lastDInit.enable_mkt_stats_bureau
+      );
       document.getElementById('v60LivestockToggle').checked = initLiv;
       document.getElementById('v60HeirloomToggle').checked = initHeir;
       document.getElementById('v60ColdChainToggle').checked = initCold;
       document.getElementById('v60SocialForageToggle').checked = initSoc;
       document.getElementById('v60FoodReliefToggle').checked = initRel;
       document.getElementById('rentEvasionToggle').checked = initRentEv;
+      document.getElementById('realisticVisToggle').checked = initVis;
+      document.getElementById('bankAuditsToggle').checked = initAud;
+      document.getElementById('statsBureauToggle').checked = initSts;
       const initDynB = (initB && initB.branch_meta && initB.branch_meta.enable_dynamic_banking !== undefined)
         ? Boolean(initB.branch_meta.enable_dynamic_banking)
         : (lastDInit.enable_dynamic_banking !== undefined ? Boolean(lastDInit.enable_dynamic_banking) : true);
@@ -3459,6 +3597,24 @@ def main() -> None:
         help="Enable endogenous tenant-landlord cash-under-the-table rent tax cheating & stochastic audits (default: False; inherited on fork)",
     )
     parser.add_argument(
+        "--enable-realistic-visibility",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable v6.1 epistemic visibility (4q lagged/noisy bank CAR + live stress signals & zero-lag local K=4 sampling; default: True on fresh runs; inherited on fork)",
+    )
+    parser.add_argument(
+        "--enable-bank-audits",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Modern State Feature (default: False): hire standing GOV_AUDIT bank examiners for quarterly audits & early PCA",
+    )
+    parser.add_argument(
+        "--enable-mkt-stats-bureau",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Modern State Feature (default: False): hire standing GOV_STATS civil-service bureau for town-wide wage/vacancy/ROI surveys",
+    )
+    parser.add_argument(
         "--enable-going-concern-ma",
         action=argparse.BooleanOptionalAction,
         default=None,
@@ -3626,6 +3782,9 @@ def main() -> None:
         enable_v60_social_forage=args.enable_v60_social_forage,
         enable_targeted_food_relief=args.enable_targeted_food_relief,
         enable_rent_tax_evasion=args.enable_rent_tax_evasion,
+        enable_realistic_visibility=args.enable_realistic_visibility,
+        enable_bank_audits=args.enable_bank_audits,
+        enable_mkt_stats_bureau=args.enable_mkt_stats_bureau,
     )
 
     branches_dir.mkdir(parents=True, exist_ok=True)
@@ -3758,6 +3917,9 @@ def main() -> None:
                             enable_v60_social_forage=req.get("enable_v60_social_forage"),
                             enable_targeted_food_relief=req.get("enable_targeted_food_relief"),
                             enable_rent_tax_evasion=req.get("enable_rent_tax_evasion"),
+                            enable_realistic_visibility=req.get("enable_realistic_visibility"),
+                            enable_bank_audits=req.get("enable_bank_audits"),
+                            enable_mkt_stats_bureau=req.get("enable_mkt_stats_bureau"),
                         )
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
                         self._send_json(_bundle_response(b_name))
@@ -3849,6 +4011,9 @@ def main() -> None:
                                 enable_v60_social_forage=req.get("enable_v60_social_forage"),
                                 enable_targeted_food_relief=req.get("enable_targeted_food_relief"),
                                 enable_rent_tax_evasion=req.get("enable_rent_tax_evasion"),
+                                enable_realistic_visibility=req.get("enable_realistic_visibility"),
+                                enable_bank_audits=req.get("enable_bank_audits"),
+                                enable_mkt_stats_bureau=req.get("enable_mkt_stats_bureau"),
                             )
                         else:
                             fork_yr = max(1, raw_fork_yr)
@@ -3900,6 +4065,9 @@ def main() -> None:
                                 enable_v60_social_forage=req.get("enable_v60_social_forage"),
                                 enable_targeted_food_relief=req.get("enable_targeted_food_relief"),
                                 enable_rent_tax_evasion=req.get("enable_rent_tax_evasion"),
+                                enable_realistic_visibility=req.get("enable_realistic_visibility"),
+                                enable_bank_audits=req.get("enable_bank_audits"),
+                                enable_mkt_stats_bureau=req.get("enable_mkt_stats_bureau"),
                             )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
@@ -3958,6 +4126,9 @@ def main() -> None:
                             enable_v60_social_forage=bool(req.get("enable_v60_social_forage", True)),
                             enable_targeted_food_relief=bool(req.get("enable_targeted_food_relief", False)),
                             enable_rent_tax_evasion=bool(req.get("enable_rent_tax_evasion", False)),
+                            enable_realistic_visibility=bool(req.get("enable_realistic_visibility", True)),
+                            enable_bank_audits=bool(req.get("enable_bank_audits", False)),
+                            enable_mkt_stats_bureau=bool(req.get("enable_mkt_stats_bureau", False)),
                         )
                         branches_dir.mkdir(parents=True, exist_ok=True)
                         (branches_dir / f"{b_name}.json").write_text(json.dumps(tel, indent=2), encoding="utf-8")
